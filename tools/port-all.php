@@ -40,4 +40,4 @@ uasort($fails, fn($a, $b) => count($b) <=> count($a));
 foreach (array_slice($fails, 0, 25, true) as $m => $list) {
     echo str_pad((string) count($list), 5, ' ', STR_PAD_LEFT) . "  $m  e.g. {$list[0]}\n";
 }
-file_put_contents(rtrim($outRoot, '/') . '/../port-failures.txt', implode("\n", $detail) . "\n");
+file_put_contents(dirname(__DIR__) . '/reports/port-failures.txt', implode("\n", $detail) . "\n");
