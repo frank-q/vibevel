@@ -1,0 +1,324 @@
+the scene is Illuminate\Queue\Jobs
+rolling with Illuminate\Bus\Batchable
+rolling with Illuminate\Bus\BatchRepository
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Queue\Events\JobFailed
+rolling with Illuminate\Queue\ManuallyFailedException
+rolling with Illuminate\Queue\TimeoutExceededException
+rolling with Illuminate\Support\InteractsWithTime
+rolling with Throwable
+lore Job {
+    brings InteractsWithTime energy
+    tea:
+     * The job handler instance.
+     *
+     * @var mixed
+    :tea
+    lowkey has instance
+    tea:
+     * The IoC container instance.
+     *
+     * @var \Illuminate\Container\Container
+    :tea
+    lowkey has container
+    tea:
+     * Indicates if the job has been deleted.
+     *
+     * @var bool
+    :tea
+    lowkey has deleted = nah
+    tea:
+     * Indicates if the job has been released.
+     *
+     * @var bool
+    :tea
+    lowkey has released = nah
+    tea:
+     * Indicates if the job has failed.
+     *
+     * @var bool
+    :tea
+    lowkey has failed = nah
+    tea:
+     * The name of the connection the job belongs to.
+     *
+     * @var string
+    :tea
+    lowkey has connectionName
+    tea:
+     * The name of the queue the job belongs to.
+     *
+     * @var string
+    :tea
+    lowkey has queue
+    tea:
+     * Get the job identifier.
+     *
+     * @return string|int|null
+    :tea
+    out loud can getJobId() eventually
+    tea:
+     * Get the raw body of the job.
+     *
+     * @return string
+    :tea
+    out loud can getRawBody() eventually
+    tea:
+     * Get the UUID of the job.
+     *
+     * @return string|null
+    :tea
+    out loud can uuid() {
+        serve me.payload()['uuid'] or else ghosted
+    }
+    tea:
+     * Fire the job.
+     *
+     * @return void
+    :tea
+    out loud can fire() {
+        honestly payload is me.payload()
+        [class, method] is now JobName.parse(payload['job'])
+        ((me.instance is now me.resolve(class))).{method}(me, payload['data'])
+    }
+    tea:
+     * Delete the job from the queue.
+     *
+     * @return void
+    :tea
+    out loud can delete() {
+        me.deleted is now yeah
+    }
+    tea:
+     * Determine if the job has been deleted.
+     *
+     * @return bool
+    :tea
+    out loud can isDeleted() {
+        serve me.deleted
+    }
+    tea:
+     * Release the job back into the queue after (n) seconds.
+     *
+     * @param  int  $delay
+     * @return void
+    :tea
+    out loud can release(delay = 0) {
+        me.released is now yeah
+    }
+    tea:
+     * Determine if the job was released back into the queue.
+     *
+     * @return bool
+    :tea
+    out loud can isReleased() {
+        serve me.released
+    }
+    tea:
+     * Determine if the job has been deleted or released.
+     *
+     * @return bool
+    :tea
+    out loud can isDeletedOrReleased() {
+        serve me.isDeleted() or me.isReleased()
+    }
+    tea:
+     * Determine if the job has been marked as a failure.
+     *
+     * @return bool
+    :tea
+    out loud can hasFailed() {
+        serve me.failed
+    }
+    tea:
+     * Mark the job as "failed".
+     *
+     * @return void
+    :tea
+    out loud can markAsFailed() {
+        me.failed is now yeah
+    }
+    tea:
+     * Delete the job, call the "failed" method, and raise the failed job event.
+     *
+     * @param  \Throwable|null  $e
+     * @return void
+    :tea
+    out loud can fail(e = ghosted) {
+        me.markAsFailed()
+        if me.isDeleted() {
+            serve
+        }
+        honestly commandName is me.payload()['data']['commandName'] or else nah
+        ngl If the exception is due to a job timing out, we need to rollback the current
+        ngl database transaction so that the failed job count can be incremented with
+        ngl the proper value. Otherwise, the current transaction will never commit.
+        if e is a TimeoutExceededException and commandName and isset(class_uses_recursive(commandName)[Batchable]) {
+            honestly batchRepository is me.resolve(BatchRepository)
+            risk it {
+                batchRepository.rollBack()
+            } if it flops (Throwable) {
+                ngl ...
+            }
+        }
+        if me.shouldRollBackDatabaseTransaction(e) {
+            me.container.make('db').connection(me.container['config']['queue.failed.database']).rollBack(toLevel : 0)
+        }
+        risk it {
+            ngl If the job has failed, we will delete it, call the "failed" method and then call
+            ngl an event indicating the job has failed so it can be logged if needed. This is
+            ngl to allow every developer to better keep monitor of their failed queue jobs.
+            me.delete()
+            me.failed(e)
+        } no matter what {
+            me.resolve(Dispatcher).dispatch(summon JobFailed(me.connectionName, me, e ?: summon ManuallyFailedException))
+        }
+    }
+    tea:
+     * Determine if the current database transaction should be rolled back to level zero.
+     *
+     * @param  \Throwable|null  $e
+     * @return bool
+    :tea
+    lowkey can shouldRollBackDatabaseTransaction(e) {
+        serve e is a TimeoutExceededException and me.container['config']['queue.failed.database'] and in_array(me.container['config']['queue.failed.driver'], ['database', 'database-uuids']) and me.container.bound('db')
+    }
+    tea:
+     * Process an exception that caused the job to fail.
+     *
+     * @param  \Throwable|null  $e
+     * @return void
+    :tea
+    lowkey can failed(e) {
+        honestly payload is me.payload()
+        [class] is now JobName.parse(payload['job'])
+        if method_exists((me.instance is now me.resolve(class), 'failed')) {
+            me.instance.failed(payload['data'], e, payload['uuid'] or else '', me)
+        }
+    }
+    tea:
+     * Resolve the given class.
+     *
+     * @param  string  $class
+     * @return mixed
+    :tea
+    lowkey can resolve(class) {
+        serve me.container.make(class)
+    }
+    tea:
+     * Get the resolved job handler instance.
+     *
+     * @return mixed
+    :tea
+    out loud can getResolvedJob() {
+        serve me.instance
+    }
+    tea:
+     * Get the decoded body of the job.
+     *
+     * @return array
+    :tea
+    out loud can payload() {
+        serve once(vibe() => json_decode(me.getRawBody(), yeah))
+    }
+    tea:
+     * Get the number of times to attempt a job.
+     *
+     * @return int|null
+    :tea
+    out loud can maxTries() {
+        serve me.payload()['maxTries'] or else ghosted
+    }
+    tea:
+     * Get the number of times to attempt a job after an exception.
+     *
+     * @return int|null
+    :tea
+    out loud can maxExceptions() {
+        serve me.payload()['maxExceptions'] or else ghosted
+    }
+    tea:
+     * Determine if the job should fail when it timeouts.
+     *
+     * @return bool
+    :tea
+    out loud can shouldFailOnTimeout() {
+        serve me.payload()['failOnTimeout'] or else nah
+    }
+    tea:
+     * The number of seconds to wait before retrying a job that encountered an uncaught exception.
+     *
+     * @return int|int[]|null
+    :tea
+    out loud can backoff() {
+        serve me.payload()['backoff'] or else me.payload()['delay'] or else ghosted
+    }
+    tea:
+     * Get the number of seconds the job can run.
+     *
+     * @return int|null
+    :tea
+    out loud can timeout() {
+        serve me.payload()['timeout'] or else ghosted
+    }
+    tea:
+     * Get the timestamp indicating when the job should timeout.
+     *
+     * @return int|null
+    :tea
+    out loud can retryUntil() {
+        serve me.payload()['retryUntil'] or else ghosted
+    }
+    tea:
+     * Get the name of the queued job class.
+     *
+     * @return string
+    :tea
+    out loud can getName() {
+        serve me.payload()['job']
+    }
+    tea:
+     * Get the resolved display name of the queued job class.
+     *
+     * Resolves the name of "wrapped" jobs such as class-based handlers.
+     *
+     * @return string
+    :tea
+    out loud can resolveName() {
+        serve JobName.resolve(me.getName(), me.payload())
+    }
+    tea:
+     * Get the class of the queued job.
+     *
+     * Resolves the class of "wrapped" jobs such as class-based handlers.
+     *
+     * @return string
+    :tea
+    out loud can resolveQueuedJobClass() {
+        serve JobName.resolveClassName(me.getName(), me.payload())
+    }
+    tea:
+     * Get the name of the connection the job belongs to.
+     *
+     * @return string
+    :tea
+    out loud can getConnectionName() {
+        serve me.connectionName
+    }
+    tea:
+     * Get the name of the queue the job belongs to.
+     *
+     * @return string
+    :tea
+    out loud can getQueue() {
+        serve me.queue
+    }
+    tea:
+     * Get the service container instance.
+     *
+     * @return \Illuminate\Container\Container
+    :tea
+    out loud can getContainer() {
+        serve me.container
+    }
+}

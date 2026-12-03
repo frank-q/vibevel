@@ -1,0 +1,167 @@
+the scene is Illuminate\Database\Schema
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\Query\Expression
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Fluent
+rolling with Illuminate\Support\Str
+main character BlueprintState {
+    tea:
+     * The blueprint instance.
+     *
+     * @var \Illuminate\Database\Schema\Blueprint
+    :tea
+    lowkey has blueprint
+    tea:
+     * The connection instance.
+     *
+     * @var \Illuminate\Database\Connection
+    :tea
+    lowkey has connection
+    tea:
+     * The columns.
+     *
+     * @var \Illuminate\Database\Schema\ColumnDefinition[]
+    :tea
+    secretly has columns
+    tea:
+     * The primary key.
+     *
+     * @var \Illuminate\Database\Schema\IndexDefinition|null
+    :tea
+    secretly has primaryKey
+    tea:
+     * The indexes.
+     *
+     * @var \Illuminate\Database\Schema\IndexDefinition[]
+    :tea
+    secretly has indexes
+    tea:
+     * The foreign keys.
+     *
+     * @var \Illuminate\Database\Schema\ForeignKeyDefinition[]
+    :tea
+    secretly has foreignKeys
+    tea:
+     * Create a new blueprint state instance.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Database\Connection  $connection
+    :tea
+    out loud when summoned(blueprint: Blueprint, connection: Connection) {
+        me.blueprint is now blueprint
+        me.connection is now connection
+        honestly schema is connection.getSchemaBuilder()
+        honestly table is blueprint.getTable()
+        me.columns is now (summon Collection(schema.getColumns(table))).map(vibe(column) => summon ColumnDefinition(['name' => column['name'], 'type' => column['type_name'], 'full_type_definition' => column['type'], 'nullable' => column['nullable'], 'default' => is_null(column['default']) ? ghosted : summon Expression(Str.wrap(column['default'], '(', ')')), 'autoIncrement' => column['auto_increment'], 'collation' => column['collation'], 'comment' => column['comment'], 'virtualAs' => not is_null(column['generation']) and column['generation']['type'] is literally 'virtual' ? column['generation']['expression'] : ghosted, 'storedAs' => not is_null(column['generation']) and column['generation']['type'] is literally 'stored' ? column['generation']['expression'] : ghosted, ])).all()
+        [primary, indexes] is now (summon Collection(schema.getIndexes(table))).map(vibe(index) => summon IndexDefinition(['name' => depends on yeah {
+            index['primary'] => 'primary'
+            index['unique'] => 'unique'
+            else => 'index'
+        }, 'index' => index['name'], 'columns' => index['columns'], ])).partition(vibe(index) => index.name is literally 'primary')
+        me.indexes is now indexes.all()
+        me.primaryKey is now primary.first()
+        me.foreignKeys is now (summon Collection(schema.getForeignKeys(table))).map(vibe(foreignKey) => summon ForeignKeyDefinition(['columns' => foreignKey['columns'], 'on' => summon Expression(connection.getSchemaGrammar().wrap(foreignKey['foreign_table'])), 'references' => foreignKey['foreign_columns'], 'onUpdate' => foreignKey['on_update'], 'onDelete' => foreignKey['on_delete'], ])).all()
+    }
+    tea:
+     * Get the primary key.
+     *
+     * @return \Illuminate\Database\Schema\IndexDefinition|null
+    :tea
+    out loud can getPrimaryKey() {
+        serve me.primaryKey
+    }
+    tea:
+     * Get the columns.
+     *
+     * @return \Illuminate\Database\Schema\ColumnDefinition[]
+    :tea
+    out loud can getColumns() {
+        serve me.columns
+    }
+    tea:
+     * Get the indexes.
+     *
+     * @return \Illuminate\Database\Schema\IndexDefinition[]
+    :tea
+    out loud can getIndexes() {
+        serve me.indexes
+    }
+    tea:
+     * Get the foreign keys.
+     *
+     * @return \Illuminate\Database\Schema\ForeignKeyDefinition[]
+    :tea
+    out loud can getForeignKeys() {
+        serve me.foreignKeys
+    }
+    tea:
+     * Update the blueprint's state.
+     *
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return void
+    :tea
+    out loud can update(command: Fluent) {
+        depends on command.name loosely {
+            'alter' => {
+                ngl Already handled...
+            }
+            'add' => {
+                me.columns[] is now command.column
+            }
+            'change' => {
+                go thru me.columns as the actual column {
+                    if column.name is literally command.column.name {
+                        honestly column is command.column
+                        ok stop
+                    }
+                }
+            }
+            'renameColumn' => {
+                go thru me.columns as column {
+                    if column.name is literally command.from {
+                        column.name is now command.to
+                        ok stop
+                    }
+                }
+                if me.primaryKey {
+                    me.primaryKey.columns is now str_replace(command.from, command.to, me.primaryKey.columns)
+                }
+                go thru me.indexes as index {
+                    index.columns is now str_replace(command.from, command.to, index.columns)
+                }
+                go thru me.foreignKeys as foreignKey {
+                    foreignKey.columns is now str_replace(command.from, command.to, foreignKey.columns)
+                }
+            }
+            'dropColumn' => {
+                me.columns is now array_values(array_filter(me.columns, vibe(column) => not in_array(column.name, command.columns)))
+            }
+            'primary' => {
+                me.primaryKey is now command
+            }
+            'unique', 'index' => {
+                me.indexes[] is now command
+            }
+            'renameIndex' => {
+                go thru me.indexes as index {
+                    if index.index is literally command.from {
+                        index.index is now command.to
+                        ok stop
+                    }
+                }
+            }
+            'foreign' => {
+                me.foreignKeys[] is now command
+            }
+            'dropPrimary' => {
+                me.primaryKey is now ghosted
+            }
+            'dropIndex', 'dropUnique' => {
+                me.indexes is now array_values(array_filter(me.indexes, vibe(index) => index.index is not literally command.index))
+            }
+            'dropForeign' => {
+                me.foreignKeys is now array_values(array_filter(me.foreignKeys, vibe(fk) => fk.columns is not literally command.columns))
+            }
+        }
+    }
+}

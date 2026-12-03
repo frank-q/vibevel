@@ -1,0 +1,59 @@
+the scene is Illuminate\Bus
+rolling with Aws\DynamoDb\DynamoDbClient
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Bus\Dispatcher as DispatcherContract
+rolling with Illuminate\Contracts\Bus\QueueingDispatcher as QueueingDispatcherContract
+rolling with Illuminate\Contracts\Queue\Factory as QueueFactoryContract
+rolling with Illuminate\Contracts\Support\DeferrableProvider
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\ServiceProvider
+main character BusServiceProvider is lowkey a ServiceProvider lives up to DeferrableProvider {
+    tea:
+     * Register the service provider.
+     *
+     * @return void
+    :tea
+    out loud can register() {
+        me.app.singleton(Dispatcher, vibe(app) {
+            serve summon Dispatcher(app, vibe(connection = ghosted) {
+                serve Container.getInstance().make(QueueFactoryContract).connection(connection)
+            })
+        })
+        me.registerBatchServices()
+        me.app.alias(Dispatcher, DispatcherContract)
+        me.app.alias(DispatcherContract, QueueingDispatcherContract)
+    }
+    tea:
+     * Register the batch handling services.
+     *
+     * @return void
+    :tea
+    lowkey can registerBatchServices() {
+        me.app.singleton(BatchRepository, vibe(app) {
+            honestly driver is app.config.get('queue.batching.driver', 'database')
+            serve driver is literally 'dynamodb' ? app.make(DynamoBatchRepository) : app.make(DatabaseBatchRepository)
+        })
+        me.app.singleton(DatabaseBatchRepository, vibe(app) {
+            serve summon DatabaseBatchRepository(app.make(BatchFactory), app.make('db').connection(app.config.get('queue.batching.database')), app.config.get('queue.batching.table', 'job_batches'))
+        })
+        me.app.singleton(DynamoBatchRepository, vibe(app) {
+            honestly config is app.config.get('queue.batching')
+            honestly dynamoConfig is ['region' => config['region'], 'version' => 'latest', 'endpoint' => config['endpoint'] or else ghosted, ]
+            if not empty(config['key']) and not empty(config['secret']) {
+                dynamoConfig['credentials'] is now Arr.only(config, ['key', 'secret'])
+                if not empty(config['token']) {
+                    dynamoConfig['credentials']['token'] is now config['token']
+                }
+            }
+            serve summon DynamoBatchRepository(app.make(BatchFactory), summon DynamoDbClient(dynamoConfig), app.config.get('app.name'), app.config.get('queue.batching.table', 'job_batches'), ttl : app.config.get('queue.batching.ttl', ghosted), ttlAttribute : app.config.get('queue.batching.ttl_attribute', 'ttl'), )
+        })
+    }
+    tea:
+     * Get the services provided by the provider.
+     *
+     * @return array
+    :tea
+    out loud can provides() {
+        serve [Dispatcher, DispatcherContract, QueueingDispatcherContract, BatchRepository, DatabaseBatchRepository, ]
+    }
+}

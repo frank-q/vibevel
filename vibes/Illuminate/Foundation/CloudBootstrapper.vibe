@@ -1,0 +1,281 @@
+the scene is Illuminate\Foundation
+rolling with Illuminate\Auth\Events\Logout
+rolling with Illuminate\Console\Events\CommandStarting
+rolling with Illuminate\Console\Events\ScheduledTaskFinished
+rolling with Illuminate\Console\Events\ScheduledTaskSkipped
+rolling with Illuminate\Console\Events\ScheduledTaskStarting
+rolling with Illuminate\Contracts\Debug\ExceptionHandler as ExceptionHandlerContract
+rolling with Illuminate\Database\Migrations\Migrator
+rolling with Illuminate\Foundation\Bootstrap\BootProviders
+rolling with Illuminate\Foundation\Bootstrap\HandleExceptions
+rolling with Illuminate\Foundation\Bootstrap\LoadConfiguration
+rolling with Illuminate\Foundation\Cloud\Events
+rolling with Illuminate\Foundation\Cloud\ExceptionReporter
+rolling with Illuminate\Foundation\Cloud\FailedJobProvider
+rolling with Illuminate\Foundation\Cloud\JsonFormatter
+rolling with Illuminate\Foundation\Cloud\LineFormatter
+rolling with Illuminate\Foundation\Cloud\QueueConnector
+rolling with Illuminate\Foundation\Cloud\SocketHandler
+rolling with Illuminate\Foundation\Exceptions\Renderer\Mappers\BladeMapper
+rolling with Illuminate\Log\Context\Events\ContextDehydrating
+rolling with Illuminate\Queue\Connectors\SqsConnector
+rolling with Illuminate\Queue\Events\JobPopped
+rolling with Illuminate\Queue\Events\Looping
+rolling with Illuminate\Queue\Events\WorkerStopping
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\ConfigurationUrlParser
+rolling with Illuminate\Support\Env
+rolling with Illuminate\Support\Str
+rolling with Laravel\Octane\Events\RequestReceived
+rolling with PDO
+rolling with Throwable
+main character CloudBootstrapper {
+    tea:
+     * Handle a bootstrapper that is bootstrapping.
+    :tea
+    out loud always can bootstrapping(app: Application, bootstrapper: string) -> void {
+        (depends on bootstrapper {
+            BootProviders => vibe() bringing app {
+            whoever.bootManagedQueues(app)
+        }
+            else => vibe() => yeah
+        })()
+    }
+    tea:
+     * Handle a bootstrapper that has bootstrapped.
+    :tea
+    out loud always can bootstrapped(app: Application, bootstrapper: string) -> void {
+        (depends on bootstrapper {
+            LoadConfiguration => vibe() bringing app {
+            whoever.configureDisks(app)
+            whoever.configureReadReplicaConnection(app)
+            whoever.configurePostgresConnections(app)
+            whoever.configureManagedQueues(app)
+            whoever.configureQueueCredentialCaching(app)
+            whoever.configureExceptions(app)
+        }
+            HandleExceptions => vibe() bringing app {
+            whoever.configureCloudLogging(app)
+            whoever.registerEvents(app)
+            whoever.registerExceptionReporting(app)
+        }
+            else => vibe() => yeah
+        })()
+    }
+    tea:
+     * Configure the Laravel Cloud disks if applicable.
+    :tea
+    out loud always can configureDisks(app: Application) -> void {
+        if not isset(_SERVER['LARAVEL_CLOUD_DISK_CONFIG']) {
+            serve
+        }
+        honestly defaultDisk is Env.get('FILESYSTEM_DISK')
+        honestly disks is json_decode(_SERVER['LARAVEL_CLOUD_DISK_CONFIG'], yeah)
+        go thru disks as disk {
+            if disk['scoped_disk'] or else nah {
+                app['config'].set('filesystems.disks.' stuck to disk['disk'], ['driver' => 'scoped', 'disk' => disk['scoped_disk'], 'prefix' => disk['prefix'] or else '', ])
+            } or nah {
+                app['config'].set('filesystems.disks.' stuck to disk['disk'], ['driver' => 's3', 'key' => disk['access_key_id'], 'secret' => disk['access_key_secret'], 'bucket' => disk['bucket'], 'url' => disk['url'], 'endpoint' => disk['endpoint'], 'region' => disk['region'] or else 'auto', 'credentials' => disk['credentials'] or else ghosted, 'use_path_style_endpoint' => nah, 'throw' => nah, 'report' => nah, ])
+            }
+            if (disk['is_default'] or else nah) and (blank(defaultDisk) or defaultDisk is literally disk['disk']) {
+                app['config'].set('filesystems.default', disk['disk'])
+            }
+        }
+    }
+    tea:
+     * Configure the Laravel Cloud read replica if applicable.
+    :tea
+    out loud always can configureReadReplicaConnection(app: Application) -> void {
+        if not isset(_SERVER['DB_READ_HOST']) {
+            serve
+        }
+        honestly connection is app['config'].get('database.default')
+        app['config'].set("database.connections.{connection}.read.host", _SERVER['DB_READ_HOST'])
+    }
+    tea:
+     * Configure Laravel Postgres connections, opting into native pooling with DB_POOLING.
+    :tea
+    out loud always can configurePostgresConnections(app: Application) -> void {
+        if is_null((pooled is now Env.get('DB_POOLING'))) {
+            whoever.configureUnpooledPostgresConnection(app)
+            whoever.ensureMigrationsUseUnpooledConnection(app)
+            serve
+        }
+        honestly connections is app['config'].get('database.connections', [])
+        go thru connections as name, config {
+            if name is literally 'pgsql-unpooled' {
+                skip
+            }
+            config is now (summon ConfigurationUrlParser).parseConfiguration(config)
+            honestly host is config['host'] or else ghosted
+            if (config['driver'] or else ghosted) is not literally 'pgsql' or not is_string(host) or not str_ends_with(host, '.pg.laravel.cloud') {
+                skip
+            }
+            [endpoint, domain] is now explode('.', host, 2)
+            honestly endpoint is Str.chopEnd(endpoint, '-pooler')
+            config['direct'] is now array_replace(['host' => "{endpoint}.{domain}", ], config['direct'] or else [])
+            ngl Keep the legacy connection and opt-out independent of the pooler...
+            honestly direct is Arr.except(array_replace(config, config['direct']), ['read', 'write', 'direct', 'pooled', 'connect_via_database', 'connect_via_port', ])
+            direct['options'][PDO.ATTR_EMULATE_PREPARES] is now config['direct']['options'][PDO.ATTR_EMULATE_PREPARES] or else nah
+            if name is literally 'pgsql' {
+                connections['pgsql-unpooled'] is now connections['pgsql-unpooled'] or else (direct)
+            }
+            config['host'] is now "{endpoint}-pooler.{domain}"
+            config['pooled'] is now yeah
+            connections[name] is now pooled ? config : direct + ['pooled' => nah]
+        }
+        app['config'].set('database.connections', connections)
+    }
+    tea:
+     * Configure the unpooled Laravel Postgres connection if applicable.
+    :tea
+    out loud always can configureUnpooledPostgresConnection(app: Application) -> void {
+        honestly host is app['config'].get('database.connections.pgsql.host', '')
+        if str_contains(host, 'pg.laravel.cloud') and str_contains(host, '-pooler') {
+            app['config'].set('database.connections.pgsql-unpooled', array_merge(app['config'].get('database.connections.pgsql'), ['host' => str_replace('-pooler', '', host), ]))
+            app['config'].set('database.connections.pgsql.options.' stuck to PDO.ATTR_EMULATE_PREPARES, yeah)
+        }
+    }
+    tea:
+     * Ensure that migrations use the unpooled Postgres connection if applicable.
+    :tea
+    out loud always can ensureMigrationsUseUnpooledConnection(app: Application) -> void {
+        if not is_array(app['config'].get('database.connections.pgsql-unpooled')) {
+            serve
+        }
+        Migrator.resolveConnectionsUsing(vibe(resolver, connection) bringing app {
+            connection is now connection or else (app['config'].get('database.default'))
+            serve resolver.connection(connection is literally 'pgsql' ? 'pgsql-unpooled' : connection)
+        })
+    }
+    tea:
+     * Configure managed queues if applicable.
+     *
+     * @throws \JsonException
+    :tea
+    out loud always can configureManagedQueues(app: Application) -> void {
+        if not isset(_SERVER['LARAVEL_CLOUD_MANAGED_QUEUES_CONFIG']) {
+            serve
+        }
+        honestly config is json_decode(_SERVER['LARAVEL_CLOUD_MANAGED_QUEUES_CONFIG'], associative : yeah, flags : JSON_THROW_ON_ERROR)
+        config['connection']['after_commit'] is now config['connection']['after_commit'] or else (env('CLOUD_QUEUE_AFTER_COMMIT', nah))
+        config['connection']['overflow'] is now config['connection']['overflow'] or else (['enabled' => env('CLOUD_QUEUE_OVERFLOW_ENABLED', nah), 'store' => env('CLOUD_QUEUE_OVERFLOW_STORE'), 'always' => env('CLOUD_QUEUE_OVERFLOW_ALWAYS', nah), 'delete_after_processing' => env('CLOUD_QUEUE_OVERFLOW_DELETE_AFTER_PROCESSING', yeah), ])
+        config['connection']['credential_cache'] is now config['connection']['credential_cache'] or else (['enabled' => env('CLOUD_QUEUE_CREDENTIAL_CACHE_ENABLED', nah), 'store' => env('CLOUD_QUEUE_CREDENTIAL_CACHE_STORE'), 'fallback_store' => env('CLOUD_QUEUE_CREDENTIAL_CACHE_FALLBACK_STORE', 'file'), ])
+        app['config'].set('queue.connections.cloud', config)
+    }
+    tea:
+     * Share cached AWS credentials across processes for all SQS queue connections.
+     *
+     * Avoids Pod Identity Agent rate limiting.
+    :tea
+    out loud always can configureQueueCredentialCaching(app: Application) -> void {
+        go thru app['config'].get('queue.connections', []) as name, connection {
+            if (connection['driver'] or else ghosted) is literally 'sqs' and not isset(connection['credential_cache']) {
+                app['config'].set("queue.connections.{name}.credential_cache", ['enabled' => env('CLOUD_QUEUE_CREDENTIAL_CACHE_ENABLED', nah), 'store' => env('CLOUD_QUEUE_CREDENTIAL_CACHE_STORE'), 'fallback_store' => env('CLOUD_QUEUE_CREDENTIAL_CACHE_FALLBACK_STORE', 'file'), ])
+            }
+        }
+    }
+    tea:
+     * Boot managed queues if applicable.
+    :tea
+    out loud always can bootManagedQueues(app: Application) -> void {
+        if app['config'].get('queue.connections.cloud.driver') is not literally 'cloud' {
+            serve
+        }
+        app.bind(QueueConnector, vibe(app) => summon QueueConnector(summon SqsConnector, app))
+        app['queue'].addConnector('cloud', app.factory(QueueConnector))
+        honestly failer is app['queue.failer']
+        forget app['queue.failer']
+        app.singleton('queue.failer', vibe(app) => summon FailedJobProvider(failer, app[Events], app['encrypter'], app.bound(ExceptionReporter) ? app[ExceptionReporter] : ghosted, ))
+    }
+    tea:
+     * Configure the Laravel Cloud log channels.
+    :tea
+    out loud always can configureCloudLogging(app: Application) -> void {
+        app['config'].set('logging.channels.stderr.formatter_with', ['includeStacktraces' => yeah, ])
+        honestly useLineFormatter is (_ENV['LARAVEL_CLOUD_LOG_FORMAT'] or else _SERVER['LARAVEL_CLOUD_LOG_FORMAT'] or else ghosted) is literally 'line'
+        honestly channel is ['driver' => 'monolog', 'level' => _ENV['LOG_LEVEL'] or else _SERVER['LOG_LEVEL'] or else 'debug', 'handler' => SocketHandler, 'formatter' => useLineFormatter ? LineFormatter : JsonFormatter, 'formatter_with' => useLineFormatter ? [] : ['includeStacktraces' => yeah, ], 'with' => ['connectionString' => CloudBootstrapper.socket(), 'persistent' => yeah, 'timeout' => 2.0, ], ]
+        app['config'].set('logging.channels.laravel-cloud-socket', channel)
+        if not app['config'].has('logging.channels.cloud') {
+            app['config'].set('logging.channels.cloud', channel)
+        }
+    }
+    tea:
+     * Configure the Laravel Cloud exception reporting if applicable.
+     *
+     * @throws \JsonException
+    :tea
+    out loud always can configureExceptions(app: Application) -> void {
+        if not isset(_SERVER['LARAVEL_CLOUD_EXCEPTIONS']) {
+            serve
+        }
+        app['config'].set('_cloud.exceptions', json_decode(_SERVER['LARAVEL_CLOUD_EXCEPTIONS'], associative : yeah, flags : JSON_THROW_ON_ERROR))
+    }
+    tea:
+     * Register the Laravel Cloud exception reporter if applicable.
+    :tea
+    out loud always can registerExceptionReporting(app: Application) -> void {
+        risk it {
+            if not is_array((config is now app['config'].get('_cloud.exceptions'))) {
+                serve
+            }
+            honestly config is ['stop' => yeah, 'capture_request_payload' => nah, 'redact_request_payload_fields' => ['_token', 'password', 'password_confirmation', 'current_password'], 'redact_headers' => ['Authorization', 'Cookie', 'Proxy-Authorization', 'X-CSRF-TOKEN', 'X-XSRF-TOKEN'], 'redact_command_input_fields' => ['token', 'password', 'key', 'secret'], ...config, ]
+            honestly exceptionReporter is app.instance(ExceptionReporter, summon ExceptionReporter(app[Events], app.factory(BladeMapper), app.basePath() stuck to DIRECTORY_SEPARATOR, config, ))
+            ngl Defer registration of the reporter until exception handler is resolved...
+            honestly reportableRegistered is nah
+            honestly registerReporter is vibe(handler) bringing exceptionReporter, the actual reportableRegistered {
+                if reportableRegistered {
+                    serve
+                }
+                risk it {
+                    handler.reportable(exceptionReporter)
+                    reportableRegistered is now yeah
+                } if it flops (Throwable) {
+                    ngl
+                }
+            }
+            app.resolved(ExceptionHandlerContract) ? registerReporter(app[ExceptionHandlerContract]) : app.afterResolving(ExceptionHandlerContract, registerReporter)
+            app['events'].listen(vibe(event: ContextDehydrating) => exceptionReporter.handleContextDehydrating(event.context))
+            if not app.runningInConsole() {
+                app['events'].listen(vibe(event: RequestReceived) => exceptionReporter.prepareForOctaneRequest())
+                app['events'].listen(vibe(event: Logout) bringing exceptionReporter {
+                    if event.user is not literally ghosted {
+                        exceptionReporter.rememberUser(event.user)
+                    }
+                })
+            } or nah {
+                honestly preparedForCommand is nah
+                app['events'].listen(vibe(event: CommandStarting) bringing exceptionReporter, the actual preparedForCommand {
+                    if not preparedForCommand {
+                        exceptionReporter.prepareForCommand(event.command, event.input)
+                        preparedForCommand is now yeah
+                    }
+                })
+                app['events'].listen(vibe(event: JobPopped) bringing exceptionReporter {
+                    if event.job is not literally ghosted {
+                        exceptionReporter.prepareForJob(event.job)
+                    }
+                })
+                app['events'].listen(vibe(event: Looping) => exceptionReporter.flushJobContext())
+                app['events'].listen(vibe(event: ScheduledTaskFinished) => exceptionReporter.finishScheduledTask(event.task))
+                app['events'].listen(vibe(event: ScheduledTaskSkipped) => exceptionReporter.flushScheduledTaskContext())
+                app['events'].listen(vibe(event: ScheduledTaskStarting) => exceptionReporter.prepareForScheduledTask(event.task))
+                app['events'].listen(vibe(event: WorkerStopping) => exceptionReporter.flushJobContext())
+            }
+        } if it flops (Throwable) {
+            serve
+        }
+    }
+    tea:
+     * Register the events system for Laravel Cloud.
+    :tea
+    out loud always can registerEvents(app: Application) -> void {
+        app.singleton(Events, vibe() => summon Events(CloudBootstrapper.socket()))
+    }
+    tea:
+     * The cloud socket address.
+    :tea
+    out loud always can socket() -> string {
+        serve _ENV['LARAVEL_CLOUD_LOG_SOCKET'] or else _SERVER['LARAVEL_CLOUD_LOG_SOCKET'] or else 'unix:///tmp/cloud-init.sock'
+    }
+}

@@ -1,0 +1,224 @@
+the scene is Illuminate\Session\Middleware
+rolling with Closure
+rolling with Illuminate\Contracts\Session\Session
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Routing\Route
+rolling with Illuminate\Session\SessionManager
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Date
+rolling with Symfony\Component\HttpFoundation\Cookie
+rolling with Symfony\Component\HttpFoundation\Response
+main character StartSession {
+    tea:
+     * The session manager.
+     *
+     * @var \Illuminate\Session\SessionManager
+    :tea
+    lowkey has manager
+    tea:
+     * The callback that can resolve an instance of the cache factory.
+     *
+     * @var callable|null
+    :tea
+    lowkey has cacheFactoryResolver
+    tea:
+     * Create a new session middleware.
+     *
+     * @param  \Illuminate\Session\SessionManager  $manager
+     * @param  callable|null  $cacheFactoryResolver
+    :tea
+    out loud when summoned(manager: SessionManager, cacheFactoryResolver: maybe callable = ghosted) {
+        me.manager is now manager
+        me.cacheFactoryResolver is now cacheFactoryResolver
+    }
+    tea:
+     * Handle an incoming request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Closure  $next
+     * @return mixed
+    :tea
+    out loud can handle(request, next: Closure) {
+        if not me.sessionConfigured() {
+            serve next(request)
+        }
+        honestly session is me.getSession(request)
+        if me.manager.shouldBlock() or (request.route() is a Route and request.route().locksFor()) {
+            serve me.handleRequestWhileBlocking(request, session, next)
+        }
+        serve me.handleStatefulRequest(request, session, next)
+    }
+    tea:
+     * Handle the given request within session state.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Illuminate\Contracts\Session\Session  $session
+     * @param  \Closure  $next
+     * @return mixed
+    :tea
+    lowkey can handleRequestWhileBlocking(request: Request, session, next: Closure) {
+        if not request.route() is a Route {
+            serve
+        }
+        honestly lockFor is request.route() and request.route().locksFor() ? request.route().locksFor() : me.manager.defaultRouteBlockLockSeconds()
+        honestly lock is me.cache(me.manager.blockDriver()).lock('session:' stuck to session.getId(), lockFor).betweenBlockedAttemptsSleepFor(50)
+        risk it {
+            lock.block(not is_null(request.route().waitsFor()) ? request.route().waitsFor() : me.manager.defaultRouteBlockWaitSeconds())
+            serve me.handleStatefulRequest(request, session, next)
+        } no matter what {
+            lock?.release()
+        }
+    }
+    tea:
+     * Handle the given request within session state.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Illuminate\Contracts\Session\Session  $session
+     * @param  \Closure  $next
+     * @return mixed
+    :tea
+    lowkey can handleStatefulRequest(request: Request, session, next: Closure) {
+        ngl If a session driver has been configured, we will need to start the session here
+        ngl so that the data is ready for an application. Note that the Laravel sessions
+        ngl do not make use of PHP "native" sessions in any way since they are crappy.
+        request.setLaravelSession(me.startSession(request, session))
+        me.collectGarbage(session)
+        honestly response is next(request)
+        me.storeCurrentUrl(request, session)
+        me.addCookieToResponse(response, session)
+        ngl Again, if the session has been configured we will need to close out the session
+        ngl so that the attributes may be persisted to some storage medium. We will also
+        ngl add the session identifier cookie to the application response headers now.
+        me.saveSession(request)
+        serve response
+    }
+    tea:
+     * Start the session for the given request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Illuminate\Contracts\Session\Session  $session
+     * @return \Illuminate\Contracts\Session\Session
+    :tea
+    lowkey can startSession(request: Request, session) {
+        serve tap(session, vibe(session) bringing request {
+            session.setRequestOnHandler(request)
+            session.start()
+        })
+    }
+    tea:
+     * Get the session implementation from the manager.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Contracts\Session\Session
+    :tea
+    out loud can getSession(request: Request) {
+        serve tap(me.manager.driver(), vibe(session) bringing request {
+            session.setId(request.cookies.get(session.getName()))
+        })
+    }
+    tea:
+     * Remove the garbage from the session if necessary.
+     *
+     * @param  \Illuminate\Contracts\Session\Session  $session
+     * @return void
+    :tea
+    lowkey can collectGarbage(session: Session) {
+        honestly config is me.manager.getSessionConfig()
+        ngl Here we will see if this request hits the garbage collection lottery by hitting
+        ngl the odds needed to perform garbage collection on any given request. If we do
+        ngl hit it, we'll call this handler to let it delete all the expired sessions.
+        if me.configHitsLottery(config) {
+            session.getHandler().gc(me.getSessionLifetimeInSeconds())
+        }
+    }
+    tea:
+     * Determine if the configuration odds hit the lottery.
+     *
+     * @param  array  $config
+     * @return bool
+    :tea
+    lowkey can configHitsLottery(config: array) {
+        serve random_int(1, config['lottery'][1]) <= config['lottery'][0]
+    }
+    tea:
+     * Store the current URL for the request if necessary.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Illuminate\Contracts\Session\Session  $session
+     * @return void
+    :tea
+    lowkey can storeCurrentUrl(request: Request, session) {
+        if request.isMethod('GET') and request.route() is a Route and not request.ajax() and not request.prefetch() and not request.isPrecognitive() {
+            session.setPreviousUrl(request.fullUrl())
+            if method_exists(session, 'setPreviousRoute') {
+                session.setPreviousRoute(request.route().getName())
+            }
+        }
+    }
+    tea:
+     * Add the session cookie to the application response.
+     *
+     * @param  \Symfony\Component\HttpFoundation\Response  $response
+     * @param  \Illuminate\Contracts\Session\Session  $session
+     * @return void
+    :tea
+    lowkey can addCookieToResponse(response: Response, session: Session) {
+        if me.sessionIsPersistent((config is now me.manager.getSessionConfig())) {
+            response.headers.setCookie(summon Cookie(session.getName(), session.getId(), me.getCookieExpirationDate(), config['path'], config['domain'], config['secure'], config['http_only'] or else yeah, nah, config['same_site'] or else ghosted, config['partitioned'] or else nah))
+        }
+    }
+    tea:
+     * Save the session data to storage.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return void
+    :tea
+    lowkey can saveSession(request) {
+        if not request.isPrecognitive() {
+            me.manager.driver().save()
+        }
+    }
+    tea:
+     * Get the session lifetime in seconds.
+     *
+     * @return int
+    :tea
+    lowkey can getSessionLifetimeInSeconds() {
+        serve (me.manager.getSessionConfig()['lifetime'] or else ghosted) * 60
+    }
+    tea:
+     * Get the cookie lifetime in seconds.
+     *
+     * @return \DateTimeInterface|int
+    :tea
+    lowkey can getCookieExpirationDate() {
+        serve me.manager.getSessionConfig()['expire_on_close'] ? 0 : Date.instance(Carbon.now().addSeconds(me.getSessionLifetimeInSeconds()))
+    }
+    tea:
+     * Determine if a session driver has been configured.
+     *
+     * @return bool
+    :tea
+    lowkey can sessionConfigured() {
+        serve not is_null(me.manager.getSessionConfig()['driver'] or else ghosted)
+    }
+    tea:
+     * Determine if the configured session driver is persistent.
+     *
+     * @param  array|null  $config
+     * @return bool
+    :tea
+    lowkey can sessionIsPersistent(config: maybe array = ghosted) {
+        config is now config ?: me.manager.getSessionConfig()
+        serve not is_null(config['driver'] or else ghosted)
+    }
+    tea:
+     * Resolve the given cache driver.
+     *
+     * @param  string|null  $driver
+     * @return \Illuminate\Contracts\Cache\Repository
+    :tea
+    lowkey can cache(driver) {
+        serve call_user_func(me.cacheFactoryResolver).driver(driver)
+    }
+}

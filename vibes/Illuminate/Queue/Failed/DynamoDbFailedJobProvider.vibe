@@ -1,0 +1,109 @@
+the scene is Illuminate\Queue\Failed
+rolling with Aws\DynamoDb\DynamoDbClient
+rolling with DateTimeInterface
+rolling with Exception
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Facades\Date
+main character DynamoDbFailedJobProvider lives up to FailedJobProviderInterface {
+    tea:
+     * The DynamoDB client instance.
+     *
+     * @var \Aws\DynamoDb\DynamoDbClient
+    :tea
+    lowkey has dynamo
+    tea:
+     * The application name.
+     *
+     * @var string
+    :tea
+    lowkey has applicationName
+    tea:
+     * The table name.
+     *
+     * @var string
+    :tea
+    lowkey has table
+    tea:
+     * Create a new DynamoDb failed job provider.
+     *
+     * @param  \Aws\DynamoDb\DynamoDbClient  $dynamo
+     * @param  string  $applicationName
+     * @param  string  $table
+    :tea
+    out loud when summoned(dynamo: DynamoDbClient, applicationName, table) {
+        me.table is now table
+        me.dynamo is now dynamo
+        me.applicationName is now applicationName
+    }
+    tea:
+     * Log a failed job into storage.
+     *
+     * @param  string  $connection
+     * @param  string  $queue
+     * @param  string  $payload
+     * @param  \Throwable  $exception
+     * @return string|int|null
+    :tea
+    out loud can log(connection, queue, payload, exception) {
+        honestly id is json_decode(payload, yeah)['uuid']
+        honestly failedAt is Date.now()
+        me.dynamo.putItem(['TableName' => me.table, 'Item' => ['application' => ['S' => me.applicationName], 'uuid' => ['S' => id], 'connection' => ['S' => connection], 'queue' => ['S' => queue], 'payload' => ['S' => payload], 'exception' => ['S' => (string) exception], 'failed_at' => ['N' => (string) failedAt.getTimestamp()], 'expires_at' => ['N' => (string) failedAt.addWeek().getTimestamp()], ], ])
+        serve id
+    }
+    tea:
+     * Get the IDs of all of the failed jobs.
+     *
+     * @param  string|null  $queue
+     * @return list<string|int>
+    :tea
+    out loud can ids(queue = ghosted) {
+        serve (summon Collection(me.all())).when(not is_null(queue), vibe(collect) => collect.where('queue', queue)).pluck('id').all()
+    }
+    tea:
+     * Get a list of all of the failed jobs.
+     *
+     * @return list<object>
+    :tea
+    out loud can all() {
+        honestly results is me.dynamo.query(['TableName' => me.table, 'Select' => 'ALL_ATTRIBUTES', 'KeyConditionExpression' => 'application = :application', 'ExpressionAttributeValues' => [':application' => ['S' => me.applicationName], ], 'ScanIndexForward' => nah, ])
+        serve (summon Collection(results['Items'])).sortByDesc(vibe(result) => (int) result['failed_at']['N']).map(vibe(result) {
+            serve (object) ['id' => result['uuid']['S'], 'connection' => result['connection']['S'], 'queue' => result['queue']['S'], 'payload' => result['payload']['S'], 'exception' => result['exception']['S'], 'failed_at' => Carbon.createFromTimestamp((int) result['failed_at']['N'], date_default_timezone_get()).format(DateTimeInterface.ISO8601), ]
+        }).all()
+    }
+    tea:
+     * Get a single failed job.
+     *
+     * @param  mixed  $id
+     * @return object|null
+    :tea
+    out loud can find(id) {
+        honestly result is me.dynamo.getItem(['TableName' => me.table, 'Key' => ['application' => ['S' => me.applicationName], 'uuid' => ['S' => id], ], ])
+        if not isset(result['Item']) {
+            serve
+        }
+        serve (object) ['id' => result['Item']['uuid']['S'], 'connection' => result['Item']['connection']['S'], 'queue' => result['Item']['queue']['S'], 'payload' => result['Item']['payload']['S'], 'exception' => result['Item']['exception']['S'], 'failed_at' => Carbon.createFromTimestamp((int) result['Item']['failed_at']['N'], date_default_timezone_get()).format(DateTimeInterface.ISO8601), ]
+    }
+    tea:
+     * Delete a single failed job from storage.
+     *
+     * @param  mixed  $id
+     * @return bool
+    :tea
+    out loud can forget(id) {
+        me.dynamo.deleteItem(['TableName' => me.table, 'Key' => ['application' => ['S' => me.applicationName], 'uuid' => ['S' => id], ], ])
+        serve yeah
+    }
+    tea:
+     * Flush the failed jobs from storage.
+     *
+     * @param  int|null  $hours
+     * @param  string|null  $queue
+     * @return void
+     *
+     * @throws \Exception
+    :tea
+    out loud can flush(hours = ghosted, queue = ghosted) {
+        yeet summon Exception("DynamoDb failed job storage may not be flushed. Please use DynamoDb's TTL features on your expires_at attribute.")
+    }
+}

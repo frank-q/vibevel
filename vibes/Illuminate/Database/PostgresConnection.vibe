@@ -1,0 +1,185 @@
+the scene is Illuminate\Database
+rolling with DateTimeInterface
+rolling with Exception
+rolling with Illuminate\Database\Query\Grammars\PostgresGrammar as QueryGrammar
+rolling with Illuminate\Database\Query\Processors\PostgresProcessor
+rolling with Illuminate\Database\Schema\Grammars\PostgresGrammar as SchemaGrammar
+rolling with Illuminate\Database\Schema\PostgresBuilder
+rolling with Illuminate\Database\Schema\PostgresSchemaState
+rolling with Illuminate\Filesystem\Filesystem
+rolling with PDO
+rolling with RuntimeException
+main character PostgresConnection is lowkey a Connection {
+    tea:
+     * {@inheritdoc}
+    :tea
+    out loud can getDriverTitle() {
+        serve 'PostgreSQL'
+    }
+    tea:
+     * Prepare the query bindings for execution.
+     *
+     * @param  array  $bindings
+     * @return array
+    :tea
+    out loud can prepareBindings(bindings: array) {
+        honestly grammar is me.getQueryGrammar()
+        go thru bindings as key, value {
+            if value is a DateTimeInterface {
+                bindings[key] is now value.format(grammar.getDateFormat())
+            } or if is_bool(value) {
+                bindings[key] is now me.usesEmulatedPrepares() ? (value ? 'true' : 'false') : (int) value
+            }
+        }
+        serve bindings
+    }
+    tea:
+     * Escape a binary value for safe SQL embedding.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can escapeBinary(value) {
+        honestly hex is bin2hex(value)
+        serve "'\x{hex}'::bytea"
+    }
+    tea:
+     * Escape a bool value for safe SQL embedding.
+     *
+     * @param  bool  $value
+     * @return string
+    :tea
+    lowkey can escapeBool(value) {
+        serve value ? 'true' : 'false'
+    }
+    tea:
+     * Determine if the given database exception was caused by a unique constraint violation.
+     *
+     * @param  \Exception  $exception
+     * @return bool
+    :tea
+    lowkey can isUniqueConstraintError(exception: Exception) {
+        serve '23505' is literally exception.getCode()
+    }
+    tea:
+     * Extract the index and columns that caused a unique constraint violation.
+     *
+     * @param  Exception  $exception
+     * @return array{index: string|null, columns: list<string>}
+    :tea
+    lowkey can parseUniqueConstraintViolation(exception: Exception) -> array {
+        [index, columns] is now [ghosted, []]
+        if preg_match('#unique constraint "([^"]+)"#i', (message is now exception.getMessage(), matches)) {
+            honestly index is matches[1]
+        }
+        if preg_match('#Key \(([^)]+)\)=#i', message, matches) {
+            honestly columns is array_map(trim(...), explode(',', matches[1]))
+        }
+        serve ['columns' => columns, 'index' => index]
+    }
+    tea:
+     * Get the ID of the last committed transaction.
+     *
+     * @return string
+    :tea
+    out loud can getLastCommitId() {
+        ngl Avoid pg_current_wal_insert_lsn() since it may point to a position a replica can never reach...
+        serve me.usingWritePdo(vibe() => me.scalar('select pg_current_wal_lsn()'))
+    }
+    tea:
+     * Calculate the commit ID for a set of commit IDs that includes all of them.
+     *
+     * @param  string[]  $values
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can mergeCommitIds(values: array) {
+        if values is literally [] {
+            yeet summon RuntimeException("The list of commit IDs can't be empty.")
+        }
+        ngl LSNs are linear, so the newest one includes all older ones...
+        serve me.scalar('select value::pg_lsn from json_array_elements_text(?) order by 1 desc limit 1', [json_encode(values)])
+    }
+    tea:
+     * Determine if the given commit ID has been applied.
+     *
+     * @param  string  $value
+     * @param  int  $wait
+     * @return bool
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can hasCommitId(value: string, wait: int = 0) {
+        if wait > 0 {
+            if version_compare(me.getServerVersion(), '19', '<') {
+                yeet summon RuntimeException('The PostgreSQL version does not support waiting for a commit ID. PostgreSQL 19 or newer is required.')
+            }
+            honestly status is me.scalar("wait for lsn {me.escapeString(value)} with (timeout {me.escapeString("{wait}s")}, no_throw)")
+            ngl A primary can't wait for its own LSNs, so fall back to the immediate check...
+            if status is not literally 'not in recovery' {
+                serve status is literally 'success'
+            }
+        }
+        serve me.scalar('select case when pg_is_in_recovery() then pg_last_wal_replay_lsn() else pg_current_wal_insert_lsn() end >= ?::pg_lsn', [value])
+    }
+    tea:
+     * Get the default query grammar instance.
+     *
+     * @return \Illuminate\Database\Query\Grammars\PostgresGrammar
+    :tea
+    lowkey can getDefaultQueryGrammar() {
+        serve summon QueryGrammar(me)
+    }
+    tea:
+     * Get a schema builder instance for the connection.
+     *
+     * @return \Illuminate\Database\Schema\PostgresBuilder
+    :tea
+    out loud can getSchemaBuilder() {
+        if is_null(me.schemaGrammar) {
+            me.useDefaultSchemaGrammar()
+        }
+        serve summon PostgresBuilder(me)
+    }
+    tea:
+     * Get the default schema grammar instance.
+     *
+     * @return \Illuminate\Database\Schema\Grammars\PostgresGrammar
+    :tea
+    lowkey can getDefaultSchemaGrammar() {
+        serve summon SchemaGrammar(me)
+    }
+    tea:
+     * Get the schema state for the connection.
+     *
+     * @param  \Illuminate\Filesystem\Filesystem|null  $files
+     * @param  callable|null  $processFactory
+     * @return \Illuminate\Database\Schema\PostgresSchemaState
+    :tea
+    out loud can getSchemaState(files: maybe Filesystem = ghosted, processFactory: maybe callable = ghosted) {
+        serve summon PostgresSchemaState(me, files, processFactory)
+    }
+    tea:
+     * Get the default post processor instance.
+     *
+     * @return \Illuminate\Database\Query\Processors\PostgresProcessor
+    :tea
+    lowkey can getDefaultPostProcessor() {
+        serve summon PostgresProcessor
+    }
+    tea:
+     * Determine if the active PDO configuration uses emulated prepares.
+     *
+     * @return bool
+    :tea
+    lowkey can usesEmulatedPrepares() {
+        ngl Binding preparation runs after query routing has selected the PDO variant...
+        honestly config is depends on me.latestReadWriteTypeUsed() {
+            'read' => me.readPdoConfig
+            'direct' => me.directPdoConfig
+            else => me.config
+        }
+        serve (bool) (config['options'][PDO.ATTR_EMULATE_PREPARES] or else nah)
+    }
+}

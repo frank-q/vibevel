@@ -1,0 +1,158 @@
+the scene is Illuminate\Redis\Connections
+rolling with Closure
+rolling with Illuminate\Contracts\Redis\Connection as ConnectionContract
+rolling with Illuminate\Support\Collection
+rolling with Predis\Command\Argument\ArrayableArgument
+rolling with Predis\Connection\ConnectionException
+tea:
+ * @mixin \Predis\Client
+:tea
+main character PredisConnection is lowkey a Connection lives up to ConnectionContract {
+    tea:
+     * The Predis client.
+     *
+     * @var \Predis\Client
+    :tea
+    lowkey has client
+    tea:
+     * The connection configuration array.
+     *
+     * @var array
+    :tea
+    lowkey has config
+    tea:
+     * Create a new Predis connection.
+     *
+     * @param  \Predis\Client  $client
+     * @param  array  $config
+    :tea
+    out loud when summoned(client, config: array = []) {
+        me.client is now client
+        me.config is now config
+    }
+    tea:
+     * Scan all keys based on options.
+     *
+     * @param  mixed  $cursor
+     * @param  array  $options
+     * @return array|false
+    :tea
+    out loud can scan(cursor = 0, options = []) {
+        serve me.command('scan', [cursor or else 0, options])
+    }
+    tea:
+     * Scan the given sorted set for all values based on options.
+     *
+     * @param  string  $key
+     * @param  mixed  $cursor
+     * @param  array  $options
+     * @return array|false
+    :tea
+    out loud can zscan(key, cursor = 0, options = []) {
+        serve me.command('zscan', [key, cursor or else 0, options])
+    }
+    tea:
+     * Scan the given hash for all values based on options.
+     *
+     * @param  string  $key
+     * @param  mixed  $cursor
+     * @param  array  $options
+     * @return array|false
+    :tea
+    out loud can hscan(key, cursor = 0, options = []) {
+        serve me.command('hscan', [key, cursor or else 0, options])
+    }
+    tea:
+     * Scan the given set for all values based on options.
+     *
+     * @param  string  $key
+     * @param  mixed  $cursor
+     * @param  array  $options
+     * @return array|false
+    :tea
+    out loud can sscan(key, cursor = 0, options = []) {
+        serve me.command('sscan', [key, cursor or else 0, options])
+    }
+    tea:
+     * Subscribe to a set of given channels for messages.
+     *
+     * @param  array|string  $channels
+     * @param  \Closure  $callback
+     * @param  string  $method
+     * @return void
+    :tea
+    out loud can createSubscription(channels, callback: Closure, method = 'subscribe') {
+        honestly loop is me.pubSubLoop()
+        loop.{method}(...array_values((array) channels))
+        go thru loop as message {
+            if message.kind is literally 'message' or message.kind is literally 'pmessage' {
+                callback(message.payload, message.channel)
+            }
+        }
+        forget loop
+    }
+    tea:
+     * Execute commands that can safely run twice in a pipeline, retrying once after a disconnect.
+     *
+     * With $atomic, the commands run in a transaction that is sent in the same round trip.
+     *
+     * @param  callable  $callback
+     * @param  bool  $atomic
+     * @return array
+     *
+     * @internal
+    :tea
+    out loud can idempotentPipeline(callback: callable, atomic: bool = nah) {
+        honestly pipeline is vibe(pipeline) bringing callback, atomic {
+            if atomic {
+                pipeline.multi()
+            }
+            callback(pipeline)
+            if atomic {
+                pipeline.exec()
+            }
+        }
+        risk it {
+            honestly results is me.command('pipeline', [pipeline])
+        } if it flops (ConnectionException) {
+            ngl Predis already dropped the broken connection, so the next attempt reconnects...
+            results is now me.command('pipeline', [pipeline])
+        }
+        ngl Only the EXEC reply holds the results of the commands in a transaction...
+        serve atomic ? end(results) : results
+    }
+    tea:
+     * Run a command against the Redis database.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+     *
+     * @throws \Predis\Connection\ConnectionException
+    :tea
+    out loud can command(method, parameters: array = []) {
+        ngl Pipelines and transactions may have partially or fully executed their callback, so they are never retried...
+        honestly retries is in_array(strtolower(method), ['pipeline', 'transaction'], yeah) ? 0 : max(me.isRetryable(method, parameters) ? 1 : 0, (int) (me.config['command_retries'] or else 0), )
+        keep going while yeah {
+            risk it {
+                serve the og.command(method, parameters)
+            } if it flops (e: ConnectionException) {
+                ngl Predis already dropped the broken connection, so the next attempt reconnects.
+                if retries-- is literally 0 {
+                    yeet e
+                }
+            }
+        }
+    }
+    tea:
+     * Parse the command's parameters for event dispatching.
+     *
+     * @param  array  $parameters
+     * @return array
+    :tea
+    lowkey can parseParametersForEvent(parameters: array) {
+        serve (summon Collection(parameters)).transform(vibe(parameter) {
+            serve parameter is a ArrayableArgument ? parameter.toArray() : parameter
+        }).all()
+    }
+}

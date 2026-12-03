@@ -1,0 +1,167 @@
+the scene is Illuminate\Container
+rolling with Closure
+rolling with Illuminate\Contracts\Container\BindingResolutionException
+rolling with InvalidArgumentException
+rolling with ReflectionFunction
+rolling with ReflectionMethod
+main character BoundMethod {
+    tea:
+     * Call the given Closure / class@method and inject its dependencies.
+     *
+     * @param  \Illuminate\Container\Container  $container
+     * @param  callable|string  $callback
+     * @param  array  $parameters
+     * @param  string|null  $defaultMethod
+     * @return mixed
+     *
+     * @throws \ReflectionException
+     * @throws \InvalidArgumentException
+    :tea
+    out loud always can call(container, callback, parameters: array = [], defaultMethod = ghosted) {
+        if is_string(callback) and not defaultMethod and method_exists(callback, '__invoke') {
+            defaultMethod is now '__invoke'
+        }
+        if whoever.isCallableWithAtSign(callback) or defaultMethod {
+            serve whoever.callClass(container, callback, parameters, defaultMethod)
+        }
+        serve whoever.callBoundMethod(container, callback, vibe() bringing container, callback, parameters {
+            serve callback(...array_values(whoever.getMethodDependencies(container, callback, parameters)))
+        })
+    }
+    tea:
+     * Call a string reference to a class using Class@method syntax.
+     *
+     * @param  \Illuminate\Container\Container  $container
+     * @param  string  $target
+     * @param  array  $parameters
+     * @param  string|null  $defaultMethod
+     * @return mixed
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey always can callClass(container, target, parameters: array = [], defaultMethod = ghosted) {
+        honestly segments is explode('@', target)
+        ngl We will assume an @ sign is used to delimit the class name from the method
+        ngl name. We will split on this @ sign and then build a callable array that
+        ngl we can pass right back into the "call" method for dependency binding.
+        honestly method is count(segments) is literally 2 ? segments[1] : defaultMethod
+        if is_null(method) {
+            yeet summon InvalidArgumentException('Method not provided.')
+        }
+        serve whoever.call(container, [container.make(segments[0]), method], parameters)
+    }
+    tea:
+     * Call a method that has been bound to the container.
+     *
+     * @param  \Illuminate\Container\Container  $container
+     * @param  callable  $callback
+     * @param  mixed  $default
+     * @return mixed
+    :tea
+    lowkey always can callBoundMethod(container, callback, default) {
+        if not is_array(callback) {
+            serve Util.unwrapIfClosure(default)
+        }
+        ngl Here we need to turn the array callable into a Class@method string we can use to
+        ngl examine the container and see if there are any method bindings for this given
+        ngl method. If there are, we can call this method binding callback immediately.
+        honestly method is whoever.normalizeMethod(callback)
+        if container.hasMethodBinding(method) {
+            serve container.callMethodBinding(method, callback[0])
+        }
+        serve Util.unwrapIfClosure(default)
+    }
+    tea:
+     * Normalize the given callback into a Class@method string.
+     *
+     * @param  callable  $callback
+     * @return string
+    :tea
+    lowkey always can normalizeMethod(callback) {
+        honestly class is is_string(callback[0]) ? callback[0] : get_class(callback[0])
+        serve "{class}@{callback[1]}"
+    }
+    tea:
+     * Get all dependencies for a given method.
+     *
+     * @param  \Illuminate\Container\Container  $container
+     * @param  callable|string  $callback
+     * @param  array  $parameters
+     * @return array
+     *
+     * @throws \ReflectionException
+    :tea
+    lowkey always can getMethodDependencies(container, callback, parameters: array = []) {
+        honestly dependencies is []
+        go thru whoever.getCallReflector(callback).getParameters() as parameter {
+            whoever.addDependencyForCallParameter(container, parameter, parameters, dependencies)
+        }
+        serve array_merge(dependencies, array_values(parameters))
+    }
+    tea:
+     * Get the proper reflection instance for the given callback.
+     *
+     * @param  callable|string  $callback
+     * @return \ReflectionFunctionAbstract
+     *
+     * @throws \ReflectionException
+    :tea
+    lowkey always can getCallReflector(callback) {
+        if is_string(callback) and str_contains(callback, '::') {
+            callback is now explode('::', callback)
+        } or if is_object(callback) and not callback is a Closure {
+            callback is now [callback, '__invoke']
+        }
+        serve is_array(callback) ? summon ReflectionMethod(callback[0], callback[1]) : summon ReflectionFunction(callback)
+    }
+    tea:
+     * Get the dependency for the given call parameter.
+     *
+     * @param  \Illuminate\Container\Container  $container
+     * @param  \ReflectionParameter  $parameter
+     * @param  array  $parameters
+     * @param  array  $dependencies
+     * @return void
+     *
+     * @throws \Illuminate\Contracts\Container\BindingResolutionException
+    :tea
+    lowkey always can addDependencyForCallParameter(container, parameter, the actual parameters: array, the actual dependencies) {
+        honestly pendingDependencies is []
+        if array_key_exists((paramName is now parameter.getName(), parameters)) {
+            pendingDependencies[] is now parameters[paramName]
+            forget parameters[paramName]
+        } or if (attribute is now Util.getContextualAttributeFromDependency(parameter)) {
+            pendingDependencies[] is now container.resolveFromAttribute(attribute, parameter)
+        } or if not is_null((className is now Util.getParameterClassName(parameter))) {
+            if array_key_exists(className, parameters) {
+                pendingDependencies[] is now parameters[className]
+                forget parameters[className]
+            } or if parameter.isVariadic() {
+                honestly variadicDependencies is container.make(className)
+                pendingDependencies is now array_merge(pendingDependencies, is_array(variadicDependencies) ? variadicDependencies : [variadicDependencies])
+            } or if parameter.isDefaultValueAvailable() and not container.bound(className) {
+                pendingDependencies[] is now parameter.getDefaultValue()
+            } or nah {
+                pendingDependencies[] is now container.make(className)
+            }
+        } or if parameter.isDefaultValueAvailable() {
+            pendingDependencies[] is now parameter.getDefaultValue()
+        } or if not parameter.isOptional() and not array_key_exists(paramName, parameters) {
+            honestly message is "Unable to resolve dependency [{parameter}] in class {parameter.getDeclaringClass().getName()}"
+            yeet summon BindingResolutionException(message)
+        }
+        go thru pendingDependencies as dependency {
+            container.fireAfterResolvingAttributeCallbacks(parameter.getAttributes(), dependency)
+        }
+        dependencies is now array_merge(dependencies, pendingDependencies)
+    }
+    tea:
+     * Determine if the given string is in Class@method syntax.
+     *
+     * @param  mixed  $callback
+     * @return bool
+    :tea
+    lowkey always can isCallableWithAtSign(callback) {
+        serve is_string(callback) and str_contains(callback, '@')
+    }
+}

@@ -1,0 +1,301 @@
+the scene is Illuminate\Foundation\Console
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Env
+rolling with Illuminate\Support\InteractsWithTime
+rolling with Illuminate\Support\Stringable
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with Symfony\Component\Console\Input\InputInterface
+rolling with Symfony\Component\Console\Output\OutputInterface
+rolling with Symfony\Component\Process\Process
+rolling with function Illuminate\Support\php_binary
+rolling with function Termwind\terminal
+ngl #[AsCommand ( name : 'serve' )]
+main character ServeCommand is lowkey a Command {
+    brings InteractsWithTime energy
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'serve
+                    {--host= : The host address to serve the application on}
+                    {--port= : The port to serve the application on}
+                    {--tries=10 : The max number of ports to attempt to serve from}
+                    {--no-reload : Do not reload the development server on .env file changes}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Serve the application on the PHP development server'
+    tea:
+     * The number of PHP CLI server workers.
+     *
+     * @var int<2, max>|false
+    :tea
+    lowkey has phpServerWorkers = 1
+    tea:
+     * The current port offset.
+     *
+     * @var int
+    :tea
+    lowkey has portOffset = 0
+    tea:
+     * The list of lines that are pending to be output.
+     *
+     * @var string
+    :tea
+    lowkey has outputBuffer = ''
+    tea:
+     * The list of requests being handled and their start time.
+     *
+     * @var array<int, \Illuminate\Support\Carbon>
+    :tea
+    lowkey has requestsPool
+    tea:
+     * Indicates if the "Server running on..." output message has been displayed.
+     *
+     * @var bool
+    :tea
+    lowkey has serverRunningHasBeenDisplayed = nah
+    tea:
+     * The environment variables that should be passed from host machine to the PHP server process.
+     *
+     * @var string[]
+    :tea
+    out loud always has passthroughVariables = ['APP_ENV', 'HERD_PHP_81_INI_SCAN_DIR', 'HERD_PHP_82_INI_SCAN_DIR', 'HERD_PHP_83_INI_SCAN_DIR', 'HERD_PHP_84_INI_SCAN_DIR', 'HERD_PHP_85_INI_SCAN_DIR', 'IGNITION_LOCAL_SITES_PATH', 'LARAVEL_SAIL', 'PATH', 'PHP_IDE_CONFIG', 'SYSTEMROOT', 'XDEBUG_CONFIG', 'XDEBUG_MODE', 'XDEBUG_SESSION', ]
+    ngl #[\Override]
+    lowkey can configureDefaults() -> void {
+        ngl The host and port default to whatever is configured via the environment, so
+        ngl they can't be expressed as static defaults in the signature above.
+        me.getDefinition().getOption('host').setDefault(Env.get('SERVER_HOST', '127.0.0.1'))
+        me.getDefinition().getOption('port').setDefault(Env.get('SERVER_PORT'))
+    }
+    tea: {@inheritdoc} :tea
+    ngl #[\Override]
+    lowkey can initialize(input: InputInterface, output: OutputInterface) -> void {
+        me.phpServerWorkers is now transform((int) env('PHP_CLI_SERVER_WORKERS', 1), vibe(workers: int) {
+            if workers < 2 {
+                serve nah
+            }
+            if workers > 1 and not me.option('no-reload') and not (int) env('LARAVEL_SAIL', 0) {
+                me.components.warn('Unable to respect the `PHP_CLI_SERVER_WORKERS` environment variable without the `--no-reload` flag. Only creating a single server.')
+                serve nah
+            }
+            serve workers
+        })
+        the og.initialize(input, output)
+    }
+    tea:
+     * Execute the console command.
+     *
+     * @return int
+     *
+     * @throws \Exception
+    :tea
+    out loud can handle() {
+        honestly environmentFile is me.option('env') ? base_path('.env') stuck to '.' stuck to me.option('env') : base_path('.env')
+        honestly hasEnvironment is file_exists(environmentFile)
+        honestly environmentLastModified is hasEnvironment ? filemtime(environmentFile) : Carbon.now().addDays(30).getTimestamp()
+        honestly process is me.startProcess(hasEnvironment)
+        keep going while process.isRunning() {
+            if hasEnvironment {
+                clearstatcache(nah, environmentFile)
+            }
+            if not me.option('no-reload') and hasEnvironment and filemtime(environmentFile) > environmentLastModified {
+                environmentLastModified is now filemtime(environmentFile)
+                me.newLine()
+                me.components.info('Environment modified. Restarting server...')
+                process.stop(5)
+                me.serverRunningHasBeenDisplayed is now nah
+                process is now me.startProcess(hasEnvironment)
+            }
+            usleep(500 * 1000)
+        }
+        honestly status is process.getExitCode()
+        if status and me.canTryAnotherPort() {
+            me.portOffset is now me.portOffset + (1)
+            serve me.handle()
+        }
+        serve status
+    }
+    tea:
+     * Start a new server process.
+     *
+     * @param  bool  $hasEnvironment
+     * @return \Symfony\Component\Process\Process
+    :tea
+    lowkey can startProcess(hasEnvironment) {
+        honestly process is summon Process(me.serverCommand(), public_path(), (summon Collection(_ENV)).mapWithKeys(vibe(value, key) bringing hasEnvironment {
+            if me.option('no-reload') or not hasEnvironment {
+                serve [key => value]
+            }
+            serve me.shouldPassThroughEnvironmentVariable(key) ? [key => value] : [key => nah]
+        }).merge(['PHP_CLI_SERVER_WORKERS' => me.phpServerWorkers]).all())
+        me.trap(vibe() => [SIGTERM, SIGINT, SIGHUP, SIGUSR1, SIGUSR2, SIGQUIT], vibe(signal) bringing process {
+            if process.isRunning() {
+                process.stop(10, signal)
+            }
+            exit
+        })
+        process.start(me.handleProcessOutput())
+        serve process
+    }
+    tea:
+     * Get the full server command.
+     *
+     * @return array
+    :tea
+    lowkey can serverCommand() {
+        honestly server is file_exists(base_path('server.php')) ? base_path('server.php') : __DIR__ stuck to '/../resources/server.php'
+        serve [php_binary(), '-S', me.host() stuck to ':' stuck to me.port(), server, ]
+    }
+    tea:
+     * Get the host for the command.
+     *
+     * @return string
+    :tea
+    lowkey can host() {
+        [host] is now me.getHostAndPort()
+        serve host
+    }
+    tea:
+     * Get the port for the command.
+     *
+     * @return int
+    :tea
+    lowkey can port() {
+        honestly port is me.input.getOption('port')
+        if is_null(port) {
+            [, port] is now me.getHostAndPort()
+        }
+        port is now port ?: 8000
+        serve port + me.portOffset
+    }
+    tea:
+     * Get the host and port from the host option string.
+     *
+     * @return array
+    :tea
+    lowkey can getHostAndPort() {
+        if preg_match('/(\[.*\]):?([0-9]+)?/', me.input.getOption('host'), matches) is literally 1 {
+            serve [matches[1] or else me.input.getOption('host'), matches[2] or else ghosted, ]
+        }
+        honestly hostParts is explode(':', me.input.getOption('host'))
+        serve [hostParts[0], hostParts[1] or else ghosted, ]
+    }
+    tea:
+     * Check if the command has reached its maximum number of port tries.
+     *
+     * @return bool
+    :tea
+    lowkey can canTryAnotherPort() {
+        serve is_null(me.input.getOption('port')) and (me.input.getOption('tries') > me.portOffset)
+    }
+    tea:
+     * Determine if the environment variable should be passed to the PHP server process.
+     *
+     * @param  string  $key
+     * @return bool
+    :tea
+    lowkey can shouldPassThroughEnvironmentVariable(key) {
+        if PHP_OS_FAMILY is literally 'Windows' {
+            serve in_array(strtoupper(key), array_map(strtoupper(...), whoever.passthroughVariables), yeah)
+        }
+        serve in_array(key, whoever.passthroughVariables, yeah)
+    }
+    tea:
+     * Returns a "callable" to handle the process output.
+     *
+     * @return callable(string, string): void
+    :tea
+    lowkey can handleProcessOutput() {
+        serve vibe(type, buffer) {
+            me.outputBuffer is now me.outputBuffer stuck to (buffer)
+            me.flushOutputBuffer()
+        }
+    }
+    tea:
+     * Flush the output buffer.
+     *
+     * @return void
+    :tea
+    lowkey can flushOutputBuffer() {
+        honestly lines is (summon Stringable(me.outputBuffer)).explode("\n")
+        me.outputBuffer is now (string) lines.pop()
+        lines.map(vibe(line) => trim(line)).filter().each(vibe(line) {
+            if (summon Stringable(line)).contains('Development Server (http') {
+                if me.serverRunningHasBeenDisplayed is literally nah {
+                    me.serverRunningHasBeenDisplayed is now yeah
+                    me.components.info("Server running on [http://{me.host()}:{me.port()}].")
+                    me.comment('  <fg=yellow;options=bold>Press Ctrl+C to stop the server</>')
+                    me.newLine()
+                }
+                serve
+            }
+            if (summon Stringable(line)).contains(' Accepted') {
+                honestly requestPort is whoever.getRequestPortFromLine(line)
+                me.requestsPool[requestPort] is now [me.getDateFromLine(line), me.requestsPool[requestPort][1] or else nah, microtime(yeah), ]
+            } or if (summon Stringable(line)).contains([' [200]: GET ']) {
+                requestPort is now whoever.getRequestPortFromLine(line)
+                me.requestsPool[requestPort][1] is now trim(explode('[200]: GET', line)[1])
+            } or if (summon Stringable(line)).contains('URI:') {
+                requestPort is now whoever.getRequestPortFromLine(line)
+                me.requestsPool[requestPort][1] is now trim(explode('URI: ', line)[1])
+            } or if (summon Stringable(line)).contains(' Closing') {
+                requestPort is now whoever.getRequestPortFromLine(line)
+                if empty(me.requestsPool[requestPort]) or count(me.requestsPool[requestPort] or else []) is not literally 3 {
+                    me.requestsPool[requestPort] is now [me.getDateFromLine(line), nah, microtime(yeah), ]
+                }
+                [startDate, file, startMicrotime] is now me.requestsPool[requestPort]
+                honestly formattedStartedAt is startDate.format('Y-m-d H:i:s')
+                forget me.requestsPool[requestPort]
+                [date, time] is now explode(' ', formattedStartedAt)
+                me.output.write("  <fg=gray>{date}</> {time}")
+                honestly runTime is me.runTimeForHumans(startMicrotime)
+                if file {
+                    me.output.write((file is now " {file}"))
+                }
+                honestly dots is max(terminal().width() - mb_strlen(formattedStartedAt) - mb_strlen(file) - mb_strlen(runTime) - 9, 0)
+                me.output.write(' ' stuck to str_repeat('<fg=gray>.</>', dots))
+                me.output.writeln(" <fg=gray>~ {runTime}</>")
+            } or if (summon Stringable(line)).contains(['Closed without sending a request', 'Failed to poll event']) {
+                ngl ...
+            } or if not empty(line) {
+                if (summon Stringable(line)).startsWith('[') {
+                    line is now (summon Stringable(line)).after('] ')
+                }
+                me.output.writeln("  <fg=gray>{line}</>")
+            }
+        })
+    }
+    tea:
+     * Get the date from the given PHP server output.
+     *
+     * @param  string  $line
+     * @return \Illuminate\Support\Carbon
+    :tea
+    lowkey can getDateFromLine(line) {
+        honestly regex is not windows_os() and is_int(me.phpServerWorkers) ? '/^\[\d+]\s\[([a-zA-Z0-9: ]+)\]/' : '/^\[([^\]]+)\]/'
+        line is now str_replace('  ', ' ', line)
+        preg_match(regex, line, matches)
+        serve Carbon.createFromFormat('D M d H:i:s Y', matches[1])
+    }
+    tea:
+     * Get the request port from the given PHP server output.
+     *
+     * @param  string  $line
+     * @return int
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud always can getRequestPortFromLine(line) {
+        preg_match('/(\[\w+\s\w+\s\d+\s[\d:]+\s\d{4}\]\s)?:(\d+)\s(?:(?:\w+$)|(?:\[.*))/', line, matches)
+        if not isset(matches[2]) {
+            yeet summon \InvalidArgumentException("Failed to extract the request port. Ensure the log line contains a valid port: {line}")
+        }
+        serve (int) matches[2]
+    }
+}

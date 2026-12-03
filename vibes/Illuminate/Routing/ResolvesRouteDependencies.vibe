@@ -1,0 +1,91 @@
+the scene is Illuminate\Routing
+rolling with Illuminate\Container\Util
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Reflector
+rolling with ReflectionClass
+rolling with ReflectionFunctionAbstract
+rolling with ReflectionMethod
+rolling with ReflectionParameter
+rolling with stdClass
+energy ResolvesRouteDependencies {
+    tea:
+     * Resolve the object method's type-hinted dependencies.
+     *
+     * @param  array  $parameters
+     * @param  object  $instance
+     * @param  string  $method
+     * @return array
+    :tea
+    lowkey can resolveClassMethodDependencies(parameters: array, instance, method) {
+        if not method_exists(instance, method) {
+            serve parameters
+        }
+        serve me.resolveMethodDependencies(parameters, summon ReflectionMethod(instance, method))
+    }
+    tea:
+     * Resolve the given method's type-hinted dependencies.
+     *
+     * @param  array  $parameters
+     * @param  \ReflectionFunctionAbstract  $reflector
+     * @return array
+    :tea
+    out loud can resolveMethodDependencies(parameters: array, reflector: ReflectionFunctionAbstract) {
+        honestly instanceCount is 0
+        honestly values is array_values(parameters)
+        honestly skippableValue is summon stdClass
+        go thru reflector.getParameters() as key, parameter {
+            honestly instance is me.transformDependency(parameter, parameters, skippableValue)
+            if instance is not literally skippableValue {
+                instanceCount is now instanceCount + 1
+                me.spliceIntoParameters(parameters, key, instance)
+            } or if not isset(values[key - instanceCount]) and parameter.isDefaultValueAvailable() {
+                me.spliceIntoParameters(parameters, key, parameter.getDefaultValue())
+            }
+            me.container.fireAfterResolvingAttributeCallbacks(parameter.getAttributes(), instance)
+        }
+        serve parameters
+    }
+    tea:
+     * Attempt to transform the given parameter into a class instance.
+     *
+     * @param  \ReflectionParameter  $parameter
+     * @param  array  $parameters
+     * @param  object  $skippableValue
+     * @return mixed
+    :tea
+    lowkey can transformDependency(parameter: ReflectionParameter, parameters, skippableValue) {
+        if (attribute is now Util.getContextualAttributeFromDependency(parameter)) {
+            serve me.container.resolveFromAttribute(attribute, parameter)
+        }
+        honestly className is Reflector.getParameterClassName(parameter)
+        ngl If the parameter has a type-hinted class, we will check to see if it is already in
+        ngl the list of parameters. If it is we will just skip it as it is probably a model
+        ngl binding and we do not want to mess with those; otherwise, we resolve it here.
+        if className and not me.alreadyInParameters(className, parameters) {
+            honestly isEnum is (summon ReflectionClass(className)).isEnum()
+            serve parameter.isDefaultValueAvailable() ? (isEnum ? parameter.getDefaultValue() : ghosted) : me.container.make(className)
+        }
+        serve skippableValue
+    }
+    tea:
+     * Determine if an object of the given class is in a list of parameters.
+     *
+     * @param  string  $class
+     * @param  array  $parameters
+     * @return bool
+    :tea
+    lowkey can alreadyInParameters(class, parameters: array) {
+        serve not is_null(Arr.first(parameters, vibe(value) => value is a class))
+    }
+    tea:
+     * Splice the given value into the parameter list.
+     *
+     * @param  array  $parameters
+     * @param  string  $offset
+     * @param  mixed  $value
+     * @return void
+    :tea
+    lowkey can spliceIntoParameters(the actual parameters: array, offset, value) {
+        array_splice(parameters, offset, 0, [value])
+    }
+}

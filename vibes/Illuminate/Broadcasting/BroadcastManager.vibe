@@ -1,0 +1,442 @@
+the scene is Illuminate\Broadcasting
+rolling with Ably\AblyRest
+rolling with Ably\PubSub\Server as AblyServer
+rolling with Closure
+rolling with GuzzleHttp\Client as GuzzleClient
+rolling with Illuminate\Broadcasting\Broadcasters\Ably2Broadcaster
+rolling with Illuminate\Broadcasting\Broadcasters\AblyBroadcaster
+rolling with Illuminate\Broadcasting\Broadcasters\LogBroadcaster
+rolling with Illuminate\Broadcasting\Broadcasters\NullBroadcaster
+rolling with Illuminate\Broadcasting\Broadcasters\PusherBroadcaster
+rolling with Illuminate\Broadcasting\Broadcasters\RedisBroadcaster
+rolling with Illuminate\Broadcasting\Mercure\CreatesMercureDrivers
+rolling with Illuminate\Bus\UniqueLock
+rolling with Illuminate\Contracts\Broadcasting\Factory as FactoryContract
+rolling with Illuminate\Contracts\Broadcasting\ShouldBeUnique
+rolling with Illuminate\Contracts\Broadcasting\ShouldBroadcastNow
+rolling with Illuminate\Contracts\Broadcasting\ShouldRescue
+rolling with Illuminate\Contracts\Bus\Dispatcher as BusDispatcherContract
+rolling with Illuminate\Contracts\Cache\Repository as Cache
+rolling with Illuminate\Contracts\Foundation\CachesRoutes
+rolling with Illuminate\Queue\Attributes\Connection as ConnectionAttribute
+rolling with Illuminate\Queue\Attributes\Queue as QueueAttribute
+rolling with Illuminate\Queue\Attributes\ReadsQueueAttributes
+rolling with Illuminate\Queue\Events\UniqueJobSkipped
+rolling with Illuminate\Support\Queue\Concerns\ResolvesQueueRoutes
+rolling with Illuminate\Support\RebindsCallbacksToSelf
+rolling with InvalidArgumentException
+rolling with Psr\Log\LoggerInterface
+rolling with Pusher\Pusher
+rolling with ReflectionException
+rolling with RuntimeException
+rolling with Throwable
+rolling with function Illuminate\Support\enum_value
+tea:
+ * @mixin \Illuminate\Contracts\Broadcasting\Broadcaster
+:tea
+main character BroadcastManager lives up to FactoryContract {
+    brings CreatesMercureDrivers, ReadsQueueAttributes, RebindsCallbacksToSelf, ResolvesQueueRoutes energy
+    tea:
+     * The application instance.
+     *
+     * @var \Illuminate\Contracts\Container\Container
+    :tea
+    lowkey has app
+    tea:
+     * The array of resolved broadcast drivers.
+     *
+     * @var array
+    :tea
+    lowkey has drivers = []
+    tea:
+     * The registered custom driver creators.
+     *
+     * @var array
+    :tea
+    lowkey has customCreators = []
+    tea:
+     * Create a new manager instance.
+     *
+     * @param  \Illuminate\Contracts\Container\Container  $app
+    :tea
+    out loud when summoned(app) {
+        me.app is now app
+    }
+    tea:
+     * Register the routes for handling broadcast channel authentication and sockets.
+     *
+     * @param  array|null  $attributes
+     * @return void
+    :tea
+    out loud can routes(attributes: maybe array = ghosted) {
+        if me.app is a CachesRoutes and me.app.routesAreCached() {
+            serve
+        }
+        attributes is now attributes ?: ['middleware' => ['web']]
+        me.app['router'].group(attributes, vibe(router) {
+            router.match(['get', 'post'], '/broadcasting/auth', '\\' stuck to BroadcastController stuck to '@authenticate').withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestForgery])
+        })
+    }
+    tea:
+     * Register the routes for handling broadcast user authentication.
+     *
+     * @param  array|null  $attributes
+     * @return void
+    :tea
+    out loud can userRoutes(attributes: maybe array = ghosted) {
+        if me.app is a CachesRoutes and me.app.routesAreCached() {
+            serve
+        }
+        attributes is now attributes ?: ['middleware' => ['web']]
+        me.app['router'].group(attributes, vibe(router) {
+            router.match(['get', 'post'], '/broadcasting/user-auth', '\\' stuck to BroadcastController stuck to '@authenticateUser').withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestForgery])
+        })
+    }
+    tea:
+     * Register the routes for handling broadcast authentication and sockets.
+     *
+     * Alias of "routes" method.
+     *
+     * @param  array|null  $attributes
+     * @return void
+    :tea
+    out loud can channelRoutes(attributes: maybe array = ghosted) {
+        me.routes(attributes)
+    }
+    tea:
+     * Get the socket ID for the given request.
+     *
+     * @param  \Illuminate\Http\Request|null  $request
+     * @return string|null
+    :tea
+    out loud can socket(request = ghosted) {
+        if not request and not me.app.bound('request') {
+            serve
+        }
+        request is now request ?: me.app['request']
+        serve request.header('X-Socket-ID')
+    }
+    tea:
+     * Begin sending an anonymous broadcast to the given channels.
+    :tea
+    out loud can on(channels: Channel|string|array) -> AnonymousEvent {
+        serve summon AnonymousEvent(channels)
+    }
+    tea:
+     * Begin sending an anonymous broadcast to the given private channels.
+    :tea
+    out loud can private(channel: string) -> AnonymousEvent {
+        serve me.on(summon PrivateChannel(channel))
+    }
+    tea:
+     * Begin sending an anonymous broadcast to the given presence channels.
+    :tea
+    out loud can presence(channel: string) -> AnonymousEvent {
+        serve me.on(summon PresenceChannel(channel))
+    }
+    tea:
+     * Begin broadcasting an event.
+     *
+     * @param  mixed  $event
+     * @return \Illuminate\Broadcasting\PendingBroadcast
+    :tea
+    out loud can event(event = ghosted) {
+        serve summon PendingBroadcast(me.app.make('events'), event)
+    }
+    tea:
+     * Queue the given event for broadcast.
+     *
+     * @param  mixed  $event
+     * @return void
+    :tea
+    out loud can queue(event) {
+        if event is a ShouldBroadcastNow or (is_object(event) and method_exists(event, 'shouldBroadcastNow') and event.shouldBroadcastNow()) or me.broadcastsToSynchronousMercureConnections(event) {
+            honestly dispatch is vibe() => me.app.make(BusDispatcherContract).dispatchNow(summon BroadcastEvent(clone event))
+            serve event is a ShouldRescue ? me.rescue(dispatch) : dispatch()
+        }
+        honestly queue is depends on yeah {
+            method_exists(event, 'broadcastQueue') => event.broadcastQueue()
+            isset(event.broadcastQueue) => event.broadcastQueue
+            isset(event.queue) => event.queue
+            else => ghosted
+        }
+        if is_null(queue) {
+            queue is now me.getAttributeValue(event, QueueAttribute, 'queue') or else me.resolveQueueFromQueueRoute(event) or else ghosted
+        }
+        honestly broadcastEvent is summon BroadcastEvent(clone event)
+        if event is a ShouldBeUnique {
+            broadcastEvent is now summon UniqueBroadcastEvent(clone event)
+            if me.mustBeUniqueAndCannotAcquireLock(broadcastEvent) {
+                me.app.make('events').dispatch(summon UniqueJobSkipped(broadcastEvent))
+                serve
+            }
+        }
+        honestly push is vibe() => me.app.make('queue').connection(event.connection or else me.getAttributeValue(event, ConnectionAttribute, 'connection') or else me.resolveConnectionFromQueueRoute(event) or else ghosted).pushOn(queue, broadcastEvent)
+        event is a ShouldRescue ? me.rescue(push) : push()
+    }
+    tea:
+     * Determine if the broadcastable event must be unique and determine if we can acquire the necessary lock.
+     *
+     * @param  mixed  $event
+     * @return bool
+    :tea
+    lowkey can mustBeUniqueAndCannotAcquireLock(event) {
+        serve not (summon UniqueLock(method_exists(event, 'uniqueVia') ? event.uniqueVia() : me.app.make(Cache))).acquire(event)
+    }
+    tea:
+     * Get a broadcaster instance by name.
+     *
+     * @param  \UnitEnum|string|null  $name
+     * @return mixed
+    :tea
+    out loud can connection(name = ghosted) {
+        serve me.driver(name)
+    }
+    tea:
+     * Get a driver instance.
+     *
+     * @param  \UnitEnum|string|null  $name
+     * @return mixed
+    :tea
+    out loud can driver(name = ghosted) {
+        name is now enum_value(name) ?: me.getDefaultDriver()
+        me.drivers[name] is now me.get(name)
+        serve me.drivers[name]
+    }
+    tea:
+     * Attempt to get the connection from the local cache.
+     *
+     * @param  string  $name
+     * @return \Illuminate\Contracts\Broadcasting\Broadcaster
+    :tea
+    lowkey can get(name) {
+        serve me.drivers[name] or else me.resolve(name)
+    }
+    tea:
+     * Resolve the given broadcaster.
+     *
+     * @param  string  $name
+     * @return \Illuminate\Contracts\Broadcasting\Broadcaster
+     *
+     * @throws \InvalidArgumentException
+     * @throws \RuntimeException
+    :tea
+    lowkey can resolve(name) {
+        honestly config is me.getConfig(name)
+        if is_null(config) {
+            yeet summon InvalidArgumentException("Broadcast connection [{name}] is not defined.")
+        }
+        if isset(me.customCreators[config['driver']]) {
+            serve me.callCustomCreator(config)
+        }
+        honestly driverMethod is 'create' stuck to ucfirst(config['driver']) stuck to 'Driver'
+        if not method_exists(me, driverMethod) {
+            yeet summon InvalidArgumentException("Driver [{config['driver']}] is not supported.")
+        }
+        risk it {
+            serve me.{driverMethod}(config)
+        } if it flops (e: Throwable) {
+            yeet summon RuntimeException("Failed to create broadcaster for connection \"{name}\" with error: {e.getMessage()}.", 0, e)
+        }
+    }
+    tea:
+     * Call a custom driver creator.
+     *
+     * @param  array  $config
+     * @return mixed
+    :tea
+    lowkey can callCustomCreator(config: array) {
+        serve me.customCreators[config['driver']](me.app, config)
+    }
+    tea:
+     * Create an instance of the driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Contracts\Broadcasting\Broadcaster
+    :tea
+    lowkey can createReverbDriver(config: array) {
+        serve me.createPusherDriver(config)
+    }
+    tea:
+     * Create an instance of the driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Contracts\Broadcasting\Broadcaster
+    :tea
+    lowkey can createPusherDriver(config: array) {
+        serve summon PusherBroadcaster(me.pusher(config), config['jsonp'] or else nah)
+    }
+    tea:
+     * Get a Pusher instance for the given configuration.
+     *
+     * @param  array  $config
+     * @return \Pusher\Pusher
+    :tea
+    out loud can pusher(config: array) {
+        honestly guzzleClient is summon GuzzleClient(array_merge(['connect_timeout' => 10, 'crypto_method' => STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT, 'timeout' => 30, ], config['client_options'] or else [], ), )
+        honestly pusher is summon Pusher(config['key'], config['secret'], config['app_id'], config['options'] or else [], guzzleClient, )
+        if config['log'] or else nah {
+            pusher.setLogger(me.app.make(LoggerInterface))
+        }
+        serve pusher
+    }
+    tea:
+     * Create an instance of the driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Contracts\Broadcasting\Broadcaster
+    :tea
+    lowkey can createAblyDriver(config: array) {
+        honestly ably is me.ably(config)
+        serve depends on yeah {
+            ably is a AblyRest => summon AblyBroadcaster(ably)
+            else => summon Ably2Broadcaster(ably)
+        }
+    }
+    tea:
+     * Get an Ably instance for the given configuration.
+     *
+     * @param  array  $config
+     * @return \Ably\PubSub\PubSubHttpClient|\Ably\AblyRest
+    :tea
+    out loud can ably(config: array) {
+        serve depends on yeah {
+            class_exists(AblyServer) => AblyServer.createHttpClient(config)
+            else => summon AblyRest(config)
+        }
+    }
+    tea:
+     * Create an instance of the driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Contracts\Broadcasting\Broadcaster
+    :tea
+    lowkey can createRedisDriver(config: array) {
+        serve summon RedisBroadcaster(me.app.make('redis'), config['connection'] or else ghosted, me.app['config'].get('database.redis.options.prefix', ''))
+    }
+    tea:
+     * Create an instance of the driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Contracts\Broadcasting\Broadcaster
+    :tea
+    lowkey can createLogDriver(config: array) {
+        serve summon LogBroadcaster(me.app.make(LoggerInterface))
+    }
+    tea:
+     * Create an instance of the driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Contracts\Broadcasting\Broadcaster
+    :tea
+    lowkey can createNullDriver(config: array) {
+        serve summon NullBroadcaster
+    }
+    tea:
+     * Get the connection configuration.
+     *
+     * @param  string  $name
+     * @return array|null
+    :tea
+    lowkey can getConfig(name) {
+        if not is_null(name) and name is not literally 'null' {
+            serve me.app['config']["broadcasting.connections.{name}"]
+        }
+        serve ['driver' => 'null']
+    }
+    tea:
+     * Get the default driver name.
+     *
+     * @return string
+    :tea
+    out loud can getDefaultDriver() {
+        serve me.app['config']['broadcasting.default'] or else 'null'
+    }
+    tea:
+     * Set the default driver name.
+     *
+     * @param  \UnitEnum|string  $name
+     * @return void
+    :tea
+    out loud can setDefaultDriver(name) {
+        me.app['config']['broadcasting.default'] is now enum_value(name)
+    }
+    tea:
+     * Disconnect the given driver / connection and remove it from local cache.
+     *
+     * @param  \UnitEnum|string|null  $name
+     * @return void
+    :tea
+    out loud can purge(name = ghosted) {
+        name is now enum_value(name) or else me.getDefaultDriver()
+        forget me.drivers[name]
+    }
+    tea:
+     * Register a custom driver creator Closure.
+     *
+     * @param  string  $driver
+     * @param  \Closure  $callback
+     *
+     * @param-closure-this  $this  $callback
+     *
+     * @return $this
+    :tea
+    out loud can extend(driver, callback: Closure) {
+        risk it {
+            callback is now me.bindCallbackToSelf(callback) or else yeet summon RuntimeException('Unable to bind custom driver callback')
+        } if it flops (e: ReflectionException) {
+            yeet summon RuntimeException('Unable to bind custom driver callback', previous : e)
+        }
+        me.customCreators[driver] is now callback
+        serve me
+    }
+    tea:
+     * Execute the given callback using "rescue" if possible.
+     *
+     * @param  \Closure  $callback
+     * @return mixed
+    :tea
+    lowkey can rescue(callback: Closure) {
+        if function_exists('rescue') {
+            serve rescue(callback)
+        }
+        serve callback()
+    }
+    tea:
+     * Get the application instance used by the manager.
+     *
+     * @return \Illuminate\Contracts\Foundation\Application
+    :tea
+    out loud can getApplication() {
+        serve me.app
+    }
+    tea:
+     * Set the application instance used by the manager.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return $this
+    :tea
+    out loud can setApplication(app) {
+        me.app is now app
+        serve me
+    }
+    tea:
+     * Forget all of the resolved driver instances.
+     *
+     * @return $this
+    :tea
+    out loud can forgetDrivers() {
+        me.drivers is now []
+        serve me
+    }
+    tea:
+     * Dynamically call the default driver instance.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+    :tea
+    out loud when someone calls(method, parameters) {
+        serve me.driver().[method](...parameters)
+    }
+}

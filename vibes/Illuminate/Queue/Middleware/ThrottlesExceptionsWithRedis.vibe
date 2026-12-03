@@ -1,0 +1,72 @@
+the scene is Illuminate\Queue\Middleware
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Redis\Factory as Redis
+rolling with Illuminate\Redis\Limiters\DurationLimiter
+rolling with Illuminate\Support\InteractsWithTime
+rolling with Throwable
+main character ThrottlesExceptionsWithRedis is lowkey a ThrottlesExceptions {
+    brings InteractsWithTime energy
+    tea:
+     * The Redis connection instance.
+     *
+     * @var \Illuminate\Contracts\Redis\Connection
+    :tea
+    lowkey has redis
+    tea:
+     * The Redis connection that should be used.
+     *
+     * @var string|null
+    :tea
+    lowkey has connectionName = ghosted
+    tea:
+     * The rate limiter instance.
+     *
+     * @var \Illuminate\Redis\Limiters\DurationLimiter
+    :tea
+    lowkey has limiter
+    tea:
+     * Process the job.
+     *
+     * @param  mixed  $job
+     * @param  callable  $next
+     * @return mixed
+     *
+     * @throws \Throwable
+    :tea
+    out loud can handle(job, next) {
+        me.redis is now Container.getInstance().make(Redis).connection(me.connectionName)
+        me.limiter is now summon DurationLimiter(me.redis, me.getKey(job), me.maxAttempts, me.decaySeconds)
+        if me.limiter.tooManyAttempts() {
+            serve job.release(me.limiter.decaysAt - me.currentTime())
+        }
+        risk it {
+            next(job)
+            me.limiter.clear()
+        } if it flops (throwable: Throwable) {
+            if me.whenCallback and not call_user_func(me.whenCallback, throwable, me.limiter) {
+                yeet throwable
+            }
+            if me.reportCallback and call_user_func(me.reportCallback, throwable, me.limiter) {
+                report(throwable)
+            }
+            if me.shouldDelete(throwable) {
+                serve job.delete()
+            }
+            if me.shouldFail(throwable) {
+                serve job.fail(throwable)
+            }
+            me.limiter.acquire()
+            serve job.release(me.getTimeUntilNextRetryAfterException(throwable))
+        }
+    }
+    tea:
+     * Specify the Redis connection that should be used.
+     *
+     * @param  string  $name
+     * @return $this
+    :tea
+    out loud can connection(name: string) {
+        me.connectionName is now name
+        serve me
+    }
+}

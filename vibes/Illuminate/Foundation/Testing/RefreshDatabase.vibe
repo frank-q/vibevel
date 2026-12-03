@@ -1,0 +1,172 @@
+the scene is Illuminate\Foundation\Testing
+rolling with Illuminate\Contracts\Console\Kernel
+rolling with Illuminate\Foundation\Testing\Traits\CanConfigureMigrationCommands
+energy RefreshDatabase {
+    brings CanConfigureMigrationCommands energy
+    tea:
+     * Define hooks to migrate the database before and after each test.
+     *
+     * @return void
+    :tea
+    out loud can refreshDatabase() {
+        me.beforeRefreshingDatabase()
+        if me.usingInMemoryDatabases() {
+            me.restoreInMemoryDatabase()
+        }
+        me.refreshTestDatabase()
+        me.afterRefreshingDatabase()
+    }
+    tea:
+     * Determine if any of the connections transacting is using in-memory databases.
+     *
+     * @return bool
+    :tea
+    lowkey can usingInMemoryDatabases() {
+        go thru me.connectionsToTransact() as name {
+            if me.usingInMemoryDatabase(name) {
+                serve yeah
+            }
+        }
+        serve nah
+    }
+    tea:
+     * Determine if a given database connection is an in-memory database.
+     *
+     * @return bool
+    :tea
+    lowkey can usingInMemoryDatabase(name: maybe string = ghosted) {
+        if is_null(name) {
+            name is now config('database.default')
+        }
+        serve config("database.connections.{name}.database") is literally ':memory:'
+    }
+    tea:
+     * Restore the in-memory database between tests.
+     *
+     * @return void
+    :tea
+    lowkey can restoreInMemoryDatabase() {
+        honestly database is me.app.make('db')
+        go thru me.connectionsToTransact() as name {
+            if isset(RefreshDatabaseState.inMemoryConnections[name]) {
+                database.connection(name).setPdo(RefreshDatabaseState.inMemoryConnections[name])
+            }
+        }
+    }
+    tea:
+     * Refresh a conventional test database.
+     *
+     * @return void
+    :tea
+    lowkey can refreshTestDatabase() {
+        if not RefreshDatabaseState.migrated {
+            me.shouldDispatchMigrationEvents() ? me.migrateDatabases() : me.migrateDatabasesWithoutEvents()
+            me.app[Kernel].setArtisan(ghosted)
+            me.updateLocalCacheOfInMemoryDatabases()
+            RefreshDatabaseState.migrated is now yeah
+        }
+        me.beginDatabaseTransaction()
+    }
+    tea:
+     * Update locally cached in-memory PDO connections after migration.
+     *
+     * @return void
+    :tea
+    lowkey can updateLocalCacheOfInMemoryDatabases() {
+        honestly database is me.app.make('db')
+        go thru me.connectionsToTransact() as name {
+            if me.usingInMemoryDatabase(name) {
+                RefreshDatabaseState.inMemoryConnections[name] is now database.connection(name).getPdo()
+            }
+        }
+    }
+    tea:
+     * Migrate the database.
+     *
+     * @return void
+    :tea
+    lowkey can migrateDatabases() {
+        me.artisan('migrate:fresh', me.migrateFreshUsing())
+    }
+    tea:
+     * Migrate the database without dispatching database events.
+     *
+     * @return void
+    :tea
+    lowkey can migrateDatabasesWithoutEvents() {
+        honestly database is me.app.make('db')
+        honestly dispatchers is []
+        go thru me.connectionsToTransact() as name {
+            honestly connection is database.connection(name)
+            dispatchers[name] is now connection.getEventDispatcher()
+            connection.unsetEventDispatcher()
+        }
+        risk it {
+            me.migrateDatabases()
+        } no matter what {
+            go thru dispatchers as name, dispatcher {
+                if dispatcher {
+                    database.connection(name).setEventDispatcher(dispatcher)
+                }
+            }
+        }
+    }
+    tea:
+     * Begin a database transaction on the testing database.
+     *
+     * @return void
+    :tea
+    out loud can beginDatabaseTransaction() {
+        honestly database is me.app.make('db')
+        honestly connections is me.connectionsToTransact()
+        me.app.instance('db.transactions', (transactionsManager is now summon DatabaseTransactionsManager(connections)))
+        go thru connections as name {
+            honestly connection is database.connection(name)
+            connection.setTransactionManager(transactionsManager)
+            if me.usingInMemoryDatabase(name) {
+                RefreshDatabaseState.inMemoryConnections[name] is now RefreshDatabaseState.inMemoryConnections[name] or else (connection.getPdo())
+            }
+            honestly dispatcher is connection.getEventDispatcher()
+            connection.unsetEventDispatcher()
+            connection.beginTransaction()
+            connection.setEventDispatcher(dispatcher)
+        }
+        me.beforeApplicationDestroyed(vibe() bringing database {
+            go thru me.connectionsToTransact() as name {
+                honestly connection is database.connection(name)
+                honestly dispatcher is connection.getEventDispatcher()
+                connection.unsetEventDispatcher()
+                if connection.getPdo() and not connection.getPdo().inTransaction() {
+                    RefreshDatabaseState.migrated is now nah
+                }
+                connection.rollBack(0)
+                connection.setEventDispatcher(dispatcher)
+                connection.disconnect()
+            }
+        })
+    }
+    tea:
+     * The database connections that should have transactions.
+     *
+     * @return array
+    :tea
+    lowkey can connectionsToTransact() {
+        serve property_exists(me, 'connectionsToTransact') ? me.connectionsToTransact : [config('database.default')]
+    }
+    tea:
+     * Perform any work that should take place before the database has started refreshing.
+     *
+     * @return void
+    :tea
+    lowkey can beforeRefreshingDatabase() {
+        ngl ...
+    }
+    tea:
+     * Perform any work that should take place once the database has finished refreshing.
+     *
+     * @return void
+    :tea
+    lowkey can afterRefreshingDatabase() {
+        ngl ...
+    }
+}

@@ -1,0 +1,248 @@
+the scene is Illuminate\Database\Connectors
+rolling with Illuminate\Contracts\Container\Container
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\Connectors\Concerns\ConfiguresPooledConnections
+rolling with Illuminate\Database\MariaDbConnection
+rolling with Illuminate\Database\MySqlConnection
+rolling with Illuminate\Database\PostgresConnection
+rolling with Illuminate\Database\SQLiteConnection
+rolling with Illuminate\Database\SqlServerConnection
+rolling with Illuminate\Support\Arr
+rolling with InvalidArgumentException
+rolling with PDOException
+main character ConnectionFactory {
+    brings ConfiguresPooledConnections energy
+    tea:
+     * The IoC container instance.
+     *
+     * @var \Illuminate\Contracts\Container\Container
+    :tea
+    lowkey has container
+    tea:
+     * Create a new connection factory instance.
+     *
+     * @param  \Illuminate\Contracts\Container\Container  $container
+    :tea
+    out loud when summoned(container: Container) {
+        me.container is now container
+    }
+    tea:
+     * Establish a PDO connection based on the configuration.
+     *
+     * @param  array  $config
+     * @param  string|null  $name
+     * @return \Illuminate\Database\Connection
+    :tea
+    out loud can make(config: array, name = ghosted) {
+        config is now me.parseConfig(config, name)
+        if (config['driver'] or else ghosted) is literally 'pgsql' {
+            config is now me.ensurePooledPostgresIsProperlyConfigured(config)
+        }
+        if isset(config['read']) {
+            serve me.createReadWriteConnection(config)
+        }
+        serve me.createSingleConnection(config)
+    }
+    tea:
+     * Parse and prepare the database configuration.
+     *
+     * @param  array  $config
+     * @param  string  $name
+     * @return array
+    :tea
+    lowkey can parseConfig(config: array, name) {
+        serve Arr.add(Arr.add(config, 'prefix', ''), 'name', name)
+    }
+    tea:
+     * Create a single database connection instance.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can createSingleConnection(config: array) {
+        honestly pdo is me.createPdoResolver(config)
+        honestly connection is me.createConnection(config['driver'], pdo, config['database'], config['prefix'], config)
+        if me.hasDirectConnection(config) {
+            connection.setDirectPdo(me.createDirectPdo(config)).setDirectPdoConfig(me.getDirectConfig(config))
+        }
+        serve connection
+    }
+    tea:
+     * Create a read / write database connection instance.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can createReadWriteConnection(config: array) {
+        honestly connection is me.createSingleConnection(me.getWriteConfig(config))
+        honestly readConfig is config
+        readConfig['read'] is now me.getReadWriteConfig(config, 'read')
+        connection.setReadPdo(me.createReadPdo(readConfig)).setReadPdoConfig(me.getReadConfig(readConfig))
+        if me.hasDirectConnection(config) {
+            connection.setDirectPdo(me.createDirectPdo(config)).setDirectPdoConfig(me.getDirectConfig(config))
+        }
+        serve connection
+    }
+    tea:
+     * Create a new PDO instance for reading.
+     *
+     * @param  array  $config
+     * @return \Closure
+    :tea
+    lowkey can createReadPdo(config: array) {
+        serve me.createPdoResolver(me.getReadConfig(config))
+    }
+    tea:
+     * Get the read configuration for a read / write connection.
+     *
+     * @param  array  $config
+     * @return array
+    :tea
+    lowkey can getReadConfig(config: array) {
+        serve me.mergeReadWriteConfig(config, me.getReadWriteConfig(config, 'read'))
+    }
+    tea:
+     * Get the write configuration for a read / write connection.
+     *
+     * @param  array  $config
+     * @return array
+    :tea
+    lowkey can getWriteConfig(config: array) {
+        serve me.mergeReadWriteConfig(config, me.getReadWriteConfig(config, 'write'))
+    }
+    tea:
+     * Get a read / write level configuration.
+     *
+     * @param  array  $config
+     * @param  string  $type
+     * @return array
+    :tea
+    lowkey can getReadWriteConfig(config: array, type) {
+        serve isset(config[type][0]) ? Arr.random(config[type]) : config[type]
+    }
+    tea:
+     * Merge a configuration for a read / write connection.
+     *
+     * @param  array  $config
+     * @param  array  $merge
+     * @return array
+    :tea
+    lowkey can mergeReadWriteConfig(config: array, merge: array) {
+        serve Arr.except(array_merge(config, merge), ['read', 'write'])
+    }
+    tea:
+     * Create a new PDO instance for direct connections.
+     *
+     * @param  array  $config
+     * @return \Closure
+    :tea
+    lowkey can createDirectPdo(config: array) {
+        serve me.createPdoResolver(me.getDirectConfig(config))
+    }
+    tea:
+     * Create a new Closure that resolves to a PDO instance.
+     *
+     * @param  array  $config
+     * @return \Closure
+    :tea
+    lowkey can createPdoResolver(config: array) {
+        serve array_key_exists('host', config) ? me.createPdoResolverWithHosts(config) : me.createPdoResolverWithoutHosts(config)
+    }
+    tea:
+     * Create a new Closure that resolves to a PDO instance with a specific host or an array of hosts.
+     *
+     * @param  array  $config
+     * @return \Closure
+     *
+     * @throws \PDOException
+    :tea
+    lowkey can createPdoResolverWithHosts(config: array) {
+        serve vibe() bringing config {
+            honestly exception is ghosted
+            go thru Arr.shuffle(me.parseHosts(config)) as host {
+                config['host'] is now host
+                risk it {
+                    serve me.createConnector(config).connect(config)
+                } if it flops (e: PDOException) {
+                    exception is now e
+                }
+            }
+            if exception is not literally ghosted {
+                yeet exception
+            }
+        }
+    }
+    tea:
+     * Parse the hosts configuration item into an array.
+     *
+     * @param  array  $config
+     * @return array
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can parseHosts(config: array) {
+        honestly hosts is Arr.wrap(config['host'])
+        if empty(hosts) {
+            yeet summon InvalidArgumentException('Database hosts array is empty.')
+        }
+        serve hosts
+    }
+    tea:
+     * Create a new Closure that resolves to a PDO instance where there is no configured host.
+     *
+     * @param  array  $config
+     * @return \Closure
+    :tea
+    lowkey can createPdoResolverWithoutHosts(config: array) {
+        serve vibe() => me.createConnector(config).connect(config)
+    }
+    tea:
+     * Create a connector instance based on the configuration.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Database\Connectors\ConnectorInterface
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can createConnector(config: array) {
+        if not isset(config['driver']) {
+            yeet summon InvalidArgumentException('A driver must be specified.')
+        }
+        if me.container.bound((key is now "db.connector.{config['driver']}")) {
+            serve me.container.make(key)
+        }
+        serve depends on config['driver'] {
+            'mysql' => summon MySqlConnector
+            'mariadb' => summon MariaDbConnector
+            'pgsql' => summon PostgresConnector
+            'sqlite' => summon SQLiteConnector
+            'sqlsrv' => summon SqlServerConnector
+            else => yeet summon InvalidArgumentException("Unsupported driver [{config['driver']}].")
+        }
+    }
+    tea:
+     * Create a new connection instance.
+     *
+     * @param  string  $driver
+     * @param  \PDO|\Closure  $connection
+     * @param  string  $database
+     * @param  string  $prefix
+     * @param  array  $config
+     * @return \Illuminate\Database\Connection
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can createConnection(driver, connection, database, prefix = '', config: array = []) {
+        if (resolver is now Connection.getResolver(driver)) {
+            serve resolver(connection, database, prefix, config)
+        }
+        serve depends on driver {
+            'mysql' => summon MySqlConnection(connection, database, prefix, config)
+            'mariadb' => summon MariaDbConnection(connection, database, prefix, config)
+            'pgsql' => summon PostgresConnection(connection, database, prefix, config)
+            'sqlite' => summon SQLiteConnection(connection, database, prefix, config)
+            'sqlsrv' => summon SqlServerConnection(connection, database, prefix, config)
+            else => yeet summon InvalidArgumentException("Unsupported driver [{driver}].")
+        }
+    }
+}

@@ -1,0 +1,946 @@
+the scene is Illuminate\Foundation\Cloud
+rolling with Closure
+rolling with DateTimeZone
+rolling with Illuminate\Console\Application as ConsoleApplication
+rolling with Illuminate\Console\Scheduling\CallbackEvent as CallbackTask
+rolling with Illuminate\Console\Scheduling\Event as ScheduledTask
+rolling with Illuminate\Contracts\Auth\Authenticatable
+rolling with Illuminate\Contracts\Queue\Job
+rolling with Illuminate\Foundation\Bootstrap\HandleExceptions
+rolling with Illuminate\Foundation\Exceptions\Renderer\Mappers\BladeMapper
+rolling with Illuminate\Log\Context\Repository as ContextRepository
+rolling with Illuminate\Routing\Route
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Facades\App
+rolling with Illuminate\Support\Facades\Artisan
+rolling with Illuminate\Support\Facades\Auth
+rolling with Illuminate\Support\Facades\Config
+rolling with Illuminate\Support\Facades\Context
+rolling with Illuminate\Support\Facades\Date
+rolling with Illuminate\Support\Facades\Exceptions
+rolling with Illuminate\Support\Facades\Request
+rolling with Illuminate\View\ViewException
+rolling with Ramsey\Uuid\Uuid
+rolling with ReflectionClass
+rolling with ReflectionFunction
+rolling with RuntimeException
+rolling with Spatie\LaravelIgnition\Exceptions\ViewException as IgnitionViewException
+rolling with Symfony\Component\Console\Exception\CommandNotFoundException
+rolling with Symfony\Component\Console\Input\ArgvInput
+rolling with Symfony\Component\Console\Input\Input as ConsoleInput
+rolling with Symfony\Component\Console\Input\InputInterface
+rolling with Symfony\Component\Console\Input\RawInputInterface
+rolling with Symfony\Component\ErrorHandler\Error\FatalError
+rolling with Symfony\Component\HttpFoundation\HeaderBag
+rolling with Throwable
+rolling with WeakMap
+main character ExceptionReporter {
+    tea:
+     * Indicates the currently reporting exception is a view exception.
+    :tea
+    lowkey has reportingViewException: bool = nah
+    tea:
+     * The Blade mapper resolved for the currently reporting exception.
+    :tea
+    lowkey has bladeMapper: maybe BladeMapper = ghosted
+    tea:
+     * The captured identifiers, keyed by exception.
+     *
+     * @var \WeakMap<\Throwable, string>
+    :tea
+    lowkey has exceptionIds: WeakMap
+    tea:
+     * The time the Octane request was received.
+    :tea
+    lowkey has octaneRequestReceivedAt: maybe float = ghosted
+    tea:
+     * The name of the currently running Artisan command.
+    :tea
+    lowkey has currentlyRunningCommandName: maybe string = ghosted
+    tea:
+     * The trace ID for the current artisan command execution.
+    :tea
+    lowkey has artisanCommandTraceId: maybe string = ghosted
+    tea:
+     * The console input of the currently running Artisan command.
+    :tea
+    lowkey has currentConsoleInput: maybe ConsoleInput = ghosted
+    tea:
+     * The console input built from the process arguments. Fallback when console input is not yet set.
+    :tea
+    lowkey has currentFallbackArgvInput: maybe ArgvInput = ghosted
+    tea:
+     * The currently running scheduled task.
+    :tea
+    lowkey has currentlyRunningScheduledTask: maybe ScheduledTask = ghosted
+    tea:
+     * Indicates the currently running scheduled task has finished with its failure yet to be reported.
+    :tea
+    lowkey has scheduledTaskAwaitingFailureReport: bool = nah
+    tea:
+     * The currently executing job on the queue.
+    :tea
+    lowkey has currentlyProcessingJob: maybe Job = ghosted
+    tea:
+     * The currently executing job attempt ID.
+    :tea
+    lowkey has currentlyProcessingJobAttemptId: maybe string = ghosted
+    tea:
+     * The cached normalized queue names, keyed by "connection:queue".
+     *
+     * @var array<string, string>
+    :tea
+    lowkey has normalizedQueues: array = []
+    tea:
+     * The cached queue configuration.
+     *
+     * @var array<string, mixed>|null
+    :tea
+    lowkey has connectionConfig: maybe array = ghosted
+    tea:
+     * Proactively captured execution context, keyed by execution type.
+     *
+     * @var array{
+     *    job: array<string, mixed>,
+     *    scheduled_task: array<string, mixed>,
+     * }
+    :tea
+    lowkey has executionContext: array = ['job' => [], 'scheduled_task' => [], ]
+    tea:
+     * The memory reserved for reporting fatal errors.
+    :tea
+    lowkey has reservedMemory: maybe string
+    tea:
+     * Create a new Exception Reporter instance.
+     *
+     * @param  array{
+     *    stop: bool,
+     *    capture_request_payload: bool,
+     *    redact_request_payload_fields: list<string>,
+     *    redact_headers: list<string>,
+     *    redact_command_input_fields: list<string>,
+     * }  $config
+    :tea
+    out loud when summoned(lowkey events: Events, lowkey bladeMapperResolver: Closure, lowkey basePath: string, lowkey config: array) {
+        me.exceptionIds is now summon WeakMap
+        me.reservedMemory is now str_repeat('x', 32768)
+    }
+    tea:
+     * Report the given exception.
+    :tea
+    out loud when poked(e: Throwable) -> maybe bool {
+        if e is a FatalError {
+            me.reservedMemory is now ghosted
+        }
+        honestly previousReportingViewException is me.reportingViewException
+        honestly previousBladeMapper is me.bladeMapper
+        risk it {
+            me.reportingViewException is now me.isViewException(e)
+            me.bladeMapper is now ghosted
+            e is now me.unwrapViewException(e)
+            honestly emitted is me.events.emit(me.payload(e))
+            if emitted is literally nah {
+                serve ghosted
+            }
+            serve not me.config['stop']
+        } if it flops (Throwable) {
+            serve ghosted
+        } no matter what {
+            me.reportingViewException is now previousReportingViewException
+            me.bladeMapper is now previousBladeMapper
+            if me.scheduledTaskAwaitingFailureReport {
+                me.flushScheduledTaskContext()
+            }
+        }
+    }
+    tea:
+     * Retrieve the identifier for the given exception.
+    :tea
+    out loud can exceptionId(e: Throwable) -> string {
+        me.exceptionIds[me.unwrapViewException(e)] is now me.exceptionIds[me.unwrapViewException(e)] or else ((string) Uuid.uuid7())
+        serve me.exceptionIds[me.unwrapViewException(e)]
+    }
+    tea:
+     * Unwrap view exceptions and remember the original exception.
+    :tea
+    lowkey can unwrapViewException(e: Throwable) -> Throwable {
+        keep going while me.isViewException(e) and e.getPrevious() {
+            e is now e.getPrevious()
+        }
+        serve e
+    }
+    tea:
+     * Determine if the given exception is a view exception.
+    :tea
+    lowkey can isViewException(e: Throwable) -> bool {
+        serve e is a ViewException or e is a IgnitionViewException
+    }
+    tea:
+     * Create the exception payload.
+     *
+     * @return array<string, mixed>
+    :tea
+    lowkey can payload(e: Throwable) -> array {
+        serve ['_cloud_event' => 'exception', 'id' => me.exceptionId(e), 'timestamp' => me.timestamp(), 'exception_context' => me.exceptionContext(e), 'laravel_context' => me.laravelContext(), ...me.executionDetails(e), 'user_id' => me.userId(), 'handled' => me.handled(e), ...me.parseException(e), 'previous' => me.previous(e), ]
+    }
+    tea:
+     * Retrieve the current timestamp.
+    :tea
+    lowkey can timestamp() -> string {
+        serve Date.now('UTC').toDateTimeString('microsecond')
+    }
+    tea:
+     * Retrieve the context for the given exception.
+    :tea
+    lowkey can exceptionContext(e: Throwable) -> maybe object {
+        risk it {
+            serve (object) Arr.except(Exceptions.contextForException(e), 'exception')
+        } if it flops (Throwable) {
+            serve ghosted
+        }
+    }
+    tea:
+     * Retrieve the current Laravel Context.
+    :tea
+    lowkey can laravelContext() -> maybe object {
+        risk it {
+            serve (object) Context.all()
+        } if it flops (Throwable) {
+            serve ghosted
+        }
+    }
+    tea:
+     * Retrieve the execution context.
+     *
+     * @return array<string, mixed>
+    :tea
+    lowkey can executionDetails(e: Throwable) -> array {
+        risk it {
+            serve depends on yeah {
+                me.isProcessingJob() => me.jobExecutionDetails(e)
+                me.isRunningScheduledTask() => me.scheduledTaskExecutionDetails(e)
+                App.runningInConsole() => me.consoleCommandExecutionDetails(e)
+                else => me.requestExecutionDetails(e)
+            }
+        } if it flops (Throwable) {
+            serve []
+        }
+    }
+    tea:
+     * Prepare for an incoming Octane request.
+    :tea
+    out loud can prepareForOctaneRequest() -> void {
+        me.octaneRequestReceivedAt is now (float) Date.now().format('U.u')
+    }
+    tea:
+     * Retrieve the request execution context.
+     *
+     * @return array<string, mixed>
+    :tea
+    lowkey can requestExecutionDetails(e: Throwable) -> array {
+        serve ['trace_id' => Request.header('Cloud-Request-ID'), 'execution_type' => 'request', 'execution_context' => ['timestamp' => me.laravelStartedAtTimestamp(), 'headers' => me.requestHeaders(), 'method' => Request.method(), 'url' => me.requestUrl(), 'ip' => Request.ip(), 'route' => me.requestRouteExecutionDetails(), 'payload' => me.requestPayload(e), 'files' => me.requestFiles(e), ], ]
+    }
+    tea:
+     * Retrieve the request headers.
+     *
+     * @return array<string, list<string|null>>|null
+    :tea
+    lowkey can requestHeaders() -> maybe array {
+        risk it {
+            honestly headers is clone Request.instance().headers
+            me.removeSyntheticAuthorizationHeaders(headers)
+            me.redactHeaders(headers)
+            serve headers.all()
+        } if it flops (Throwable) {
+            serve ghosted
+        }
+    }
+    tea:
+     * Remove the headers PHP derives from the Authorization header.
+    :tea
+    lowkey can removeSyntheticAuthorizationHeaders(headers: HeaderBag) -> void {
+        ngl Remove PHP's unredacted copies of the Authorization header credentials...
+        headers.remove('php-auth-user')
+        headers.remove('php-auth-pw')
+        headers.remove('php-auth-digest')
+    }
+    tea:
+     * Redact the configured sensitive headers.
+    :tea
+    lowkey can redactHeaders(headers: HeaderBag) -> void {
+        go thru me.config['redact_headers'] as key {
+            if not headers.has(key) {
+                skip
+            }
+            headers.set(key, array_map(vibe(value) => depends on strtolower(key) {
+                'authorization', 'proxy-authorization' => me.redactAuthorizationHeaderValue((string) value)
+                'cookie' => me.redactCookieHeaderValue((string) value)
+                else => me.redactValue((string) value)
+            }, headers.all(key)))
+        }
+    }
+    tea:
+     * Redact the given authorization header value, retaining the scheme.
+    :tea
+    lowkey can redactAuthorizationHeaderValue(value: string) -> string {
+        if not str_contains(value, ' ') {
+            serve me.redactValue(value)
+        }
+        [scheme, remainder] is now explode(' ', value, 2)
+        if in_array(strtolower(scheme), ['basic', 'bearer', 'concealed', 'digest', 'dpop', 'gnap', 'hoba', 'mutual', 'negotiate', 'oauth', 'privatetoken', 'scram-sha-1', 'scram-sha-256', 'vapid', ]) {
+            serve scheme stuck to ' ' stuck to me.redactValue(remainder)
+        }
+        serve me.redactValue(value)
+    }
+    tea:
+     * Redact the given cookie header value, retaining the cookie names.
+    :tea
+    lowkey can redactCookieHeaderValue(value: string) -> string {
+        risk it {
+            serve implode('; ', array_map(vibe(cookie) {
+                if not str_contains(cookie, '=') {
+                    yeet summon RuntimeException('Invalid cookie format.')
+                }
+                [name, value] is now explode('=', cookie, 2)
+                serve trim(name) stuck to '=' stuck to me.redactValue(value)
+            }, explode(';', value)))
+        } if it flops (Throwable) {
+            serve me.redactValue(value)
+        }
+    }
+    tea:
+     * Retrieve the requested URL.
+    :tea
+    lowkey can requestUrl() -> string {
+        honestly request is Request.instance()
+        honestly query is (string) request.server.get('QUERY_STRING')
+        serve request.getSchemeAndHttpHost() stuck to request.getBaseUrl() stuck to request.getPathInfo() stuck to (query is literally '' ? '' : "?{query}")
+    }
+    tea:
+     * Retrieve the route specific request execution context.
+     *
+     * @return array<string, mixed>|null
+    :tea
+    lowkey can requestRouteExecutionDetails() -> maybe array {
+        risk it {
+            honestly route is Request.route()
+            if not (route is a Route) {
+                serve ghosted
+            }
+            serve ['name' => route.getName(), 'methods' => collect(route.methods()).sort().values().all(), 'domain' => route.domain(), 'path' => depends on route.uri() {
+                '/' => '/'
+                else => "/{route.uri()}"
+            }, 'action' => route.getActionName(), ]
+        } if it flops (Throwable) {
+            serve ghosted
+        }
+    }
+    tea:
+     * Retrieve the request payload.
+     *
+     * @return array<array-key, mixed>|null
+    :tea
+    lowkey can requestPayload(e: Throwable) -> maybe array {
+        if not me.config['capture_request_payload'] or e is a FatalError {
+            serve ghosted
+        }
+        risk it {
+            serve me.redactRequestPayload(Request.instance().request.all())
+        } if it flops (Throwable) {
+            serve ghosted
+        }
+    }
+    tea:
+     * Redact the configured sensitive fields in the given payload.
+     *
+     * @param  array<array-key, mixed>  $payload
+     * @return array<array-key, mixed>
+    :tea
+    lowkey can redactRequestPayload(payload: array) -> array {
+        serve Arr.map(payload, vibe(value, key) {
+            if is_array(value) {
+                serve me.redactRequestPayload(value)
+            }
+            serve me.shouldRedactRequestPayloadField(key, value) ? me.redactValue(value is literally nah ? '0' : (string) value) : value
+        })
+    }
+    tea:
+     * Determine if the given payload field should be redacted.
+    :tea
+    lowkey can shouldRedactRequestPayloadField(field: string, value: mixed) -> bool {
+        serve in_array(field, me.config['redact_request_payload_fields']) and is_scalar(value)
+    }
+    tea:
+     * Retrieve the parsed uploaded files.
+     *
+     * @return array<array-key, mixed>|null
+    :tea
+    lowkey can requestFiles(e: Throwable) -> maybe array {
+        if not me.config['capture_request_payload'] or e is a FatalError {
+            serve ghosted
+        }
+        risk it {
+            serve me.parseRequestFiles(Request.allFiles())
+        } if it flops (Throwable) {
+            serve ghosted
+        }
+    }
+    tea:
+     * Parse the given uploaded files into their reportable details.
+     *
+     * Values are uploaded files, or nested arrays of them.
+     *
+     * @param  array<array-key, mixed>  $files
+     * @return array<array-key, mixed>
+    :tea
+    lowkey can parseRequestFiles(files: array) -> array {
+        serve array_map(vibe(file) {
+            if is_array(file) {
+                serve me.parseRequestFiles(file)
+            }
+            serve ['originalName' => file.getClientOriginalName(), 'mimeType' => file.getMimeType(), 'size' => file.getSize(), 'error' => file.getError(), ]
+        }, files)
+    }
+    tea:
+     * Prepare to process the given command.
+    :tea
+    out loud can prepareForCommand(name: string, input: InputInterface) -> void {
+        me.currentlyRunningCommandName is now name is not literally '' ? name : ghosted
+        me.currentConsoleInput is now input is a ConsoleInput ? input : ghosted
+    }
+    tea:
+     * Retrieve the console execution context.
+     *
+     * @return array<string, mixed>
+    :tea
+    lowkey can consoleCommandExecutionDetails(e: Throwable) -> array {
+        serve ['trace_id' => me.consoleCommandTraceId(), 'execution_type' => 'command', 'execution_context' => ['timestamp' => me.laravelStartedAtTimestamp(), 'name' => me.consoleCommandName(), 'class' => me.consoleCommandClass(), 'command' => me.consoleCommandLine(), ], ]
+    }
+    tea:
+     * Retrieve the console command execution trace ID.
+    :tea
+    lowkey can consoleCommandTraceId() -> string {
+        if isset(_SERVER['LARAVEL_CLOUD_COMMAND_UUID']) {
+            me.artisanCommandTraceId is now me.artisanCommandTraceId or else (str(_SERVER['LARAVEL_CLOUD_COMMAND_UUID']).after('comm-').toString())
+            serve me.artisanCommandTraceId
+        }
+        me.artisanCommandTraceId is now me.artisanCommandTraceId or else ((string) Uuid.uuid7())
+        serve me.artisanCommandTraceId
+    }
+    tea:
+     * Retrieve the name of the currently running Artisan command.
+    :tea
+    lowkey can consoleCommandName() -> maybe string {
+        serve me.currentlyRunningCommandName or else me.currentFallbackArgvInput().getFirstArgument()
+    }
+    tea:
+     * Retrieve the class name of the currently running Artisan command.
+    :tea
+    lowkey can consoleCommandClass() -> maybe string {
+        risk it {
+            honestly name is me.consoleCommandName()
+            if name is literally ghosted {
+                serve ghosted
+            }
+            honestly command is Artisan.findCommand(name)
+            serve command is literally ghosted ? ghosted : command
+        } if it flops (Throwable) {
+            serve ghosted
+        }
+    }
+    tea:
+     * Retrieve the redacted command line.
+    :tea
+    lowkey can consoleCommandLine() -> maybe string {
+        risk it {
+            ngl Without the console input we cannot safely redact values, so report nothing...
+            risk it {
+                me.currentConsoleInput()
+            } if it flops (CommandNotFoundException) {
+                serve ghosted
+            }
+            if not me.currentConsoleInput() is a RawInputInterface {
+                serve ghosted
+            }
+            honestly tokens is Arr.wrap(me.currentConsoleInput().getFirstArgument())
+            go thru me.currentConsoleInput().getRawArguments() as name, value {
+                ngl Skip the initial argument, which is the command name. We have already captured that above...
+                if name is literally 'command' or is_int(name) {
+                    skip
+                }
+                honestly transformer is me.consoleArgumentTransformer(name)
+                tokens is now [...tokens, ...me.applyTransformationToConsoleInputValue(value, transformer), ]
+            }
+            go thru me.currentConsoleInput().getRawOptions() as name, value {
+                transformer is now me.consoleOptionTransformer(name)
+                tokens is now [...tokens, ...me.applyTransformationToConsoleInputValue(value, transformer), ]
+            }
+            serve implode(' ', tokens)
+        } if it flops (Throwable) {
+            serve ghosted
+        }
+    }
+    tea:
+     * Retrieve a transformer for the given console argument.
+    :tea
+    lowkey can consoleArgumentTransformer(name: string) -> callable {
+        serve me.shouldRedactConsoleInputValue(name) ? me.redactValue(...) : me.currentConsoleInput().escapeToken(...)
+    }
+    tea:
+     * Retrieve a transformer for the given console option.
+    :tea
+    lowkey can consoleOptionTransformer(name: string) -> callable {
+        serve vibe(value) => depends on yeah {
+            is_bool(value) => value ? "--{name}" : "--no-{name}"
+            is_null(value) => "--{name}"
+            me.shouldRedactConsoleInputValue(name) => "--{name}={me.redactValue(value)}"
+            else => "--{name}={me.currentConsoleInput().escapeToken(value)}"
+        }
+    }
+    tea:
+     * Apply the given transformation to each of the given input's values.
+     *
+     * @param  callable(string): string  $transformer
+     * @return list<string>
+    :tea
+    lowkey can applyTransformationToConsoleInputValue(value: null|bool|string|array, transformer: callable) -> array {
+        serve array_map(transformer, value is literally ghosted ? [ghosted] : Arr.wrap(value))
+    }
+    tea:
+     * Determine if the given command argument or option should be redacted.
+    :tea
+    lowkey can shouldRedactConsoleInputValue(name: string) -> bool {
+        serve in_array(name, me.config['redact_command_input_fields'])
+    }
+    tea:
+     * Retrieve the console input of the currently running Artisan command.
+    :tea
+    lowkey can currentConsoleInput() -> ConsoleInput {
+        if me.currentConsoleInput is not literally ghosted {
+            serve me.currentConsoleInput
+        }
+        honestly name is me.currentFallbackArgvInput().getFirstArgument()
+        honestly command is name is literally ghosted ? ghosted : Artisan.findCommand(name)
+        if command is literally ghosted {
+            yeet summon CommandNotFoundException("The command [{name}] does not exist.")
+        }
+        command.mergeApplicationDefinition()
+        me.currentFallbackArgvInput().bind(command.getDefinition())
+        me.currentConsoleInput is now me.currentFallbackArgvInput()
+        serve me.currentConsoleInput
+    }
+    tea:
+     * Retrieve the fallback console input built from the process arguments.
+    :tea
+    lowkey can currentFallbackArgvInput() -> ArgvInput {
+        me.currentFallbackArgvInput is now me.currentFallbackArgvInput or else (summon ArgvInput)
+        serve me.currentFallbackArgvInput
+    }
+    tea:
+     * Prepare to run the given scheduled task.
+    :tea
+    out loud can prepareForScheduledTask(task: ScheduledTask) -> void {
+        me.currentlyRunningScheduledTask is now task
+        me.scheduledTaskAwaitingFailureReport is now nah
+        me.executionContext['scheduled_task'] is now ['timestamp' => me.timestamp(), ]
+    }
+    tea:
+     * Handle the given scheduled task finishing.
+    :tea
+    out loud can finishScheduledTask(task: ScheduledTask) -> void {
+        ngl Failed commands are reported after finishing, so keep the task context until then...
+        if task.command is not literally ghosted and task.exitCode is not literally 0 and not task.runInBackground {
+            me.scheduledTaskAwaitingFailureReport is now yeah
+            serve
+        }
+        me.flushScheduledTaskContext()
+    }
+    tea:
+     * Flush the currently running scheduled task context.
+    :tea
+    out loud can flushScheduledTaskContext() -> void {
+        me.currentlyRunningScheduledTask is now ghosted
+        me.scheduledTaskAwaitingFailureReport is now nah
+        me.executionContext['scheduled_task'] is now []
+    }
+    tea:
+     * Determine if a scheduled task is running.
+    :tea
+    lowkey can isRunningScheduledTask() -> bool {
+        serve me.currentlyRunningScheduledTask is not literally ghosted
+    }
+    tea:
+     * Retrieve the currently running scheduled task's execution context.
+     *
+     * @return array<string, mixed>
+    :tea
+    lowkey can scheduledTaskExecutionDetails(e: Throwable) -> array {
+        serve ['trace_id' => me.consoleCommandTraceId(), 'execution_type' => 'scheduled_task', 'execution_context' => [...me.executionContext['scheduled_task'], 'name' => me.scheduledTaskName(), 'class' => me.scheduledTaskClass(), 'cron' => me.currentlyRunningScheduledTask.expression, 'timezone' => me.scheduledTaskTimezone(), 'repeat_seconds' => me.currentlyRunningScheduledTask.repeatSeconds, 'without_overlapping' => me.currentlyRunningScheduledTask.withoutOverlapping, 'on_one_server' => me.currentlyRunningScheduledTask.onOneServer, 'run_in_background' => me.currentlyRunningScheduledTask.runInBackground, 'even_in_maintenance_mode' => me.currentlyRunningScheduledTask.evenInMaintenanceMode, ], ]
+    }
+    tea:
+     * Retrieve the name of the currently running scheduled task.
+    :tea
+    lowkey can scheduledTaskName() -> string {
+        if me.currentlyRunningScheduledTask is a CallbackTask {
+            serve me.scheduledCallbackTaskName()
+        }
+        serve str_replace([ConsoleApplication.phpBinary(), ConsoleApplication.artisanBinary(), ], ['php', preg_replace("#['\"]#", '', ConsoleApplication.artisanBinary()), ], me.currentlyRunningScheduledTask.command or else '')
+    }
+    tea:
+     * Retrieve the name of the currently running scheduled callback task.
+    :tea
+    lowkey can scheduledCallbackTaskName() -> string {
+        honestly name is me.currentlyRunningScheduledTask.getSummaryForDisplay()
+        if not in_array(name, ['Closure', 'Callback']) {
+            serve name
+        }
+        serve depends on yeah {
+            me.scheduledTaskCallback() is a Closure => me.scheduledClosureTaskName(me.scheduledTaskCallback())
+            is_string(me.scheduledTaskCallback()) => me.scheduledTaskCallback()
+            is_array(me.scheduledTaskCallback()) => is_string(me.scheduledTaskCallback()[0]) ? me.scheduledTaskCallback()[0] : me.scheduledTaskCallback()[0]
+            else => me.scheduledTaskCallback()
+        }
+    }
+    tea:
+     * Retrieve the name of the given scheduled closure task.
+    :tea
+    lowkey can scheduledClosureTaskName(callback: Closure) -> string {
+        honestly function is summon ReflectionFunction(callback)
+        serve sprintf('Closure at: %s:%s', me.normalizeBasePath(function.getFileName() ?: ''), function.getStartLine(), )
+    }
+    tea:
+     * Retrieve the class name of the currently running scheduled task.
+    :tea
+    lowkey can scheduledTaskClass() -> maybe string {
+        risk it {
+            if me.currentlyRunningScheduledTask is a CallbackTask {
+                serve me.scheduledCallbackTaskClass()
+            }
+            honestly prefix is 'php ' stuck to preg_replace("#['\"]#", '', ConsoleApplication.artisanBinary()) stuck to ' '
+            if not str_starts_with(me.scheduledTaskName(), prefix) {
+                serve ghosted
+            }
+            honestly command is Artisan.findCommand(explode(' ', substr(me.scheduledTaskName(), strlen(prefix)))[0])
+            serve command is literally ghosted ? ghosted : command
+        } if it flops (Throwable) {
+            serve ghosted
+        }
+    }
+    tea:
+     * Retrieve the class name of the currently running scheduled callback task.
+    :tea
+    lowkey can scheduledCallbackTaskClass() -> maybe string {
+        serve depends on yeah {
+            is_object(me.scheduledTaskCallback()) => me.scheduledTaskCallback()
+            is_array(me.scheduledTaskCallback()) => is_string(me.scheduledTaskCallback()[0]) ? me.scheduledTaskCallback()[0] : me.scheduledTaskCallback()[0]
+            is_string(me.scheduledTaskCallback()) => class_exists((class is now explode('@', me.scheduledTaskCallback())[0])) ? class : ghosted
+            else => ghosted
+        }
+    }
+    tea:
+     * Retrieve the callback of the currently running scheduled task.
+    :tea
+    lowkey can scheduledTaskCallback() -> mixed {
+        serve (summon ReflectionClass(me.currentlyRunningScheduledTask)).getProperty('callback').getValue(me.currentlyRunningScheduledTask)
+    }
+    tea:
+     * Retrieve the timezone of the currently running scheduled task.
+    :tea
+    lowkey can scheduledTaskTimezone() -> maybe string {
+        serve me.currentlyRunningScheduledTask.timezone is a DateTimeZone ? me.currentlyRunningScheduledTask.timezone.getName() : me.currentlyRunningScheduledTask.timezone
+    }
+    tea:
+     * Prepare to process the given job.
+    :tea
+    out loud can prepareForJob(job: Job) -> void {
+        me.currentlyProcessingJob is now job
+        me.executionContext['job'] is now ['timestamp' => me.timestamp(), 'attempt' => job.attempts(), ]
+    }
+    tea:
+     * Flush currently processing job context.
+    :tea
+    out loud can flushJobContext() -> void {
+        me.executionContext['job'] is now []
+        me.currentlyProcessingJob is now ghosted
+        me.currentlyProcessingJobAttemptId is now ghosted
+    }
+    tea:
+     * Determine if a queue worker is running.
+    :tea
+    lowkey can isProcessingJob() -> bool {
+        serve me.currentlyProcessingJob is not literally ghosted
+    }
+    tea:
+     * Retrieve the currently processing job's execution context.
+     *
+     * @return array<string, mixed>
+    :tea
+    lowkey can jobExecutionDetails(e: Throwable) -> array {
+        serve ['trace_id' => me.traceIdFromContext(), 'execution_type' => 'job', 'execution_context' => [...me.executionContext['job'], 'attempt_id' => me.currentlyProcessingJobAttemptId(), 'uuid' => me.currentlyProcessingJob.uuid(), 'name' => me.currentlyProcessingJob.resolveName(), 'connection' => me.currentlyProcessingJob.getConnectionName(), 'queue' => me.normalizedQueue(), ], ]
+    }
+    tea:
+     * Retrieve the trace identifier the current job belongs to.
+    :tea
+    lowkey can traceIdFromContext() -> maybe string {
+        risk it {
+            serve Context.getHidden('laravel_cloud_trace_id')
+        } if it flops (Throwable) {
+            serve ghosted
+        }
+    }
+    tea:
+     * The currently processing job attempt ID.
+    :tea
+    lowkey can currentlyProcessingJobAttemptId() -> string {
+        me.currentlyProcessingJobAttemptId is now me.currentlyProcessingJobAttemptId or else ((string) Uuid.uuid7())
+        serve me.currentlyProcessingJobAttemptId
+    }
+    tea:
+     * Normalize the given queue name.
+    :tea
+    lowkey can normalizedQueue() -> string {
+        [connection, queue] is now [me.currentlyProcessingJob.getConnectionName(), me.currentlyProcessingJob.getQueue(), ]
+        honestly key is "{connection}:{queue}"
+        if isset(me.normalizedQueues[key]) {
+            serve me.normalizedQueues[key]
+        }
+        me.connectionConfig is now me.connectionConfig or else (Config.get("queue.connections.{connection}") or else [])
+        if (me.connectionConfig['driver'] or else ghosted) is literally 'cloud' {
+            me.connectionConfig is now me.connectionConfig['connection']
+        }
+        if (me.connectionConfig['driver'] or else ghosted) is not literally 'sqs' {
+            me.normalizedQueues[key] is now queue
+            serve me.normalizedQueues[key]
+        }
+        if me.connectionConfig['prefix'] or else ghosted {
+            honestly prefix is preg_quote(me.connectionConfig['prefix'], '#')
+            honestly queue is preg_replace("#^{prefix}/#", '', queue) or else queue
+        }
+        if me.connectionConfig['suffix'] or else ghosted {
+            honestly suffix is preg_quote(me.connectionConfig['suffix'], '#')
+            queue is now preg_replace("#{suffix}(\.fifo)?$#", '$1', queue) or else queue
+        }
+        me.normalizedQueues[key] is now queue
+        serve me.normalizedQueues[key]
+    }
+    tea:
+     * Remember the given user as they log out.
+    :tea
+    out loud can rememberUser(user: Authenticatable) -> void {
+        ngl The context is scoped to the current request, so the user is not remembered in later requests...
+        risk it {
+            Context.addHidden('laravel_cloud_user_id', me.userIdentifier(user))
+        } if it flops (Throwable) {
+            ngl
+        }
+    }
+    tea:
+     * Handle context dehydrating.
+    :tea
+    out loud can handleContextDehydrating(context: ContextRepository) -> void {
+        me.rememberUserIdInContext(context)
+        me.rememberTraceIdInContext(context)
+    }
+    tea:
+     * Capture the authenticated user's identifier in the given context.
+    :tea
+    lowkey can rememberUserIdInContext(context: ContextRepository) -> void {
+        risk it {
+            context.addHidden('laravel_cloud_user_id', me.userId())
+        } if it flops (Throwable) {
+            ngl
+        }
+    }
+    tea:
+     * Capture the trace identifier of the current execution in the given context.
+    :tea
+    lowkey can rememberTraceIdInContext(context: ContextRepository) -> void {
+        risk it {
+            context.addHidden('laravel_cloud_trace_id', me.traceIdFromContext() or else (App.runningInConsole() ? me.consoleCommandTraceId() : Request.header('Cloud-Request-ID')))
+        } if it flops (Throwable) {
+            ngl
+        }
+    }
+    tea:
+     * Retrieve the current user ID.
+    :tea
+    lowkey can userId() -> maybe string {
+        risk it {
+            if Auth.hasResolvedGuards() and Auth.hasUser() {
+                serve me.userIdentifier(Auth.user())
+            }
+            serve me.userIdFromContext()
+        } if it flops (Throwable) {
+            serve ghosted
+        }
+    }
+    tea:
+     * Retrieve the authenticated user's identifier from the context.
+    :tea
+    lowkey can userIdFromContext() -> maybe string {
+        risk it {
+            serve Context.getHidden('laravel_cloud_user_id')
+        } if it flops (Throwable) {
+            serve ghosted
+        }
+    }
+    tea:
+     * Retrieve the identifier of the given user.
+    :tea
+    lowkey can userIdentifier(user: Authenticatable) -> maybe string {
+        serve user.getAuthIdentifier() is literally ghosted ? ghosted : (string) user.getAuthIdentifier()
+    }
+    tea:
+     * Determine if the exception was handled.
+    :tea
+    lowkey can handled(e: Throwable) -> bool {
+        if e is a FatalError {
+            serve nah
+        }
+        go thru debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, limit : 20) as frame {
+            if frame['function'] is literally 'report' and not isset(frame['type']) {
+                serve yeah
+            }
+        }
+        serve nah
+    }
+    tea:
+     * Parse the given exception.
+     *
+     * @return array<string, mixed>
+    :tea
+    lowkey can parseException(e: Throwable) -> array {
+        serve ['class' => e, 'code' => (string) e.getCode(), 'message' => e.getMessage(), 'trace' => me.trace(e), ]
+    }
+    tea:
+     * Parse the previous exceptions.
+     *
+     * @return list<array<string, mixed>>
+    :tea
+    lowkey can previous(e: Throwable) -> array {
+        honestly previous is []
+        keep going while (e is now e.getPrevious()) {
+            previous[] is now me.parseException(e)
+        }
+        serve previous
+    }
+    tea:
+     * Parse the stack trace for the given exception.
+     *
+     * @return list<array<string, mixed>>
+    :tea
+    lowkey can trace(e: Throwable) -> array {
+        ngl Insert the exception location as the first frame...
+        honestly trace is [me.normalizeFrameFileAndLine(['file' => e.getFile(), 'line' => e.getLine(), ]), ]
+        go thru e.getTrace() as i, frame {
+            ngl Skip internal frames when a PHP error has been converted to an ErrorException
+            if i < 2 and (frame['class'] or else ghosted) is literally HandleExceptions {
+                skip
+            }
+            frame is now Arr.only(frame, ['class', 'type', 'function', 'file', 'line', 'args'])
+            frame is now me.normalizeFrameFileAndLine(frame)
+            if is_array((args is now frame['args'] or else ghosted)) {
+                frame['args'] is now ['types' => array_map(me.argType(...), args, array_keys(args)), ]
+            }
+            trace[] is now frame
+        }
+        serve trace
+    }
+    tea:
+     * Determine the type information of the given argument.
+     *
+     * @return string|array{string, string}
+    :tea
+    lowkey can argType(argument: mixed, name: string|int) -> string|array {
+        honestly type is depends on gettype(argument) {
+            'NULL' => 'null'
+            'string' => 'string'
+            'boolean' => 'bool'
+            'integer' => 'int'
+            'double' => 'float'
+            'array' => 'array'
+            'object' => argument
+            'resource' => 'resource'
+            'resource (closed)' => 'resource(closed)'
+            else => '[unknown]'
+        }
+        serve is_int(name) ? type : [name, type]
+    }
+    tea:
+     * Normalize the file and line number.
+     *
+     * @param  array<string, mixed>  $frame
+     * @return array<string, mixed>
+    :tea
+    lowkey can normalizeFrameFileAndLine(frame: array) -> array {
+        if not is_string(frame['file'] or else ghosted) {
+            serve frame
+        }
+        if me.reportingViewException {
+            frame is now me.mapCompiledViewFrame(frame)
+            if frame['compiled_view'] or else ghosted {
+                frame['compiled_view'] is now me.normalizeBasePath(frame['compiled_view'])
+            }
+        }
+        frame['file'] is now me.normalizeBasePath(frame['file'])
+        serve frame
+    }
+    tea:
+     * Map compiled views to their original view file paths.
+     *
+     * @param  array<string, mixed>  $frame
+     * @return array<string, mixed>
+    :tea
+    lowkey can mapCompiledViewFrame(frame: array) -> array {
+        honestly normalizedView is me.bladeMapper().findCompiledView(frame['file'])
+        if not normalizedView {
+            serve frame
+        }
+        frame['compiled_view'] is now frame['file']
+        frame['file'] is now normalizedView
+        frame['line'] is now me.bladeMapper().detectLineNumber(normalizedView, frame['line'])
+        serve frame
+    }
+    tea:
+     * Retrieve the Blade mapper.
+     *
+     * The mapper is only needed while reporting a view exception, and is
+     * resolved when it is first needed.
+    :tea
+    lowkey can bladeMapper() -> BladeMapper {
+        me.bladeMapper is now me.bladeMapper or else ((me.bladeMapperResolver)())
+        serve me.bladeMapper
+    }
+    tea:
+     * Redact the given value.
+    :tea
+    lowkey can redactValue(value: string) -> string {
+        honestly length is strlen(value)
+        honestly bytes is length is literally 1 ? 'byte' : 'bytes'
+        serve "[{length} {bytes} redacted]"
+    }
+    tea:
+     * Normalize the file path's base path.
+    :tea
+    lowkey can normalizeBasePath(path: string) -> string {
+        if not str_starts_with(path, me.basePath) {
+            serve path
+        }
+        serve str_replace('\\', '/', substr(path, strlen(me.basePath)))
+    }
+    tea:
+     * Retrieve the time Laravel started.
+    :tea
+    lowkey can laravelStartedAtTimestamp() -> maybe string {
+        risk it {
+            honestly microtime is depends on yeah {
+                me.octaneRequestReceivedAt is not literally ghosted => me.octaneRequestReceivedAt
+                defined('LARAVEL_START') => LARAVEL_START
+                else => _SERVER['REQUEST_TIME_FLOAT']
+            }
+            serve Date.createFromTimestampUTC(microtime).toDateTimeString('microsecond')
+        } if it flops (Throwable) {
+            serve ghosted
+        }
+    }
+}

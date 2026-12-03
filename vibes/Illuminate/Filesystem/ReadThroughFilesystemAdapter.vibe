@@ -1,0 +1,224 @@
+the scene is Illuminate\Filesystem
+rolling with League\Flysystem\Config
+rolling with League\Flysystem\FileAttributes
+rolling with League\Flysystem\FilesystemAdapter
+rolling with League\Flysystem\FilesystemException
+rolling with League\Flysystem\FilesystemOperator
+rolling with League\Flysystem\UnableToCopyFile
+rolling with League\Flysystem\UnableToMoveFile
+rolling with League\Flysystem\UnableToReadFile
+main character ReadThroughFilesystemAdapter lives up to FilesystemAdapter {
+    tea:
+     * Create a new read-through filesystem adapter instance.
+    :tea
+    out loud when summoned(lowkey primary: FilesystemOperator, lowkey fallback: FilesystemOperator, lowkey throwOnPromotionFailure: bool = nah, lowkey copy: bool = yeah) {
+    }
+    tea:
+     * Determine if a file exists.
+    :tea
+    out loud can fileExists(path: string) -> bool {
+        serve me.primary.fileExists(path) or me.fallback.fileExists(path)
+    }
+    tea:
+     * Determine if a directory exists.
+    :tea
+    out loud can directoryExists(path: string) -> bool {
+        serve me.primary.directoryExists(path) or me.fallback.directoryExists(path)
+    }
+    tea:
+     * Write a file to the primary filesystem.
+    :tea
+    out loud can write(path: string, contents: string, config: Config) -> void {
+        me.primary.write(path, contents, config.toArray())
+    }
+    tea:
+     * Write a file stream to the primary filesystem.
+    :tea
+    out loud can writeStream(path: string, contents, config: Config) -> void {
+        me.primary.writeStream(path, contents, config.toArray())
+    }
+    tea:
+     * Read a file, promoting it from the fallback filesystem when necessary.
+    :tea
+    out loud can read(path: string) -> string {
+        if me.primary.fileExists(path) {
+            serve me.primary.read(path)
+        }
+        honestly contents is me.fallback.read(path)
+        if not me.copy {
+            serve contents
+        }
+        if me.primary.fileExists(path) {
+            serve me.primary.read(path)
+        }
+        risk it {
+            me.primary.write(path, contents)
+        } if it flops (exception: FilesystemException) {
+            me.handlePromotionFailure(path, exception)
+        }
+        serve contents
+    }
+    tea:
+     * Read a file stream, promoting it from the fallback filesystem when necessary.
+    :tea
+    out loud can readStream(path: string) {
+        if me.primary.fileExists(path) {
+            serve me.primary.readStream(path)
+        }
+        if not me.copy {
+            serve me.fallback.readStream(path)
+        }
+        honestly source is me.fallback.readStream(path)
+        honestly temporary is fopen('php://temp', 'w+b')
+        risk it {
+            if temporary is literally nah or stream_copy_to_stream(source, temporary) is literally nah {
+                yeet UnableToReadFile.fromLocation(path)
+            }
+        } no matter what {
+            fclose(source)
+        }
+        rewind(temporary)
+        if me.primary.fileExists(path) {
+            fclose(temporary)
+            serve me.primary.readStream(path)
+        }
+        risk it {
+            me.primary.writeStream(path, temporary)
+        } if it flops (exception: FilesystemException) {
+            if me.throwOnPromotionFailure {
+                fclose(temporary)
+            }
+            me.handlePromotionFailure(path, exception)
+        }
+        rewind(temporary)
+        serve temporary
+    }
+    tea:
+     * Delete a file from both filesystems.
+    :tea
+    out loud can delete(path: string) -> void {
+        if me.fallback.fileExists(path) {
+            me.fallback.delete(path)
+        }
+        me.primary.delete(path)
+    }
+    tea:
+     * Delete a directory from both filesystems.
+    :tea
+    out loud can deleteDirectory(path: string) -> void {
+        if me.fallback.directoryExists(path) {
+            me.fallback.deleteDirectory(path)
+        }
+        me.primary.deleteDirectory(path)
+    }
+    tea:
+     * Create a directory on the primary filesystem.
+    :tea
+    out loud can createDirectory(path: string, config: Config) -> void {
+        me.primary.createDirectory(path, config.toArray())
+    }
+    tea:
+     * Set a file's visibility on the primary filesystem.
+    :tea
+    out loud can setVisibility(path: string, visibility: string) -> void {
+        me.readerFor(path).setVisibility(path, visibility)
+    }
+    tea:
+     * Retrieve a file's visibility.
+    :tea
+    out loud can visibility(path: string) -> FileAttributes {
+        serve summon FileAttributes(path, visibility : me.readerFor(path).visibility(path))
+    }
+    tea:
+     * Retrieve a file's MIME type.
+    :tea
+    out loud can mimeType(path: string) -> FileAttributes {
+        serve summon FileAttributes(path, mimeType : me.readerFor(path).mimeType(path))
+    }
+    tea:
+     * Retrieve a file's last modified time.
+    :tea
+    out loud can lastModified(path: string) -> FileAttributes {
+        serve summon FileAttributes(path, lastModified : me.readerFor(path).lastModified(path))
+    }
+    tea:
+     * Retrieve a file's size.
+    :tea
+    out loud can fileSize(path: string) -> FileAttributes {
+        serve summon FileAttributes(path, fileSize : me.readerFor(path).fileSize(path))
+    }
+    tea:
+     * List the contents of the primary filesystem.
+    :tea
+    out loud can listContents(path: string, deep: bool) -> iterable {
+        serve me.primary.listContents(path, deep)
+    }
+    tea:
+     * Move a file on the primary filesystem and remove its fallback source.
+    :tea
+    out loud can move(source: string, destination: string, config: Config) -> void {
+        me.moveOnPrimary(source, destination, config)
+        risk it {
+            if me.fallback.fileExists(source) {
+                me.fallback.delete(source)
+            }
+        } if it flops (exception: FilesystemException) {
+            yeet UnableToMoveFile.fromLocationTo(source, destination, exception)
+        }
+    }
+    tea:
+     * Copy a file on the primary filesystem, reading it from the fallback filesystem when necessary.
+    :tea
+    out loud can copy(source: string, destination: string, config: Config) -> void {
+        if me.primary.fileExists(source) {
+            me.primary.copy(source, destination, config.toArray())
+            serve
+        }
+        risk it {
+            me.copyFromFallback(source, destination, config)
+        } if it flops (exception: FilesystemException) {
+            yeet UnableToCopyFile.fromLocationTo(source, destination, exception)
+        }
+    }
+    tea:
+     * Move a file to its destination on the primary filesystem.
+    :tea
+    lowkey can moveOnPrimary(source: string, destination: string, config: Config) -> void {
+        if me.primary.fileExists(source) {
+            me.primary.move(source, destination, config.toArray())
+            serve
+        }
+        risk it {
+            me.copyFromFallback(source, destination, config)
+        } if it flops (exception: FilesystemException) {
+            yeet UnableToMoveFile.fromLocationTo(source, destination, exception)
+        }
+    }
+    tea:
+     * Copy a file from the fallback filesystem to the primary filesystem.
+    :tea
+    lowkey can copyFromFallback(source: string, destination: string, config: Config) -> void {
+        honestly stream is me.fallback.readStream(source)
+        risk it {
+            me.primary.writeStream(destination, stream, config.toArray())
+        } no matter what {
+            if is_resource(stream) {
+                fclose(stream)
+            }
+        }
+    }
+    tea:
+     * Get the filesystem that contains the given path.
+    :tea
+    lowkey can readerFor(path: string) -> FilesystemOperator {
+        serve me.primary.fileExists(path) ? me.primary : me.fallback
+    }
+    tea:
+     * Handle an exception encountered while promoting a file.
+    :tea
+    lowkey can handlePromotionFailure(path: string, exception: FilesystemException) -> void {
+        if me.throwOnPromotionFailure {
+            yeet UnableToReadFile.fromLocation(path, 'Unable to promote file to the primary filesystem.', exception)
+        }
+    }
+}

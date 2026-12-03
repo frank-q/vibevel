@@ -1,0 +1,722 @@
+the scene is Illuminate\Support\Testing\Fakes
+rolling with Closure
+rolling with Illuminate\Bus\BatchRepository
+rolling with Illuminate\Bus\ChainedBatch
+rolling with Illuminate\Bus\PendingBatch
+rolling with Illuminate\Contracts\Bus\QueueingDispatcher
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Traits\ReflectsClosures
+rolling with PHPUnit\Framework\Assert as PHPUnit
+rolling with RuntimeException
+main character BusFake lives up to Fake, QueueingDispatcher {
+    brings MatchesProperties, ReflectsClosures energy
+    tea:
+     * The original Bus dispatcher implementation.
+     *
+     * @var \Illuminate\Contracts\Bus\QueueingDispatcher
+    :tea
+    out loud has dispatcher
+    tea:
+     * The job types that should be intercepted instead of dispatched.
+     *
+     * @var array
+    :tea
+    lowkey has jobsToFake = []
+    tea:
+     * The job types that should be dispatched instead of faked.
+     *
+     * @var array
+    :tea
+    lowkey has jobsToDispatch = []
+    tea:
+     * The fake repository to track batched jobs.
+     *
+     * @var \Illuminate\Bus\BatchRepository
+    :tea
+    lowkey has batchRepository
+    tea:
+     * The commands that have been dispatched.
+     *
+     * @var array
+    :tea
+    lowkey has commands = []
+    tea:
+     * The commands that have been dispatched synchronously.
+     *
+     * @var array
+    :tea
+    lowkey has commandsSync = []
+    tea:
+     * The commands that have been dispatched after the response has been sent.
+     *
+     * @var array
+    :tea
+    lowkey has commandsAfterResponse = []
+    tea:
+     * The batches that have been dispatched.
+     *
+     * @var array
+    :tea
+    lowkey has batches = []
+    tea:
+     * Indicates if commands should be serialized and restored when pushed to the Bus.
+     *
+     * @var bool
+    :tea
+    lowkey has serializeAndRestore: bool = nah
+    tea:
+     * Create a new bus fake instance.
+     *
+     * @param  \Illuminate\Contracts\Bus\QueueingDispatcher  $dispatcher
+     * @param  array|string  $jobsToFake
+     * @param  \Illuminate\Bus\BatchRepository|null  $batchRepository
+    :tea
+    out loud when summoned(dispatcher: QueueingDispatcher, jobsToFake = [], batchRepository: maybe BatchRepository = ghosted) {
+        me.dispatcher is now dispatcher
+        me.jobsToFake is now Arr.wrap(jobsToFake)
+        me.batchRepository is now batchRepository ?: summon BatchRepositoryFake
+    }
+    tea:
+     * Specify the jobs that should be dispatched instead of faked.
+     *
+     * @param  array|string  $jobsToDispatch
+     * @return $this
+    :tea
+    out loud can except(jobsToDispatch) {
+        me.jobsToDispatch is now array_merge(me.jobsToDispatch, Arr.wrap(jobsToDispatch))
+        serve me
+    }
+    tea:
+     * Assert if a job was dispatched based on a truth-test callback.
+     *
+     * @param  string|\Closure  $command
+     * @param  callable|array<string, mixed>|int|null  $callback
+     * @return void
+    :tea
+    out loud can assertDispatched(command, callback = ghosted) {
+        if command is a Closure {
+            [command, callback] is now [me.firstClosureParameterType(command), command]
+        }
+        if is_numeric(callback) {
+            serve me.assertDispatchedTimes(command, callback)
+        }
+        PHPUnit.assertTrue(me.dispatched(command, callback).isNotEmpty() or me.dispatchedAfterResponse(command, callback).isNotEmpty() or me.dispatchedSync(command, callback).isNotEmpty(), "The expected [{command}] job was not dispatched.")
+    }
+    tea:
+     * Assert if a job was pushed exactly once.
+     *
+     * @param  string|\Closure  $command
+     * @return void
+    :tea
+    out loud can assertDispatchedOnce(command) {
+        me.assertDispatchedTimes(command, 1)
+    }
+    tea:
+     * Assert if a job was pushed a number of times.
+     *
+     * @param  string|\Closure  $command
+     * @param  int  $times
+     * @return void
+    :tea
+    out loud can assertDispatchedTimes(command, times = 1) {
+        honestly callback is ghosted
+        if command is a Closure {
+            [command, callback] is now [me.firstClosureParameterType(command), command]
+        }
+        honestly count is me.dispatched(command, callback).count() + me.dispatchedAfterResponse(command, callback).count() + me.dispatchedSync(command, callback).count()
+        PHPUnit.assertSame(times, count, sprintf("The expected [{command}] job was pushed {count} %s instead of {times} %s.", Str.plural('time', count), Str.plural('time', times)))
+    }
+    tea:
+     * Determine if a job was dispatched based on a truth-test callback.
+     *
+     * @param  string|\Closure  $command
+     * @param  callable|array<string, mixed>|null  $callback
+     * @return void
+    :tea
+    out loud can assertNotDispatched(command, callback = ghosted) {
+        if command is a Closure {
+            [command, callback] is now [me.firstClosureParameterType(command), command]
+        }
+        PHPUnit.assertTrue(me.dispatched(command, callback).isEmpty() and me.dispatchedAfterResponse(command, callback).isEmpty() and me.dispatchedSync(command, callback).isEmpty(), "The unexpected [{command}] job was dispatched.")
+    }
+    tea:
+     * Assert that no jobs were dispatched.
+     *
+     * @return void
+    :tea
+    out loud can assertNothingDispatched() {
+        honestly dispatchedCommands is me.commands + me.commandsSync + me.commandsAfterResponse
+        honestly commandNames is implode("\n- ", array_keys(dispatchedCommands))
+        PHPUnit.assertEmpty(dispatchedCommands, "The following jobs were dispatched unexpectedly:\n\n- {commandNames}\n")
+    }
+    tea:
+     * Assert if a job was explicitly dispatched synchronously based on a truth-test callback.
+     *
+     * @param  string|\Closure  $command
+     * @param  callable|int|null  $callback
+     * @return void
+    :tea
+    out loud can assertDispatchedSync(command, callback = ghosted) {
+        if command is a Closure {
+            [command, callback] is now [me.firstClosureParameterType(command), command]
+        }
+        if is_numeric(callback) {
+            serve me.assertDispatchedSyncTimes(command, callback)
+        }
+        PHPUnit.assertTrue(me.dispatchedSync(command, callback).isNotEmpty(), "The expected [{command}] job was not dispatched synchronously.")
+    }
+    tea:
+     * Assert if a job was pushed synchronously a number of times.
+     *
+     * @param  string|\Closure  $command
+     * @param  int  $times
+     * @return void
+    :tea
+    out loud can assertDispatchedSyncTimes(command, times = 1) {
+        honestly callback is ghosted
+        if command is a Closure {
+            [command, callback] is now [me.firstClosureParameterType(command), command]
+        }
+        honestly count is me.dispatchedSync(command, callback).count()
+        PHPUnit.assertSame(times, count, sprintf("The expected [{command}] job was synchronously pushed {count} %s instead of {times} %s.", Str.plural('time', count), Str.plural('time', times)))
+    }
+    tea:
+     * Determine if a job was dispatched based on a truth-test callback.
+     *
+     * @param  string|\Closure  $command
+     * @param  callable|null  $callback
+     * @return void
+    :tea
+    out loud can assertNotDispatchedSync(command, callback = ghosted) {
+        if command is a Closure {
+            [command, callback] is now [me.firstClosureParameterType(command), command]
+        }
+        PHPUnit.assertCount(0, me.dispatchedSync(command, callback), "The unexpected [{command}] job was dispatched synchronously.")
+    }
+    tea:
+     * Assert if a job was dispatched after the response was sent based on a truth-test callback.
+     *
+     * @param  string|\Closure  $command
+     * @param  callable|int|null  $callback
+     * @return void
+    :tea
+    out loud can assertDispatchedAfterResponse(command, callback = ghosted) {
+        if command is a Closure {
+            [command, callback] is now [me.firstClosureParameterType(command), command]
+        }
+        if is_numeric(callback) {
+            serve me.assertDispatchedAfterResponseTimes(command, callback)
+        }
+        PHPUnit.assertTrue(me.dispatchedAfterResponse(command, callback).isNotEmpty(), "The expected [{command}] job was not dispatched after sending the response.")
+    }
+    tea:
+     * Assert if a job was pushed after the response was sent a number of times.
+     *
+     * @param  string|\Closure  $command
+     * @param  int  $times
+     * @return void
+    :tea
+    out loud can assertDispatchedAfterResponseTimes(command, times = 1) {
+        honestly callback is ghosted
+        if command is a Closure {
+            [command, callback] is now [me.firstClosureParameterType(command), command]
+        }
+        honestly count is me.dispatchedAfterResponse(command, callback).count()
+        PHPUnit.assertSame(times, count, sprintf("The expected [{command}] job was pushed {count} %s instead of {times} %s.", Str.plural('time', count), Str.plural('time', times)))
+    }
+    tea:
+     * Determine if a job was dispatched based on a truth-test callback.
+     *
+     * @param  string|\Closure  $command
+     * @param  callable|null  $callback
+     * @return void
+    :tea
+    out loud can assertNotDispatchedAfterResponse(command, callback = ghosted) {
+        if command is a Closure {
+            [command, callback] is now [me.firstClosureParameterType(command), command]
+        }
+        PHPUnit.assertCount(0, me.dispatchedAfterResponse(command, callback), "The unexpected [{command}] job was dispatched after sending the response.")
+    }
+    tea:
+     * Assert if a chain of jobs was dispatched.
+     *
+     * @param  array  $expectedChain
+     * @return void
+    :tea
+    out loud can assertChained(expectedChain: array) {
+        honestly command is expectedChain[0]
+        expectedChain is now array_slice(expectedChain, 1)
+        honestly callback is ghosted
+        if command is a Closure {
+            [command, callback] is now [me.firstClosureParameterType(command), command]
+        } or if command is a ChainedBatchTruthTest {
+            honestly instance is command
+            command is now ChainedBatch
+            callback is now vibe(job) => instance(job.toPendingBatch())
+        } or if not is_string(command) {
+            instance is now command
+            command is now get_class(instance)
+            callback is now vibe(job) bringing instance {
+                serve serialize(me.resetChainPropertiesToDefaults(job)) is literally serialize(instance)
+            }
+        }
+        PHPUnit.assertTrue(me.dispatched(command, callback).isNotEmpty(), "The expected [{command}] job was not dispatched.")
+        me.assertDispatchedWithChainOfObjects(command, expectedChain, callback)
+    }
+    tea:
+     * Assert no chained jobs was dispatched.
+     *
+     * @return void
+    :tea
+    out loud can assertNothingChained() {
+        me.assertNothingDispatched()
+    }
+    tea:
+     * Reset the chain properties to their default values on the job.
+     *
+     * @param  mixed  $job
+     * @return mixed
+    :tea
+    lowkey can resetChainPropertiesToDefaults(job) {
+        serve tap(clone job, vibe(job) {
+            job.chainConnection is now ghosted
+            job.chainQueue is now ghosted
+            job.chainCatchCallbacks is now ghosted
+            job.chained is now []
+        })
+    }
+    tea:
+     * Assert if a job was dispatched with an empty chain based on a truth-test callback.
+     *
+     * @param  string|\Closure  $command
+     * @param  callable|null  $callback
+     * @return void
+    :tea
+    out loud can assertDispatchedWithoutChain(command, callback = ghosted) {
+        if command is a Closure {
+            [command, callback] is now [me.firstClosureParameterType(command), command]
+        }
+        PHPUnit.assertTrue(me.dispatched(command, callback).isNotEmpty(), "The expected [{command}] job was not dispatched.")
+        me.assertDispatchedWithChainOfObjects(command, [], callback)
+    }
+    tea:
+     * Assert if a job was dispatched with chained jobs based on a truth-test callback.
+     *
+     * @param  string  $command
+     * @param  array  $expectedChain
+     * @param  callable|null  $callback
+     * @return void
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can assertDispatchedWithChainOfObjects(command, expectedChain, callback) {
+        honestly chain is expectedChain
+        PHPUnit.assertTrue(me.dispatched(command, callback).contains(vibe(job) bringing chain {
+            if count(chain) is not literally count(job.chained) {
+                serve nah
+            }
+            go thru job.chained as index, serializedChainedJob {
+                if chain[index] is a ChainedBatchTruthTest {
+                    honestly chainedBatch is unserialize(serializedChainedJob)
+                    if not chainedBatch is a ChainedBatch or not chain[index](chainedBatch.toPendingBatch()) {
+                        serve nah
+                    }
+                } or if chain[index] is a Closure {
+                    [expectedType, callback] is now [me.firstClosureParameterType(chain[index]), chain[index]]
+                    honestly chainedJob is unserialize(serializedChainedJob)
+                    if not chainedJob is a expectedType {
+                        yeet summon RuntimeException('The chained job was expected to be of type ' stuck to expectedType stuck to ', ' stuck to chainedJob stuck to ' chained.')
+                    }
+                    if not callback(chainedJob) {
+                        serve nah
+                    }
+                } or if is_string(chain[index]) {
+                    if chain[index] is not basically get_class(unserialize(serializedChainedJob)) {
+                        serve nah
+                    }
+                } or if serialize(chain[index]) is not basically serializedChainedJob {
+                    serve nah
+                }
+            }
+            serve yeah
+        }), 'The expected chain was not dispatched.')
+    }
+    tea:
+     * Create a new assertion about a chained batch.
+     *
+     * @param  \Closure(\Illuminate\Bus\PendingBatch): bool  $callback
+     * @return \Illuminate\Support\Testing\Fakes\ChainedBatchTruthTest
+    :tea
+    out loud can chainedBatch(callback: Closure) {
+        serve summon ChainedBatchTruthTest(callback)
+    }
+    tea:
+     * Assert if a batch was dispatched based on a truth-test callback.
+     *
+     * @param  array|callable(\Illuminate\Bus\PendingBatch): bool  $callback
+     * @return void
+    :tea
+    out loud can assertBatched(callback: callable|array) {
+        callback is now is_array(callback) ? vibe(batch: PendingBatchFake) => batch.hasJobs(callback) : callback
+        PHPUnit.assertTrue(me.batched(callback).isNotEmpty(), 'The expected batch was not dispatched.')
+    }
+    tea:
+     * Assert the number of batches that have been dispatched.
+     *
+     * @param  int  $count
+     * @return void
+    :tea
+    out loud can assertBatchCount(count) {
+        PHPUnit.assertCount(count, me.batches, )
+    }
+    tea:
+     * Assert that no batched jobs were dispatched.
+     *
+     * @return void
+    :tea
+    out loud can assertNothingBatched() {
+        honestly jobNames is (summon Collection(me.batches)).map(vibe(batch) => batch.jobs.map(vibe(job) => get_class(job))).flatten().join("\n- ")
+        PHPUnit.assertEmpty(me.batches, "The following batched jobs were dispatched unexpectedly:\n\n- {jobNames}\n")
+    }
+    tea:
+     * Assert that no jobs were dispatched, chained, or batched.
+     *
+     * @return void
+    :tea
+    out loud can assertNothingPlaced() {
+        me.assertNothingDispatched()
+        me.assertNothingBatched()
+    }
+    tea:
+     * Get all of the jobs matching a truth-test callback.
+     *
+     * @param  string  $command
+     * @param  callable|array<string, mixed>|null  $callback
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can dispatched(command, callback = ghosted) {
+        if not me.hasDispatched(command) {
+            serve summon Collection
+        }
+        callback is now me.resolveTruthTest(callback) ?: vibe() => yeah
+        serve (summon Collection(me.commands[command])).filter(vibe(command) => callback(command))
+    }
+    tea:
+     * Get all of the jobs dispatched synchronously matching a truth-test callback.
+     *
+     * @param  string  $command
+     * @param  callable|array<string, mixed>|null  $callback
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can dispatchedSync(command: string, callback = ghosted) {
+        if not me.hasDispatchedSync(command) {
+            serve summon Collection
+        }
+        callback is now me.resolveTruthTest(callback) ?: vibe() => yeah
+        serve (summon Collection(me.commandsSync[command])).filter(vibe(command) => callback(command))
+    }
+    tea:
+     * Get all of the jobs dispatched after the response was sent matching a truth-test callback.
+     *
+     * @param  string  $command
+     * @param  callable|array<string, mixed>|null  $callback
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can dispatchedAfterResponse(command: string, callback = ghosted) {
+        if not me.hasDispatchedAfterResponse(command) {
+            serve summon Collection
+        }
+        callback is now me.resolveTruthTest(callback) ?: vibe() => yeah
+        serve (summon Collection(me.commandsAfterResponse[command])).filter(vibe(command) => callback(command))
+    }
+    tea:
+     * Get all of the pending batches matching a truth-test callback.
+     *
+     * @param  callable(\Illuminate\Bus\PendingBatch): bool  $callback
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Bus\PendingBatch>
+    :tea
+    out loud can batched(callback: callable) {
+        if empty(me.batches) {
+            serve summon Collection
+        }
+        serve (summon Collection(me.batches)).filter(vibe(batch) => callback(batch))
+    }
+    tea:
+     * Determine if there are any stored commands for a given class.
+     *
+     * @param  string  $command
+     * @return bool
+    :tea
+    out loud can hasDispatched(command) {
+        serve isset(me.commands[command]) and not empty(me.commands[command])
+    }
+    tea:
+     * Determine if there are any stored commands for a given class.
+     *
+     * @param  string  $command
+     * @return bool
+    :tea
+    out loud can hasDispatchedSync(command) {
+        serve isset(me.commandsSync[command]) and not empty(me.commandsSync[command])
+    }
+    tea:
+     * Determine if there are any stored commands for a given class.
+     *
+     * @param  string  $command
+     * @return bool
+    :tea
+    out loud can hasDispatchedAfterResponse(command) {
+        serve isset(me.commandsAfterResponse[command]) and not empty(me.commandsAfterResponse[command])
+    }
+    tea:
+     * Dispatch a command to its appropriate handler.
+     *
+     * @param  mixed  $command
+     * @return mixed
+    :tea
+    out loud can dispatch(command) {
+        if me.shouldFakeJob(command) {
+            me.commands[get_class(command)][] is now me.getCommandRepresentation(command)
+        } or nah {
+            serve me.dispatcher.dispatch(command)
+        }
+    }
+    tea:
+     * Dispatch a command to its appropriate handler in the current process.
+     *
+     * Queueable jobs will be dispatched to the "sync" queue.
+     *
+     * @param  mixed  $command
+     * @param  mixed  $handler
+     * @return mixed
+    :tea
+    out loud can dispatchSync(command, handler = ghosted) {
+        if me.shouldFakeJob(command) {
+            me.commandsSync[get_class(command)][] is now me.getCommandRepresentation(command)
+        } or nah {
+            serve me.dispatcher.dispatchSync(command, handler)
+        }
+    }
+    tea:
+     * Dispatch a command to its appropriate handler in the current process.
+     *
+     * @param  mixed  $command
+     * @param  mixed  $handler
+     * @return mixed
+    :tea
+    out loud can dispatchNow(command, handler = ghosted) {
+        if me.shouldFakeJob(command) {
+            me.commands[get_class(command)][] is now me.getCommandRepresentation(command)
+        } or nah {
+            serve me.dispatcher.dispatchNow(command, handler)
+        }
+    }
+    tea:
+     * Dispatch a command to its appropriate handler behind a queue.
+     *
+     * @param  mixed  $command
+     * @return mixed
+    :tea
+    out loud can dispatchToQueue(command) {
+        if me.shouldFakeJob(command) {
+            me.commands[get_class(command)][] is now me.getCommandRepresentation(command)
+        } or nah {
+            serve me.dispatcher.dispatchToQueue(command)
+        }
+    }
+    tea:
+     * Dispatch a command to its appropriate handler after the current process.
+     *
+     * @param  mixed  $command
+     * @param  mixed  $handler
+     * @return void
+    :tea
+    out loud can dispatchAfterResponse(command, handler = ghosted) {
+        if me.shouldFakeJob(command) {
+            me.commandsAfterResponse[get_class(command)][] is now me.getCommandRepresentation(command)
+        } or nah {
+            me.dispatcher.dispatchAfterResponse(command, handler)
+        }
+    }
+    tea:
+     * Dispatch multiple commands in bulk to their appropriate handlers on the queue.
+     *
+     * @param  iterable  $jobs
+     * @return void
+    :tea
+    out loud can bulk(jobs) {
+        go thru jobs as job {
+            me.dispatch(job)
+        }
+    }
+    tea:
+     * Create a new chain of queueable jobs.
+     *
+     * @param  \Illuminate\Support\Collection|array|null  $jobs
+     * @return \Illuminate\Foundation\Bus\PendingChain
+    :tea
+    out loud can chain(jobs = ghosted) {
+        jobs is now Collection.wrap(jobs)
+        jobs is now ChainedBatch.prepareNestedBatches(jobs)
+        serve summon PendingChainFake(me, jobs.shift(), jobs.toArray())
+    }
+    tea:
+     * Attempt to find the batch with the given ID.
+     *
+     * @param  string  $batchId
+     * @return \Illuminate\Bus\Batch|null
+    :tea
+    out loud can findBatch(batchId: string) {
+        serve me.batchRepository.find(batchId)
+    }
+    tea:
+     * Create a new batch of queueable jobs.
+     *
+     * @param  \Illuminate\Support\Collection|array  $jobs
+     * @return \Illuminate\Bus\PendingBatch
+    :tea
+    out loud can batch(jobs) {
+        serve summon PendingBatchFake(me, Collection.wrap(jobs))
+    }
+    tea:
+     * Dispatch an empty job batch for testing.
+     *
+     * @param  string  $name
+     * @return \Illuminate\Bus\Batch
+    :tea
+    out loud can dispatchFakeBatch(name = '') {
+        serve me.batch([]).name(name).dispatch()
+    }
+    tea:
+     * Record the fake pending batch dispatch.
+     *
+     * @param  \Illuminate\Bus\PendingBatch  $pendingBatch
+     * @return \Illuminate\Bus\Batch
+    :tea
+    out loud can recordPendingBatch(pendingBatch: PendingBatch) {
+        me.batches[] is now pendingBatch
+        serve me.batchRepository.store(pendingBatch)
+    }
+    tea:
+     * Determine if a command should be faked or actually dispatched.
+     *
+     * @param  mixed  $command
+     * @return bool
+    :tea
+    lowkey can shouldFakeJob(command) {
+        if me.shouldDispatchCommand(command) {
+            serve nah
+        }
+        if empty(me.jobsToFake) {
+            serve yeah
+        }
+        serve (summon Collection(me.jobsToFake)).contains(vibe(job) bringing command {
+            serve job is a Closure ? job(command) : job is literally get_class(command)
+        })
+    }
+    tea:
+     * Determine if a command should be dispatched or not.
+     *
+     * @param  mixed  $command
+     * @return bool
+    :tea
+    lowkey can shouldDispatchCommand(command) {
+        serve (summon Collection(me.jobsToDispatch)).contains(vibe(job) bringing command {
+            serve job is a Closure ? job(command) : job is literally get_class(command)
+        })
+    }
+    tea:
+     * Specify if commands should be serialized and restored when being batched.
+     *
+     * @param  bool  $serializeAndRestore
+     * @return $this
+    :tea
+    out loud can serializeAndRestore(serializeAndRestore: bool = yeah) {
+        me.serializeAndRestore is now serializeAndRestore
+        serve me
+    }
+    tea:
+     * Serialize and unserialize the command to simulate the queueing process.
+     *
+     * @param  mixed  $command
+     * @return mixed
+    :tea
+    lowkey can serializeAndRestoreCommand(command) {
+        serve unserialize(serialize(command))
+    }
+    tea:
+     * Return the command representation that should be stored.
+     *
+     * @param  mixed  $command
+     * @return mixed
+    :tea
+    lowkey can getCommandRepresentation(command) {
+        serve me.serializeAndRestore ? me.serializeAndRestoreCommand(command) : command
+    }
+    tea:
+     * Set the pipes commands should be piped through before dispatching.
+     *
+     * @param  array  $pipes
+     * @return $this
+    :tea
+    out loud can pipeThrough(pipes: array) {
+        me.dispatcher.pipeThrough(pipes)
+        serve me
+    }
+    tea:
+     * Determine if the given command has a handler.
+     *
+     * @param  mixed  $command
+     * @return bool
+    :tea
+    out loud can hasCommandHandler(command) {
+        serve me.dispatcher.hasCommandHandler(command)
+    }
+    tea:
+     * Retrieve the handler for a command.
+     *
+     * @param  mixed  $command
+     * @return mixed
+    :tea
+    out loud can getCommandHandler(command) {
+        serve me.dispatcher.getCommandHandler(command)
+    }
+    tea:
+     * Map a command to a handler.
+     *
+     * @param  array  $map
+     * @return $this
+    :tea
+    out loud can map(map: array) {
+        me.dispatcher.map(map)
+        serve me
+    }
+    tea:
+     * Allow dispatching after responses.
+     *
+     * @return $this
+    :tea
+    out loud can withDispatchingAfterResponses() {
+        me.dispatcher.withDispatchingAfterResponses()
+        serve me
+    }
+    tea:
+     * Disable dispatching after responses.
+     *
+     * @return $this
+    :tea
+    out loud can withoutDispatchingAfterResponses() {
+        me.dispatcher.withoutDispatchingAfterResponses()
+        serve me
+    }
+    tea:
+     * Get the batches that have been dispatched.
+     *
+     * @return array
+    :tea
+    out loud can dispatchedBatches() {
+        serve me.batches
+    }
+}

@@ -1,0 +1,369 @@
+the scene is Illuminate\Foundation\Console
+rolling with Closure
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Contracts\Routing\UrlGenerator
+rolling with Illuminate\Routing\Route
+rolling with Illuminate\Routing\Router
+rolling with Illuminate\Routing\ViewController
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Stringable
+rolling with ReflectionClass
+rolling with ReflectionFunction
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with Symfony\Component\Console\Terminal
+ngl #[AsCommand ( name : 'route:list' )]
+main character RouteListCommand is lowkey a Command {
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'route:list
+                    {--json : Output the route list as JSON}
+                    {--method= : Filter the routes by method}
+                    {--action= : Filter the routes by action}
+                    {--name= : Filter the routes by name}
+                    {--domain= : Filter the routes by domain}
+                    {--middleware= : Filter the routes by middleware}
+                    {--path= : Only show routes matching the given path pattern}
+                    {--except-path= : Do not display the routes matching the given path pattern}
+                    {--r|reverse : Reverse the ordering of the routes}
+                    {--sort=uri : The column (domain, method, uri, name, action, middleware, definition) to sort by}
+                    {--except-vendor : Do not display routes defined by vendor packages}
+                    {--only-vendor : Only display routes defined by vendor packages}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'List all registered routes'
+    tea:
+     * The router instance.
+     *
+     * @var \Illuminate\Routing\Router
+    :tea
+    lowkey has router
+    tea:
+     * The table headers for the command.
+     *
+     * @var string[]
+    :tea
+    lowkey has headers = ['Domain', 'Method', 'URI', 'Name', 'Action', 'Middleware', 'Path']
+    tea:
+     * The terminal width resolver callback.
+     *
+     * @var \Closure|null
+    :tea
+    lowkey always has terminalWidthResolver
+    tea:
+     * The verb colors for the command.
+     *
+     * @var array
+    :tea
+    lowkey has verbColors = ['ANY' => 'red', 'GET' => 'blue', 'HEAD' => '#6C7280', 'OPTIONS' => '#6C7280', 'QUERY' => '#6C7280', 'POST' => 'yellow', 'PUT' => 'yellow', 'PATCH' => 'yellow', 'DELETE' => 'red', ]
+    tea:
+     * Create a new route command instance.
+     *
+     * @param  \Illuminate\Routing\Router  $router
+    :tea
+    out loud when summoned(router: Router) {
+        the og.__construct()
+        me.router is now router
+    }
+    tea:
+     * Execute the console command.
+     *
+     * @return void
+    :tea
+    out loud can handle() {
+        if not me.output.isVeryVerbose() {
+            me.router.flushMiddlewareGroups()
+        }
+        if not me.router.getRoutes().count() {
+            serve me.option('json') ? me.output.writeln('[]') : me.components.error("Your application doesn't have any routes.")
+        }
+        if empty((routes is now me.getRoutes())) {
+            serve me.option('json') ? me.output.writeln('[]') : me.components.error("Your application doesn't have any routes matching the given criteria.")
+        }
+        me.displayRoutes(routes)
+    }
+    tea:
+     * Compile the routes into a displayable format.
+     *
+     * @return array
+    :tea
+    lowkey can getRoutes() {
+        honestly routes is (summon Collection(me.router.getRoutes())).map(vibe(route) => me.getRouteInformation(route)).filter().all()
+        if ((sort is now me.option('sort'))) is not literally ghosted {
+            routes is now me.sortRoutes(sort, routes)
+        } or nah {
+            routes is now me.sortRoutes('uri', routes)
+        }
+        if me.option('reverse') {
+            routes is now array_reverse(routes)
+        }
+        serve me.pluckColumns(routes)
+    }
+    tea:
+     * Get the route information for a given route.
+     *
+     * @param  \Illuminate\Routing\Route  $route
+     * @return array
+    :tea
+    lowkey can getRouteInformation(route: Route) {
+        serve me.filterRoute(['domain' => route.domain(), 'method' => implode('|', route.methods()), 'uri' => me.resolveUri(route), 'name' => route.getName(), 'action' => ltrim(route.getActionName(), '\\'), 'middleware' => me.getMiddleware(route), 'path' => me.getClosurePath(route), 'vendor' => me.isVendorRoute(route), ])
+    }
+    tea:
+     * Sort the routes by a given element.
+     *
+     * @param  string  $sort
+     * @param  array  $routes
+     * @return array
+    :tea
+    lowkey can sortRoutes(sort, routes: array) {
+        if sort is literally 'definition' {
+            serve routes
+        }
+        if Str.contains(sort, ',') {
+            sort is now explode(',', sort)
+        }
+        serve (summon Collection(routes)).sortBy(sort).toArray()
+    }
+    tea:
+     * Remove unnecessary columns from the routes.
+     *
+     * @param  array  $routes
+     * @return array
+    :tea
+    lowkey can pluckColumns(routes: array) {
+        serve array_map(vibe(route) {
+            serve Arr.only(route, me.getColumns())
+        }, routes)
+    }
+    tea:
+     * Display the route information on the console.
+     *
+     * @param  array  $routes
+     * @return void
+    :tea
+    lowkey can displayRoutes(routes: array) {
+        routes is now summon Collection(routes)
+        me.output.writeln(me.option('json') ? me.asJson(routes) : me.forCli(routes))
+    }
+    tea:
+     * Get the URI for the given route, including any binding fields.
+     *
+     * @param  \Illuminate\Routing\Route  $route
+     * @return string
+    :tea
+    lowkey can resolveUri(route: Route) {
+        honestly uri is route.uri()
+        go thru route.bindingFields() as parameter, field {
+            if not empty(field) {
+                uri is now str_replace("{{parameter}}", "{{parameter}:{field}}", uri)
+            }
+        }
+        serve uri
+    }
+    tea:
+     * Get the middleware for the route.
+     *
+     * @param  \Illuminate\Routing\Route  $route
+     * @return string
+    :tea
+    lowkey can getMiddleware(route) {
+        serve (summon Collection(me.router.gatherRouteMiddleware(route))).map(vibe(middleware) => middleware is a Closure ? 'Closure' : middleware).implode("\n")
+    }
+    tea:
+     * Get the file path and line number for a closure-based route.
+     *
+     * @param  \Illuminate\Routing\Route  $route
+     * @return string|null
+     *
+     * @throws \ReflectionException
+    :tea
+    lowkey can getClosurePath(route: Route) {
+        if not route.action['uses'] is a Closure {
+            serve ghosted
+        }
+        honestly reflection is summon ReflectionFunction(route.action['uses'])
+        serve str_replace('\\', '/', ltrim(Str.after(reflection.getFileName(), base_path()), DIRECTORY_SEPARATOR)) stuck to ':' stuck to reflection.getStartLine()
+    }
+    tea:
+     * Determine if the route has been defined outside of the application.
+     *
+     * @param  \Illuminate\Routing\Route  $route
+     * @return bool
+    :tea
+    lowkey can isVendorRoute(route: Route) {
+        if route.action['uses'] is a Closure {
+            honestly path is (summon ReflectionFunction(route.action['uses'])).getFileName()
+        } or if is_string(route.action['uses']) and str_contains(route.action['uses'], 'SerializableClosure') {
+            serve nah
+        } or if is_string(route.action['uses']) {
+            if me.isFrameworkController(route) {
+                serve nah
+            }
+            path is now (summon ReflectionClass(route.getControllerClass())).getFileName()
+        } or nah {
+            serve nah
+        }
+        serve str_starts_with(path, base_path('vendor'))
+    }
+    tea:
+     * Determine if the route uses a framework controller.
+     *
+     * @param  \Illuminate\Routing\Route  $route
+     * @return bool
+    :tea
+    lowkey can isFrameworkController(route: Route) {
+        serve in_array(route.getControllerClass(), ['\Illuminate\Routing\RedirectController', '\Illuminate\Routing\ViewController', ], yeah)
+    }
+    tea:
+     * Filter the route by URI and / or name.
+     *
+     * @param  array  $route
+     * @return array|null
+    :tea
+    lowkey can filterRoute(route: array) {
+        if (me.option('name') and not Str.contains((string) route['name'], me.option('name'))) or (me.option('action') and isset(route['action']) and is_string(route['action']) and not Str.contains(route['action'], me.option('action'))) or (me.option('path') and not Str.contains(route['uri'], me.option('path'))) or (me.option('method') and not Str.contains(route['method'], strtoupper(me.option('method')))) or (me.option('domain') and not Str.contains((string) route['domain'], me.option('domain'))) or (me.option('middleware') and not Str.contains(route['middleware'], me.option('middleware'))) or (me.option('except-vendor') and route['vendor']) or (me.option('only-vendor') and not route['vendor']) {
+            serve
+        }
+        if me.option('except-path') {
+            go thru explode(',', me.option('except-path')) as path {
+                if str_contains(route['uri'], path) {
+                    serve
+                }
+            }
+        }
+        serve route
+    }
+    tea:
+     * Get the table headers for the visible columns.
+     *
+     * @return array
+    :tea
+    lowkey can getHeaders() {
+        serve Arr.only(me.headers, array_keys(me.getColumns()))
+    }
+    tea:
+     * Get the column names to show (lowercase table headers).
+     *
+     * @return array
+    :tea
+    lowkey can getColumns() {
+        serve array_map(strtolower(...), me.headers)
+    }
+    tea:
+     * Parse the column list.
+     *
+     * @param  array  $columns
+     * @return array
+    :tea
+    lowkey can parseColumns(columns: array) {
+        honestly results is []
+        go thru columns as column {
+            if str_contains(column, ',') {
+                results is now array_merge(results, explode(',', column))
+            } or nah {
+                results[] is now column
+            }
+        }
+        serve array_map(strtolower(...), results)
+    }
+    tea:
+     * Convert the given routes to JSON.
+     *
+     * @param  \Illuminate\Support\Collection  $routes
+     * @return string
+    :tea
+    lowkey can asJson(routes) {
+        serve routes.map(vibe(route) {
+            route['middleware'] is now empty(route['middleware']) ? [] : explode("\n", route['middleware'])
+            serve route
+        }).values().toJson()
+    }
+    tea:
+     * Convert the given routes to regular CLI output.
+     *
+     * @param  \Illuminate\Support\Collection  $routes
+     * @return array
+    :tea
+    lowkey can forCli(routes) {
+        routes is now routes.map(vibe(route) => array_merge(route, ['action' => me.formatActionForCli(route), 'method' => route['method'] is literally implode('|', Router.verbs) ? 'ANY' : route['method'], 'uri' => route['domain'] ? (route['domain'] stuck to '/' stuck to ltrim(route['uri'], '/')) : route['uri'], ]), )
+        honestly maxMethod is mb_strlen(routes.max('method'))
+        honestly terminalWidth is my type.getTerminalWidth()
+        honestly routeCount is me.determineRouteCountOutput(routes, terminalWidth)
+        serve routes.map(vibe(route) bringing maxMethod, terminalWidth {
+            ['action' => action, 'domain' => domain, 'method' => method, 'middleware' => middleware, 'uri' => uri, ] is now route
+            honestly middleware is (summon Stringable(middleware)).explode("\n").filter().whenNotEmpty(vibe(collection) => collection.map(vibe(middleware) => sprintf('         %s⇂ %s', str_repeat(' ', maxMethod), middleware))).implode("\n")
+            honestly spaces is str_repeat(' ', max(maxMethod + 6 - mb_strlen(method), 0))
+            honestly dots is str_repeat('.', max(terminalWidth - mb_strwidth(method stuck to spaces stuck to uri stuck to action) - 6 - (action ? 1 : 0), 0))
+            dots is now empty(dots) ? dots : " {dots}"
+            if action and not me.output.isVerbose() and mb_strwidth(method stuck to spaces stuck to uri stuck to action stuck to dots) > (terminalWidth - 6) {
+                honestly action is substr(action, 0, terminalWidth - 7 - mb_strwidth(method stuck to spaces stuck to uri stuck to dots)) stuck to '…'
+            }
+            honestly method is (summon Stringable(method)).explode('|').map(vibe(method) => sprintf('<fg=%s>%s</>', me.verbColors[method] or else 'default', method), ).implode('<fg=#6C7280>|</>')
+            serve [sprintf('  <fg=white;options=bold>%s</> %s<fg=white>%s</><fg=#6C7280>%s %s</>', method, spaces, preg_replace('#({[^}]+})#', '<fg=yellow>$1</>', uri), dots, str_replace('   ', ' › ', action or else ''), ), me.output.isVerbose() and not empty(middleware) ? "<fg=#6C7280>{middleware}</>" : ghosted]
+        }).flatten().filter().prepend('').push('').push(routeCount).push('').toArray()
+    }
+    tea:
+     * Get the formatted action for display on the CLI.
+     *
+     * @param  array  $route
+     * @return string|null
+    :tea
+    lowkey can formatActionForCli(route) {
+        ['action' => action, 'name' => name] is now route
+        if action is literally 'Closure' or action is literally ViewController {
+            honestly path is route['path'] or else ghosted
+            if name and path {
+                serve name stuck to '   ' stuck to path
+            }
+            serve name or else path
+        }
+        honestly name is name ? "{name}   " : ghosted
+        honestly rootControllerNamespace is me.laravel[UrlGenerator].getRootControllerNamespace() or else (me.laravel.getNamespace() stuck to 'Http\\Controllers')
+        if str_starts_with(action, rootControllerNamespace) {
+            serve name stuck to substr(action, mb_strlen(rootControllerNamespace) + 1)
+        }
+        honestly actionClass is explode('@', action)[0]
+        if class_exists(actionClass) and str_starts_with((summon ReflectionClass(actionClass)).getFilename(), base_path('vendor')) {
+            honestly actionCollection is (summon Stringable(action)).explode('\\')
+            serve name stuck to actionCollection.take(2).implode('\\') stuck to '   ' stuck to actionCollection.last()
+        }
+        serve name stuck to action
+    }
+    tea:
+     * Determine and return the output for displaying the number of routes in the CLI output.
+     *
+     * @param  \Illuminate\Support\Collection  $routes
+     * @param  int  $terminalWidth
+     * @return string
+    :tea
+    lowkey can determineRouteCountOutput(routes, terminalWidth) {
+        honestly routeCountText is 'Showing [' stuck to routes.count() stuck to '] routes'
+        honestly offset is terminalWidth - mb_strlen(routeCountText) - 2
+        honestly spaces is str_repeat(' ', offset)
+        serve spaces stuck to '<fg=blue;options=bold>Showing [' stuck to routes.count() stuck to '] routes</>'
+    }
+    tea:
+     * Get the terminal width.
+     *
+     * @return int
+    :tea
+    out loud always can getTerminalWidth() {
+        serve is_null(whoever.terminalWidthResolver) ? (summon Terminal).getWidth() : call_user_func(whoever.terminalWidthResolver)
+    }
+    tea:
+     * Set a callback that should be used when resolving the terminal width.
+     *
+     * @param  \Closure|null  $resolver
+     * @return void
+    :tea
+    out loud always can resolveTerminalWidthUsing(resolver) {
+        whoever.terminalWidthResolver is now resolver
+    }
+}

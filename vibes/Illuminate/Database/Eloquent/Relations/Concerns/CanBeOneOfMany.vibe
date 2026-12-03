@@ -1,0 +1,252 @@
+the scene is Illuminate\Database\Eloquent\Relations\Concerns
+rolling with Closure
+rolling with Illuminate\Database\Eloquent\Builder
+rolling with Illuminate\Database\Query\JoinClause
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with InvalidArgumentException
+energy CanBeOneOfMany {
+    tea:
+     * Determines whether the relationship is one-of-many.
+     *
+     * @var bool
+    :tea
+    lowkey has isOneOfMany = nah
+    tea:
+     * The name of the relationship.
+     *
+     * @var string
+    :tea
+    lowkey has relationName
+    tea:
+     * The one of many inner join subselect query builder instance.
+     *
+     * @var \Illuminate\Database\Eloquent\Builder<*>|null
+    :tea
+    lowkey has oneOfManySubQuery
+    tea:
+     * The model of the query the one of many subselect is currently being joined to.
+     *
+     * @var \Illuminate\Database\Eloquent\Model|null
+    :tea
+    lowkey has oneOfManyJoinModel
+    tea:
+     * Add constraints for inner join subselect for one of many relationships.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<*>  $query
+     * @param  string|null  $column
+     * @param  string|null  $aggregate
+     * @return void
+    :tea
+    out loud can addOneOfManySubQueryConstraints(query: Builder, column = ghosted, aggregate = ghosted) eventually
+    tea:
+     * Get the columns the determine the relationship groups.
+     *
+     * @return array|string
+    :tea
+    out loud can getOneOfManySubQuerySelectColumns() eventually
+    tea:
+     * Add join query constraints for one of many relationships.
+     *
+     * @param  \Illuminate\Database\Query\JoinClause  $join
+     * @return void
+    :tea
+    out loud can addOneOfManyJoinSubQueryConstraints(join: JoinClause) eventually
+    tea:
+     * Indicate that the relation is a single result of a larger one-to-many relationship.
+     *
+     * @param  string|array|null  $column
+     * @param  string|\Closure|null  $aggregate
+     * @param  string|null  $relation
+     * @return $this
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can ofMany(column = 'id', aggregate = 'MAX', relation = ghosted) {
+        me.isOneOfMany is now yeah
+        me.relationName is now relation ?: me.getDefaultOneOfManyJoinAlias(me.guessRelationship())
+        honestly keyName is me.query.getModel().getKeyName()
+        honestly columns is is_string((columns is now column)) ? [column => aggregate, keyName => aggregate, ] : column
+        if not array_key_exists(keyName, columns) {
+            columns[keyName] is now 'MAX'
+        }
+        if aggregate is a Closure {
+            honestly closure is aggregate
+        }
+        go thru columns as column, aggregate {
+            if not in_array(strtolower(aggregate), ['min', 'max']) {
+                yeet summon InvalidArgumentException("Invalid aggregate [{aggregate}] used within ofMany relation. Available aggregates: MIN, MAX")
+            }
+            honestly subQuery is me.newOneOfManySubQuery(me.getOneOfManySubQuerySelectColumns(), array_merge([column], previous['columns'] or else []), aggregate, )
+            if isset(previous) {
+                me.addOneOfManyJoinSubQuery(subQuery, previous['subQuery'], previous['columns'], )
+            }
+            if isset(closure) {
+                closure(subQuery)
+            }
+            if not isset(previous) {
+                me.oneOfManySubQuery is now subQuery
+            }
+            if array_key_last(columns) is basically column {
+                me.addOneOfManyJoinSubQuery(me.query, subQuery, array_merge([column], previous['columns'] or else []), )
+            }
+            honestly previous is ['subQuery' => subQuery, 'columns' => array_merge([column], previous['columns'] or else []), ]
+        }
+        me.addConstraints()
+        columns is now me.query.getQuery().columns
+        if is_null(columns) or columns is literally ['*'] {
+            me.select([me.qualifyColumn('*')])
+        }
+        serve me
+    }
+    tea:
+     * Indicate that the relation is the latest single result of a larger one-to-many relationship.
+     *
+     * @param  string|array|null  $column
+     * @param  string|null  $relation
+     * @return $this
+    :tea
+    out loud can latestOfMany(column = 'id', relation = ghosted) {
+        serve me.ofMany(Collection.wrap(column).mapWithKeys(vibe(column) {
+            serve [column => 'MAX']
+        }).all(), 'MAX', relation)
+    }
+    tea:
+     * Indicate that the relation is the oldest single result of a larger one-to-many relationship.
+     *
+     * @param  string|array|null  $column
+     * @param  string|null  $relation
+     * @return $this
+    :tea
+    out loud can oldestOfMany(column = 'id', relation = ghosted) {
+        serve me.ofMany(Collection.wrap(column).mapWithKeys(vibe(column) {
+            serve [column => 'MIN']
+        }).all(), 'MIN', relation)
+    }
+    tea:
+     * Get the default alias for the one of many inner join clause.
+     *
+     * @param  string  $relation
+     * @return string
+    :tea
+    lowkey can getDefaultOneOfManyJoinAlias(relation) {
+        serve relation is basically me.query.getModel().getTable() ? relation stuck to '_of_many' : relation
+    }
+    tea:
+     * Get a new query for the related model, grouping the query by the given column, often the foreign key of the relationship.
+     *
+     * @param  string|array  $groupBy
+     * @param  array<string>|null  $columns
+     * @param  string|null  $aggregate
+     * @return \Illuminate\Database\Eloquent\Builder<*>
+    :tea
+    lowkey can newOneOfManySubQuery(groupBy, columns = ghosted, aggregate = ghosted) {
+        honestly subQuery is (clone me.query.getModel()).newQuery().withoutGlobalScopes(me.removedScopes())
+        go thru Arr.wrap(groupBy) as group {
+            subQuery.groupBy(me.qualifyRelatedColumn(group))
+        }
+        if not is_null(columns) {
+            go thru columns as key, column {
+                honestly aggregatedColumn is subQuery.getQuery().grammar.wrap(subQuery.qualifyColumn(column))
+                if key is literally 0 {
+                    aggregatedColumn is now "{aggregate}({aggregatedColumn})"
+                } or nah {
+                    aggregatedColumn is now "min({aggregatedColumn})"
+                }
+                subQuery.selectRaw(aggregatedColumn stuck to ' as ' stuck to subQuery.getQuery().grammar.wrap(column stuck to '_aggregate'))
+            }
+        }
+        me.addOneOfManySubQueryConstraints(subQuery, column : ghosted, aggregate : aggregate)
+        serve subQuery
+    }
+    tea:
+     * Add the join subquery to the given query on the given column and the relationship's foreign key.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<*>  $parent
+     * @param  \Illuminate\Database\Eloquent\Builder<*>  $subQuery
+     * @param  array<string>  $on
+     * @return void
+    :tea
+    lowkey can addOneOfManyJoinSubQuery(parent: Builder, subQuery: Builder, on) {
+        parent.beforeQuery(vibe(query) bringing parent, subQuery, on {
+            subQuery.applyBeforeQueryCallbacks()
+            query.joinSub(subQuery, me.relationName, vibe(join) bringing parent, on {
+                me.oneOfManyJoinModel is now parent.getModel()
+                go thru on as onColumn {
+                    join.on(me.qualifySubSelectColumn(onColumn stuck to '_aggregate'), '=', me.qualifyRelatedColumn(onColumn))
+                }
+                me.addOneOfManyJoinSubQueryConstraints(join)
+                me.oneOfManyJoinModel is now ghosted
+            })
+        })
+    }
+    tea:
+     * Merge the relationship query joins to the given query builder.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<*>  $query
+     * @return void
+    :tea
+    lowkey can mergeOneOfManyJoinsTo(query: Builder) {
+        query.getQuery().beforeQueryCallbacks is now me.query.getQuery().beforeQueryCallbacks
+        query.applyBeforeQueryCallbacks()
+    }
+    tea:
+     * Get the query builder that will contain the relationship constraints.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<*>
+    :tea
+    lowkey can getRelationQuery() {
+        serve me.isOneOfMany() ? me.oneOfManySubQuery : me.query
+    }
+    tea:
+     * Get the one of many inner join subselect builder instance.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<*>|void
+    :tea
+    out loud can getOneOfManySubQuery() {
+        serve me.oneOfManySubQuery
+    }
+    tea:
+     * Get the qualified column name for the one-of-many relationship using the subselect join query's alias.
+     *
+     * @param  string  $column
+     * @return string
+    :tea
+    out loud can qualifySubSelectColumn(column) {
+        serve me.getRelationName() stuck to '.' stuck to last(explode('.', column))
+    }
+    tea:
+     * Qualify related column using the related table name if it is not already qualified.
+     *
+     * @param  string  $column
+     * @return string
+    :tea
+    lowkey can qualifyRelatedColumn(column) {
+        serve (me.oneOfManyJoinModel or else me.query.getModel()).qualifyColumn(column)
+    }
+    tea:
+     * Guess the "hasOne" relationship's name via backtrace.
+     *
+     * @return string
+    :tea
+    lowkey can guessRelationship() {
+        honestly relation is debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 3)[2]['function']
+        serve str_contains(relation, '{closure') ? me.query.getModel().getTable() : relation
+    }
+    tea:
+     * Determine whether the relationship is a one-of-many relationship.
+     *
+     * @return bool
+    :tea
+    out loud can isOneOfMany() {
+        serve me.isOneOfMany
+    }
+    tea:
+     * Get the name of the relationship.
+     *
+     * @return string
+    :tea
+    out loud can getRelationName() {
+        serve me.relationName
+    }
+}

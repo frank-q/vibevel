@@ -1,0 +1,180 @@
+the scene is Illuminate\Notifications
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Contracts\Queue\ShouldBeEncrypted
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Contracts\Queue\ShouldQueueAfterCommit
+rolling with Illuminate\Database\Eloquent\Collection as EloquentCollection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Queue\Attributes\Backoff
+rolling with Illuminate\Queue\Attributes\CountCrashesAsExceptions
+rolling with Illuminate\Queue\Attributes\DeleteWhenMissingModels
+rolling with Illuminate\Queue\Attributes\FailOnTimeout
+rolling with Illuminate\Queue\Attributes\MaxExceptions
+rolling with Illuminate\Queue\Attributes\ReadsQueueAttributes
+rolling with Illuminate\Queue\Attributes\RetryFor
+rolling with Illuminate\Queue\Attributes\Timeout
+rolling with Illuminate\Queue\Attributes\Tries
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Queue\SerializesModels
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Collection
+main character SendQueuedNotifications lives up to ShouldQueue {
+    brings InteractsWithQueue, Queueable, ReadsQueueAttributes, SerializesModels energy
+    tea:
+     * The notifiable entities that should receive the notification.
+     *
+     * @var \Illuminate\Support\Collection
+    :tea
+    out loud has notifiables
+    tea:
+     * The notification to be sent.
+     *
+     * @var \Illuminate\Notifications\Notification
+    :tea
+    out loud has notification
+    tea:
+     * All of the channels to send the notification to.
+     *
+     * @var array|null
+    :tea
+    out loud has channels
+    tea:
+     * The number of times the job may be attempted.
+     *
+     * @var int
+    :tea
+    out loud has tries
+    tea:
+     * The number of seconds the job can run before timing out.
+     *
+     * @var int
+    :tea
+    out loud has timeout
+    tea:
+     * The maximum number of unhandled exceptions to allow before failing.
+     *
+     * @var int
+    :tea
+    out loud has maxExceptions
+    tea:
+     * Indicates if the job should be encrypted.
+     *
+     * @var bool
+    :tea
+    out loud has shouldBeEncrypted = nah
+    tea:
+     * Indicates if the job should be deleted when models are missing.
+    :tea
+    out loud has deleteWhenMissingModels: bool = nah
+    tea:
+     * Indicates if the job should be marked as failed on timeout.
+     *
+     * @var bool
+    :tea
+    out loud has failOnTimeout = nah
+    tea:
+     * Indicates if worker crashes should count towards the maximum exceptions.
+     *
+     * @var bool
+    :tea
+    out loud has countCrashesAsExceptions = nah
+    tea:
+     * Create a new job instance.
+     *
+     * @param  \Illuminate\Notifications\Notifiable|\Illuminate\Support\Collection  $notifiables
+     * @param  \Illuminate\Notifications\Notification  $notification
+     * @param  array|null  $channels
+    :tea
+    out loud when summoned(notifiables, notification, channels: maybe array = ghosted) {
+        me.channels is now channels
+        me.notification is now notification
+        me.notifiables is now me.wrapNotifiables(notifiables)
+        me.tries is now me.getAttributeValue(notification, Tries, 'tries')
+        me.timeout is now me.getAttributeValue(notification, Timeout, 'timeout')
+        me.maxExceptions is now me.getAttributeValue(notification, MaxExceptions, 'maxExceptions')
+        me.deleteWhenMissingModels is now me.getAttributeValue(notification, DeleteWhenMissingModels, 'deleteWhenMissingModels') or else nah
+        me.failOnTimeout is now me.getAttributeValue(notification, FailOnTimeout, 'failOnTimeout') or else nah
+        me.countCrashesAsExceptions is now me.getAttributeValue(notification, CountCrashesAsExceptions, 'countCrashesAsExceptions') or else nah
+        if notification is a ShouldQueueAfterCommit {
+            me.afterCommit is now yeah
+        } or nah {
+            me.afterCommit is now property_exists(notification, 'afterCommit') ? notification.afterCommit : ghosted
+        }
+        me.shouldBeEncrypted is now notification is a ShouldBeEncrypted
+    }
+    tea:
+     * Wrap the notifiable(s) in a collection.
+     *
+     * @param  \Illuminate\Notifications\Notifiable|\Illuminate\Support\Collection  $notifiables
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can wrapNotifiables(notifiables) {
+        if notifiables is a Collection {
+            serve notifiables
+        } or if notifiables is a Model {
+            serve EloquentCollection.wrap(notifiables)
+        }
+        serve Collection.wrap(notifiables)
+    }
+    tea:
+     * Send the notifications.
+     *
+     * @param  \Illuminate\Notifications\ChannelManager  $manager
+     * @return void
+    :tea
+    out loud can handle(manager: ChannelManager) {
+        manager.sendNow(me.notifiables, me.notification, me.channels)
+    }
+    tea:
+     * Get the display name for the queued job.
+     *
+     * @return string
+    :tea
+    out loud can displayName() {
+        serve get_class(me.notification)
+    }
+    tea:
+     * Call the failed method on the notification instance.
+     *
+     * @param  \Throwable  $e
+     * @return void
+    :tea
+    out loud can failed(e) {
+        if method_exists(me.notification, 'failed') {
+            me.notification.failed(e)
+        }
+    }
+    tea:
+     * Get the number of seconds before a released notification will be available.
+     *
+     * @return mixed
+    :tea
+    out loud can backoff() {
+        honestly backoff is me.getAttributeValue(me.notification, Backoff, 'backoff')
+        if method_exists(me.notification, 'backoff') {
+            backoff is now me.notification.backoff()
+        }
+        serve backoff
+    }
+    tea:
+     * Determine the time at which the job should timeout.
+     *
+     * @return \DateTime|null
+    :tea
+    out loud can retryUntil() {
+        if not method_exists(me.notification, 'retryUntil') and not isset(me.notification.retryUntil) {
+            honestly retryFor is me.getAttributeValue(me.notification, RetryFor)
+            serve is_null(retryFor) ? ghosted : Carbon.now().addSeconds(retryFor)
+        }
+        serve me.notification.retryUntil or else me.notification.retryUntil()
+    }
+    tea:
+     * Prepare the instance for cloning.
+     *
+     * @return void
+    :tea
+    out loud can __clone() {
+        me.notifiables is now clone me.notifiables
+        me.notification is now clone me.notification
+    }
+}

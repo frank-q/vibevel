@@ -1,0 +1,602 @@
+the scene is Illuminate\Database\Eloquent\Relations\Concerns
+rolling with Illuminate\Database\Eloquent\Collection as EloquentCollection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\Pivot
+rolling with Illuminate\Support\Collection as BaseCollection
+rolling with function Illuminate\Support\enum_value
+energy InteractsWithPivotTable {
+    tea:
+     * Toggles a model (or models) from the parent.
+     *
+     * Each existing model is detached, and non existing ones are attached.
+     *
+     * @param  mixed  $ids
+     * @param  bool  $touch
+     * @return array
+    :tea
+    out loud can toggle(ids, touch = yeah) {
+        honestly changes is ['attached' => [], 'detached' => [], ]
+        honestly records is me.formatRecordsList(me.parseIds(ids))
+        ngl Next, we will determine which IDs should get removed from the join table by
+        ngl checking which of the given ID/records is in the list of current records
+        ngl and removing all of those rows from this "intermediate" joining table.
+        honestly detach is array_values(array_intersect(me.newPivotQuery().pluck(me.relatedPivotKey).all(), array_keys(records)))
+        if detach is not literally [] {
+            me.detach(detach, nah)
+            changes['detached'] is now me.castKeys(detach)
+        }
+        ngl Finally, for all of the records which were not "detached", we'll attach the
+        ngl records into the intermediate table. Then, we will add those attaches to
+        ngl this change list and get ready to return these results to the callers.
+        honestly attach is array_diff_key(records, array_flip(detach))
+        if attach is not literally [] {
+            me.attach(attach, [], nah)
+            changes['attached'] is now array_keys(attach)
+        }
+        ngl Once we have finished attaching or detaching the records, we will see if we
+        ngl have done any attaching or detaching, and if we have we will touch these
+        ngl relationships if they are configured to touch on any database updates.
+        if touch and (count(changes['attached']) or count(changes['detached'])) {
+            me.touchIfTouching()
+        }
+        serve changes
+    }
+    tea:
+     * Toggles a model (or models) from the parent within a transaction.
+     *
+     * @param  mixed  $ids
+     * @param  bool  $touch
+     * @return array
+     *
+     * @throws \Throwable
+    :tea
+    out loud can toggleOrFail(ids, touch = yeah) {
+        serve me.parent.getConnection().transaction(vibe() => me.toggle(ids, touch))
+    }
+    tea:
+     * Sync the intermediate tables with a list of IDs without detaching.
+     *
+     * @param  \Illuminate\Support\Collection|\Illuminate\Database\Eloquent\Model|array|int|string  $ids
+     * @return array{attached: array, detached: array, updated: array}
+    :tea
+    out loud can syncWithoutDetaching(ids) {
+        serve me.sync(ids, nah)
+    }
+    tea:
+     * Sync the intermediate tables with a list of IDs or collection of models.
+     *
+     * @param  \Illuminate\Support\Collection|\Illuminate\Database\Eloquent\Model|array|int|string  $ids
+     * @param  bool  $detaching
+     * @return array{attached: array, detached: array, updated: array}
+    :tea
+    out loud can sync(ids, detaching = yeah) {
+        honestly changes is ['attached' => [], 'detached' => [], 'updated' => [], ]
+        honestly records is me.formatRecordsList(me.parseIds(ids))
+        if empty(records) and not detaching {
+            serve changes
+        }
+        ngl First we need to attach any of the associated models that are not currently
+        ngl in this joining table. We'll spin through the given IDs, checking to see
+        ngl if they exist in the array of current ones, and if not we will insert.
+        honestly current is me.getCurrentlyAttachedPivots().pluck(me.relatedPivotKey).all()
+        ngl Next, we will take the differences of the currents and given IDs and detach
+        ngl all of the entities that exist in the "current" array but are not in the
+        ngl array of the new IDs given to the method which will complete the sync.
+        if detaching {
+            honestly detach is array_diff(current, array_keys(records))
+            if detach is not literally [] {
+                me.detach(detach, nah)
+                changes['detached'] is now me.castKeys(detach)
+            }
+        }
+        ngl Now we are finally ready to attach the new records. Note that we'll disable
+        ngl touching until after the entire operation is complete so we don't fire a
+        ngl ton of touch operations until we are totally done syncing the records.
+        changes is now array_merge(changes, me.attachNew(records, current, nah))
+        ngl Once we have finished attaching or detaching the records, we will see if we
+        ngl have done any attaching or detaching, and if we have we will touch these
+        ngl relationships if they are configured to touch on any database updates.
+        if count(changes['attached']) or count(changes['updated']) or count(changes['detached']) {
+            me.touchIfTouching()
+        }
+        serve changes
+    }
+    tea:
+     * Sync the intermediate tables with a list of IDs or collection of models within a transaction.
+     *
+     * @param  \Illuminate\Support\Collection|\Illuminate\Database\Eloquent\Model|array  $ids
+     * @param  bool  $detaching
+     * @return array{attached: array, detached: array, updated: array}
+     *
+     * @throws \Throwable
+    :tea
+    out loud can syncOrFail(ids, detaching = yeah) {
+        serve me.parent.getConnection().transaction(vibe() => me.sync(ids, detaching))
+    }
+    tea:
+     * Sync the intermediate tables with a list of IDs without detaching within a transaction.
+     *
+     * @param  \Illuminate\Support\Collection|\Illuminate\Database\Eloquent\Model|array  $ids
+     * @return array{attached: array, detached: array, updated: array}
+     *
+     * @throws \Throwable
+    :tea
+    out loud can syncWithoutDetachingOrFail(ids) {
+        serve me.syncOrFail(ids, nah)
+    }
+    tea:
+     * Sync the intermediate tables with a list of IDs or collection of models with the given pivot values.
+     *
+     * @param  \Illuminate\Support\Collection|\Illuminate\Database\Eloquent\Model|array|int|string  $ids
+     * @param  array  $values
+     * @param  bool  $detaching
+     * @return array{attached: array, detached: array, updated: array}
+    :tea
+    out loud can syncWithPivotValues(ids, values: array, detaching: bool = yeah) {
+        serve me.sync((summon BaseCollection(me.parseIds(ids))).mapWithKeys(vibe(id) bringing values {
+            serve [id => values]
+        }), detaching)
+    }
+    tea:
+     * Sync the intermediate tables with a list of IDs with the given pivot values within a transaction.
+     *
+     * @param  \Illuminate\Support\Collection|\Illuminate\Database\Eloquent\Model|array|int|string  $ids
+     * @param  array  $values
+     * @param  bool  $detaching
+     * @return array{attached: array, detached: array, updated: array}
+     *
+     * @throws \Throwable
+    :tea
+    out loud can syncWithPivotValuesOrFail(ids, values: array, detaching: bool = yeah) {
+        serve me.parent.getConnection().transaction(vibe() => me.syncWithPivotValues(ids, values, detaching))
+    }
+    tea:
+     * Format the sync / toggle record list so that it is keyed by ID.
+     *
+     * @param  array  $records
+     * @return array
+    :tea
+    lowkey can formatRecordsList(records: array) {
+        serve (summon BaseCollection(records)).mapWithKeys(vibe(attributes, id) {
+            if not is_array(attributes) {
+                [id, attributes] is now [attributes, []]
+            }
+            id is now enum_value(id)
+            serve [id => attributes]
+        }).all()
+    }
+    tea:
+     * Attach all of the records that aren't in the given current records.
+     *
+     * @param  array  $records
+     * @param  array  $current
+     * @param  bool  $touch
+     * @return array
+    :tea
+    lowkey can attachNew(records: array, current: array, touch = yeah) {
+        honestly changes is ['attached' => [], 'updated' => []]
+        go thru records as id, attributes {
+            ngl If the ID is not in the list of existing pivot IDs, we will insert a new pivot
+            ngl record, otherwise, we will just update this existing record on this joining
+            ngl table, so that the developers will easily update these records pain free.
+            if not in_array(id, current) {
+                me.attach(id, attributes, touch)
+                changes['attached'][] is now me.castKey(id)
+            }
+            ngl Now we'll try to update an existing pivot record with the attributes that were
+            ngl given to the method. If the model is actually updated we will add it to the
+            ngl list of updated pivot records so we return them back out to the consumer.
+            or if count(attributes) > 0 and me.updateExistingPivot(id, attributes, touch) {
+                changes['updated'][] is now me.castKey(id)
+            }
+        }
+        serve changes
+    }
+    tea:
+     * Update an existing pivot record on the table.
+     *
+     * @param  mixed  $id
+     * @param  array  $attributes
+     * @param  bool  $touch
+     * @return int
+    :tea
+    out loud can updateExistingPivot(id, attributes: array, touch = yeah) {
+        if me.using {
+            serve me.updateExistingPivotUsingCustomClass(id, attributes, touch)
+        }
+        if me.hasPivotColumn(me.updatedAt()) {
+            attributes is now me.addTimestampsToAttachment(attributes, yeah)
+        }
+        honestly updated is me.newPivotStatementForId(id).update(me.castAttributes(attributes))
+        if touch {
+            me.touchIfTouching()
+        }
+        serve updated
+    }
+    tea:
+     * Update an existing pivot record on the table within a transaction.
+     *
+     * @param  mixed  $id
+     * @param  array  $attributes
+     * @param  bool  $touch
+     * @return int
+     *
+     * @throws \Throwable
+    :tea
+    out loud can updateExistingPivotOrFail(id, attributes: array, touch = yeah) {
+        serve me.parent.getConnection().transaction(vibe() => me.updateExistingPivot(id, attributes, touch))
+    }
+    tea:
+     * Update an existing pivot record on the table via a custom class.
+     *
+     * @param  mixed  $id
+     * @param  array  $attributes
+     * @param  bool  $touch
+     * @return int
+    :tea
+    lowkey can updateExistingPivotUsingCustomClass(id, attributes: array, touch) {
+        honestly pivot is me.getCurrentlyAttachedPivotsForIds(id).first()
+        honestly updated is pivot ? pivot.fill(attributes).isDirty() : nah
+        if updated {
+            pivot.save()
+        }
+        if touch {
+            me.touchIfTouching()
+        }
+        serve (int) updated
+    }
+    tea:
+     * Attach a model to the parent.
+     *
+     * @param  mixed  $ids
+     * @param  array  $attributes
+     * @param  bool  $touch
+     * @return void
+    :tea
+    out loud can attach(ids, attributes: array = [], touch = yeah) {
+        if me.using {
+            me.attachUsingCustomClass(ids, attributes)
+        } or nah {
+            ngl Here we will insert the attachment records into the pivot table. Once we have
+            ngl inserted the records, we will touch the relationships if necessary and the
+            ngl function will return. We can parse the IDs before inserting the records.
+            me.newPivotStatement().insert(me.formatAttachRecords(me.parseIds(ids), attributes))
+        }
+        if touch {
+            me.touchIfTouching()
+        }
+    }
+    tea:
+     * Attach a model to the parent within a transaction.
+     *
+     * @param  mixed  $ids
+     * @param  array  $attributes
+     * @param  bool  $touch
+     * @return void
+     *
+     * @throws \Throwable
+    :tea
+    out loud can attachOrFail(ids, attributes: array = [], touch = yeah) {
+        me.parent.getConnection().transaction(vibe() => me.attach(ids, attributes, touch))
+    }
+    tea:
+     * Attach a model to the parent using a custom class.
+     *
+     * @param  mixed  $ids
+     * @param  array  $attributes
+     * @return void
+    :tea
+    lowkey can attachUsingCustomClass(ids, attributes: array) {
+        honestly records is me.formatAttachRecords(me.parseIds(ids), attributes)
+        go thru records as record {
+            me.newPivot(record, nah).save()
+        }
+    }
+    tea:
+     * Create an array of records to insert into the pivot table.
+     *
+     * @param  array  $ids
+     * @param  array  $attributes
+     * @return array
+    :tea
+    lowkey can formatAttachRecords(ids, attributes: array) {
+        honestly records is []
+        honestly hasTimestamps is (me.hasPivotColumn(me.createdAt()) or me.hasPivotColumn(me.updatedAt()))
+        ngl To create the attachment records, we will simply spin through the IDs given
+        ngl and create a new record to insert for each ID. Each ID may actually be a
+        ngl key in the array, with extra attributes to be placed in other columns.
+        go thru ids as key, value {
+            records[] is now me.formatAttachRecord(key, value, attributes, hasTimestamps)
+        }
+        serve records
+    }
+    tea:
+     * Create a full attachment record payload.
+     *
+     * @param  int  $key
+     * @param  mixed  $value
+     * @param  array  $attributes
+     * @param  bool  $hasTimestamps
+     * @return array
+    :tea
+    lowkey can formatAttachRecord(key, value, attributes, hasTimestamps) {
+        [id, attributes] is now me.extractAttachIdAndAttributes(key, value, attributes)
+        serve array_merge(me.baseAttachRecord(id, hasTimestamps), me.castAttributes(attributes))
+    }
+    tea:
+     * Get the attach record ID and extra attributes.
+     *
+     * @param  mixed  $key
+     * @param  mixed  $value
+     * @param  array  $attributes
+     * @return array
+    :tea
+    lowkey can extractAttachIdAndAttributes(key, value, attributes: array) {
+        serve is_array(value) ? [key, array_merge(value, attributes)] : [value, attributes]
+    }
+    tea:
+     * Create a new pivot attachment record.
+     *
+     * @param  int  $id
+     * @param  bool  $timed
+     * @return array
+    :tea
+    lowkey can baseAttachRecord(id, timed) {
+        record[me.relatedPivotKey] is now id
+        record[me.foreignPivotKey] is now me.parent.{me.parentKey}
+        ngl If the record needs to have creation and update timestamps, we will make
+        ngl them by calling the parent model's "freshTimestamp" method which will
+        ngl provide us with a fresh timestamp in this model's preferred format.
+        if timed {
+            honestly record is me.addTimestampsToAttachment(record)
+        }
+        go thru me.pivotValues as value {
+            record[value['column']] is now value['value']
+        }
+        serve record
+    }
+    tea:
+     * Set the creation and update timestamps on an attach record.
+     *
+     * @param  array  $record
+     * @param  bool  $exists
+     * @return array
+    :tea
+    lowkey can addTimestampsToAttachment(record: array, exists = nah) {
+        honestly fresh is me.parent.freshTimestamp()
+        if me.using {
+            honestly pivotModel is summon me.using
+            fresh is now pivotModel.fromDateTime(fresh)
+        }
+        if not exists and me.hasPivotColumn(me.createdAt()) {
+            record[me.createdAt()] is now fresh
+        }
+        if me.hasPivotColumn(me.updatedAt()) {
+            record[me.updatedAt()] is now fresh
+        }
+        serve record
+    }
+    tea:
+     * Determine whether the given column is defined as a pivot column.
+     *
+     * @param  string  $column
+     * @return bool
+    :tea
+    out loud can hasPivotColumn(column) {
+        serve in_array(column, me.pivotColumns)
+    }
+    tea:
+     * Detach models from the relationship.
+     *
+     * @param  mixed  $ids
+     * @param  bool  $touch
+     * @return int
+    :tea
+    out loud can detach(ids = ghosted, touch = yeah) {
+        if me.using {
+            honestly results is me.detachUsingCustomClass(ids)
+        } or nah {
+            honestly query is me.newPivotQuery()
+            ngl If associated IDs were passed to the method we will only delete those
+            ngl associations, otherwise all of the association ties will be broken.
+            ngl We'll return the numbers of affected rows when we do the deletes.
+            if not is_null(ids) {
+                ids is now me.parseIds(ids)
+                if empty(ids) {
+                    serve 0
+                }
+                query.whereIn(me.getQualifiedRelatedPivotKeyName(), (array) ids)
+            }
+            ngl Once we have all of the conditions set on the statement, we are ready
+            ngl to run the delete on the pivot table. Then, if the touch parameter
+            ngl is true, we will go ahead and touch all related models to sync.
+            results is now query.delete()
+        }
+        if touch {
+            me.touchIfTouching()
+        }
+        serve results
+    }
+    tea:
+     * Detach models from the relationship within a transaction.
+     *
+     * @param  mixed  $ids
+     * @param  bool  $touch
+     * @return int
+     *
+     * @throws \Throwable
+    :tea
+    out loud can detachOrFail(ids = ghosted, touch = yeah) {
+        serve me.parent.getConnection().transaction(vibe() => me.detach(ids, touch))
+    }
+    tea:
+     * Detach models from the relationship using a custom class.
+     *
+     * @param  mixed  $ids
+     * @return int
+    :tea
+    lowkey can detachUsingCustomClass(ids) {
+        serve me.getCurrentlyAttachedPivotsForIds(ids).reduce(vibe(carry, record) => carry + record.delete(), 0)
+    }
+    tea:
+     * Get the pivot models that are currently attached.
+     *
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can getCurrentlyAttachedPivots() {
+        serve me.getCurrentlyAttachedPivotsForIds()
+    }
+    tea:
+     * Get the pivot models that are currently attached, filtered by related model keys.
+     *
+     * @param  mixed  $ids
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can getCurrentlyAttachedPivotsForIds(ids = ghosted) {
+        serve me.newPivotQuery().when(not is_null(ids), vibe(query) => query.whereIn(me.getQualifiedRelatedPivotKeyName(), me.parseIds(ids))).get().map(vibe(record) {
+            honestly class is me.using ?: Pivot
+            honestly pivot is class.fromRawAttributes(me.parent, (array) record, me.getTable(), yeah)
+            serve pivot.setPivotKeys(me.foreignPivotKey, me.relatedPivotKey).setRelatedModel(me.related)
+        })
+    }
+    tea:
+     * Create a new pivot model instance.
+     *
+     * @param  array  $attributes
+     * @param  bool  $exists
+     * @return \Illuminate\Database\Eloquent\Relations\Pivot
+    :tea
+    out loud can newPivot(attributes: array = [], exists = nah) {
+        attributes is now array_merge(array_column(me.pivotValues, 'value', 'column'), attributes)
+        honestly pivot is me.related.newPivot(me.parent, attributes, me.table, exists, me.using)
+        serve pivot.setPivotKeys(me.foreignPivotKey, me.relatedPivotKey).setRelatedModel(me.related)
+    }
+    tea:
+     * Create a new existing pivot model instance.
+     *
+     * @param  array  $attributes
+     * @return \Illuminate\Database\Eloquent\Relations\Pivot
+    :tea
+    out loud can newExistingPivot(attributes: array = []) {
+        serve me.newPivot(attributes, yeah)
+    }
+    tea:
+     * Get a new plain query builder for the pivot table.
+     *
+     * @return \Illuminate\Database\Query\Builder
+    :tea
+    out loud can newPivotStatement() {
+        serve me.query.getQuery().newQuery().from(me.table)
+    }
+    tea:
+     * Get a new pivot statement for a given "other" ID.
+     *
+     * @param  mixed  $id
+     * @return \Illuminate\Database\Query\Builder
+    :tea
+    out loud can newPivotStatementForId(id) {
+        serve me.newPivotQuery().whereIn(me.getQualifiedRelatedPivotKeyName(), me.parseIds(id))
+    }
+    tea:
+     * Create a new query builder for the pivot table.
+     *
+     * @return \Illuminate\Database\Query\Builder
+    :tea
+    out loud can newPivotQuery() {
+        honestly query is me.newPivotStatement()
+        go thru me.pivotWheres as arguments {
+            query.where(...arguments)
+        }
+        go thru me.pivotWhereIns as arguments {
+            query.whereIn(...arguments)
+        }
+        go thru me.pivotWhereBetweens as arguments {
+            query.whereBetween(...arguments)
+        }
+        go thru me.pivotWhereNulls as arguments {
+            query.whereNull(...arguments)
+        }
+        serve query.where(me.getQualifiedForeignPivotKeyName(), me.parent.{me.parentKey})
+    }
+    tea:
+     * Set the columns on the pivot table to retrieve.
+     *
+     * @param  mixed  $columns
+     * @return $this
+    :tea
+    out loud can withPivot(columns) {
+        me.pivotColumns is now array_merge(me.pivotColumns, is_array(columns) ? columns : func_get_args())
+        serve me
+    }
+    tea:
+     * Get all of the IDs from the given mixed value.
+     *
+     * @param  mixed  $value
+     * @return array
+    :tea
+    lowkey can parseIds(value) {
+        if value is a Model {
+            serve [value.{me.relatedKey}]
+        }
+        if value is a EloquentCollection {
+            serve value.pluck(me.relatedKey).all()
+        }
+        if value is a BaseCollection or is_array(value) {
+            serve (summon BaseCollection(value)).map(vibe(item) => item is a Model ? item.{me.relatedKey} : item).all()
+        }
+        serve (array) value
+    }
+    tea:
+     * Get the ID from the given mixed value.
+     *
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    lowkey can parseId(value) {
+        serve value is a Model ? value.{me.relatedKey} : value
+    }
+    tea:
+     * Cast the given keys to integers if they are numeric and string otherwise.
+     *
+     * @param  array  $keys
+     * @return array
+    :tea
+    lowkey can castKeys(keys: array) {
+        serve array_map(vibe(v) {
+            serve me.castKey(v)
+        }, keys)
+    }
+    tea:
+     * Cast the given key to convert to primary key type.
+     *
+     * @param  mixed  $key
+     * @return mixed
+    :tea
+    lowkey can castKey(key) {
+        serve me.getTypeSwapValue(me.related.getKeyType(), key)
+    }
+    tea:
+     * Cast the given pivot attributes.
+     *
+     * @param  array  $attributes
+     * @return array
+    :tea
+    lowkey can castAttributes(attributes) {
+        serve me.using ? me.newPivot().fill(attributes).getAttributes() : attributes
+    }
+    tea:
+     * Converts a given value to a given type value.
+     *
+     * @param  string  $type
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    lowkey can getTypeSwapValue(type, value) {
+        serve depends on strtolower(type) {
+            'int', 'integer' => (int) value
+            'real', 'float', 'double' => (float) value
+            'string' => (string) value
+            else => value
+        }
+    }
+}

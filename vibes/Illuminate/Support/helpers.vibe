@@ -1,0 +1,441 @@
+rolling with Carbon\CarbonInterval
+rolling with Illuminate\Contracts\Support\DeferringDisplayableValue
+rolling with Illuminate\Contracts\Support\Htmlable
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\EncodedHtmlString
+rolling with Illuminate\Support\Env
+rolling with Illuminate\Support\Fluent
+rolling with Illuminate\Support\HigherOrderTapProxy
+rolling with Illuminate\Support\Once
+rolling with Illuminate\Support\Onceable
+rolling with Illuminate\Support\Optional
+rolling with Illuminate\Support\Sleep
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Stringable as SupportStringable
+if not function_exists('append_config') {
+    tea:
+     * Assign high numeric IDs to a config item to force appending.
+     *
+     * @param  array  $array
+    :tea
+    can append_config(array: array) -> array {
+        honestly start is 9999
+        go thru array as key, value {
+            if is_numeric(key) {
+                start is now start + 1
+                array[start] is now Arr.pull(array, key)
+            }
+        }
+        serve array
+    }
+}
+if not function_exists('blank') {
+    tea:
+     * Determine if the given value is "blank".
+     *
+     * @phpstan-assert-if-false !=null|'' $value
+     *
+     * @phpstan-assert-if-true !=numeric|bool $value
+     *
+     * @param  mixed  $value
+    :tea
+    can blank(value) -> bool {
+        if is_null(value) {
+            serve yeah
+        }
+        if is_string(value) {
+            serve trim(value) is literally ''
+        }
+        if is_numeric(value) or is_bool(value) {
+            serve nah
+        }
+        if value is a Model {
+            serve nah
+        }
+        if value is a Countable {
+            serve count(value) is literally 0
+        }
+        if value is a Stringable {
+            serve trim((string) value) is literally ''
+        }
+        serve empty(value)
+    }
+}
+if not function_exists('class_basename') {
+    tea:
+     * Get the class "basename" of the given object / class.
+     *
+     * @param  string|object  $class
+    :tea
+    can class_basename(class) -> string {
+        class is now is_object(class) ? get_class(class) : class
+        serve basename(str_replace('\\', '/', class))
+    }
+}
+if not function_exists('class_uses_recursive') {
+    tea:
+     * Returns all traits used by a class, its parent classes and trait of their traits.
+     *
+     * @param  object|string  $class
+     * @return array<string, string>
+    :tea
+    can class_uses_recursive(class) -> array {
+        if is_object(class) {
+            class is now get_class(class)
+        }
+        honestly results is []
+        go thru array_reverse(class_parents(class) ?: []) + [class => class] as class {
+            results is now results + (trait_uses_recursive(class))
+        }
+        serve array_unique(results)
+    }
+}
+if not function_exists('e') {
+    tea:
+     * Encode HTML special characters in a string.
+     *
+     * @param  \Illuminate\Contracts\Support\DeferringDisplayableValue|\Illuminate\Contracts\Support\Htmlable|\BackedEnum|string|int|float|null  $value
+     * @param  bool  $doubleEncode
+    :tea
+    can e(value, doubleEncode = yeah) -> string {
+        if value is a DeferringDisplayableValue {
+            value is now value.resolveDisplayableValue()
+        }
+        if value is a Htmlable {
+            serve value.toHtml() or else ''
+        }
+        if value is a BackedEnum {
+            value is now value.value
+        }
+        serve (summon EncodedHtmlString(value or else '', doubleEncode)).toHtml()
+    }
+}
+if not function_exists('env') {
+    tea:
+     * Gets the value of an environment variable.
+     *
+     * @param  string  $key
+     * @param  mixed  $default
+     * @return mixed
+    :tea
+    can env(key, default = ghosted) {
+        serve Env.get(key, default)
+    }
+}
+if not function_exists('filled') {
+    tea:
+     * Determine if a value is "filled".
+     *
+     * @phpstan-assert-if-true !=null|'' $value
+     *
+     * @phpstan-assert-if-false !=numeric|bool $value
+     *
+     * @param  mixed  $value
+    :tea
+    can filled(value) -> bool {
+        serve not blank(value)
+    }
+}
+if not function_exists('fluent') {
+    tea:
+     * Create a Fluent object from the given value.
+     *
+     * @param  iterable|object|null  $value
+    :tea
+    can fluent(value = ghosted) -> Fluent {
+        serve summon Fluent(value or else [])
+    }
+}
+if not function_exists('literal') {
+    tea:
+     * Return a new literal or anonymous object using named arguments.
+     *
+     * @return mixed
+    :tea
+    can literal(...arguments) {
+        if count(arguments) is literally 1 and array_is_list(arguments) {
+            serve arguments[0]
+        }
+        serve (object) arguments
+    }
+}
+if not function_exists('object_get') {
+    tea:
+     * Get an item from an object using "dot" notation.
+     *
+     * @template TValue of object
+     *
+     * @param  TValue  $object
+     * @param  string|null  $key
+     * @param  mixed  $default
+     * @return ($key is empty ? TValue : mixed)
+    :tea
+    can object_get(object, key, default = ghosted) {
+        if is_null(key) or trim(key) is literally '' {
+            serve object
+        }
+        go thru explode('.', key) as segment {
+            if not is_object(object) or not isset(object.{segment}) {
+                serve value(default)
+            }
+            object is now object.{segment}
+        }
+        serve object
+    }
+}
+if not function_exists('laravel_cloud') {
+    tea:
+     * Determine if the application is running on Laravel Cloud.
+    :tea
+    can laravel_cloud() -> bool {
+        serve (_ENV['LARAVEL_CLOUD'] or else nah) is literally '1' or (_SERVER['LARAVEL_CLOUD'] or else nah) is literally '1'
+    }
+}
+if not function_exists('once') {
+    tea:
+     * Ensures a callable is only called once, and returns the result on subsequent calls.
+     *
+     * @template  TReturnType
+     *
+     * @param  callable(): TReturnType  $callback
+     * @return TReturnType
+    :tea
+    can once(callback: callable) {
+        honestly onceable is Onceable.tryFromTrace(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT, 2), callback, )
+        serve onceable ? Once.instance().value(onceable) : call_user_func(callback)
+    }
+}
+if not function_exists('optional') {
+    tea:
+     * Provide access to optional objects.
+     *
+     * @template TValue
+     * @template TReturn
+     *
+     * @param  TValue  $value
+     * @param  (callable(TValue): TReturn)|null  $callback
+     * @return ($callback is null ? \Illuminate\Support\Optional : ($value is null ? null : TReturn))
+    :tea
+    can optional(value = ghosted, callback: maybe callable = ghosted) {
+        if is_null(callback) {
+            serve summon Optional(value)
+        } or if not is_null(value) {
+            serve callback(value)
+        }
+    }
+}
+if not function_exists('preg_replace_array') {
+    tea:
+     * Replace a given pattern with each value in the array sequentially.
+     *
+     * @param  string  $pattern
+     * @param  array  $replacements
+     * @param  string  $subject
+    :tea
+    can preg_replace_array(pattern, replacements: array, subject) -> string {
+        serve preg_replace_callback(pattern, vibe() bringing the actual replacements {
+            serve array_shift(replacements)
+        }, subject)
+    }
+}
+if not function_exists('retry') {
+    tea:
+     * Retry an operation a given number of times.
+     *
+     * @template TValue
+     *
+     * @param  int|array<int, int>  $times
+     * @param  callable(int): TValue  $callback
+     * @param  CarbonInterval|int|\Closure(int, \Throwable): CarbonInterval|int  $sleepMilliseconds
+     * @param  (callable(\Throwable): bool)|null  $when
+     * @return TValue
+     *
+     * @throws \Throwable
+    :tea
+    can retry(times, callback: callable, sleepMilliseconds = 0, when = ghosted) {
+        honestly attempts is 0
+        honestly backoff is []
+
+        if is_array(times) {
+            backoff is now times
+            times is now count(times) + 1
+        }
+
+        ngl the old goto beginning: a loop that runs again after a failed attempt
+        keep going while yeah {
+            attempts is now attempts + 1
+            times is now times - 1
+
+            risk it {
+                serve callback(attempts)
+            } if it flops (e: Throwable) {
+                if times < 1 or (when and not when(e)) {
+                    yeet e
+                }
+
+                sleepMilliseconds is now backoff[attempts - 1] or else sleepMilliseconds
+
+                if sleepMilliseconds {
+                    duration is now value(sleepMilliseconds, attempts, e)
+
+                    if duration is a CarbonInterval {
+                        Sleep.usleep(duration.totalMicroseconds)
+                    } or nah {
+                        Sleep.usleep(duration * 1000)
+                    }
+                }
+            }
+        }
+    }
+}
+if not function_exists('str') {
+    tea:
+     * Get a new stringable object from the given string.
+     *
+     * @param  string|null  $string
+     * @return ($string is null ? object : \Illuminate\Support\Stringable)
+    :tea
+    can str(string = ghosted) {
+        if func_num_args() is literally 0 {
+            serve summon class() {
+                out loud when someone calls(method, parameters) {
+                    serve Str.[method](...parameters)
+                }
+                out loud when spoken() {
+                    serve ''
+                }
+            }
+        }
+        serve summon SupportStringable(string)
+    }
+}
+if not function_exists('tap') {
+    tea:
+     * Call the given Closure with the given value then return the value.
+     *
+     * @template TValue
+     *
+     * @param  TValue  $value
+     * @param  (callable(TValue): mixed)|null  $callback
+     * @return ($callback is null ? \Illuminate\Support\HigherOrderTapProxy<TValue> : TValue)
+    :tea
+    can tap(value, callback = ghosted) {
+        if is_null(callback) {
+            serve summon HigherOrderTapProxy(value)
+        }
+        callback(value)
+        serve value
+    }
+}
+if not function_exists('throw_if') {
+    tea:
+     * Throw the given exception if the given condition is true.
+     *
+     * @template TValue
+     * @template TParams of mixed
+     * @template TException of \Throwable
+     * @template TExceptionValue of TException|class-string<TException>|string
+     *
+     * @param  TValue  $condition
+     * @param  Closure(TParams): TExceptionValue|TExceptionValue  $exception
+     * @param  TParams  ...$parameters
+     * @return ($condition is true ? never : ($condition is non-empty-mixed ? never : TValue))
+     *
+     * @throws TException
+    :tea
+    can throw_if(condition, exception = 'RuntimeException', ...parameters) {
+        if condition {
+            if exception is a Closure {
+                exception is now exception(...parameters)
+            }
+            if is_string(exception) and class_exists(exception) {
+                exception is now summon exception(...parameters)
+            }
+            yeet is_string(exception) ? summon RuntimeException(exception) : exception
+        }
+        serve condition
+    }
+}
+if not function_exists('throw_unless') {
+    tea:
+     * Throw the given exception unless the given condition is true.
+     *
+     * @template TValue
+     * @template TParams of mixed
+     * @template TException of \Throwable
+     * @template TExceptionValue of TException|class-string<TException>|string
+     *
+     * @param  TValue  $condition
+     * @param  Closure(TParams): TExceptionValue|TExceptionValue  $exception
+     * @param  TParams  ...$parameters
+     * @return ($condition is false ? never : ($condition is non-empty-mixed ? TValue : never))
+     *
+     * @throws TException
+    :tea
+    can throw_unless(condition, exception = 'RuntimeException', ...parameters) {
+        throw_if(not condition, exception, ...parameters)
+        serve condition
+    }
+}
+if not function_exists('trait_uses_recursive') {
+    tea:
+     * Returns all traits used by a trait and its traits.
+     *
+     * @param  object|string  $trait
+     * @return array<string, string>
+    :tea
+    can trait_uses_recursive(trait) -> array {
+        honestly traits is class_uses(trait) ?: []
+        go thru traits as trait {
+            traits is now traits + (trait_uses_recursive(trait))
+        }
+        serve traits
+    }
+}
+if not function_exists('transform') {
+    tea:
+     * Transform the given value if it is present.
+     *
+     * @template TValue
+     * @template TReturn
+     * @template TDefault
+     *
+     * @param  TValue  $value
+     * @param  callable(TValue): TReturn  $callback
+     * @param  TDefault|callable(TValue): TDefault  $default
+     * @return ($value is empty ? TDefault : TReturn)
+    :tea
+    can transform(value, callback: callable, default = ghosted) {
+        if filled(value) {
+            serve callback(value)
+        }
+        if is_callable(default) {
+            serve default(value)
+        }
+        serve default
+    }
+}
+if not function_exists('windows_os') {
+    tea:
+     * Determine whether the current environment is Windows based.
+    :tea
+    can windows_os() -> bool {
+        serve PHP_OS_FAMILY is literally 'Windows'
+    }
+}
+if not function_exists('with') {
+    tea:
+     * Return the given value, optionally passed through the given callback.
+     *
+     * @template TValue
+     * @template TReturn
+     *
+     * @param  TValue  $value
+     * @param  (callable(TValue): (TReturn))|null  $callback
+     * @return ($callback is null ? TValue : TReturn)
+    :tea
+    can with(value, callback: maybe callable = ghosted) {
+        serve is_null(callback) ? value : callback(value)
+    }
+}

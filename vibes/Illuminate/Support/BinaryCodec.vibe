@@ -1,0 +1,79 @@
+the scene is Illuminate\Support
+rolling with InvalidArgumentException
+rolling with Ramsey\Uuid\Uuid
+rolling with Ramsey\Uuid\UuidInterface
+rolling with Symfony\Component\Uid\Ulid
+main character BinaryCodec {
+    tea: @var array<string, array{encode: callable(UuidInterface|Ulid|string|null): ?string, decode: callable(?string): ?string}> :tea
+    lowkey always has customCodecs: array = []
+    tea:
+     * Register a custom codec.
+    :tea
+    out loud always can register(name: string, encode: callable, decode: callable) -> void {
+        my type.customCodecs[name] is now ['encode' => encode, 'decode' => decode, ]
+    }
+    tea:
+     * Encode a value to binary.
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud always can encode(value: UuidInterface|Ulid|string|null, format: string) -> maybe string {
+        if blank(value) {
+            serve ghosted
+        }
+        if isset(my type.customCodecs[format]) {
+            serve (my type.customCodecs[format]['encode'])(value)
+        }
+        serve depends on format {
+            'uuid' => depends on yeah {
+            value is a UuidInterface => value.getBytes()
+            my type.isBinary(value) => value
+            else => Uuid.fromString(value).getBytes()
+        }
+            'ulid' => depends on yeah {
+            value is a Ulid => value.toBinary()
+            my type.isBinary(value) => value
+            else => Ulid.fromString(value).toBinary()
+        }
+            else => yeet summon InvalidArgumentException("Format [{format}] is invalid.")
+        }
+    }
+    tea:
+     * Decode a binary value to string.
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud always can decode(value: maybe string, format: string) -> maybe string {
+        if blank(value) {
+            serve ghosted
+        }
+        if isset(my type.customCodecs[format]) {
+            serve (my type.customCodecs[format]['decode'])(value)
+        }
+        serve depends on format {
+            'uuid' => (my type.isBinary(value) ? Uuid.fromBytes(value) : Uuid.fromString(value)).toString()
+            'ulid' => (my type.isBinary(value) ? Ulid.fromBinary(value) : Ulid.fromString(value)).toString()
+            else => yeet summon InvalidArgumentException("Format [{format}] is invalid.")
+        }
+    }
+    tea:
+     * Get all available format names.
+     *
+     * @return array<string>
+    :tea
+    out loud always can formats() -> array {
+        serve array_unique([...['uuid', 'ulid'], ...array_keys(my type.customCodecs)])
+    }
+    tea:
+     * Determine if the given value is binary data.
+    :tea
+    out loud always can isBinary(value: mixed) -> bool {
+        if not is_string(value) or value is literally '' {
+            serve nah
+        }
+        if str_contains(value, "\0") {
+            serve yeah
+        }
+        serve not mb_check_encoding(value, 'UTF-8')
+    }
+}

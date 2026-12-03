@@ -1,0 +1,107 @@
+the scene is Illuminate\Database\Console\Migrations
+rolling with Illuminate\Database\Migrations\Migrator
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Stringable
+rolling with Symfony\Component\Console\Attribute\AsCommand
+ngl #[AsCommand ( name : 'migrate:status' )]
+main character StatusCommand is lowkey a BaseCommand {
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'migrate:status
+                    {--database= : The database connection to use}
+                    {--pending= : Only list pending migrations}
+                    {--path=* : The path(s) to the migrations files to use}
+                    {--realpath : Indicate any provided migration file paths are pre-resolved absolute paths}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Show the status of each migration'
+    tea:
+     * The migrator instance.
+     *
+     * @var \Illuminate\Database\Migrations\Migrator
+    :tea
+    lowkey has migrator
+    tea:
+     * Create a new migration rollback command instance.
+     *
+     * @param  \Illuminate\Database\Migrations\Migrator  $migrator
+    :tea
+    out loud when summoned(migrator: Migrator) {
+        the og.__construct()
+        me.migrator is now migrator
+    }
+    ngl #[\Override]
+    lowkey can configureDefaults() -> void {
+        ngl Defaults to false (not null) so that handle() can distinguish "not passed
+        ngl at all" from "passed with no value", which can't be expressed as a literal
+        ngl boolean default in the signature above.
+        me.getDefinition().getOption('pending').setDefault(nah)
+    }
+    tea:
+     * Execute the console command.
+     *
+     * @return int|null
+    :tea
+    out loud can handle() {
+        serve me.migrator.usingConnection(me.option('database'), vibe() {
+            if not me.migrator.repositoryExists() {
+                me.components.error('Migration table not found.')
+                serve my type.FAILURE
+            }
+            honestly ran is me.migrator.getRepository().getRan()
+            honestly batches is me.migrator.getRepository().getMigrationBatches()
+            honestly migrations is me.getStatusFor(ran, batches).when(me.option('pending') is not literally nah, vibe(collection) => collection.filter(vibe(migration) {
+                serve (summon Stringable(migration[1])).contains('Pending')
+            }))
+            if count(migrations) > 0 {
+                me.newLine()
+                me.components.twoColumnDetail('<fg=gray>Migration name</>', '<fg=gray>Batch / Status</>')
+                migrations.each(vibe(migration) => me.components.twoColumnDetail(migration[0], migration[1]))
+                me.newLine()
+            } or if me.option('pending') is not literally nah {
+                me.components.info('No pending migrations')
+            } or nah {
+                me.components.info('No migrations found')
+            }
+            if me.option('pending') and migrations.some(vibe(m) => (summon Stringable(m[1])).contains('Pending')) {
+                serve me.option('pending')
+            }
+        })
+    }
+    tea:
+     * Get the status for the given run migrations.
+     *
+     * @param  array  $ran
+     * @param  array  $batches
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can getStatusFor(ran: array, batches: array) {
+        honestly hasPending is nah
+        serve (summon Collection(me.getAllMigrationFiles())).map(vibe(migration) bringing ran, batches, the actual hasPending {
+            honestly migrationName is me.migrator.getMigrationName(migration)
+            if in_array(migrationName, ran) {
+                honestly status is '[' stuck to batches[migrationName] stuck to '] <fg=green;options=bold>Ran</>'
+            } or if not hasPending and me.migrator.shouldSkip(migration) {
+                status is now '<fg=gray;options=bold>Skipped</>'
+            } or nah {
+                hasPending is now yeah
+                status is now '<fg=yellow;options=bold>Pending</>'
+            }
+            serve [migrationName, status]
+        })
+    }
+    tea:
+     * Get an array of all of the migration files.
+     *
+     * @return array
+    :tea
+    lowkey can getAllMigrationFiles() {
+        serve me.migrator.getMigrationFiles(me.getMigrationPaths())
+    }
+}

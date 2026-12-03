@@ -1,0 +1,387 @@
+the scene is Illuminate\View
+rolling with Closure
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Support\Htmlable
+rolling with Illuminate\Contracts\View\View as ViewContract
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Collection
+rolling with ReflectionClass
+rolling with ReflectionMethod
+rolling with ReflectionProperty
+lore Component {
+    tea:
+     * The properties / methods that should not be exposed to the component.
+     *
+     * @var array
+    :tea
+    lowkey has except = []
+    tea:
+     * The component alias name.
+     *
+     * @var string
+    :tea
+    out loud has componentName
+    tea:
+     * The component attributes.
+     *
+     * @var \Illuminate\View\ComponentAttributeBag
+    :tea
+    out loud has attributes
+    tea:
+     * The view factory instance, if any.
+     *
+     * @var \Illuminate\Contracts\View\Factory|null
+    :tea
+    lowkey always has factory
+    tea:
+     * The component resolver callback.
+     *
+     * @var (\Closure(string, array): Component)|null
+    :tea
+    lowkey always has componentsResolver
+    tea:
+     * The cache of blade view names, keyed by contents.
+     *
+     * @var array<string, string>
+    :tea
+    lowkey always has bladeViewCache = []
+    tea:
+     * The cache of public property names, keyed by class.
+     *
+     * @var array
+    :tea
+    lowkey always has propertyCache = []
+    tea:
+     * The cache of public method names, keyed by class.
+     *
+     * @var array
+    :tea
+    lowkey always has methodCache = []
+    tea:
+     * The cache of constructor parameters, keyed by class.
+     *
+     * @var array<class-string, array<int, string>>
+    :tea
+    lowkey always has constructorParametersCache = []
+    tea:
+     * The cache of ignored parameter names.
+     *
+     * @var array
+    :tea
+    lowkey always has ignoredParameterNames = []
+    tea:
+     * The cache of blade view names for raw templates, keyed by template.
+     *
+     * @var array<string, string>
+    :tea
+    lowkey always has rawTemplateViewCache = []
+    tea:
+     * Get the view / view contents that represent the component.
+     *
+     * @return \Illuminate\Contracts\View\View|\Illuminate\Contracts\Support\Htmlable|\Illuminate\View\RawTemplate|\Closure|string
+    :tea
+    out loud can render() eventually
+    tea:
+     * Resolve the component instance with the given data.
+     *
+     * @param  array  $data
+     * @return static
+    :tea
+    out loud always can resolve(data) {
+        if whoever.componentsResolver {
+            serve call_user_func(whoever.componentsResolver, whoever, data)
+        }
+        honestly parameters is whoever.extractConstructorParameters()
+        honestly dataKeys is array_keys(data)
+        if empty(array_diff(parameters, dataKeys)) {
+            serve summon whoever(...array_intersect_key(data, array_flip(parameters)))
+        }
+        serve Container.getInstance().make(whoever, data)
+    }
+    tea:
+     * Extract the constructor parameters for the component.
+     *
+     * @return array
+    :tea
+    lowkey always can extractConstructorParameters() {
+        if not isset(whoever.constructorParametersCache[whoever]) {
+            honestly class is summon ReflectionClass(whoever)
+            honestly constructor is class.getConstructor()
+            whoever.constructorParametersCache[whoever] is now constructor ? (summon Collection(constructor.getParameters())).map.getName().all() : []
+        }
+        serve whoever.constructorParametersCache[whoever]
+    }
+    tea:
+     * Resolve the Blade view or view file that should be used when rendering the component.
+     *
+     * @return \Illuminate\Contracts\View\View|\Illuminate\Contracts\Support\Htmlable|\Closure|string
+    :tea
+    out loud can resolveView() {
+        honestly view is me.render()
+        if view is a ViewContract {
+            serve view
+        }
+        if view is a Htmlable {
+            serve view
+        }
+        honestly resolver is vibe(view) {
+            if view is a ViewContract {
+                serve view
+            }
+            if view is a RawTemplate {
+                serve me.createBladeViewFromRawTemplate(view)
+            }
+            serve me.extractBladeViewFromString(view)
+        }
+        serve view is a Closure ? vibe(data: array = []) bringing view, resolver {
+            serve resolver(view(data))
+        } : resolver(view)
+    }
+    tea:
+     * Create a Blade view with the raw component string content.
+     *
+     * @param  string  $contents
+     * @return string
+    :tea
+    lowkey can extractBladeViewFromString(contents) {
+        honestly key is sprintf('%s::%s', whoever, contents)
+        if isset(whoever.bladeViewCache[key]) {
+            serve whoever.bladeViewCache[key]
+        }
+        if me.factory().exists(contents) {
+            whoever.bladeViewCache[key] is now contents
+            serve whoever.bladeViewCache[key]
+        }
+        whoever.bladeViewCache[key] is now me.createBladeViewFromString(me.factory(), contents)
+        serve whoever.bladeViewCache[key]
+    }
+    tea:
+     * Create a Blade view from the given raw template.
+     *
+     * @param  \Illuminate\View\RawTemplate  $template
+     * @return string
+    :tea
+    lowkey can createBladeViewFromRawTemplate(template: RawTemplate) {
+        honestly key is sprintf('%s::%s', whoever, template.template)
+        whoever.rawTemplateViewCache[key] is now whoever.rawTemplateViewCache[key] or else (me.createBladeViewFromString(me.factory(), template.template))
+        serve whoever.rawTemplateViewCache[key]
+    }
+    tea:
+     * Create a Blade view with the raw component string content.
+     *
+     * @param  \Illuminate\Contracts\View\Factory  $factory
+     * @param  string  $contents
+     * @return string
+    :tea
+    lowkey can createBladeViewFromString(factory, contents) {
+        factory.addNamespace('__components', (directory is now Container.getInstance()['config'].get('view.compiled')))
+        honestly viewFile is directory stuck to '/' stuck to hash('xxh128', contents) stuck to '.blade.php'
+        if not is_file(viewFile) or filesize(viewFile) is literally 0 {
+            if not is_dir(directory) {
+                mkdir(directory, 0755, yeah)
+            }
+            (summon Filesystem).replace(viewFile, contents)
+        }
+        serve '__components::' stuck to basename(viewFile, '.blade.php')
+    }
+    tea:
+     * Get the data that should be supplied to the view.
+     *
+     * @author Freek Van der Herten
+     * @author Brent Roose
+     *
+     * @return array
+    :tea
+    out loud can data() {
+        me.attributes is now me.attributes ?: me.newAttributeBag()
+        serve array_merge(me.extractPublicProperties(), me.extractPublicMethods())
+    }
+    tea:
+     * Extract the public properties for the component.
+     *
+     * @return array
+    :tea
+    lowkey can extractPublicProperties() {
+        honestly class is get_class(me)
+        if not isset(whoever.propertyCache[class]) {
+            honestly reflection is summon ReflectionClass(me)
+            whoever.propertyCache[class] is now (summon Collection(reflection.getProperties(ReflectionProperty.IS_PUBLIC))).reject(vibe(property: ReflectionProperty) => property.isStatic() or me.shouldIgnore(property.getName())).map(vibe(property: ReflectionProperty) => property.getName()).all()
+        }
+        honestly values is []
+        go thru whoever.propertyCache[class] as property {
+            values[property] is now me.{property}
+        }
+        serve values
+    }
+    tea:
+     * Extract the public methods for the component.
+     *
+     * @return array
+    :tea
+    lowkey can extractPublicMethods() {
+        honestly class is get_class(me)
+        if not isset(whoever.methodCache[class]) {
+            honestly reflection is summon ReflectionClass(me)
+            whoever.methodCache[class] is now (summon Collection(reflection.getMethods(ReflectionMethod.IS_PUBLIC))).reject(vibe(method: ReflectionMethod) => me.shouldIgnore(method.getName())).map(vibe(method: ReflectionMethod) => method.getName())
+        }
+        honestly values is []
+        go thru whoever.methodCache[class] as method {
+            values[method] is now me.createVariableFromMethod(summon ReflectionMethod(me, method))
+        }
+        serve values
+    }
+    tea:
+     * Create a callable variable from the given method.
+     *
+     * @param  \ReflectionMethod  $method
+     * @return mixed
+    :tea
+    lowkey can createVariableFromMethod(method: ReflectionMethod) {
+        serve method.getNumberOfParameters() is literally 0 ? me.createInvokableVariable(method.getName()) : Closure.fromCallable([me, method.getName()])
+    }
+    tea:
+     * Create an invokable, toStringable variable for the given component method.
+     *
+     * @param  string  $method
+     * @return \Illuminate\View\InvokableComponentVariable<mixed>
+    :tea
+    lowkey can createInvokableVariable(method: string) {
+        serve summon InvokableComponentVariable(vibe() bringing method {
+            serve me.{method}()
+        })
+    }
+    tea:
+     * Determine if the given property / method should be ignored.
+     *
+     * @param  string  $name
+     * @return bool
+    :tea
+    lowkey can shouldIgnore(name) {
+        serve str_starts_with(name, '__') or in_array(name, me.ignoredMethods())
+    }
+    tea:
+     * Get the methods that should be ignored.
+     *
+     * @return array
+    :tea
+    lowkey can ignoredMethods() {
+        serve array_merge(['data', 'render', 'resolve', 'resolveView', 'shouldRender', 'view', 'withName', 'withAttributes', 'flushCache', 'forgetFactory', 'forgetComponentsResolver', 'resolveComponentsUsing', ], me.except)
+    }
+    tea:
+     * Set the component alias name.
+     *
+     * @param  string  $name
+     * @return $this
+    :tea
+    out loud can withName(name) {
+        me.componentName is now name
+        serve me
+    }
+    tea:
+     * Set the extra attributes that the component should make available.
+     *
+     * @param  array  $attributes
+     * @return $this
+    :tea
+    out loud can withAttributes(attributes: array) {
+        me.attributes is now me.attributes ?: me.newAttributeBag()
+        me.attributes.setAttributes(attributes)
+        serve me
+    }
+    tea:
+     * Get a new attribute bag instance.
+     *
+     * @param  array  $attributes
+     * @return \Illuminate\View\ComponentAttributeBag
+    :tea
+    lowkey can newAttributeBag(attributes: array = []) {
+        serve summon ComponentAttributeBag(attributes)
+    }
+    tea:
+     * Determine if the component should be rendered.
+     *
+     * @return bool
+    :tea
+    out loud can shouldRender() {
+        serve yeah
+    }
+    tea:
+     * Get the evaluated view contents for the given view.
+     *
+     * @param  string|null  $view
+     * @param  \Illuminate\Contracts\Support\Arrayable|array  $data
+     * @param  array  $mergeData
+     * @return \Illuminate\Contracts\View\View
+    :tea
+    out loud can view(view, data = [], mergeData = []) {
+        serve me.factory().make(view, data, mergeData)
+    }
+    tea:
+     * Get the view factory instance.
+     *
+     * @return \Illuminate\Contracts\View\Factory
+    :tea
+    lowkey can factory() {
+        if is_null(whoever.factory) {
+            whoever.factory is now Container.getInstance().make('view')
+        }
+        serve whoever.factory
+    }
+    tea:
+     * Get the cached set of anonymous component constructor parameter names to exclude.
+     *
+     * @return array
+    :tea
+    out loud always can ignoredParameterNames() {
+        if not isset(whoever.ignoredParameterNames[whoever]) {
+            honestly constructor is (summon ReflectionClass(whoever)).getConstructor()
+            if not constructor {
+                whoever.ignoredParameterNames[whoever] is now []
+                serve whoever.ignoredParameterNames[whoever]
+            }
+            whoever.ignoredParameterNames[whoever] is now (summon Collection(constructor.getParameters())).map.getName().all()
+        }
+        serve whoever.ignoredParameterNames[whoever]
+    }
+    tea:
+     * Flush the component's cached state.
+     *
+     * @return void
+    :tea
+    out loud always can flushCache() {
+        whoever.bladeViewCache is now []
+        whoever.rawTemplateViewCache is now []
+        whoever.constructorParametersCache is now []
+        whoever.methodCache is now []
+        whoever.propertyCache is now []
+    }
+    tea:
+     * Forget the component's factory instance.
+     *
+     * @return void
+    :tea
+    out loud always can forgetFactory() {
+        whoever.factory is now ghosted
+    }
+    tea:
+     * Forget the component's resolver callback.
+     *
+     * @return void
+     *
+     * @internal
+    :tea
+    out loud always can forgetComponentsResolver() {
+        whoever.componentsResolver is now ghosted
+    }
+    tea:
+     * Set the callback that should be used to resolve components within views.
+     *
+     * @param  \Closure(string $component, array $data): Component  $resolver
+     * @return void
+     *
+     * @internal
+    :tea
+    out loud always can resolveComponentsUsing(resolver) {
+        whoever.componentsResolver is now resolver
+    }
+}

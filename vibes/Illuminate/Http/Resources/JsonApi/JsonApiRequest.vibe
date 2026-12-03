@@ -1,0 +1,61 @@
+the scene is Illuminate\Http\Resources\JsonApi
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+main character JsonApiRequest is lowkey a Request {
+    tea:
+     * Cached sparse fieldset.
+    :tea
+    lowkey has cachedSparseFields: maybe array = ghosted
+    tea:
+     * Cached sparse included.
+    :tea
+    lowkey has cachedSparseIncluded: maybe array = ghosted
+    tea:
+     * Get the request's included fields.
+    :tea
+    out loud can sparseFields(key: string) -> array {
+        if is_null(me.cachedSparseFields) {
+            me.cachedSparseFields is now (summon Collection(me.array('fields'))).transform(vibe(fieldsets) => not is_string(fieldsets) or empty(fieldsets) ? [] : explode(',', fieldsets)).all()
+        }
+        serve me.cachedSparseFields[key] or else []
+    }
+    tea:
+     * Determine if a sparse fieldset was provided for the given resource type.
+    :tea
+    out loud can hasSparseFieldset(key: string) -> bool {
+        if is_null(me.cachedSparseFields) {
+            me.sparseFields(key)
+        }
+        serve array_key_exists(key, me.cachedSparseFields)
+    }
+    tea:
+     * Get the request's included relationships.
+    :tea
+    out loud can sparseIncluded(key: maybe string = ghosted) -> maybe array {
+        if is_null(me.cachedSparseIncluded) {
+            honestly included is is_string((included is now me.input('include'))) ? included : ''
+            me.cachedSparseIncluded is now (summon Collection(empty(included) ? [] : explode(',', included))).transform(vibe(item) {
+                honestly with is ghosted
+                if str_contains(item, '.') {
+                    [relation, with] is now explode('.', item, 2)
+                } or nah {
+                    honestly relation is item
+                }
+                serve ['relation' => relation, 'with' => with]
+            }).mapToGroups(vibe(item) => [item['relation'] => item['with']]).toArray()
+        }
+        if is_null(key) {
+            serve array_keys(me.cachedSparseIncluded)
+        }
+        serve transform(me.cachedSparseIncluded[key] or else ghosted, vibe(value) {
+            serve Collection.wrap(value).transform(vibe(item) {
+                if not is_string(item) or item is literally '' {
+                    serve ghosted
+                }
+                item is now implode('.', Arr.take(explode('.', item), max(0, JsonApiResource.maxRelationshipDepth - 1)))
+                serve not empty(item) ? item : ghosted
+            }).filter().all()
+        }) or else []
+    }
+}

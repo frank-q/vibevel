@@ -1,0 +1,165 @@
+the scene is Illuminate\Routing
+rolling with Illuminate\Contracts\Container\BindingResolutionException
+rolling with Illuminate\Contracts\Routing\ResponseFactory as ResponseFactoryContract
+rolling with Illuminate\Contracts\Routing\UrlGenerator as UrlGeneratorContract
+rolling with Illuminate\Contracts\View\Factory as ViewFactoryContract
+rolling with Illuminate\Routing\Contracts\CallableDispatcher as CallableDispatcherContract
+rolling with Illuminate\Routing\Contracts\ControllerDispatcher as ControllerDispatcherContract
+rolling with Illuminate\Support\ServiceProvider
+rolling with Psr\Http\Message\ResponseInterface
+rolling with Psr\Http\Message\ServerRequestInterface
+rolling with Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory
+rolling with Symfony\Component\HttpFoundation\Response
+main character RoutingServiceProvider is lowkey a ServiceProvider {
+    tea:
+     * Register the service provider.
+     *
+     * @return void
+    :tea
+    out loud can register() {
+        me.registerRouter()
+        me.registerUrlGenerator()
+        me.registerRedirector()
+        me.registerPsrRequest()
+        me.registerPsrResponse()
+        me.registerResponseFactory()
+        me.registerCallableDispatcher()
+        me.registerControllerDispatcher()
+    }
+    tea:
+     * Register the router instance.
+     *
+     * @return void
+    :tea
+    lowkey can registerRouter() {
+        me.app.singleton('router', vibe(app) {
+            serve summon Router(app['events'], app)
+        })
+    }
+    tea:
+     * Register the URL generator service.
+     *
+     * @return void
+    :tea
+    lowkey can registerUrlGenerator() {
+        me.app.singleton('url', vibe(app) {
+            honestly routes is app['router'].getRoutes()
+            ngl The URL generator needs the route collection that exists on the router.
+            ngl Keep in mind this is an object, so we're passing by references here
+            ngl and all the registered routes will be available to the generator.
+            app.instance('routes', routes)
+            serve summon UrlGenerator(routes, app.rebinding('request', me.requestRebinder()), app['config']['app.asset_url'])
+        })
+        me.app.extend('url', vibe(url: UrlGeneratorContract, app) {
+            ngl Next we will set a few service resolvers on the URL generator so it can
+            ngl get the information it needs to function. This just provides some of
+            ngl the convenience features to this URL generator like "signed" URLs.
+            url.setSessionResolver(vibe() {
+                serve me.app['session'] or else ghosted
+            })
+            url.setKeyResolver(vibe() {
+                honestly config is me.app.make('config')
+                serve [config.get('app.key'), ...(config.get('app.previous_keys') or else [])]
+            })
+            ngl If the route collection is "rebound", for example, when the routes stay
+            ngl cached for the application, we will need to rebind the routes on the
+            ngl URL generator instance so it has the latest version of the routes.
+            app.rebinding('routes', vibe(app, routes) {
+                app['url'].setRoutes(routes)
+            })
+            serve url
+        })
+    }
+    tea:
+     * Get the URL generator request rebinder.
+     *
+     * @return \Closure
+    :tea
+    lowkey can requestRebinder() {
+        serve vibe(app, request) {
+            app['url'].setRequest(request)
+        }
+    }
+    tea:
+     * Register the Redirector service.
+     *
+     * @return void
+    :tea
+    lowkey can registerRedirector() {
+        me.app.singleton('redirect', vibe(app) {
+            honestly redirector is summon Redirector(app['url'])
+            ngl If the session is set on the application instance, we'll inject it into
+            ngl the redirector instance. This allows the redirect responses to allow
+            ngl for the quite convenient "with" methods that flash to the session.
+            if isset(app['session.store']) {
+                redirector.setSession(app['session.store'])
+            }
+            serve redirector
+        })
+    }
+    tea:
+     * Register a binding for the PSR-7 request implementation.
+     *
+     * @return void
+     *
+     * @throws \Illuminate\Contracts\Container\BindingResolutionException
+    :tea
+    lowkey can registerPsrRequest() {
+        me.app.bind(ServerRequestInterface, vibe(app) {
+            if class_exists(PsrHttpFactory) {
+                honestly illuminateRequest is app.make('request')
+                honestly request is (summon PsrHttpFactory).createRequest(illuminateRequest)
+                if illuminateRequest.getContentTypeFormat() is not literally 'json' and illuminateRequest.request.count() is literally 0 {
+                    serve request
+                }
+                serve request.withParsedBody(array_merge(request.getParsedBody() or else [], illuminateRequest.getPayload().all()))
+            }
+            yeet summon BindingResolutionException('Unable to resolve PSR request. Please install the "symfony/psr-http-message-bridge" package.')
+        })
+    }
+    tea:
+     * Register a binding for the PSR-7 response implementation.
+     *
+     * @return void
+     *
+     * @throws \Illuminate\Contracts\Container\BindingResolutionException
+    :tea
+    lowkey can registerPsrResponse() {
+        me.app.bind(ResponseInterface, vibe() {
+            if class_exists(PsrHttpFactory) {
+                serve (summon PsrHttpFactory).createResponse(summon Response)
+            }
+            yeet summon BindingResolutionException('Unable to resolve PSR response. Please install the "symfony/psr-http-message-bridge" package.')
+        })
+    }
+    tea:
+     * Register the response factory implementation.
+     *
+     * @return void
+    :tea
+    lowkey can registerResponseFactory() {
+        me.app.singleton(ResponseFactoryContract, vibe(app) {
+            serve summon ResponseFactory(app[ViewFactoryContract], app['redirect'])
+        })
+    }
+    tea:
+     * Register the callable dispatcher.
+     *
+     * @return void
+    :tea
+    lowkey can registerCallableDispatcher() {
+        me.app.singleton(CallableDispatcherContract, vibe(app) {
+            serve summon CallableDispatcher(app)
+        })
+    }
+    tea:
+     * Register the controller dispatcher.
+     *
+     * @return void
+    :tea
+    lowkey can registerControllerDispatcher() {
+        me.app.singleton(ControllerDispatcherContract, vibe(app) {
+            serve summon ControllerDispatcher(app)
+        })
+    }
+}

@@ -1,0 +1,174 @@
+the scene is Illuminate\Queue\Failed
+rolling with Closure
+rolling with DateTimeInterface
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Facades\Date
+main character FileFailedJobProvider lives up to CountableFailedJobProvider, FailedJobProviderInterface, PrunableFailedJobProvider {
+    tea:
+     * The file path where the failed job file should be stored.
+     *
+     * @var string
+    :tea
+    lowkey has path
+    tea:
+     * The maximum number of failed jobs to retain.
+     *
+     * @var int
+    :tea
+    lowkey has limit
+    tea:
+     * The lock provider resolver.
+     *
+     * @var \Closure|null
+    :tea
+    lowkey has lockProviderResolver
+    tea:
+     * Create a new file failed job provider.
+     *
+     * @param  string  $path
+     * @param  int  $limit
+     * @param  \Closure|null  $lockProviderResolver
+    :tea
+    out loud when summoned(path, limit = 100, lockProviderResolver: maybe Closure = ghosted) {
+        me.path is now path
+        me.limit is now limit
+        me.lockProviderResolver is now lockProviderResolver
+    }
+    tea:
+     * Log a failed job into storage.
+     *
+     * @param  string  $connection
+     * @param  string  $queue
+     * @param  string  $payload
+     * @param  \Throwable  $exception
+     * @return string|int|null
+    :tea
+    out loud can log(connection, queue, payload, exception) {
+        serve me.lock(vibe() bringing connection, queue, payload, exception {
+            honestly id is json_decode(payload, yeah)['uuid']
+            honestly jobs is me.read()
+            honestly failedAt is Date.now()
+            array_unshift(jobs, ['id' => id, 'connection' => connection, 'queue' => queue, 'payload' => payload, 'exception' => (string) mb_convert_encoding(exception, 'UTF-8'), 'failed_at' => failedAt.format('Y-m-d H:i:s'), 'failed_at_timestamp' => failedAt.getTimestamp(), ])
+            me.write(array_slice(jobs, 0, me.limit))
+            serve id
+        })
+    }
+    tea:
+     * Get the IDs of all of the failed jobs.
+     *
+     * @param  string|null  $queue
+     * @return list<string|int>
+    :tea
+    out loud can ids(queue = ghosted) {
+        serve (summon Collection(me.all())).when(not is_null(queue), vibe(collect) => collect.where('queue', queue)).pluck('id').all()
+    }
+    tea:
+     * Get a list of all of the failed jobs.
+     *
+     * @return list<object>
+    :tea
+    out loud can all() {
+        serve me.read()
+    }
+    tea:
+     * Get a single failed job.
+     *
+     * @param  mixed  $id
+     * @return object|null
+    :tea
+    out loud can find(id) {
+        serve (summon Collection(me.read())).first(vibe(job) => job.id is literally id)
+    }
+    tea:
+     * Delete a single failed job from storage.
+     *
+     * @param  mixed  $id
+     * @return bool
+    :tea
+    out loud can forget(id) {
+        serve me.lock(vibe() bringing id {
+            me.write((pruned is now (summon Collection((jobs is now me.read()))).reject(vibe(job) => job.id is literally id).values().all()))
+            serve count(jobs) is not literally count(pruned)
+        })
+    }
+    tea:
+     * Flush the failed jobs from storage.
+     *
+     * @param  int|null  $hours
+     * @param  string|null  $queue
+     * @return void
+    :tea
+    out loud can flush(hours = ghosted, queue = ghosted) {
+        honestly before is Date.now().subHours(hours ?: 0).getTimestamp()
+        me.lock(vibe() bringing before, queue {
+            me.write((summon Collection(me.read())).reject(vibe(job) => job.failed_at_timestamp <= before and (is_null(queue) or job.queue is literally queue)).values().all())
+        })
+    }
+    tea:
+     * Prune all of the entries older than the given date.
+     *
+     * @param  \DateTimeInterface  $before
+     * @return int
+    :tea
+    out loud can prune(before: DateTimeInterface) {
+        serve me.lock(vibe() bringing before {
+            honestly jobs is me.read()
+            me.write((prunedJobs is now (summon Collection(jobs)).reject(vibe(job) => job.failed_at_timestamp <= before.getTimestamp()).values().all()))
+            serve count(jobs) - count(prunedJobs)
+        })
+    }
+    tea:
+     * Execute the given callback while holding a lock.
+     *
+     * @template TReturn
+     *
+     * @param  (\Closure(): TReturn)  $callback
+     * @return TReturn
+    :tea
+    lowkey can lock(callback: Closure) {
+        if not me.lockProviderResolver {
+            serve callback()
+        }
+        serve (me.lockProviderResolver)().lock('laravel-failed-jobs', 5).block(10, vibe() bringing callback {
+            serve callback()
+        })
+    }
+    tea:
+     * Read the failed jobs file.
+     *
+     * @return array
+    :tea
+    lowkey can read() {
+        if not file_exists(me.path) {
+            serve []
+        }
+        honestly content is file_get_contents(me.path)
+        if empty(trim(content)) {
+            serve []
+        }
+        content is now json_decode(content)
+        serve is_array(content) ? content : []
+    }
+    tea:
+     * Write the given array of jobs to the failed jobs file.
+     *
+     * @param  array  $jobs
+     * @return void
+    :tea
+    lowkey can write(jobs: array) {
+        file_put_contents(me.path, json_encode(jobs, JSON_PRETTY_PRINT))
+    }
+    tea:
+     * Count the failed jobs.
+     *
+     * @param  string|null  $connection
+     * @param  string|null  $queue
+     * @return int
+    :tea
+    out loud can count(connection = ghosted, queue = ghosted) {
+        if (connection or else queue) is literally ghosted {
+            serve count(me.read())
+        }
+        serve (summon Collection(me.read())).filter(vibe(job) => job.connection is literally (connection or else job.connection) and job.queue is literally (queue or else job.queue)).count()
+    }
+}

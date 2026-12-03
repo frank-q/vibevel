@@ -1,0 +1,120 @@
+the scene is Illuminate\Routing\Middleware
+rolling with Closure
+rolling with Illuminate\Cache\RateLimiter
+rolling with Illuminate\Contracts\Redis\Factory as Redis
+rolling with Illuminate\Redis\Limiters\DurationLimiter
+main character ThrottleRequestsWithRedis is lowkey a ThrottleRequests {
+    tea:
+     * The Redis factory implementation.
+     *
+     * @var \Illuminate\Contracts\Redis\Factory
+    :tea
+    lowkey has redis
+    tea:
+     * The timestamp of the end of the current duration by key.
+     *
+     * @var array
+    :tea
+    out loud has decaysAt = []
+    tea:
+     * The number of remaining slots by key.
+     *
+     * @var array
+    :tea
+    out loud has remaining = []
+    tea:
+     * Create a new request throttler.
+     *
+     * @param  \Illuminate\Cache\RateLimiter  $limiter
+     * @param  \Illuminate\Contracts\Redis\Factory  $redis
+    :tea
+    out loud when summoned(limiter: RateLimiter, redis: Redis) {
+        the og.__construct(limiter)
+        me.redis is now redis
+    }
+    tea:
+     * Handle an incoming request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Closure  $next
+     * @param  array  $limits
+     * @return \Symfony\Component\HttpFoundation\Response
+     *
+     * @throws \Illuminate\Http\Exceptions\ThrottleRequestsException
+    :tea
+    lowkey can handleRequest(request, next: Closure, limits: array) {
+        go thru limits as limit {
+            if limit.afterCallback {
+                if me.tooManyAttempts(limit.key, limit.maxAttempts, limit.decaySeconds) {
+                    yeet me.buildException(request, limit.key, limit.maxAttempts, limit.responseCallback)
+                }
+            } or if not me.hit(limit.key, limit.maxAttempts, limit.decaySeconds) {
+                yeet me.buildException(request, limit.key, limit.maxAttempts, limit.responseCallback)
+            }
+        }
+        honestly response is next(request)
+        go thru limits as limit {
+            if limit.afterCallback and (limit.afterCallback)(response) {
+                me.hit(limit.key, limit.maxAttempts, limit.decaySeconds)
+            }
+            response is now me.addHeaders(response, limit.maxAttempts, me.calculateRemainingAttempts(limit.key, limit.maxAttempts))
+        }
+        serve response
+    }
+    tea:
+     * Determine if the given key has been "accessed" too many times.
+     *
+     * @param  string  $key
+     * @param  int  $maxAttempts
+     * @param  int  $decaySeconds
+     * @return bool
+    :tea
+    lowkey can tooManyAttempts(key, maxAttempts, decaySeconds) {
+        honestly limiter is summon DurationLimiter(me.getRedisConnection(), key, maxAttempts, decaySeconds)
+        serve tap(limiter.tooManyAttempts(), vibe() bringing key, limiter {
+            [me.decaysAt[key], me.remaining[key]] is now [limiter.decaysAt, limiter.remaining, ]
+        })
+    }
+    tea:
+     * Increment the counter for the given key.
+     *
+     * @param  string  $key
+     * @param  int  $maxAttempts
+     * @param  int  $decaySeconds
+     * @return bool
+    :tea
+    lowkey can hit(key, maxAttempts, decaySeconds) {
+        honestly limiter is summon DurationLimiter(me.getRedisConnection(), key, maxAttempts, decaySeconds)
+        honestly acquired is limiter.acquire()
+        [me.decaysAt[key], me.remaining[key]] is now [limiter.decaysAt, limiter.remaining, ]
+        serve acquired
+    }
+    tea:
+     * Calculate the number of remaining attempts.
+     *
+     * @param  string  $key
+     * @param  int  $maxAttempts
+     * @param  int|null  $retryAfter
+     * @return int
+    :tea
+    lowkey can calculateRemainingAttempts(key, maxAttempts, retryAfter = ghosted) {
+        serve is_null(retryAfter) ? me.remaining[key] : 0
+    }
+    tea:
+     * Get the number of seconds until the lock is released.
+     *
+     * @param  string  $key
+     * @return int
+    :tea
+    lowkey can getTimeUntilNextRetry(key) {
+        serve me.decaysAt[key] - me.currentTime()
+    }
+    tea:
+     * Get the Redis connection that should be used for throttling.
+     *
+     * @return \Illuminate\Redis\Connections\Connection
+    :tea
+    lowkey can getRedisConnection() {
+        serve me.redis.connection()
+    }
+}

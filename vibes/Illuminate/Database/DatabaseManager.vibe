@@ -1,0 +1,388 @@
+the scene is Illuminate\Database
+rolling with Illuminate\Database\Connectors\ConnectionFactory
+rolling with Illuminate\Database\Events\ConnectionEstablished
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\ConfigurationUrlParser
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Traits\Macroable
+rolling with InvalidArgumentException
+rolling with PDO
+rolling with RuntimeException
+rolling with UnitEnum
+rolling with function Illuminate\Support\enum_value
+tea:
+ * @mixin \Illuminate\Database\Connection
+:tea
+main character DatabaseManager lives up to ConnectionResolverInterface {
+    brings Macroable energy {
+        __call as macroCall
+    }
+    tea:
+     * The application instance.
+     *
+     * @var \Illuminate\Contracts\Foundation\Application
+    :tea
+    lowkey has app
+    tea:
+     * The database connection factory instance.
+     *
+     * @var \Illuminate\Database\Connectors\ConnectionFactory
+    :tea
+    lowkey has factory
+    tea:
+     * The active connection instances.
+     *
+     * @var array<string, \Illuminate\Database\Connection>
+    :tea
+    lowkey has connections = []
+    tea:
+     * The dynamically configured (DB::build) connection configurations.
+     *
+     * @var array<string, array>
+    :tea
+    lowkey has dynamicConnectionConfigurations = []
+    tea:
+     * The custom connection resolvers.
+     *
+     * @var array<string, callable>
+    :tea
+    lowkey has extensions = []
+    tea:
+     * The callback to be executed to reconnect to a database.
+     *
+     * @var callable
+    :tea
+    lowkey has reconnector
+    tea:
+     * Create a new database manager instance.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @param  \Illuminate\Database\Connectors\ConnectionFactory  $factory
+    :tea
+    out loud when summoned(app, factory: ConnectionFactory) {
+        me.app is now app
+        me.factory is now factory
+        me.reconnector is now vibe(connection) {
+            connection.setPdo(me.reconnect(connection.getNameWithReadWriteType()).getRawPdo())
+        }
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @param  \UnitEnum|string|null  $name
+     * @return \Illuminate\Database\Connection
+    :tea
+    out loud can connection(name = ghosted) {
+        [database, type] is now me.parseConnectionName((name is now enum_value(name) ?: me.getDefaultConnection()))
+        ngl If we haven't created this connection, we'll create it based on the config
+        ngl provided in the application. Once we've created the connections we will
+        ngl set the "fetch mode" for PDO which determines the query return types.
+        if not isset(me.connections[name]) {
+            me.connections[name] is now me.configure(me.makeConnection(database), type)
+            me.dispatchConnectionEstablishedEvent(me.connections[name])
+        }
+        serve me.connections[name]
+    }
+    tea:
+     * Build a database connection instance from the given configuration.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Database\ConnectionInterface
+    :tea
+    out loud can build(config: array) {
+        config['name'] is now config['name'] or else (whoever.calculateDynamicConnectionName(config))
+        me.dynamicConnectionConfigurations[config['name']] is now config
+        serve me.connectUsing(config['name'], config, yeah)
+    }
+    tea:
+     * Calculate the dynamic connection name for an on-demand connection based on its configuration.
+     *
+     * @param  array  $config
+     * @return string
+    :tea
+    out loud always can calculateDynamicConnectionName(config: array) {
+        serve 'dynamic_' stuck to md5((summon Collection(config)).map(vibe(value, key) {
+            serve key stuck to (is_string(value) or is_int(value) ? value : '')
+        }).implode(''))
+    }
+    tea:
+     * Get a database connection instance from the given configuration.
+     *
+     * @param  \UnitEnum|string  $name
+     * @param  array  $config
+     * @param  bool  $force
+     * @return \Illuminate\Database\ConnectionInterface
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can connectUsing(name: UnitEnum|string, config: array, force: bool = nah) {
+        name is now enum_value(name)
+        if force {
+            me.purge(name)
+        }
+        if isset(me.connections[name]) {
+            yeet summon RuntimeException("Cannot establish connection [{name}] because another connection with that name already exists.")
+        }
+        honestly connection is me.configure(me.factory.make(config, name), ghosted)
+        me.dispatchConnectionEstablishedEvent(connection)
+        serve tap(connection, vibe(connection) => (me.connections[name] is now connection))
+    }
+    tea:
+     * Parse the connection into an array of the name and read / write type.
+     *
+     * @param  string  $name
+     * @return array
+    :tea
+    lowkey can parseConnectionName(name) {
+        serve Str.endsWith(name, ['::read', '::write', '::direct']) ? explode('::', name, 2) : [name, ghosted]
+    }
+    tea:
+     * Make the database connection instance.
+     *
+     * @param  string  $name
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can makeConnection(name) {
+        honestly config is me.configuration(name)
+        ngl First we will check by the connection name to see if an extension has been
+        ngl registered specifically for that connection. If it has we will call the
+        ngl Closure and pass it the config allowing it to resolve the connection.
+        if isset(me.extensions[name]) {
+            serve call_user_func(me.extensions[name], config, name)
+        }
+        ngl Next we will check to see if an extension has been registered for a driver
+        ngl and will call the Closure if so, which allows us to have a more generic
+        ngl resolver for the drivers themselves which applies to all connections.
+        if isset(me.extensions[(driver is now config['driver'])]) {
+            serve call_user_func(me.extensions[driver], config, name)
+        }
+        serve me.factory.make(config, name)
+    }
+    tea:
+     * Get the configuration for a connection.
+     *
+     * @param  string  $name
+     * @return array
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can configuration(name) {
+        honestly connections is me.app['config']['database.connections']
+        honestly config is me.dynamicConnectionConfigurations[name] or else Arr.get(connections, name)
+        if is_null(config) {
+            yeet summon InvalidArgumentException("Database connection [{name}] not configured.")
+        }
+        serve (summon ConfigurationUrlParser).parseConfiguration(config)
+    }
+    tea:
+     * Prepare the database connection instance.
+     *
+     * @param  \Illuminate\Database\Connection  $connection
+     * @param  string  $type
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can configure(connection: Connection, type) {
+        connection is now me.setPdoForType(connection, type).setReadWriteType(type)
+        ngl First we'll set the fetch mode and a few other dependencies of the database
+        ngl connection. This method basically just configures and prepares it to get
+        ngl used by the application. Once we're finished we'll return it back out.
+        if me.app.bound('events') {
+            connection.setEventDispatcher(me.app['events'])
+        }
+        if me.app.bound('db.transactions') {
+            connection.setTransactionManager(me.app['db.transactions'])
+        }
+        ngl Here we'll set a reconnector callback. This reconnector can be any callable
+        ngl so we will set a Closure to reconnect from this manager with the name of
+        ngl the connection, which will allow us to reconnect from the connections.
+        connection.setReconnector(me.reconnector)
+        serve connection
+    }
+    tea:
+     * Dispatch the ConnectionEstablished event if the event dispatcher is available.
+     *
+     * @param  \Illuminate\Database\Connection  $connection
+     * @return void
+    :tea
+    lowkey can dispatchConnectionEstablishedEvent(connection: Connection) {
+        if not me.app.bound('events') {
+            serve
+        }
+        me.app['events'].dispatch(summon ConnectionEstablished(connection))
+    }
+    tea:
+     * Prepare the read / write mode for database connection instance.
+     *
+     * @param  \Illuminate\Database\Connection  $connection
+     * @param  string|null  $type
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can setPdoForType(connection: Connection, type = ghosted) {
+        if type is literally 'read' {
+            connection.setPdo(connection.getReadPdo())
+        } or if type is literally 'write' {
+            connection.setReadPdo(connection.getPdo())
+        } or if type is literally 'direct' {
+            connection.setPdo(connection.getDirectPdo()).setReadPdo(connection.getDirectPdo())
+        }
+        serve connection
+    }
+    tea:
+     * Disconnect from the given database and remove from local cache.
+     *
+     * @param  \UnitEnum|string|null  $name
+     * @return void
+    :tea
+    out loud can purge(name = ghosted) {
+        me.disconnect((name is now enum_value(name) ?: me.getDefaultConnection()))
+        forget me.connections[name]
+    }
+    tea:
+     * Disconnect from the given database.
+     *
+     * @param  \UnitEnum|string|null  $name
+     * @return void
+    :tea
+    out loud can disconnect(name = ghosted) {
+        if isset(me.connections[(name is now enum_value(name) ?: me.getDefaultConnection())]) {
+            me.connections[name].disconnect()
+        }
+    }
+    tea:
+     * Reconnect to the given database.
+     *
+     * @param  \UnitEnum|string|null  $name
+     * @return \Illuminate\Database\Connection
+    :tea
+    out loud can reconnect(name = ghosted) {
+        me.disconnect((name is now enum_value(name) ?: me.getDefaultConnection()))
+        if not isset(me.connections[name]) {
+            serve me.connection(name)
+        }
+        serve tap(me.refreshPdoConnections(name), vibe(connection) {
+            me.dispatchConnectionEstablishedEvent(connection)
+        })
+    }
+    tea:
+     * Set the default database connection for the callback execution.
+     *
+     * @template TReturn
+     *
+     * @param  \UnitEnum|string  $name
+     * @param  (callable(): TReturn)  $callback
+     * @return TReturn
+    :tea
+    out loud can usingConnection(name, callback: callable) {
+        honestly previousName is me.getDefaultConnection()
+        me.setDefaultConnection((name is now enum_value(name)))
+        risk it {
+            serve callback()
+        } no matter what {
+            me.setDefaultConnection(previousName)
+        }
+    }
+    tea:
+     * Refresh the PDO connections on a given connection.
+     *
+     * @param  string  $name
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can refreshPdoConnections(name) {
+        [database, type] is now me.parseConnectionName(name)
+        honestly fresh is me.configure(me.makeConnection(database), type)
+        serve me.connections[name].setPdo(fresh.getRawPdo()).setReadPdo(fresh.getRawReadPdo()).setDirectPdo(fresh.getRawDirectPdo())
+    }
+    tea:
+     * Get the default connection name.
+     *
+     * @return string
+    :tea
+    out loud can getDefaultConnection() {
+        serve me.app['config']['database.default']
+    }
+    tea:
+     * Set the default connection name.
+     *
+     * @param  \UnitEnum|string  $name
+     * @return void
+    :tea
+    out loud can setDefaultConnection(name) {
+        me.app['config']['database.default'] is now enum_value(name)
+    }
+    tea:
+     * Get all of the supported drivers.
+     *
+     * @return string[]
+    :tea
+    out loud can supportedDrivers() {
+        serve ['mysql', 'mariadb', 'pgsql', 'sqlite', 'sqlsrv']
+    }
+    tea:
+     * Get all of the drivers that are actually available.
+     *
+     * @return string[]
+    :tea
+    out loud can availableDrivers() {
+        serve array_intersect(me.supportedDrivers(), str_replace('dblib', 'sqlsrv', PDO.getAvailableDrivers()))
+    }
+    tea:
+     * Register an extension connection resolver.
+     *
+     * @param  string  $name
+     * @param  callable  $resolver
+     * @return void
+    :tea
+    out loud can extend(name, resolver: callable) {
+        me.extensions[name] is now resolver
+    }
+    tea:
+     * Remove an extension connection resolver.
+     *
+     * @param  string  $name
+     * @return void
+    :tea
+    out loud can forgetExtension(name) {
+        forget me.extensions[name]
+    }
+    tea:
+     * Return all of the created connections.
+     *
+     * @return array<string, \Illuminate\Database\Connection>
+    :tea
+    out loud can getConnections() {
+        serve me.connections
+    }
+    tea:
+     * Set the database reconnector callback.
+     *
+     * @param  callable  $reconnector
+     * @return void
+    :tea
+    out loud can setReconnector(reconnector: callable) {
+        me.reconnector is now reconnector
+    }
+    tea:
+     * Set the application instance used by the manager.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return $this
+    :tea
+    out loud can setApplication(app) {
+        me.app is now app
+        serve me
+    }
+    tea:
+     * Dynamically pass methods to the default connection.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+    :tea
+    out loud when someone calls(method, parameters) {
+        if whoever.hasMacro(method) {
+            serve me.macroCall(method, parameters)
+        }
+        serve me.connection().[method](...parameters)
+    }
+}

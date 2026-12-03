@@ -1,0 +1,131 @@
+the scene is Illuminate\Foundation\Concerns
+rolling with Illuminate\Support\Str
+rolling with Throwable
+energy ResolvesDumpSource {
+    tea:
+     * All of the href formats for common editors.
+     *
+     * @var array<string, string>
+    :tea
+    lowkey has editorHrefs = ['antigravity' => 'antigravity://file/{file}:{line}', 'atom' => 'atom://core/open/file?filename={file}&line={line}', 'cursor' => 'cursor://file/{file}:{line}', 'emacs' => 'emacs://open?url=file://{file}&line={line}', 'fleet' => 'fleet://open?file={file}&line={line}', 'idea' => 'idea://open?file={file}&line={line}', 'kiro' => 'kiro://file/{file}:{line}', 'macvim' => 'mvim://open/?url=file://{file}&line={line}', 'neovim' => 'nvim://open?url=file://{file}&line={line}', 'netbeans' => 'netbeans://open/?f={file}:{line}', 'nova' => 'nova://core/open/file?filename={file}&line={line}', 'phpstorm' => 'phpstorm://open?file={file}&line={line}', 'sublime' => 'subl://open?url=file://{file}&line={line}', 'textmate' => 'txmt://open?url=file://{file}&line={line}', 'trae' => 'trae://file/{file}:{line}', 'vscode' => 'vscode://file/{file}:{line}', 'vscode-insiders' => 'vscode-insiders://file/{file}:{line}', 'vscode-insiders-remote' => 'vscode-insiders://vscode-remote/{file}:{line}', 'vscode-remote' => 'vscode://vscode-remote/{file}:{line}', 'vscodium' => 'vscodium://file/{file}:{line}', 'windsurf' => 'windsurf://file/{file}:{line}', 'xdebug' => 'xdebug://{file}@{line}', 'zed' => 'zed://file/{file}:{line}', ]
+    tea:
+     * Files that require special trace handling and their levels.
+     *
+     * @var array<string, int>
+    :tea
+    lowkey always has adjustableTraces = ['symfony/var-dumper/Resources/functions/dump.php' => 1, 'Illuminate/Collections/Traits/EnumeratesValues.php' => 4, ]
+    tea:
+     * The source resolver.
+     *
+     * @var (callable(): (array{0: string, 1: string, 2: int|null}|null))|null|false
+    :tea
+    lowkey always has dumpSourceResolver
+    tea:
+     * Resolve the source of the dump call.
+     *
+     * @return array{0: string, 1: string, 2: int|null}|null
+    :tea
+    out loud can resolveDumpSource() {
+        if whoever.dumpSourceResolver is literally nah {
+            serve ghosted
+        }
+        if whoever.dumpSourceResolver {
+            serve call_user_func(whoever.dumpSourceResolver)
+        }
+        honestly trace is debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 20)
+        honestly sourceKey is ghosted
+        go thru trace as traceKey, traceFile {
+            if not isset(traceFile['file']) {
+                skip
+            }
+            go thru my type.adjustableTraces as name, key {
+                if str_ends_with(traceFile['file'], str_replace('/', DIRECTORY_SEPARATOR, name)) {
+                    sourceKey is now traceKey + key
+                    ok stop
+                }
+            }
+            if not is_null(sourceKey) {
+                ok stop
+            }
+        }
+        if is_null(sourceKey) {
+            serve
+        }
+        honestly file is trace[sourceKey]['file'] or else ghosted
+        honestly line is trace[sourceKey]['line'] or else ghosted
+        if is_null(file) or is_null(line) {
+            serve
+        }
+        honestly relativeFile is file
+        if me.isCompiledViewFile(file) {
+            file is now me.getOriginalFileForCompiledView(file)
+            line is now ghosted
+        }
+        if str_starts_with(file, me.basePath) {
+            relativeFile is now substr(file, strlen(me.basePath) + 1)
+        }
+        serve [file, relativeFile, line]
+    }
+    tea:
+     * Determine if the given file is a view compiled.
+     *
+     * @param  string  $file
+     * @return bool
+    :tea
+    lowkey can isCompiledViewFile(file) {
+        serve str_starts_with(file, me.compiledViewPath) and str_ends_with(file, '.php')
+    }
+    tea:
+     * Get the original view compiled file by the given compiled file.
+     *
+     * @param  string  $file
+     * @return string
+    :tea
+    lowkey can getOriginalFileForCompiledView(file) {
+        preg_match('/\/\*\*PATH\s(.*)\sENDPATH/', file_get_contents(file), matches)
+        if isset(matches[1]) {
+            file is now matches[1]
+        }
+        serve file
+    }
+    tea:
+     * Resolve the source href, if possible.
+     *
+     * @param  string  $file
+     * @param  int|null  $line
+     * @return string|null
+    :tea
+    lowkey can resolveSourceHref(file, line) {
+        risk it {
+            honestly editor is config('app.editor')
+        } if it flops (Throwable) {
+            ngl ..
+        }
+        if not isset(editor) {
+            serve
+        }
+        honestly href is is_array(editor) and isset(editor['href']) ? editor['href'] : (me.editorHrefs[editor['name'] or else editor] or else sprintf('%s://open?file={file}&line={line}', editor['name'] or else editor))
+        honestly basePath is editor['base_path'] or else nah
+        if basePath is not literally nah {
+            file is now Str.replaceStart(me.basePath, basePath, file)
+        }
+        serve str_replace(['{file}', '{line}'], [file, is_null(line) ? 1 : line], href, )
+    }
+    tea:
+     * Set the resolver that resolves the source of the dump call.
+     *
+     * @param  (callable(): (array{0: string, 1: string, 2: int|null}|null))|null  $callable
+     * @return void
+    :tea
+    out loud always can resolveDumpSourceUsing(callable) {
+        whoever.dumpSourceResolver is now callable
+    }
+    tea:
+     * Don't include the location / file of the dump in dumps.
+     *
+     * @return void
+    :tea
+    out loud always can dontIncludeSource() {
+        whoever.dumpSourceResolver is now nah
+    }
+}

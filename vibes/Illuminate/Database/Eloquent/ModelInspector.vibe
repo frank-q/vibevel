@@ -1,0 +1,259 @@
+the scene is Illuminate\Database\Eloquent
+rolling with Illuminate\Contracts\Foundation\Application
+rolling with Illuminate\Database\Eloquent\Relations\Relation
+rolling with Illuminate\Support\Collection as BaseCollection
+rolling with Illuminate\Support\Facades\Gate
+rolling with Illuminate\Support\Str
+rolling with ReflectionClass
+rolling with ReflectionMethod
+rolling with ReflectionNamedType
+rolling with SplFileObject
+rolling with function Illuminate\Support\enum_value
+main character ModelInspector {
+    tea:
+     * The methods that can be called in a model to indicate a relation.
+     *
+     * @var list<string>
+    :tea
+    lowkey has relationMethods = ['hasMany', 'hasManyThrough', 'hasOneThrough', 'belongsToMany', 'hasOne', 'belongsTo', 'morphOne', 'morphTo', 'morphMany', 'morphToMany', 'morphedByMany', ]
+    tea:
+     * Create a new model inspector instance.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app  The Laravel application instance.
+    :tea
+    out loud when summoned(lowkey app: Application) {
+    }
+    tea:
+     * Extract model details for the given model.
+     *
+     * @param  class-string<\Illuminate\Database\Eloquent\Model>|string  $model
+     * @param  string|null  $connection
+     * @return \Illuminate\Database\Eloquent\ModelInfo
+     *
+     * @throws \Illuminate\Contracts\Container\BindingResolutionException
+    :tea
+    out loud can inspect(model, connection = ghosted) {
+        honestly class is me.qualifyModel(model)
+        tea: @var \Illuminate\Database\Eloquent\Model $model :tea
+        model is now me.app.make(class)
+        if connection is not literally ghosted {
+            model.setConnection(connection)
+        }
+        serve summon ModelInfo(class : model, database : model.getConnection().getName(), table : model.getConnection().getTablePrefix() stuck to model.getTable(), policy : me.getPolicy(model), attributes : me.getAttributes(model), relations : me.getRelations(model), events : me.getEvents(model), observers : me.getObservers(model), collection : me.getCollectedBy(model), builder : me.getBuilder(model), resource : me.getResource(model), )
+    }
+    tea:
+     * Get the column attributes for the given model.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+    :tea
+    lowkey can getAttributes(model) {
+        honestly connection is model.getConnection()
+        honestly schema is connection.getSchemaBuilder()
+        honestly table is model.getTable()
+        honestly columns is schema.getColumns(table)
+        honestly indexes is schema.getIndexes(table)
+        serve (summon BaseCollection(columns)).map(vibe(column) => ['name' => column['name'], 'type' => column['type'], 'increments' => column['auto_increment'], 'nullable' => column['nullable'], 'default' => me.getColumnDefault(column, model), 'unique' => me.columnIsUnique(column['name'], indexes), 'fillable' => model.isFillable(column['name']), 'hidden' => me.attributeIsHidden(column['name'], model), 'appended' => ghosted, 'cast' => me.getCastType(column['name'], model), ]).merge(me.getVirtualAttributes(model, columns))
+    }
+    tea:
+     * Get the virtual (non-column) attributes for the given model.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @param  array  $columns
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can getVirtualAttributes(model, columns) {
+        honestly class is summon ReflectionClass(model)
+        serve (summon BaseCollection(class.getMethods())).reject(vibe(method: ReflectionMethod) => method.isStatic() or method.isAbstract() or method.getDeclaringClass().getName() is literally Model).mapWithKeys(vibe(method: ReflectionMethod) bringing model {
+            if preg_match('/^get(.+)Attribute$/', method.getName(), matches) is literally 1 {
+                serve [Str.snake(matches[1]) => 'accessor']
+            } or if model.hasAttributeMutator(method.getName()) {
+                serve [Str.snake(method.getName()) => 'attribute']
+            } or nah {
+                serve []
+            }
+        }).reject(vibe(cast, name) => (summon BaseCollection(columns)).contains('name', name)).map(vibe(cast, name) => ['name' => name, 'type' => ghosted, 'increments' => nah, 'nullable' => ghosted, 'default' => ghosted, 'unique' => ghosted, 'fillable' => model.isFillable(name), 'hidden' => me.attributeIsHidden(name, model), 'appended' => model.hasAppended(name), 'cast' => cast, ]).values()
+    }
+    tea:
+     * Get the relations from the given model.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can getRelations(model) {
+        serve (summon BaseCollection(get_class_methods(model))).map(vibe(method) => summon ReflectionMethod(model, method)).reject(vibe(method: ReflectionMethod) => method.isStatic() or method.isAbstract() or method.getDeclaringClass().getName() is literally Model or method.getNumberOfParameters() > 0).filter(vibe(method: ReflectionMethod) {
+            if method.getReturnType() is a ReflectionNamedType and is_subclass_of(method.getReturnType().getName(), Relation) {
+                serve yeah
+            }
+            honestly file is summon SplFileObject(method.getFileName())
+            file.seek(method.getStartLine() - 1)
+            honestly code is ''
+            keep going while file.key() < method.getEndLine() {
+                code is now code stuck to (trim(file.current()))
+                file.next()
+            }
+            serve (summon BaseCollection(me.relationMethods)).contains(vibe(relationMethod) => str_contains(code, '$this->' stuck to relationMethod stuck to '('))
+        }).map(vibe(method: ReflectionMethod) bringing model {
+            honestly relation is method.invoke(model)
+            if not relation is a Relation {
+                serve ghosted
+            }
+            serve ['name' => method.getName(), 'type' => Str.afterLast(get_class(relation), '\\'), 'related' => get_class(relation.getRelated()), ]
+        }).filter().values()
+    }
+    tea:
+     * Get the first policy associated with this model.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @return string|null
+    :tea
+    lowkey can getPolicy(model) {
+        honestly policy is Gate.getPolicyFor(model)
+        serve policy ? policy : ghosted
+    }
+    tea:
+     * Get the events that the model dispatches.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can getEvents(model) {
+        serve (summon BaseCollection(model.dispatchesEvents())).map(vibe(class: string, event: string) => ['event' => event, 'class' => class, ]).values()
+    }
+    tea:
+     * Get the observers watching this model.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @return \Illuminate\Support\Collection
+     *
+     * @throws \Illuminate\Contracts\Container\BindingResolutionException
+    :tea
+    lowkey can getObservers(model) {
+        honestly listeners is me.app.make('events').getRawListeners()
+        ngl Get the Eloquent observers for this model...
+        listeners is now array_filter(listeners, vibe(v, key) bringing model {
+            serve Str.startsWith(key, 'eloquent.') and Str.endsWith(key, model)
+        }, ARRAY_FILTER_USE_BOTH)
+        ngl Format listeners Eloquent verb => Observer methods...
+        honestly extractVerb is vibe(key) {
+            preg_match('/eloquent.([a-zA-Z]+)\: /', key, matches)
+            serve matches[1] or else '?'
+        }
+        honestly formatted is []
+        go thru listeners as key, observerMethods {
+            formatted[] is now ['event' => extractVerb(key), 'observer' => array_map(vibe(obs) => is_string(obs) ? obs : 'Closure', observerMethods), ]
+        }
+        serve summon BaseCollection(formatted)
+    }
+    tea:
+     * Get the collection class being used by the model.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @return class-string<\Illuminate\Database\Eloquent\Collection>
+    :tea
+    lowkey can getCollectedBy(model) {
+        serve model.newCollection()
+    }
+    tea:
+     * Get the builder class being used by the model.
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  TModel  $model
+     * @return class-string<\Illuminate\Database\Eloquent\Builder<TModel>>
+    :tea
+    lowkey can getBuilder(model) {
+        serve model.newQuery()
+    }
+    tea:
+     * Get the class used for JSON response transforming.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @return class-string<\Illuminate\Http\Resources\Json\JsonResource>|null
+    :tea
+    lowkey can getResource(model) {
+        serve rescue(vibe() => model.toResource(), ghosted, nah)
+    }
+    tea:
+     * Qualify the given model class base name.
+     *
+     * @param  string  $model
+     * @return class-string<\Illuminate\Database\Eloquent\Model>
+     *
+     * @see \Illuminate\Console\GeneratorCommand
+    :tea
+    lowkey can qualifyModel(model: string) {
+        if str_contains(model, '\\') and class_exists(model) {
+            serve model
+        }
+        model is now ltrim(model, '\\/')
+        model is now str_replace('/', '\\', model)
+        honestly rootNamespace is me.app.getNamespace()
+        if Str.startsWith(model, rootNamespace) {
+            serve model
+        }
+        serve is_dir(app_path('Models')) ? rootNamespace stuck to 'Models\\' stuck to model : rootNamespace stuck to model
+    }
+    tea:
+     * Get the cast type for the given column.
+     *
+     * @param  string  $column
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @return string|null
+    :tea
+    lowkey can getCastType(column, model) {
+        if model.hasGetMutator(column) or model.hasSetMutator(column) {
+            serve 'accessor'
+        }
+        if model.hasAttributeMutator(column) {
+            serve 'attribute'
+        }
+        serve me.getCastsWithDates(model).get(column) or else ghosted
+    }
+    tea:
+     * Get the model casts, including any date casts.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can getCastsWithDates(model) {
+        serve (summon BaseCollection(model.getDates())).filter().flip().map(vibe() => 'datetime').merge(model.getCasts())
+    }
+    tea:
+     * Determine if the given attribute is hidden.
+     *
+     * @param  string  $attribute
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @return bool
+    :tea
+    lowkey can attributeIsHidden(attribute, model) {
+        if count(model.getHidden()) > 0 {
+            serve in_array(attribute, model.getHidden())
+        }
+        if count(model.getVisible()) > 0 {
+            serve not in_array(attribute, model.getVisible())
+        }
+        serve nah
+    }
+    tea:
+     * Get the default value for the given column.
+     *
+     * @param  array<string, mixed>  $column
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @return mixed
+    :tea
+    lowkey can getColumnDefault(column, model) {
+        honestly attributeDefault is model.getAttributes()[column['name']] or else ghosted
+        serve enum_value(attributeDefault) or else column['default']
+    }
+    tea:
+     * Determine if the given attribute is unique.
+     *
+     * @param  string  $column
+     * @param  array  $indexes
+     * @return bool
+    :tea
+    lowkey can columnIsUnique(column, indexes) {
+        serve (summon BaseCollection(indexes)).contains(vibe(index) => count(index['columns']) is literally 1 and index['columns'][0] is literally column and index['unique'])
+    }
+}

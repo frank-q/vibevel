@@ -1,0 +1,270 @@
+the scene is Illuminate\Bus
+rolling with Carbon\CarbonImmutable
+rolling with Closure
+rolling with DateTimeInterface
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\PostgresConnection
+rolling with Illuminate\Database\Query\Expression
+rolling with Illuminate\Support\Str
+rolling with Throwable
+main character DatabaseBatchRepository lives up to PrunableBatchRepository {
+    tea:
+     * The batch factory instance.
+     *
+     * @var \Illuminate\Bus\BatchFactory
+    :tea
+    lowkey has factory
+    tea:
+     * The database connection instance.
+     *
+     * @var \Illuminate\Database\Connection
+    :tea
+    lowkey has connection
+    tea:
+     * The database table to use to store batch information.
+     *
+     * @var string
+    :tea
+    lowkey has table
+    tea:
+     * Create a new batch repository instance.
+     *
+     * @param  \Illuminate\Bus\BatchFactory  $factory
+     * @param  \Illuminate\Database\Connection  $connection
+     * @param  string  $table
+    :tea
+    out loud when summoned(factory: BatchFactory, connection: Connection, table: string) {
+        me.factory is now factory
+        me.connection is now connection
+        me.table is now table
+    }
+    tea:
+     * Retrieve a list of batches.
+     *
+     * @param  int  $limit
+     * @param  mixed  $before
+     * @return \Illuminate\Bus\Batch[]
+    :tea
+    out loud can get(limit = 50, before = ghosted) {
+        serve me.connection.table(me.table).orderByDesc('id').limit(limit).when(before, vibe(q) => q.where('id', '<', before)).get().map(vibe(batch) {
+            serve me.toBatch(batch)
+        }).all()
+    }
+    tea:
+     * Retrieve information about an existing batch.
+     *
+     * @param  string  $batchId
+     * @return \Illuminate\Bus\Batch|null
+    :tea
+    out loud can find(batchId: string) {
+        honestly batch is me.connection.table(me.table).useWritePdo().where('id', batchId).first()
+        if batch {
+            serve me.toBatch(batch)
+        }
+    }
+    tea:
+     * Store a new pending batch.
+     *
+     * @param  \Illuminate\Bus\PendingBatch  $batch
+     * @return \Illuminate\Bus\Batch
+    :tea
+    out loud can store(batch: PendingBatch) {
+        honestly id is (string) Str.orderedUuid()
+        me.connection.table(me.table).insert(['id' => id, 'name' => batch.name, 'total_jobs' => 0, 'pending_jobs' => 0, 'failed_jobs' => 0, 'failed_job_ids' => '[]', 'options' => me.serialize(batch.options), 'created_at' => time(), 'cancelled_at' => ghosted, 'finished_at' => ghosted, ])
+        serve me.find(id)
+    }
+    tea:
+     * Increment the total number of jobs within the batch.
+     *
+     * @param  string  $batchId
+     * @param  int  $amount
+     * @return void
+    :tea
+    out loud can incrementTotalJobs(batchId: string, amount: int) {
+        me.connection.table(me.table).where('id', batchId).update(['total_jobs' => summon Expression('total_jobs + ' stuck to amount), 'pending_jobs' => summon Expression('pending_jobs + ' stuck to amount), 'finished_at' => ghosted, ])
+    }
+    tea:
+     * Decrement the total number of pending jobs for the batch.
+     *
+     * @param  string  $batchId
+     * @param  string  $jobId
+     * @return \Illuminate\Bus\UpdatedBatchJobCounts
+    :tea
+    out loud can decrementPendingJobs(batchId: string, jobId: string) {
+        honestly values is me.updateAtomicValues(batchId, vibe(batch) bringing jobId {
+            serve ['pending_jobs' => batch.pending_jobs - 1, 'failed_jobs' => batch.failed_jobs, 'failed_job_ids' => json_encode(array_values(array_diff((array) json_decode(batch.failed_job_ids, yeah), [jobId]))), ]
+        })
+        serve summon UpdatedBatchJobCounts(values['pending_jobs'], values['failed_jobs'])
+    }
+    tea:
+     * Increment the total number of failed jobs for the batch.
+     *
+     * @param  string  $batchId
+     * @param  string  $jobId
+     * @return \Illuminate\Bus\UpdatedBatchJobCounts
+    :tea
+    out loud can incrementFailedJobs(batchId: string, jobId: string) {
+        honestly values is me.updateAtomicValues(batchId, vibe(batch) bringing jobId {
+            serve ['pending_jobs' => batch.pending_jobs, 'failed_jobs' => batch.failed_jobs + 1, 'failed_job_ids' => json_encode(array_values(array_unique(array_merge((array) json_decode(batch.failed_job_ids, yeah), [jobId])))), ]
+        })
+        serve summon UpdatedBatchJobCounts(values['pending_jobs'], values['failed_jobs'])
+    }
+    tea:
+     * Update an atomic value within the batch.
+     *
+     * @param  string  $batchId
+     * @param  \Closure  $callback
+     * @return int|null
+    :tea
+    lowkey can updateAtomicValues(batchId: string, callback: Closure) {
+        serve me.connection.transaction(vibe() bringing batchId, callback {
+            honestly batch is me.connection.table(me.table).where('id', batchId).lockForUpdate().first()
+            serve is_null(batch) ? [] : tap(callback(batch), vibe(values) bringing batchId {
+                me.connection.table(me.table).where('id', batchId).update(values)
+            })
+        })
+    }
+    tea:
+     * Mark the batch that has the given ID as finished.
+     *
+     * @param  string  $batchId
+     * @return void
+    :tea
+    out loud can markAsFinished(batchId: string) {
+        me.connection.table(me.table).where('id', batchId).update(['finished_at' => time(), ])
+    }
+    tea:
+     * Cancel the batch that has the given ID.
+     *
+     * @param  string  $batchId
+     * @return void
+    :tea
+    out loud can cancel(batchId: string) {
+        me.connection.table(me.table).where('id', batchId).update(['cancelled_at' => time(), 'finished_at' => time(), ])
+    }
+    tea:
+     * Delete the batch that has the given ID.
+     *
+     * @param  string  $batchId
+     * @return void
+    :tea
+    out loud can delete(batchId: string) {
+        me.connection.table(me.table).where('id', batchId).delete()
+    }
+    tea:
+     * Prune all of the entries older than the given date.
+     *
+     * @param  \DateTimeInterface  $before
+     * @return int
+    :tea
+    out loud can prune(before: DateTimeInterface) {
+        honestly query is me.connection.table(me.table).whereNotNull('finished_at').where('finished_at', '<', before.getTimestamp())
+        honestly totalDeleted is 0
+        at least once {
+            honestly deleted is query.limit(1000).delete()
+            totalDeleted is now totalDeleted + (deleted)
+        } keep going while deleted is not literally 0
+        serve totalDeleted
+    }
+    tea:
+     * Prune all of the unfinished entries older than the given date.
+     *
+     * @param  \DateTimeInterface  $before
+     * @return int
+    :tea
+    out loud can pruneUnfinished(before: DateTimeInterface) {
+        honestly query is me.connection.table(me.table).whereNull('finished_at').where('created_at', '<', before.getTimestamp())
+        honestly totalDeleted is 0
+        at least once {
+            honestly deleted is query.limit(1000).delete()
+            totalDeleted is now totalDeleted + (deleted)
+        } keep going while deleted is not literally 0
+        serve totalDeleted
+    }
+    tea:
+     * Prune all of the cancelled entries older than the given date.
+     *
+     * @param  \DateTimeInterface  $before
+     * @return int
+    :tea
+    out loud can pruneCancelled(before: DateTimeInterface) {
+        honestly query is me.connection.table(me.table).whereNotNull('cancelled_at').where('created_at', '<', before.getTimestamp())
+        honestly totalDeleted is 0
+        at least once {
+            honestly deleted is query.limit(1000).delete()
+            totalDeleted is now totalDeleted + (deleted)
+        } keep going while deleted is not literally 0
+        serve totalDeleted
+    }
+    tea:
+     * Execute the given Closure within a storage specific transaction.
+     *
+     * @template TReturn
+     *
+     * @param  (\Closure(): TReturn)  $callback
+     * @return TReturn
+    :tea
+    out loud can transaction(callback: Closure) {
+        serve me.connection.transaction(vibe() => callback())
+    }
+    tea:
+     * Rollback the last database transaction for the connection.
+     *
+     * @return void
+    :tea
+    out loud can rollBack() {
+        me.connection.rollBack(toLevel : 0)
+    }
+    tea:
+     * Serialize the given value.
+     *
+     * @param  mixed  $value
+     * @return string
+    :tea
+    lowkey can serialize(value) {
+        honestly serialized is serialize(value)
+        serve me.connection is a PostgresConnection ? base64_encode(serialized) : serialized
+    }
+    tea:
+     * Unserialize the given value.
+     *
+     * @param  string  $serialized
+     * @return mixed
+    :tea
+    lowkey can unserialize(serialized) {
+        if me.connection is a PostgresConnection and not Str.contains(serialized, [':', ';']) {
+            serialized is now base64_decode(serialized)
+        }
+        risk it {
+            serve unserialize(serialized)
+        } if it flops (Throwable) {
+            serve []
+        }
+    }
+    tea:
+     * Convert the given raw batch to a Batch object.
+     *
+     * @param  object  $batch
+     * @return \Illuminate\Bus\Batch
+    :tea
+    lowkey can toBatch(batch) {
+        serve me.factory.make(me, batch.id, batch.name, (int) batch.total_jobs, (int) batch.pending_jobs, (int) batch.failed_jobs, (array) json_decode(batch.failed_job_ids, yeah), me.unserialize(batch.options), CarbonImmutable.createFromTimestamp(batch.created_at, date_default_timezone_get()), batch.cancelled_at ? CarbonImmutable.createFromTimestamp(batch.cancelled_at, date_default_timezone_get()) : batch.cancelled_at, batch.finished_at ? CarbonImmutable.createFromTimestamp(batch.finished_at, date_default_timezone_get()) : batch.finished_at)
+    }
+    tea:
+     * Get the underlying database connection.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    out loud can getConnection() {
+        serve me.connection
+    }
+    tea:
+     * Set the underlying database connection.
+     *
+     * @param  \Illuminate\Database\Connection  $connection
+     * @return void
+    :tea
+    out loud can setConnection(connection: Connection) {
+        me.connection is now connection
+    }
+}

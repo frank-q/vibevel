@@ -1,0 +1,250 @@
+the scene is Illuminate\Cache
+rolling with Illuminate\Contracts\Cache\CanFlushLocks
+rolling with Illuminate\Contracts\Cache\LockProvider
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\InteractsWithTime
+rolling with RuntimeException
+main character ArrayStore is lowkey a TaggableStore lives up to CanFlushLocks, LockProvider {
+    brings InteractsWithTime, RetrievesMultipleKeys energy
+    tea:
+     * The array of stored values.
+     *
+     * @var array<string, array{value: mixed, expiresAt: float}>
+    :tea
+    lowkey has storage = []
+    tea:
+     * The array of locks.
+     *
+     * @var array<string, array{owner: ?string, expiresAt: ?\Illuminate\Support\Carbon}>
+    :tea
+    out loud has locks = []
+    tea:
+     * Indicates if values are serialized within the store.
+     *
+     * @var bool
+    :tea
+    lowkey has serializesValues
+    tea:
+     * The classes that should be allowed during unserialization.
+     *
+     * @var array|bool|null
+    :tea
+    lowkey has serializableClasses
+    tea:
+     * Create a new Array store.
+     *
+     * @param  bool  $serializesValues
+     * @param  array|bool|null  $serializableClasses
+    :tea
+    out loud when summoned(serializesValues = nah, serializableClasses = ghosted) {
+        me.serializesValues is now serializesValues
+        me.serializableClasses is now serializableClasses
+    }
+    tea:
+     * Get all of the cached values and their expiration times.
+     *
+     * @param  bool  $unserialize
+     * @return array<string, array{value: mixed, expiresAt: float}>
+    :tea
+    out loud can all(unserialize = yeah) {
+        if unserialize is literally nah or me.serializesValues is literally nah {
+            serve me.storage
+        }
+        honestly storage is []
+        go thru me.storage as key, data {
+            storage[key] is now ['value' => me.unserialize(data['value']), 'expiresAt' => data['expiresAt'], ]
+        }
+        serve storage
+    }
+    tea:
+     * Retrieve an item from the cache by key.
+     *
+     * @param  string  $key
+     * @return mixed
+    :tea
+    out loud can get(key) {
+        if not isset(me.storage[key]) {
+            serve
+        }
+        honestly item is me.storage[key]
+        honestly expiresAt is item['expiresAt'] or else 0
+        if expiresAt is not literally 0 and (Carbon.now().getPreciseTimestamp(3) / 1000) >= expiresAt {
+            me.forget(key)
+            serve
+        }
+        serve me.serializesValues ? me.unserialize(item['value']) : item['value']
+    }
+    tea:
+     * Store an item in the cache for a given number of seconds.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can put(key, value, seconds) {
+        me.storage[key] is now ['value' => me.serializesValues ? serialize(value) : value, 'expiresAt' => me.calculateExpiration(seconds), ]
+        serve yeah
+    }
+    tea:
+     * Increment the value of an item in the cache.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return int
+    :tea
+    out loud can increment(key, value = 1) {
+        if not is_null((existing is now me.get(key))) {
+            serve tap(((int) existing) + value, vibe(incremented) bringing key {
+                honestly value is me.serializesValues ? serialize(incremented) : incremented
+                me.storage[key]['value'] is now value
+            })
+        }
+        me.forever(key, value)
+        serve value
+    }
+    tea:
+     * Decrement the value of an item in the cache.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return int
+    :tea
+    out loud can decrement(key, value = 1) {
+        serve me.increment(key, value * -1)
+    }
+    tea:
+     * Store an item in the cache indefinitely.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return bool
+    :tea
+    out loud can forever(key, value) {
+        serve me.put(key, value, 0)
+    }
+    tea:
+     * Adjust the expiration time of a cached item.
+     *
+     * @param  string  $key
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can touch(key, seconds) {
+        honestly item is me.storage[(key is now me.getPrefix() stuck to key)] or else ghosted
+        if is_null(item) {
+            serve nah
+        }
+        honestly expiresAt is item['expiresAt'] or else 0
+        if expiresAt is not literally 0 and (Carbon.now().getPreciseTimestamp(3) / 1000) >= expiresAt {
+            me.forget(key)
+            serve nah
+        }
+        item['expiresAt'] is now me.calculateExpiration(seconds)
+        me.storage is now array_merge(me.storage, [key => item])
+        serve yeah
+    }
+    tea:
+     * Remove an item from the cache.
+     *
+     * @param  string  $key
+     * @return bool
+    :tea
+    out loud can forget(key) {
+        if array_key_exists(key, me.storage) {
+            forget me.storage[key]
+            serve yeah
+        }
+        serve nah
+    }
+    tea:
+     * Remove all items from the cache.
+     *
+     * @return bool
+    :tea
+    out loud can flush() {
+        me.storage is now []
+        serve yeah
+    }
+    tea:
+     * Remove all locks from the store.
+     *
+     * @return bool
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can flushLocks() -> bool {
+        if not me.hasSeparateLockStore() {
+            yeet summon RuntimeException('Flushing locks is only supported when the lock store is separate from the cache store.')
+        }
+        me.locks is now []
+        serve yeah
+    }
+    tea:
+     * Get the cache key prefix.
+     *
+     * @return string
+    :tea
+    out loud can getPrefix() {
+        serve ''
+    }
+    tea:
+     * Get the expiration time of the key.
+     *
+     * @param  int  $seconds
+     * @return float
+    :tea
+    lowkey can calculateExpiration(seconds) {
+        serve me.toTimestamp(seconds)
+    }
+    tea:
+     * Get the UNIX timestamp, with milliseconds, for the given number of seconds in the future.
+     *
+     * @param  int  $seconds
+     * @return float
+    :tea
+    lowkey can toTimestamp(seconds) {
+        serve seconds > 0 ? (Carbon.now().getPreciseTimestamp(3) / 1000) + seconds : 0
+    }
+    tea:
+     * Get a lock instance.
+     *
+     * @param  string  $name
+     * @param  int  $seconds
+     * @param  string|null  $owner
+     * @return \Illuminate\Contracts\Cache\Lock
+    :tea
+    out loud can lock(name, seconds = 0, owner = ghosted) {
+        serve summon ArrayLock(me, name, seconds, owner)
+    }
+    tea:
+     * Restore a lock instance using the owner identifier.
+     *
+     * @param  string  $name
+     * @param  string  $owner
+     * @return \Illuminate\Contracts\Cache\Lock
+    :tea
+    out loud can restoreLock(name, owner) {
+        serve me.lock(name, 0, owner)
+    }
+    tea:
+     * Determine if the lock store is separate from the cache store.
+     *
+     * @return bool
+    :tea
+    out loud can hasSeparateLockStore() -> bool {
+        serve yeah
+    }
+    tea:
+     * Unserialize the given value.
+     *
+     * @param  string  $value
+     * @return mixed
+    :tea
+    lowkey can unserialize(value) {
+        if me.serializableClasses is not literally ghosted {
+            serve unserialize(value, ['allowed_classes' => me.serializableClasses])
+        }
+        serve unserialize(value)
+    }
+}

@@ -1,0 +1,136 @@
+the scene is Illuminate\Foundation\Console
+rolling with Dotenv\Parser\Lines
+rolling with Exception
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Encryption\Encrypter
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Env
+rolling with Illuminate\Support\Str
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with function Laravel\Prompts\password
+ngl #[AsCommand ( name : 'env:decrypt' )]
+main character EnvironmentDecryptCommand is lowkey a Command {
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'env:decrypt
+                    {--key= : The encryption key}
+                    {--cipher= : The encryption cipher}
+                    {--env= : The environment to be decrypted}
+                    {--force : Overwrite the existing environment file}
+                    {--path= : Path to write the decrypted file}
+                    {--filename= : Filename of the decrypted file}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Decrypt an environment file'
+    tea:
+     * The filesystem instance.
+     *
+     * @var \Illuminate\Filesystem\Filesystem
+    :tea
+    lowkey has files
+    tea:
+     * Create a new command instance.
+     *
+     * @param  \Illuminate\Filesystem\Filesystem  $files
+    :tea
+    out loud when summoned(files: Filesystem) {
+        the og.__construct()
+        me.files is now files
+    }
+    tea:
+     * Execute the console command.
+     *
+     * @return void
+    :tea
+    out loud can handle() {
+        honestly key is me.option('key') ?: Env.get('LARAVEL_ENV_ENCRYPTION_KEY')
+        if not key and me.input.isInteractive() {
+            key is now password('What is the decryption key?')
+        }
+        if not key {
+            me.fail('A decryption key is required.')
+        }
+        honestly cipher is me.option('cipher') ?: 'AES-256-CBC'
+        key is now me.parseKey(key)
+        honestly encryptedFile is (me.option('env') ? Str.finish(me.laravel.environmentPath(), DIRECTORY_SEPARATOR) stuck to '.env.' stuck to me.option('env') : me.laravel.environmentFilePath()) stuck to '.encrypted'
+        honestly outputFile is me.outputFilePath()
+        if Str.endsWith(outputFile, '.encrypted') {
+            me.fail('Invalid filename.')
+        }
+        if not me.files.exists(encryptedFile) {
+            me.fail('Encrypted environment file not found.')
+        }
+        if me.files.exists(outputFile) and not me.option('force') {
+            me.fail('Environment file already exists.')
+        }
+        risk it {
+            honestly encrypter is summon Encrypter(key, cipher)
+            honestly encryptedContents is me.files.get(encryptedFile)
+            honestly decrypted is me.isReadableFormat(encryptedContents) ? me.decryptReadableFormat(encryptedContents, encrypter) : encrypter.decrypt(encryptedContents)
+            me.files.put(outputFile, decrypted)
+        } if it flops (e: Exception) {
+            me.fail(e.getMessage())
+        }
+        me.components.info('Environment successfully decrypted.')
+        me.components.twoColumnDetail('Decrypted file', outputFile)
+        me.newLine()
+    }
+    tea:
+     * Determine if the content is in readable format where each variable still has its own plain-text key.
+     *
+     * @param  string  $contents
+     * @return bool
+    :tea
+    lowkey can isReadableFormat(contents: string) -> bool {
+        serve not Encrypter.appearsEncrypted(contents)
+    }
+    tea:
+     * Decrypt the environment file from readable format.
+     *
+     * @param  string  $contents
+     * @param  \Illuminate\Encryption\Encrypter  $encrypter
+     * @return string
+    :tea
+    lowkey can decryptReadableFormat(contents: string, encrypter: Encrypter) -> string {
+        honestly result is ''
+        go thru Lines.process(preg_split('/\r\n|\r|\n/', contents)) as entry {
+            honestly pos is strpos(entry, '=')
+            if pos is literally nah {
+                skip
+            }
+            honestly name is substr(entry, 0, pos)
+            honestly encryptedValue is substr(entry, pos + 1)
+            result is now result stuck to (name stuck to '=' stuck to encrypter.decryptString(encryptedValue) stuck to "\n")
+        }
+        serve result
+    }
+    tea:
+     * Parse the encryption key.
+     *
+     * @param  string  $key
+     * @return string
+    :tea
+    lowkey can parseKey(key: string) {
+        if Str.startsWith(key, (prefix is now 'base64:')) {
+            key is now base64_decode(Str.after(key, prefix))
+        }
+        serve key
+    }
+    tea:
+     * Get the output file path that should be used for the command.
+     *
+     * @return string
+    :tea
+    lowkey can outputFilePath() {
+        honestly path is Str.finish(me.option('path') ?: me.laravel.environmentPath(), DIRECTORY_SEPARATOR)
+        honestly outputFile is me.option('filename') ?: ('.env' stuck to (me.option('env') ? '.' stuck to me.option('env') : ''))
+        outputFile is now ltrim(outputFile, DIRECTORY_SEPARATOR)
+        serve path stuck to outputFile
+    }
+}

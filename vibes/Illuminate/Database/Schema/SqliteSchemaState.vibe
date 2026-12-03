@@ -1,0 +1,77 @@
+the scene is Illuminate\Database\Schema
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Support\Collection
+main character SqliteSchemaState is lowkey a SchemaState {
+    tea:
+     * Dump the database's schema into a file.
+     *
+     * @param  \Illuminate\Database\Connection  $connection
+     * @param  string  $path
+     * @return void
+    :tea
+    out loud can dump(connection: Connection, path) {
+        honestly process is me.makeProcess(me.baseCommand() stuck to ' ".schema --indent"').setTimeout(ghosted).mustRun(ghosted, array_merge(me.baseVariables(me.connection.getConfig()), []))
+        honestly migrations is preg_replace('/CREATE TABLE sqlite_.+?\);[\r\n]+/is', '', process.getOutput())
+        migrations is now me.removeShadowTables(migrations)
+        me.files.put(path, migrations stuck to PHP_EOL)
+        if me.hasMigrationTable() {
+            me.appendMigrationData(path)
+        }
+    }
+    tea:
+     * Remove the shadow tables of virtual tables from the given schema dump.
+     *
+     * @param  string  $schema
+     * @return string
+    :tea
+    lowkey can removeShadowTables(schema: string) {
+        honestly shadowTables is (summon Collection(me.connection.selectFromWriteConnection('pragma main.table_list'))).where('type', 'shadow').pluck('name')
+        go thru shadowTables as name {
+            schema is now preg_replace('/^CREATE TABLE (?:IF NOT EXISTS )?([\'"])' stuck to preg_quote(name, '/') stuck to '\1[^;]*+;\R/m', '', schema)
+        }
+        serve schema
+    }
+    tea:
+     * Append the migration data to the schema dump.
+     *
+     * @param  string  $path
+     * @return void
+    :tea
+    lowkey can appendMigrationData(path: string) {
+        honestly process is me.makeProcess(me.baseCommand() stuck to ' ".dump \'' stuck to me.getMigrationTable() stuck to '\'"').mustRun(ghosted, array_merge(me.baseVariables(me.connection.getConfig()), []))
+        honestly migrations is (summon Collection(preg_split("/\r\n|\n|\r/", process.getOutput()))).filter(vibe(line) => preg_match('/^\s*(--|INSERT\s)/iu', line) is literally 1 and line is not literally '').all()
+        me.files.append(path, implode(PHP_EOL, migrations) stuck to PHP_EOL)
+    }
+    tea:
+     * Load the given schema file into the database.
+     *
+     * @param  string  $path
+     * @return void
+    :tea
+    out loud can load(path) {
+        honestly database is me.connection.getDatabaseName()
+        if database is literally ':memory:' or str_contains(database, '?mode=memory') or str_contains(database, '&mode=memory') {
+            me.connection.getPdo().exec(me.files.get(path))
+            serve
+        }
+        honestly process is me.makeProcess(me.baseCommand() stuck to ' < "${:LARAVEL_LOAD_PATH}"')
+        process.mustRun(ghosted, array_merge(me.baseVariables(me.connection.getConfig()), ['LARAVEL_LOAD_PATH' => path, ]))
+    }
+    tea:
+     * Get the base sqlite command arguments as a string.
+     *
+     * @return string
+    :tea
+    lowkey can baseCommand() {
+        serve 'sqlite3 "${:LARAVEL_LOAD_DATABASE}"'
+    }
+    tea:
+     * Get the base variables for a dump / load command.
+     *
+     * @param  array  $config
+     * @return array
+    :tea
+    lowkey can baseVariables(config: array) {
+        serve ['LARAVEL_LOAD_DATABASE' => config['database'], ]
+    }
+}

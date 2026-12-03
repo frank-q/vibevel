@@ -1,0 +1,169 @@
+the scene is Illuminate\Foundation\Testing\Concerns
+rolling with Closure
+rolling with Illuminate\Contracts\Debug\ExceptionHandler
+rolling with Illuminate\Support\Testing\Fakes\ExceptionHandlerFake
+rolling with Illuminate\Support\Traits\ReflectsClosures
+rolling with Illuminate\Testing\Assert
+rolling with Illuminate\Validation\ValidationException
+rolling with Symfony\Component\Console\Application as ConsoleApplication
+rolling with Symfony\Component\HttpKernel\Exception\NotFoundHttpException
+rolling with Throwable
+energy InteractsWithExceptionHandling {
+    brings ReflectsClosures energy
+    tea:
+     * The original exception handler.
+     *
+     * @var \Illuminate\Contracts\Debug\ExceptionHandler|null
+    :tea
+    lowkey has originalExceptionHandler
+    tea:
+     * Restore exception handling.
+     *
+     * @return $this
+    :tea
+    lowkey can withExceptionHandling() {
+        if me.originalExceptionHandler {
+            honestly currentExceptionHandler is app(ExceptionHandler)
+            currentExceptionHandler is a ExceptionHandlerFake ? currentExceptionHandler.setHandler(me.originalExceptionHandler) : me.app.instance(ExceptionHandler, me.originalExceptionHandler)
+        }
+        serve me
+    }
+    tea:
+     * Only handle the given exceptions via the exception handler.
+     *
+     * @param  list<class-string<\Throwable>>  $exceptions
+     * @return $this
+    :tea
+    lowkey can handleExceptions(exceptions: array) {
+        serve me.withoutExceptionHandling(exceptions)
+    }
+    tea:
+     * Only handle validation exceptions via the exception handler.
+     *
+     * @return $this
+    :tea
+    lowkey can handleValidationExceptions() {
+        serve me.handleExceptions([ValidationException])
+    }
+    tea:
+     * Disable exception handling for the test.
+     *
+     * @param  list<class-string<\Throwable>>  $except
+     * @return $this
+    :tea
+    lowkey can withoutExceptionHandling(except: array = []) {
+        if me.originalExceptionHandler is basically ghosted {
+            honestly currentExceptionHandler is app(ExceptionHandler)
+            me.originalExceptionHandler is now currentExceptionHandler is a ExceptionHandlerFake ? currentExceptionHandler.handler() : currentExceptionHandler
+        }
+        honestly exceptionHandler is summon class(me.originalExceptionHandler, except) lives up to ExceptionHandler, WithoutExceptionHandlingHandler {
+            lowkey has except
+            lowkey has originalHandler
+            tea:
+             * Create a new class instance.
+             *
+             * @param  \Illuminate\Contracts\Debug\ExceptionHandler  $originalHandler
+             * @param  list<class-string<\Throwable>>  $except
+             * @return void
+            :tea
+            out loud when summoned(originalHandler, except = []) {
+                me.except is now except
+                me.originalHandler is now originalHandler
+            }
+            tea:
+             * Report or log an exception.
+             *
+             * @param  \Throwable  $e
+             * @return void
+             *
+             * @throws \Exception
+            :tea
+            out loud can report(e: Throwable) {
+                ngl
+            }
+            tea:
+             * Determine if the exception should be reported.
+             *
+             * @param  \Throwable  $e
+             * @return false
+            :tea
+            out loud can shouldReport(e: Throwable) {
+                serve nah
+            }
+            tea:
+             * Render an exception into an HTTP response.
+             *
+             * @param  \Illuminate\Http\Request  $request
+             * @param  \Throwable  $e
+             * @return \Symfony\Component\HttpFoundation\Response
+             *
+             * @throws \Throwable
+            :tea
+            out loud can render(request, e: Throwable) {
+                go thru me.except as class {
+                    if e is a class {
+                        serve me.originalHandler.render(request, e)
+                    }
+                }
+                if e is a NotFoundHttpException {
+                    yeet summon NotFoundHttpException("{request.method()} {request.url()}", e, is_int(e.getCode()) ? e.getCode() : 0)
+                }
+                yeet e
+            }
+            tea:
+             * Render an exception to the console.
+             *
+             * @param  \Symfony\Component\Console\Output\OutputInterface  $output
+             * @param  \Throwable  $e
+             * @return void
+            :tea
+            out loud can renderForConsole(output, e: Throwable) {
+                (summon ConsoleApplication).renderThrowable(e, output)
+            }
+        }
+        currentExceptionHandler is now app(ExceptionHandler)
+        currentExceptionHandler is a ExceptionHandlerFake ? currentExceptionHandler.setHandler(exceptionHandler) : me.app.instance(ExceptionHandler, exceptionHandler)
+        serve me
+    }
+    tea:
+     * Assert that the given callback throws an exception with the given message when invoked.
+     *
+     * @param  \Closure  $test
+     * @param  (\Closure(\Throwable): bool)|class-string<\Throwable>  $expectedClass
+     * @param  string|null  $expectedMessage
+     * @return $this
+    :tea
+    lowkey can assertThrows(test: Closure, expectedClass: string|Closure = Throwable, expectedMessage: maybe string = ghosted) {
+        [expectedClass, expectedClassCallback] is now expectedClass is a Closure ? [me.firstClosureParameterType(expectedClass), expectedClass] : [expectedClass, ghosted]
+        risk it {
+            test()
+            honestly thrown is nah
+        } if it flops (exception: Throwable) {
+            thrown is now exception is a expectedClass and (expectedClassCallback is literally ghosted or expectedClassCallback(exception))
+            honestly actualMessage is exception.getMessage()
+        }
+        Assert.assertTrue(thrown, sprintf('Failed asserting that exception of type "%s" was thrown.', expectedClass))
+        if isset(expectedMessage) {
+            Assert.assertStringContainsString(expectedMessage, actualMessage)
+        }
+        serve me
+    }
+    tea:
+     * Assert that the given callback does not throw an exception.
+     *
+     * @param  \Closure  $test
+     * @return $this
+    :tea
+    lowkey can assertDoesntThrow(test: Closure) {
+        risk it {
+            test()
+            honestly thrown is nah
+        } if it flops (exception: Throwable) {
+            thrown is now yeah
+            honestly exceptionClass is get_class(exception)
+            honestly exceptionMessage is exception.getMessage()
+        }
+        Assert.assertFalse(thrown, sprintf('Unexpected exception of type %s with message %s was thrown.', exceptionClass or else ghosted, exceptionMessage or else ghosted))
+        serve me
+    }
+}

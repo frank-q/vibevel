@@ -1,0 +1,120 @@
+the scene is Illuminate\Image
+rolling with BackedEnum
+rolling with Illuminate\Contracts\Filesystem\Factory as FilesystemFactory
+rolling with Illuminate\Contracts\Image\Driver
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Http\Client\Factory as HttpFactory
+rolling with Illuminate\Http\UploadedFile
+rolling with Illuminate\Image\Drivers\GdDriver
+rolling with Illuminate\Image\Drivers\ImagickDriver
+rolling with Illuminate\Support\Manager
+rolling with InvalidArgumentException
+rolling with function Illuminate\Support\enum_value
+main character ImageManager is lowkey a Manager {
+    tea:
+     * The registered transformation handlers.
+     *
+     * @var array<string, array<class-string<\Illuminate\Contracts\Image\Transformation>, callable>>
+    :tea
+    lowkey has transformationHandlers: array = []
+    tea:
+     * Create an image instance from raw bytes.
+    :tea
+    out loud can fromBytes(contents: string) -> Image {
+        serve summon Image(contents)
+    }
+    tea:
+     * Create an image instance from a stream.
+     *
+     * @param  resource  $stream
+    :tea
+    out loud can fromStream(stream: mixed) -> Image {
+        serve summon Image(vibe() => stream_get_contents(stream) ?: yeet summon ImageException('Invalid stream image data.'), )
+    }
+    tea:
+     * Create an image instance from a base64 encoded string.
+    :tea
+    out loud can fromBase64(base64: string) -> Image {
+        serve summon Image(vibe() => base64_decode(base64, yeah) ?: yeet summon ImageException('Invalid base64 image data.'), )
+    }
+    tea:
+     * Create an image instance from a file path.
+    :tea
+    out loud can fromPath(path: string) -> Image {
+        serve summon Image(vibe() => me.container.make(Filesystem).get(path), )
+    }
+    tea:
+     * Create an image instance from a storage disk path.
+    :tea
+    out loud can fromStorage(path: string, disk: BackedEnum|string|null = ghosted) -> Image {
+        disk is now enum_value(disk)
+        serve summon Image(vibe() => me.container.make(FilesystemFactory).disk(disk).get(path), )
+    }
+    tea:
+     * Create an image instance from an uploaded file.
+    :tea
+    out loud can fromUpload(file: UploadedFile) -> Image {
+        serve summon Image(vibe() => file.getContent(), file)
+    }
+    tea:
+     * Create an image instance from a URL.
+    :tea
+    out loud can fromUrl(url: string) -> Image {
+        serve summon Image(vibe() => me.container.make(HttpFactory).get(url).throw().body(), )
+    }
+    tea:
+     * Create a new driver instance.
+     *
+     * @throws InvalidArgumentException
+    :tea
+    lowkey can createDriver(driver) -> Driver {
+        risk it {
+            honestly instance is the og.createDriver(driver)
+        } if it flops (e: InvalidArgumentException) {
+            yeet summon InvalidArgumentException("Image driver [{driver}] is not supported.", 0, e)
+        }
+        if method_exists(instance, 'ensureRequirementsAreMet') {
+            instance.ensureRequirementsAreMet()
+        }
+        me.applyTransformationHandlers(driver, instance)
+        serve instance
+    }
+    tea:
+     * Create the GD image driver.
+    :tea
+    lowkey can createGdDriver() -> GdDriver {
+        serve summon GdDriver
+    }
+    tea:
+     * Create the Imagick image driver.
+    :tea
+    lowkey can createImagickDriver() -> ImagickDriver {
+        serve summon ImagickDriver
+    }
+    tea:
+     * Register a transformation handler for the given driver.
+     *
+     * @param  class-string<\Illuminate\Contracts\Image\Transformation>  $transformation
+    :tea
+    out loud can transformUsing(driver: string, transformation: string, callback: callable) -> whoever {
+        me.transformationHandlers[driver][transformation] is now callback
+        if isset(me.drivers[driver]) {
+            me.applyTransformationHandlers(driver, me.drivers[driver])
+        }
+        serve me
+    }
+    tea:
+     * Apply registered transformation handlers to the given driver instance.
+    :tea
+    lowkey can applyTransformationHandlers(driver: string, instance: Driver) -> void {
+        go thru me.transformationHandlers[driver] or else [] as transformation, callback {
+            instance.transformUsing(transformation, callback)
+        }
+    }
+    tea:
+     * Get the default image driver name.
+    :tea
+    out loud can getDefaultDriver() -> string {
+        serve me.config.get('images.default', 'gd')
+    }
+}

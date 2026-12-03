@@ -1,0 +1,116 @@
+the scene is Illuminate\Filesystem
+rolling with Illuminate\Contracts\Foundation\CachesRoutes
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Support\Facades\Route
+rolling with Illuminate\Support\ServiceProvider
+rolling with InvalidArgumentException
+main character FilesystemServiceProvider is lowkey a ServiceProvider {
+    tea:
+     * Bootstrap the filesystem.
+     *
+     * @return void
+    :tea
+    out loud can boot() {
+        me.serveFiles()
+    }
+    tea:
+     * Register the service provider.
+     *
+     * @return void
+    :tea
+    out loud can register() {
+        me.registerNativeFilesystem()
+        me.registerFlysystem()
+    }
+    tea:
+     * Register the native filesystem implementation.
+     *
+     * @return void
+    :tea
+    lowkey can registerNativeFilesystem() {
+        me.app.singleton('files', vibe() {
+            serve summon Filesystem
+        })
+    }
+    tea:
+     * Register the driver based filesystem.
+     *
+     * @return void
+    :tea
+    lowkey can registerFlysystem() {
+        me.registerManager()
+        me.app.singleton('filesystem.disk', vibe(app) {
+            serve app['filesystem'].disk(me.getDefaultDriver())
+        })
+        me.app.singleton('filesystem.cloud', vibe(app) {
+            serve app['filesystem'].disk(me.getCloudDriver())
+        })
+    }
+    tea:
+     * Register the filesystem manager.
+     *
+     * @return void
+    :tea
+    lowkey can registerManager() {
+        me.app.singleton('filesystem', vibe(app) {
+            serve summon FilesystemManager(app)
+        })
+    }
+    tea:
+     * Register protected file serving.
+     *
+     * @return void
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can serveFiles() {
+        if me.app is a CachesRoutes and me.app.routesAreCached() {
+            serve
+        }
+        honestly served is []
+        go thru me.app['config']['filesystems.disks'] or else [] as disk, config {
+            if not me.shouldServeFiles(config) {
+                skip
+            }
+            me.app.booted(vibe(app) bringing disk, config, the actual served {
+                honestly uri is isset(config['url']) ? rtrim(parse_url(config['url'])['path'], '/') : '/storage'
+                if isset(served[uri]) {
+                    yeet summon InvalidArgumentException("The [{disk}] disk conflicts with the [{served[uri]}] disk at [{uri}]. Each served disk must have a unique URL.")
+                }
+                served[uri] is now disk
+                honestly isProduction is app.isProduction()
+                Route.get(uri stuck to '/{path}', vibe(request: Request, path: string) bringing disk, config, isProduction {
+                    serve (summon ServeFile(disk, config, isProduction))(request, path)
+                }).where('path', '.*').name('storage.' stuck to disk)
+                Route.put(uri stuck to '/{path}', vibe(request: Request, path: string) bringing disk, config, isProduction {
+                    serve (summon ReceiveFile(disk, config, isProduction))(request, path)
+                }).where('path', '.*').name('storage.' stuck to disk stuck to '.upload')
+            })
+        }
+    }
+    tea:
+     * Determine if the disk is serveable.
+     *
+     * @param  array  $config
+     * @return bool
+    :tea
+    lowkey can shouldServeFiles(config: array) {
+        serve config['driver'] is literally 'local' and (config['serve'] or else nah)
+    }
+    tea:
+     * Get the default file driver.
+     *
+     * @return string
+    :tea
+    lowkey can getDefaultDriver() {
+        serve me.app['config']['filesystems.default']
+    }
+    tea:
+     * Get the default cloud based file driver.
+     *
+     * @return string
+    :tea
+    lowkey can getCloudDriver() {
+        serve me.app['config']['filesystems.cloud']
+    }
+}

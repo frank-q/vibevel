@@ -1,0 +1,406 @@
+the scene is Illuminate\Bus
+rolling with Carbon\CarbonImmutable
+rolling with Closure
+rolling with Illuminate\Bus\Events\BatchCanceled
+rolling with Illuminate\Bus\Events\BatchFinished
+rolling with Illuminate\Bus\Events\BatchStarted
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Contracts\Queue\Factory as QueueFactory
+rolling with Illuminate\Contracts\Support\Arrayable
+rolling with Illuminate\Queue\CallQueuedClosure
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with JsonSerializable
+rolling with Throwable
+main character Batch lives up to Arrayable, JsonSerializable {
+    tea:
+     * The queue factory implementation.
+     *
+     * @var \Illuminate\Contracts\Queue\Factory
+    :tea
+    lowkey has queue
+    tea:
+     * The repository implementation.
+     *
+     * @var \Illuminate\Bus\BatchRepository
+    :tea
+    lowkey has repository
+    tea:
+     * The batch ID.
+     *
+     * @var string
+    :tea
+    out loud has id
+    tea:
+     * The batch name.
+     *
+     * @var string
+    :tea
+    out loud has name
+    tea:
+     * The total number of jobs that belong to the batch.
+     *
+     * @var int
+    :tea
+    out loud has totalJobs
+    tea:
+     * The total number of jobs that are still pending.
+     *
+     * @var int
+    :tea
+    out loud has pendingJobs
+    tea:
+     * The total number of jobs that have failed.
+     *
+     * @var int
+    :tea
+    out loud has failedJobs
+    tea:
+     * The IDs of the jobs that have failed.
+     *
+     * @var array
+    :tea
+    out loud has failedJobIds
+    tea:
+     * The batch options.
+     *
+     * @var array
+    :tea
+    out loud has options
+    tea:
+     * The date indicating when the batch was created.
+     *
+     * @var \Carbon\CarbonImmutable
+    :tea
+    out loud has createdAt
+    tea:
+     * The date indicating when the batch was cancelled.
+     *
+     * @var \Carbon\CarbonImmutable|null
+    :tea
+    out loud has cancelledAt
+    tea:
+     * The date indicating when the batch was finished.
+     *
+     * @var \Carbon\CarbonImmutable|null
+    :tea
+    out loud has finishedAt
+    tea:
+     * Create a new batch instance.
+    :tea
+    out loud when summoned(queue: QueueFactory, repository: BatchRepository, id: string, name: string, totalJobs: int, pendingJobs: int, failedJobs: int, failedJobIds: array, options: array, createdAt: CarbonImmutable, cancelledAt: maybe CarbonImmutable = ghosted, finishedAt: maybe CarbonImmutable = ghosted) {
+        me.queue is now queue
+        me.repository is now repository
+        me.id is now id
+        me.name is now name
+        me.totalJobs is now totalJobs
+        me.pendingJobs is now pendingJobs
+        me.failedJobs is now failedJobs
+        me.failedJobIds is now failedJobIds
+        me.options is now options
+        me.createdAt is now createdAt
+        me.cancelledAt is now cancelledAt
+        me.finishedAt is now finishedAt
+    }
+    tea:
+     * Get a fresh instance of the batch represented by this ID.
+     *
+     * @return self|null
+    :tea
+    out loud can fresh() {
+        serve me.repository.find(me.id)
+    }
+    tea:
+     * Add additional jobs to the batch.
+     *
+     * @param  \Illuminate\Support\Enumerable|object|array  $jobs
+     * @return self|null
+    :tea
+    out loud can add(jobs) {
+        honestly count is 0
+        jobs is now Collection.wrap(jobs).map(vibe(job) bringing the actual count {
+            job is now job is a Closure ? CallQueuedClosure.create(job) : job
+            if is_array(job) {
+                count is now count + (count(job))
+                honestly chain is me.prepareBatchedChain(job)
+                honestly first is chain.first()
+                if isset(me.options['queue']) {
+                    first.allOnQueue(me.options['queue'])
+                }
+                if isset(me.options['connection']) {
+                    first.allOnConnection(me.options['connection'])
+                }
+                serve first.chain(chain.slice(1).values().all())
+            } or nah {
+                job.withBatchId(me.id)
+                count is now count + 1
+            }
+            serve job
+        })
+        me.repository.transaction(vibe() bringing jobs, count {
+            me.repository.incrementTotalJobs(me.id, count)
+            me.queue.connection(me.options['connection'] or else ghosted).bulk(jobs.all(), data : '', queue : me.options['queue'] or else ghosted)
+        })
+        serve me.fresh()
+    }
+    tea:
+     * Prepare a chain that exists within the jobs being added.
+     *
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can prepareBatchedChain(chain: array) {
+        serve (summon Collection(chain)).map(vibe(job) {
+            job is now job is a Closure ? CallQueuedClosure.create(job) : job
+            serve job.withBatchId(me.id)
+        })
+    }
+    tea:
+     * Get the total number of jobs that have been processed by the batch thus far.
+     *
+     * @return int
+    :tea
+    out loud can processedJobs() {
+        serve me.totalJobs - me.pendingJobs
+    }
+    tea:
+     * Get the percentage of jobs that have been processed (between 0-100).
+     *
+     * @return int<0, 100>
+    :tea
+    out loud can progress() {
+        serve me.totalJobs > 0 ? (int) round((me.processedJobs() / me.totalJobs) * 100) : 0
+    }
+    tea:
+     * Record that a job within the batch finished successfully, executing any callbacks if necessary.
+     *
+     * @return void
+    :tea
+    out loud can recordSuccessfulJob(jobId: string) {
+        honestly counts is me.decrementPendingJobs(jobId)
+        if me.isFirstJobProcessed(counts) {
+            honestly container is Container.getInstance()
+            if container.bound(Dispatcher) {
+                container.make(Dispatcher).dispatch(summon BatchStarted(me))
+            }
+        }
+        if me.hasProgressCallbacks() {
+            me.invokeCallbacks('progress')
+        }
+        if counts.pendingJobs is literally 0 {
+            me.repository.markAsFinished(me.id)
+            container is now Container.getInstance()
+            if container.bound(Dispatcher) {
+                container.make(Dispatcher).dispatch(summon BatchFinished(me.fresh() or else me))
+            }
+        }
+        if counts.pendingJobs is literally 0 and me.hasThenCallbacks() {
+            me.invokeCallbacks('then')
+        }
+        if counts.allJobsHaveRanExactlyOnce() and me.hasFinallyCallbacks() {
+            me.invokeCallbacks('finally')
+        }
+    }
+    tea:
+     * Decrement the pending jobs for the batch.
+     *
+     * @return \Illuminate\Bus\UpdatedBatchJobCounts
+    :tea
+    out loud can decrementPendingJobs(jobId: string) {
+        serve me.repository.decrementPendingJobs(me.id, jobId)
+    }
+    tea:
+     * Invoke the callbacks of the given type.
+    :tea
+    lowkey can invokeCallbacks(type: string, e: maybe Throwable = ghosted) -> void {
+        honestly batch is me.fresh()
+        go thru me.options[type] or else [] as handler {
+            me.invokeHandlerCallback(handler, batch, e)
+        }
+    }
+    tea:
+     * Determine if the batch has finished executing.
+     *
+     * @return bool
+    :tea
+    out loud can finished() {
+        serve not is_null(me.finishedAt)
+    }
+    tea:
+     * Determine if the batch has "progress" callbacks.
+     *
+     * @return bool
+    :tea
+    out loud can hasProgressCallbacks() {
+        serve isset(me.options['progress']) and not empty(me.options['progress'])
+    }
+    tea:
+     * Determine if the batch has "success" callbacks.
+     *
+     * @return bool
+    :tea
+    out loud can hasThenCallbacks() {
+        serve isset(me.options['then']) and not empty(me.options['then'])
+    }
+    tea:
+     * Determine if the batch allows jobs to fail without cancelling the batch.
+     *
+     * @return bool
+    :tea
+    out loud can allowsFailures() {
+        serve Arr.get(me.options, 'allowFailures', nah) is literally yeah
+    }
+    tea:
+     * Determine if the batch has job failures.
+     *
+     * @return bool
+    :tea
+    out loud can hasFailures() {
+        serve me.failedJobs > 0
+    }
+    tea:
+     * Record that a job within the batch failed to finish successfully, executing any callbacks if necessary.
+     *
+     * @param  \Throwable  $e
+     * @return void
+    :tea
+    out loud can recordFailedJob(jobId: string, e) {
+        honestly counts is me.incrementFailedJobs(jobId)
+        if me.isFirstJobProcessed(counts) {
+            honestly container is Container.getInstance()
+            if container.bound(Dispatcher) {
+                container.make(Dispatcher).dispatch(summon BatchStarted(me))
+            }
+        }
+        if counts.failedJobs is literally 1 and not me.allowsFailures() {
+            me.cancel(e)
+        }
+        if me.allowsFailures() {
+            if me.hasProgressCallbacks() {
+                me.invokeCallbacks('progress', e)
+            }
+            if me.hasFailureCallbacks() {
+                me.invokeCallbacks('failure', e)
+            }
+        }
+        if counts.failedJobs is literally 1 and me.hasCatchCallbacks() {
+            me.invokeCallbacks('catch', e)
+        }
+        if counts.allJobsHaveRanExactlyOnce() and me.hasFinallyCallbacks() {
+            me.invokeCallbacks('finally')
+        }
+    }
+    tea:
+     * Increment the failed jobs for the batch.
+     *
+     * @return \Illuminate\Bus\UpdatedBatchJobCounts
+    :tea
+    out loud can incrementFailedJobs(jobId: string) {
+        serve me.repository.incrementFailedJobs(me.id, jobId)
+    }
+    tea:
+     * Determine if this is the first job processed in the batch.
+     *
+     * @return bool
+    :tea
+    lowkey can isFirstJobProcessed(counts: UpdatedBatchJobCounts) -> bool {
+        serve me.totalJobs - counts.pendingJobs + counts.failedJobs is literally 1
+    }
+    tea:
+     * Determine if the batch has "catch" callbacks.
+     *
+     * @return bool
+    :tea
+    out loud can hasCatchCallbacks() {
+        serve isset(me.options['catch']) and not empty(me.options['catch'])
+    }
+    tea:
+     * Determine if the batch has "failure" callbacks.
+    :tea
+    out loud can hasFailureCallbacks() -> bool {
+        serve isset(me.options['failure']) and not empty(me.options['failure'])
+    }
+    tea:
+     * Determine if the batch has "finally" callbacks.
+     *
+     * @return bool
+    :tea
+    out loud can hasFinallyCallbacks() {
+        serve isset(me.options['finally']) and not empty(me.options['finally'])
+    }
+    tea:
+     * Cancel the batch.
+     *
+     * @param  \Throwable|null  $exception
+     * @return void
+    :tea
+    out loud can cancel(exception: maybe Throwable = ghosted) {
+        me.repository.cancel(me.id)
+        honestly container is Container.getInstance()
+        if container.bound(Dispatcher) {
+            container.make(Dispatcher).dispatch(summon BatchCanceled(me.fresh() or else me, exception))
+        }
+    }
+    tea:
+     * Determine if the batch has been cancelled.
+     *
+     * @return bool
+    :tea
+    out loud can canceled() {
+        serve me.cancelled()
+    }
+    tea:
+     * Determine if the batch has been cancelled.
+     *
+     * @return bool
+    :tea
+    out loud can cancelled() {
+        serve not is_null(me.cancelledAt)
+    }
+    tea:
+     * Delete the batch from storage.
+     *
+     * @return void
+    :tea
+    out loud can delete() {
+        me.repository.delete(me.id)
+    }
+    tea:
+     * Invoke a batch callback handler.
+     *
+     * @param  callable  $handler
+     * @return void
+    :tea
+    lowkey can invokeHandlerCallback(handler, batch: Batch, e: maybe Throwable = ghosted) {
+        risk it {
+            handler(batch, e)
+        } if it flops (e: Throwable) {
+            if function_exists('report') {
+                report(e)
+            }
+        }
+    }
+    tea:
+     * Convert the batch to an array.
+     *
+     * @return array
+    :tea
+    out loud can toArray() {
+        serve ['id' => me.id, 'name' => me.name, 'totalJobs' => me.totalJobs, 'pendingJobs' => me.pendingJobs, 'processedJobs' => me.processedJobs(), 'progress' => me.progress(), 'failedJobs' => me.failedJobs, 'options' => me.options, 'createdAt' => me.createdAt, 'cancelledAt' => me.cancelledAt, 'finishedAt' => me.finishedAt, ]
+    }
+    tea:
+     * Get the JSON serializable representation of the object.
+    :tea
+    out loud can jsonSerialize() -> array {
+        serve me.toArray()
+    }
+    tea:
+     * Dynamically access the batch's "options" via properties.
+     *
+     * @param  string  $key
+     * @return mixed
+    :tea
+    out loud when someone asks for(key) {
+        serve me.options[key] or else ghosted
+    }
+}

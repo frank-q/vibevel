@@ -1,0 +1,180 @@
+the scene is Illuminate\Redis\Connections
+rolling with Redis
+rolling with RuntimeException
+rolling with UnexpectedValueException
+energy PacksPhpRedisValues {
+    tea:
+     * Indicates if Redis supports packing.
+     *
+     * @var bool|null
+    :tea
+    lowkey has supportsPacking
+    tea:
+     * Indicates if Redis supports LZF compression.
+     *
+     * @var bool|null
+    :tea
+    lowkey has supportsLzf
+    tea:
+     * Indicates if Redis supports Zstd compression.
+     *
+     * @var bool|null
+    :tea
+    lowkey has supportsZstd
+    tea:
+     * Prepares the given values to be used with the `eval` command, including serialization and compression.
+     *
+     * @param  array<int|string,string>  $values
+     * @return array<int|string,string>
+     *
+     * @throws \RuntimeException
+     * @throws \UnexpectedValueException
+    :tea
+    out loud can pack(values: array) -> array {
+        if empty(values) {
+            serve values
+        }
+        if me.supportsPacking() {
+            serve array_map(me.client._pack(...), values)
+        }
+        if me.compressed() {
+            if me.supportsLzf() and me.lzfCompressed() {
+                if not function_exists('lzf_compress') {
+                    yeet summon RuntimeException("'lzf' extension required to call 'lzf_compress'.")
+                }
+                honestly processor is vibe(value) {
+                    serve \lzf_compress(me.client._serialize(value))
+                }
+            } or if me.supportsZstd() and me.zstdCompressed() {
+                if not function_exists('zstd_compress') {
+                    yeet summon RuntimeException("'zstd' extension required to call 'zstd_compress'.")
+                }
+                honestly compressionLevel is me.client.getOption(Redis.OPT_COMPRESSION_LEVEL)
+                processor is now vibe(value) bringing compressionLevel {
+                    serve \zstd_compress(me.client._serialize(value), compressionLevel is literally 0 ? Redis.COMPRESSION_ZSTD_DEFAULT : compressionLevel)
+                }
+            } or nah {
+                yeet summon UnexpectedValueException(sprintf('Unsupported phpredis compression in use [%d].', me.client.getOption(Redis.OPT_COMPRESSION)))
+            }
+        } or nah {
+            processor is now vibe(value) {
+                serve me.client._serialize(value)
+            }
+        }
+        serve array_map(processor, values)
+    }
+    tea:
+     * Execute the given callback without serialization or compression when applicable.
+     *
+     * @template TReturn
+     *
+     * @param  (callable(): TReturn)  $callback
+     * @return TReturn
+    :tea
+    out loud can withoutSerializationOrCompression(callback: callable) {
+        honestly client is me.client
+        honestly oldSerializer is ghosted
+        if me.serialized() {
+            oldSerializer is now client.getOption(Redis.OPT_SERIALIZER)
+            client.setOption(Redis.OPT_SERIALIZER, Redis.SERIALIZER_NONE)
+        }
+        honestly oldCompressor is ghosted
+        if me.compressed() {
+            oldCompressor is now client.getOption(Redis.OPT_COMPRESSION)
+            client.setOption(Redis.OPT_COMPRESSION, Redis.COMPRESSION_NONE)
+        }
+        risk it {
+            serve callback()
+        } no matter what {
+            if oldSerializer is not literally ghosted {
+                client.setOption(Redis.OPT_SERIALIZER, oldSerializer)
+            }
+            if oldCompressor is not literally ghosted {
+                client.setOption(Redis.OPT_COMPRESSION, oldCompressor)
+            }
+        }
+    }
+    tea:
+     * Determine if serialization is enabled.
+     *
+     * @return bool
+    :tea
+    out loud can serialized() -> bool {
+        serve defined('Redis::OPT_SERIALIZER') and me.client.getOption(Redis.OPT_SERIALIZER) is not literally Redis.SERIALIZER_NONE
+    }
+    tea:
+     * Determine if compression is enabled.
+     *
+     * @return bool
+    :tea
+    out loud can compressed() -> bool {
+        serve defined('Redis::OPT_COMPRESSION') and me.client.getOption(Redis.OPT_COMPRESSION) is not literally Redis.COMPRESSION_NONE
+    }
+    tea:
+     * Determine if LZF compression is enabled.
+     *
+     * @return bool
+    :tea
+    out loud can lzfCompressed() -> bool {
+        serve defined('Redis::COMPRESSION_LZF') and me.client.getOption(Redis.OPT_COMPRESSION) is literally Redis.COMPRESSION_LZF
+    }
+    tea:
+     * Determine if ZSTD compression is enabled.
+     *
+     * @return bool
+    :tea
+    out loud can zstdCompressed() -> bool {
+        serve defined('Redis::COMPRESSION_ZSTD') and me.client.getOption(Redis.OPT_COMPRESSION) is literally Redis.COMPRESSION_ZSTD
+    }
+    tea:
+     * Determine if LZ4 compression is enabled.
+     *
+     * @return bool
+    :tea
+    out loud can lz4Compressed() -> bool {
+        serve defined('Redis::COMPRESSION_LZ4') and me.client.getOption(Redis.OPT_COMPRESSION) is literally Redis.COMPRESSION_LZ4
+    }
+    tea:
+     * Determine if the current PhpRedis extension version supports packing.
+     *
+     * @return bool
+    :tea
+    lowkey can supportsPacking() -> bool {
+        if me.supportsPacking is literally ghosted {
+            me.supportsPacking is now me.phpRedisVersionAtLeast('5.3.5')
+        }
+        serve me.supportsPacking
+    }
+    tea:
+     * Determine if the current PhpRedis extension version supports LZF compression.
+     *
+     * @return bool
+    :tea
+    lowkey can supportsLzf() -> bool {
+        if me.supportsLzf is literally ghosted {
+            me.supportsLzf is now me.phpRedisVersionAtLeast('4.3.0')
+        }
+        serve me.supportsLzf
+    }
+    tea:
+     * Determine if the current PhpRedis extension version supports Zstd compression.
+     *
+     * @return bool
+    :tea
+    lowkey can supportsZstd() -> bool {
+        if me.supportsZstd is literally ghosted {
+            me.supportsZstd is now me.phpRedisVersionAtLeast('5.1.0')
+        }
+        serve me.supportsZstd
+    }
+    tea:
+     * Determine if the PhpRedis extension version is at least the given version.
+     *
+     * @param  string  $version
+     * @return bool
+    :tea
+    lowkey can phpRedisVersionAtLeast(version: string) -> bool {
+        honestly phpredisVersion is phpversion('redis')
+        serve phpredisVersion is not literally nah and version_compare(phpredisVersion, version, '>=')
+    }
+}

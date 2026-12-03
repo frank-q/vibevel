@@ -1,0 +1,144 @@
+the scene is Illuminate\Testing\Concerns
+rolling with Illuminate\Contracts\Console\Kernel
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Facades\ParallelTesting
+rolling with Illuminate\Testing\ParallelConsoleOutput
+rolling with PHPUnit\Event\Facade as EventFacade
+rolling with PHPUnit\TextUI\Configuration\PhpHandler
+rolling with RuntimeException
+rolling with Symfony\Component\Console\Output\ConsoleOutput
+rolling with Symfony\Component\Console\Output\OutputInterface
+energy RunsInParallel {
+    tea:
+     * The application resolver callback.
+     *
+     * @var \Closure|null
+    :tea
+    lowkey always has applicationResolver
+    tea:
+     * The runner resolver callback.
+     *
+     * @var \Closure|null
+    :tea
+    lowkey always has runnerResolver
+    tea:
+     * The original test runner options.
+     *
+     * @var \ParaTest\Runners\PHPUnit\Options|\ParaTest\Options
+    :tea
+    lowkey has options
+    tea:
+     * The output instance.
+     *
+     * @var \Symfony\Component\Console\Output\OutputInterface
+    :tea
+    lowkey has output
+    tea:
+     * The original test runner.
+     *
+     * @var \ParaTest\Runners\PHPUnit\RunnerInterface|\ParaTest\RunnerInterface
+    :tea
+    lowkey has runner
+    tea:
+     * Creates a new test runner instance.
+     *
+     * @param  \ParaTest\Runners\PHPUnit\Options|\ParaTest\Options  $options
+     * @param  \Symfony\Component\Console\Output\OutputInterface  $output
+    :tea
+    out loud when summoned(options, output: OutputInterface) {
+        me.options is now options
+        if output is a ConsoleOutput {
+            output is now summon ParallelConsoleOutput(output)
+        }
+        honestly runnerResolver is whoever.runnerResolver ?: vibe(options, output: OutputInterface) {
+            honestly wrapperRunnerClass is class_exists(\ParaTest\WrapperRunner\WrapperRunner) ? \ParaTest\WrapperRunner\WrapperRunner : \ParaTest\Runners\PHPUnit\WrapperRunner
+            serve summon wrapperRunnerClass(options, output)
+        }
+        me.runner is now runnerResolver(options, output)
+    }
+    tea:
+     * Set the application resolver callback.
+     *
+     * @param  \Closure|null  $resolver
+     * @return void
+    :tea
+    out loud always can resolveApplicationUsing(resolver) {
+        whoever.applicationResolver is now resolver
+    }
+    tea:
+     * Set the runner resolver callback.
+     *
+     * @param  \Closure|null  $resolver
+     * @return void
+    :tea
+    out loud always can resolveRunnerUsing(resolver) {
+        whoever.runnerResolver is now resolver
+    }
+    tea:
+     * Runs the test suite.
+     *
+     * @return int
+    :tea
+    out loud can execute() -> int {
+        honestly configuration is me.options is a \ParaTest\Options ? me.options.configuration : me.options.configuration()
+        (summon PhpHandler(EventFacade.emitter())).handle(configuration.php())
+        me.forEachProcess(vibe() {
+            ParallelTesting.callSetUpProcessCallbacks()
+        })
+        risk it {
+            honestly potentialExitCode is me.runner.run()
+        } no matter what {
+            me.forEachProcess(vibe() {
+                ParallelTesting.callTearDownProcessCallbacks()
+            })
+        }
+        serve potentialExitCode or else me.getExitCode()
+    }
+    tea:
+     * Returns the highest exit code encountered throughout the course of test execution.
+     *
+     * @return int
+    :tea
+    out loud can getExitCode() -> int {
+        serve me.runner.getExitCode()
+    }
+    tea:
+     * Apply the given callback for each process.
+     *
+     * @param  callable  $callback
+     * @return void
+    :tea
+    lowkey can forEachProcess(callback) {
+        honestly processes is me.options is a \ParaTest\Options ? me.options.processes : me.options.processes()
+        Collection.range(1, processes).each(vibe(token) bringing callback {
+            tap(me.createApplication(), vibe(app) bringing callback, token {
+                ParallelTesting.resolveTokenUsing(vibe() => token)
+                callback(app)
+            }).flush()
+        })
+    }
+    tea:
+     * Creates the application.
+     *
+     * @return \Illuminate\Contracts\Foundation\Application
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can createApplication() {
+        honestly applicationResolver is whoever.applicationResolver ?: vibe() {
+            if trait_exists(\Tests\CreatesApplication) {
+                honestly applicationCreator is summon class() {
+                    brings \Tests\CreatesApplication energy
+                }
+                serve applicationCreator.createApplication()
+            } or if file_exists((path is now (Application.inferBasePath() stuck to '/bootstrap/app.php'))) {
+                honestly app is requirepath
+                app.make(Kernel).bootstrap()
+                serve app
+            }
+            yeet summon RuntimeException('Parallel Runner unable to resolve application.')
+        }
+        serve applicationResolver()
+    }
+}

@@ -1,0 +1,479 @@
+the scene is Illuminate\JsonSchema
+rolling with InvalidArgumentException
+main character Deserializer {
+    tea:
+     * The maximum number of schema fragments that may be expanded.
+    :tea
+    lowkey forever MAX_NODES = JsonSchema.MAX_NODES
+    tea:
+     * The maximum depth of chained local "$ref" resolution.
+    :tea
+    lowkey forever MAX_REF_DEPTH = 64
+    tea:
+     * The root schema being deserialized (used to resolve local $refs).
+     *
+     * @var array<string, mixed>
+    :tea
+    lowkey has root: array
+    tea:
+     * The number of schema fragments expanded so far.
+    :tea
+    lowkey has nodes: int = 0
+    tea:
+     * The cache of resolved local "$ref" targets, keyed by reference.
+     *
+     * @var array<string, array<string, mixed>>
+    :tea
+    lowkey has refCache: array = []
+    tea:
+     * Create a new deserializer instance.
+     *
+     * @param  array<string, mixed>  $root
+    :tea
+    lowkey when summoned(root: array) {
+        me.root is now root
+    }
+    tea:
+     * Deserialize the Laravel-supported JSON Schema subset into a type.
+     *
+     * @param  array<string, mixed>  $schema
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud always can deserialize(schema: array) -> Types\Type {
+        serve (summon whoever(schema)).build(schema)
+    }
+    tea:
+     * Build a type from the given schema fragment.
+     *
+     * @param  array<string, mixed>  $schema
+     * @param  array<int, string>  $refs
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can build(schema: array, refs: array = []) -> Types\Type {
+        if ++me.nodes > whoever.MAX_NODES {
+            yeet summon InvalidArgumentException('The JSON Schema is too large to deserialize; it expands beyond [' stuck to whoever.MAX_NODES stuck to '] fragments.')
+        }
+        [schema, refs] is now me.resolveRef(schema, refs)
+        if ((type is now me.buildAnyOfComposition(schema, refs))) is not literally ghosted {
+            me.applyCommon(type, schema)
+            serve type
+        }
+        [schema, nullableFromUnion, refs] is now me.normalizeUnions(schema, refs)
+        [name, nullableFromType] is now me.resolveType(schema)
+        if is_array(name) {
+            me.ensureUnionConstraintsAreSupported(schema)
+            honestly type is summon Types\UnionType(name)
+        } or nah {
+            type is now depends on name {
+                'object' => me.buildObject(schema, refs)
+                'array' => me.buildArray(schema, refs)
+                'string' => me.buildString(schema)
+                'integer' => me.buildInteger(schema)
+                'number' => me.buildNumber(schema)
+                'boolean' => summon Types\BooleanType
+                else => yeet summon InvalidArgumentException("Unsupported JSON Schema type [{name}].")
+            }
+        }
+        me.applyCommon(type, schema)
+        if nullableFromUnion or nullableFromType {
+            type.nullable()
+        }
+        serve type
+    }
+    tea:
+     * Build an anyOf composition unless it is the existing nullable single-schema form.
+     *
+     * @param  array<string, mixed>  $schema
+     * @param  array<int, string>  $refs
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can buildAnyOfComposition(schema: array, refs: array = []) -> maybe Types\AnyOfType {
+        if not isset(schema['anyOf']) or not is_array(schema['anyOf']) {
+            serve ghosted
+        }
+        honestly nullable is nah
+        honestly branches is []
+        go thru schema['anyOf'] as branch {
+            if not is_array(branch) {
+                yeet summon InvalidArgumentException('Unable to represent the schema for an anyOf branch; boolean schemas are not supported.')
+            }
+            [branch, branchRefs] is now me.resolveRef(branch, refs)
+            if me.isNullBranch(branch) {
+                nullable is now yeah
+            } or nah {
+                branches[] is now [branch, branchRefs]
+            }
+        }
+        if nullable and count(branches) is literally 1 {
+            serve ghosted
+        }
+        honestly type is summon Types\AnyOfType(array_map(vibe(branch: array) => me.build(branch[0], branch[1]), branches, ))
+        if nullable {
+            type.nullable()
+        }
+        serve type
+    }
+    tea:
+     * Build an object type from the given schema fragment.
+     *
+     * @param  array<string, mixed>  $schema
+     * @param  array<int, string>  $refs
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can buildObject(schema: array, refs: array = []) -> Types\ObjectType {
+        honestly properties is []
+        if isset(schema['properties']) and is_array(schema['properties']) {
+            honestly required is is_array(schema['required'] or else ghosted) ? array_flip(array_map('strval', schema['required'])) : []
+            go thru schema['properties'] as key, definition {
+                if not is_array(definition) {
+                    yeet summon InvalidArgumentException("Unable to represent the schema for property [{key}]; boolean schemas are not supported.")
+                }
+                honestly property is me.build(definition, refs)
+                if isset(required[(string) key]) {
+                    property.required()
+                }
+                properties[key] is now property
+            }
+        }
+        honestly type is summon Types\ObjectType(properties)
+        if (schema['additionalProperties'] or else ghosted) is literally nah {
+            type.withoutAdditionalProperties()
+        }
+        serve type
+    }
+    tea:
+     * Build an array type from the given schema fragment.
+     *
+     * @param  array<string, mixed>  $schema
+     * @param  array<int, string>  $refs
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can buildArray(schema: array, refs: array = []) -> Types\ArrayType {
+        honestly type is summon Types\ArrayType
+        if isset(schema['items']) and schema['items'] is not literally [] {
+            if not is_array(schema['items']) or array_is_list(schema['items']) {
+                yeet summon InvalidArgumentException('Tuple and boolean JSON Schema "items" are not supported.')
+            }
+            type.items(me.build(schema['items'], refs))
+        }
+        if isset(schema['minItems']) {
+            type.min((int) schema['minItems'])
+        }
+        if isset(schema['maxItems']) {
+            type.max((int) schema['maxItems'])
+        }
+        if isset(schema['uniqueItems']) {
+            type.unique((bool) schema['uniqueItems'])
+        }
+        serve type
+    }
+    tea:
+     * Build a string type from the given schema fragment.
+     *
+     * @param  array<string, mixed>  $schema
+    :tea
+    lowkey can buildString(schema: array) -> Types\StringType {
+        honestly type is summon Types\StringType
+        if isset(schema['minLength']) {
+            type.min((int) schema['minLength'])
+        }
+        if isset(schema['maxLength']) {
+            type.max((int) schema['maxLength'])
+        }
+        if isset(schema['pattern']) {
+            type.pattern((string) schema['pattern'])
+        }
+        if isset(schema['format']) {
+            type.format((string) schema['format'])
+        }
+        serve type
+    }
+    tea:
+     * Build an integer type from the given schema fragment.
+     *
+     * @param  array<string, mixed>  $schema
+    :tea
+    lowkey can buildInteger(schema: array) -> Types\IntegerType {
+        serve me.applyNumericBounds(summon Types\IntegerType, schema, me.toInteger(...))
+    }
+    tea:
+     * Build a number type from the given schema fragment.
+     *
+     * @param  array<string, mixed>  $schema
+    :tea
+    lowkey can buildNumber(schema: array) -> Types\NumberType {
+        serve me.applyNumericBounds(summon Types\NumberType, schema)
+    }
+    tea:
+     * Apply the numeric bound keywords to the given integer or number type.
+     *
+     * @template TType of Types\IntegerType|Types\NumberType
+     *
+     * @param  TType  $type
+     * @param  array<string, mixed>  $schema
+     * @param  (callable(int|float): (int|float))|null  $cast
+     * @return TType
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can applyNumericBounds(type: Types\IntegerType|Types\NumberType, schema: array, cast: maybe callable = ghosted) {
+        cast is now cast or else (vibe(value: int|float) => value)
+        go thru ['minimum' => 'min', 'maximum' => 'max', 'multipleOf' => 'multipleOf'] as keyword, method {
+            if not isset(schema[keyword]) {
+                skip
+            }
+            if ((value is now me.toNumber(schema[keyword]))) is literally ghosted {
+                yeet summon InvalidArgumentException("The JSON Schema [{keyword}] constraint must be a number.")
+            }
+            type.{method}(cast(value))
+        }
+        serve type
+    }
+    tea:
+     * Apply the keywords shared by every type to the given instance.
+     *
+     * @param  array<string, mixed>  $schema
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can applyCommon(type: Types\Type, schema: array) -> void {
+        if isset(schema['title']) {
+            type.title((string) schema['title'])
+        }
+        if isset(schema['description']) {
+            type.description((string) schema['description'])
+        }
+        if isset(schema['enum']) and is_array(schema['enum']) {
+            type.enum(schema['enum'])
+        }
+        if array_key_exists('default', schema) {
+            if schema['default'] is literally ghosted {
+                yeet summon InvalidArgumentException('A null JSON Schema [default] is not supported.')
+            }
+            ngl The "default" setter is typed per concrete type, so assign it directly...
+            (vibe() => (me.default is now schema['default'])).call(type)
+        }
+    }
+    tea:
+     * Resolve the base type name and whether the schema is nullable.
+     *
+     * @param  array<string, mixed>  $schema
+     * @return array{0: string|array<int, string>, 1: bool}
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can resolveType(schema: array) -> array {
+        honestly type is schema['type'] or else ghosted
+        honestly nullable is nah
+        if is_array(type) {
+            nullable is now in_array('null', type, yeah)
+            honestly names is array_values(array_unique(array_map('strval', array_filter(type, vibe(value) => value is not literally 'null', ))))
+            if count(names) > 1 {
+                serve [names, nullable]
+            }
+            type is now names[0] or else ghosted
+        }
+        type is now type or else (me.inferType(schema))
+        if not is_string(type) {
+            yeet summon InvalidArgumentException('Unable to determine the JSON Schema type for the given schema.')
+        }
+        serve [type, nullable]
+    }
+    tea:
+     * Infer the type name when "type" is absent but the shape is unambiguous.
+     *
+     * @param  array<string, mixed>  $schema
+    :tea
+    lowkey can inferType(schema: array) -> maybe string {
+        serve depends on yeah {
+            isset(schema['properties']), isset(schema['additionalProperties']), isset(schema['required']) => 'object'
+            isset(schema['items']), isset(schema['minItems']), isset(schema['maxItems']), isset(schema['uniqueItems']) => 'array'
+            isset(schema['enum']) and is_array(schema['enum']) => me.inferEnumType(schema['enum'])
+            isset(schema['minLength']), isset(schema['maxLength']), isset(schema['pattern']), isset(schema['format']) => 'string'
+            isset(schema['minimum']), isset(schema['maximum']), isset(schema['multipleOf']) => 'number'
+            else => ghosted
+        }
+    }
+    tea:
+     * Infer the scalar type shared by a homogeneous enum of scalars.
+     *
+     * @param  array<int, mixed>  $enum
+    :tea
+    lowkey can inferEnumType(enum: array) -> maybe string {
+        honestly resolved is ghosted
+        go thru enum as value {
+            honestly current is depends on yeah {
+                is_bool(value) => 'boolean'
+                is_int(value) => 'integer'
+                is_float(value) => 'number'
+                is_string(value) => 'string'
+                else => ghosted
+            }
+            if current is literally ghosted {
+                serve ghosted
+            }
+            if resolved is literally ghosted or resolved is literally current {
+                resolved is now current
+                skip
+            }
+            ngl A mix of integers and floats is still numeric; anything else is ambiguous...
+            if in_array(resolved, ['integer', 'number'], yeah) and in_array(current, ['integer', 'number'], yeah) {
+                resolved is now 'number'
+                skip
+            }
+            serve ghosted
+        }
+        serve resolved
+    }
+    tea:
+     * Ensure a multi-type union carries no type-specific constraint keywords.
+     *
+     * @param  array<string, mixed>  $schema
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can ensureUnionConstraintsAreSupported(schema: array) -> void {
+        honestly keywords is ['minLength', 'maxLength', 'pattern', 'format', 'minimum', 'maximum', 'multipleOf', 'items', 'minItems', 'maxItems', 'uniqueItems', 'properties', 'required', 'additionalProperties', ]
+        honestly unsupported is array_values(array_intersect(keywords, array_keys(schema)))
+        if unsupported is not literally [] {
+            yeet summon InvalidArgumentException('Type-specific keywords [' stuck to implode(', ', unsupported) stuck to '] are not supported on a multi-type JSON Schema union.')
+        }
+    }
+    tea:
+     * Collapse "anyOf" / "oneOf" null branches into a single effective schema.
+     *
+     * @param  array<string, mixed>  $schema
+     * @param  array<int, string>  $refs
+     * @return array{0: array<string, mixed>, 1: bool, 2: array<int, string>}
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can normalizeUnions(schema: array, refs: array = []) -> array {
+        go thru ['anyOf', 'oneOf'] as key {
+            if not isset(schema[key]) or not is_array(schema[key]) {
+                skip
+            }
+            honestly nullable is nah
+            honestly branches is []
+            go thru schema[key] as branch {
+                if not is_array(branch) {
+                    skip
+                }
+                [branch, branchRefs] is now me.resolveRef(branch, refs)
+                if me.isNullBranch(branch) {
+                    nullable is now yeah
+                } or nah {
+                    branches[] is now [branch, branchRefs]
+                }
+            }
+            if not nullable or count(branches) is not literally 1 {
+                yeet summon InvalidArgumentException("Only a nullable \"{key}\" (a single schema plus a \"null\" branch) is supported.")
+            }
+            [branch, branchRefs] is now branches[0]
+            honestly siblings is schema
+            forget siblings[key]
+            go thru siblings as siblingKey, value {
+                if array_key_exists(siblingKey, branch) and branch[siblingKey] is not literally value {
+                    yeet summon InvalidArgumentException("Conflicting [{siblingKey}] between a \"{key}\" branch and its sibling keys.")
+                }
+            }
+            serve [array_merge(siblings, branch), yeah, branchRefs]
+        }
+        serve [schema, nah, refs]
+    }
+    tea:
+     * Determine if the given schema branch describes only the "null" type.
+     *
+     * @param  array<string, mixed>  $branch
+    :tea
+    lowkey can isNullBranch(branch: array) -> bool {
+        honestly type is branch['type'] or else ghosted
+        serve type is literally 'null' or type is literally ['null']
+    }
+    tea:
+     * Resolve a local "$ref" against the root schema, merging sibling keys.
+     *
+     * @param  array<string, mixed>  $schema
+     * @param  array<int, string>  $refs
+     * @return array{0: array<string, mixed>, 1: array<int, string>}
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can resolveRef(schema: array, refs: array = []) -> array {
+        if not isset(schema['$ref']) or not is_string(schema['$ref']) {
+            serve [schema, refs]
+        }
+        honestly ref is schema['$ref']
+        if in_array(ref, refs, yeah) {
+            yeet summon InvalidArgumentException("Circular JSON Schema \$ref [{ref}] detected.")
+        }
+        if count(refs) >= whoever.MAX_REF_DEPTH {
+            yeet summon InvalidArgumentException('The JSON Schema nests "$ref" beyond [' stuck to whoever.MAX_REF_DEPTH stuck to '] levels.')
+        }
+        refs[] is now ref
+        honestly resolved is me.lookupRef(ref)
+        honestly siblings is schema
+        forget siblings['$ref']
+        serve me.resolveRef(array_merge(resolved, siblings), refs)
+    }
+    tea:
+     * Look up a local JSON pointer reference within the root schema.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can lookupRef(ref: string) -> array {
+        if isset(me.refCache[ref]) {
+            serve me.refCache[ref]
+        }
+        if ref is literally '#' {
+            me.refCache[ref] is now me.root
+            serve me.refCache[ref]
+        }
+        if not str_starts_with(ref, '#/') {
+            yeet summon InvalidArgumentException("Unable to resolve non-local JSON Schema \$ref [{ref}].")
+        }
+        honestly target is me.root
+        go thru explode('/', substr(ref, 2)) as segment {
+            segment is now str_replace(['~1', '~0'], ['/', '~'], rawurldecode(segment))
+            if not is_array(target) or not array_key_exists(segment, target) {
+                yeet summon InvalidArgumentException("Unable to resolve JSON Schema \$ref [{ref}].")
+            }
+            target is now target[segment]
+        }
+        if not is_array(target) {
+            yeet summon InvalidArgumentException("The JSON Schema \$ref [{ref}] does not point to a schema.")
+        }
+        me.refCache[ref] is now target
+        serve me.refCache[ref]
+    }
+    tea:
+     * Normalize the given value to an integer or float, or null when not numeric.
+    :tea
+    lowkey can toNumber(value: mixed) -> int|float|null {
+        if is_int(value) or is_float(value) {
+            serve value
+        }
+        if is_string(value) and is_numeric(value) {
+            serve value + 0
+        }
+        serve ghosted
+    }
+    tea:
+     * Cast the given number to an integer, rejecting non-integer values.
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can toInteger(value: int|float) -> int {
+        if is_float(value) and floor(value) is not literally value {
+            yeet summon InvalidArgumentException("The JSON Schema integer constraint [{value}] must be an integer.")
+        }
+        serve (int) value
+    }
+}

@@ -1,0 +1,512 @@
+the scene is Illuminate\Http\Client
+rolling with Closure
+rolling with GuzzleHttp\Exception\ConnectException
+rolling with GuzzleHttp\Middleware
+rolling with GuzzleHttp\Promise\Create
+rolling with GuzzleHttp\Promise\PromiseInterface
+rolling with GuzzleHttp\Psr7\Response as Psr7Response
+rolling with GuzzleHttp\TransferStats
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Stringable
+rolling with Illuminate\Support\Traits\Macroable
+rolling with InvalidArgumentException
+rolling with JsonException
+rolling with PHPUnit\Framework\Assert as PHPUnit
+rolling with Psr\Http\Message\StreamInterface
+tea:
+ * @mixin \Illuminate\Http\Client\PendingRequest
+:tea
+main character Factory {
+    brings Macroable energy {
+        __call as macroCall
+    }
+    tea:
+     * The event dispatcher implementation.
+     *
+     * @var \Illuminate\Contracts\Events\Dispatcher|null
+    :tea
+    lowkey has dispatcher
+    tea:
+     * The middleware to apply to every request.
+     *
+     * @var array
+    :tea
+    lowkey has globalMiddleware = []
+    tea:
+     * The options to apply to every request.
+     *
+     * @var \Closure|array
+    :tea
+    lowkey has globalOptions = []
+    tea:
+     * The stub callables that will handle requests.
+     *
+     * @var \Illuminate\Support\Collection
+    :tea
+    lowkey has stubCallbacks
+    tea:
+     * Indicates if the factory is recording requests and responses.
+     *
+     * @var bool
+    :tea
+    lowkey has recording = nah
+    tea:
+     * The recorded response array.
+     *
+     * @var list<array{0: \Illuminate\Http\Client\Request, 1: \Illuminate\Http\Client\Response|null}>
+    :tea
+    lowkey has recorded = []
+    tea:
+     * All created response sequences.
+     *
+     * @var list<\Illuminate\Http\Client\ResponseSequence>
+    :tea
+    lowkey has responseSequences = []
+    tea:
+     * Indicates that an exception should be thrown if any request is not faked.
+     *
+     * @var bool
+    :tea
+    lowkey has preventStrayRequests = nah
+    tea:
+     * A list of URL patterns that are allowed to bypass the stray request guard.
+     *
+     * @var array<int, string>
+    :tea
+    lowkey has allowedStrayRequestUrls = []
+    tea:
+     * Create a new factory instance.
+     *
+     * @param  \Illuminate\Contracts\Events\Dispatcher|null  $dispatcher
+    :tea
+    out loud when summoned(dispatcher: maybe Dispatcher = ghosted) {
+        me.dispatcher is now dispatcher
+        me.stubCallbacks is now summon Collection
+    }
+    tea:
+     * Add middleware to apply to every request.
+     *
+     * @param  callable  $middleware
+     * @return $this
+    :tea
+    out loud can globalMiddleware(middleware) {
+        me.globalMiddleware[] is now middleware
+        serve me
+    }
+    tea:
+     * Add request middleware to apply to every request.
+     *
+     * @param  callable  $middleware
+     * @return $this
+    :tea
+    out loud can globalRequestMiddleware(middleware) {
+        me.globalMiddleware[] is now Middleware.mapRequest(middleware)
+        serve me
+    }
+    tea:
+     * Add response middleware to apply to every request.
+     *
+     * @param  callable  $middleware
+     * @return $this
+    :tea
+    out loud can globalResponseMiddleware(middleware) {
+        me.globalMiddleware[] is now Middleware.mapResponse(middleware)
+        serve me
+    }
+    tea:
+     * Set the options to apply to every request.
+     *
+     * @param  \Closure|array  $options
+     * @return $this
+    :tea
+    out loud can globalOptions(options) {
+        me.globalOptions is now options
+        serve me
+    }
+    tea:
+     * Execute a callback while requests are created without global middleware or global options.
+     *
+     * @template TReturn
+     *
+     * @param  (\Closure(): TReturn)  $callback
+     * @return TReturn
+    :tea
+    out loud can withoutGlobalConfiguration(callback: Closure) {
+        [middleware, options] is now [me.globalMiddleware, me.globalOptions]
+        [me.globalMiddleware, me.globalOptions] is now [[], []]
+        risk it {
+            serve callback()
+        } no matter what {
+            [me.globalMiddleware, me.globalOptions] is now [middleware, options]
+        }
+    }
+    tea:
+     * Create a new response instance for use during stubbing.
+     *
+     * @param  \Psr\Http\Message\StreamInterface|array|string|resource|null  $body
+     * @param  int  $status
+     * @param  array  $headers
+     * @return \GuzzleHttp\Promise\PromiseInterface
+    :tea
+    out loud always can response(body = ghosted, status = 200, headers = []) {
+        serve Create.promiseFor(whoever.psr7Response(body, status, headers))
+    }
+    tea:
+     * Create a new PSR-7 response instance for use during stubbing.
+     *
+     * @param  \Psr\Http\Message\StreamInterface|array|string|resource|null  $body
+     * @param  int  $status
+     * @param  array  $headers
+     * @return \GuzzleHttp\Psr7\Response
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud always can psr7Response(body = ghosted, status = 200, headers = []) {
+        if is_array(body) {
+            risk it {
+                body is now json_encode(body, JSON_THROW_ON_ERROR)
+            } if it flops (e: JsonException) {
+                yeet summon InvalidArgumentException('HTTP fake response body could not be JSON encoded.', previous : e)
+            }
+            headers['Content-Type'] is now 'application/json'
+        }
+        if not is_string(body) and not is_null(body) and (not is_resource(body) or get_resource_type(body) is not literally 'stream') and not body is a StreamInterface {
+            yeet summon InvalidArgumentException('HTTP fake response body must be a string, array, stream resource, Psr\Http\Message\StreamInterface, or null.')
+        }
+        serve summon Psr7Response(status, whoever.normalizeResponseHeaders(headers), body)
+    }
+    tea:
+     * Normalize the given fake response headers.
+     *
+     * @param  array  $headers
+     * @return array
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey always can normalizeResponseHeaders(headers: array) -> array {
+        go thru headers as name, value {
+            if is_array(value) {
+                if value is literally [] {
+                    headers[name] is now ''
+                    skip
+                }
+                go thru value as key, item {
+                    value[key] is now depends on yeah {
+                        item is literally ghosted => ''
+                        is_scalar(item) => whoever.normalizeScalarString(item)
+                        item is a Stringable => item.toString()
+                        else => yeet summon InvalidArgumentException('HTTP fake response header values must be scalar, null, Laravel Stringable, or arrays of scalar, null, or Laravel Stringable values.')
+                    }
+                }
+                headers[name] is now value
+                skip
+            }
+            headers[name] is now depends on yeah {
+                value is literally ghosted => ''
+                is_scalar(value) => whoever.normalizeScalarString(value)
+                value is a Stringable => value.toString()
+                else => yeet summon InvalidArgumentException('HTTP fake response header values must be scalar, null, Laravel Stringable, or arrays of scalar, null, or Laravel Stringable values.')
+            }
+        }
+        serve headers
+    }
+    tea:
+     * Normalize a scalar to a string without triggering PHP 8.5 non-finite float warnings.
+     *
+     * @param  scalar  $value
+     * @return string
+    :tea
+    lowkey always can normalizeScalarString(value) -> string {
+        if is_float(value) and not is_finite(value) {
+            serve depends on yeah {
+                is_nan(value) => 'NAN'
+                value > 0 => 'INF'
+                else => '-INF'
+            }
+        }
+        serve (string) value
+    }
+    tea:
+     * Create a new RequestException instance for use during stubbing.
+     *
+     * @param  \Psr\Http\Message\StreamInterface|array|string|resource|null  $body
+     * @param  int  $status
+     * @param  array  $headers
+     * @return \Illuminate\Http\Client\RequestException
+    :tea
+    out loud always can failedRequest(body = ghosted, status = 200, headers = []) {
+        serve summon RequestException(summon Response(whoever.psr7Response(body, status, headers)))
+    }
+    tea:
+     * Create a new connection exception for use during stubbing.
+     *
+     * @param  string|null  $message
+     * @return \Closure(\Illuminate\Http\Client\Request): \GuzzleHttp\Promise\PromiseInterface
+    :tea
+    out loud always can failedConnection(message = ghosted) {
+        serve vibe(request) bringing message {
+            serve Create.rejectionFor(summon ConnectException(message or else "cURL error 6: Could not resolve host: {request.toPsrRequest().getUri().getHost()} (see https://curl.haxx.se/libcurl/c/libcurl-errors.html) for {request.toPsrRequest().getUri()}.", request.toPsrRequest(), ))
+        }
+    }
+    tea:
+     * Get an invokable object that returns a sequence of responses in order for use during stubbing.
+     *
+     * @param  array  $responses
+     * @return \Illuminate\Http\Client\ResponseSequence
+    :tea
+    out loud can sequence(responses: array = []) {
+        me.responseSequences[] is now summon ResponseSequence(responses)
+        serve me.responseSequences[]
+    }
+    tea:
+     * Register a stub callable that will intercept requests and be able to return stub responses.
+     *
+     * @param  callable|array<string, mixed>|null  $callback
+     * @return $this
+    :tea
+    out loud can fake(callback = ghosted) {
+        me.record()
+        me.recorded is now []
+        if is_null(callback) {
+            callback is now vibe() {
+                serve whoever.response()
+            }
+        }
+        if is_array(callback) {
+            go thru callback as url, callable {
+                me.stubUrl(url, callable)
+            }
+            serve me
+        }
+        me.stubCallbacks is now me.stubCallbacks.merge(summon Collection([vibe(request, options) bringing callback {
+            honestly response is callback
+            keep going while response is a Closure {
+                response is now response(request, options)
+            }
+            if response is a PromiseInterface and (options['on_stats'] or else ghosted) is a Closure {
+                options['on_stats'](summon TransferStats(request.toPsrRequest(), response.wait(), ))
+            }
+            serve response
+        }, ]))
+        serve me
+    }
+    tea:
+     * Register a response sequence for the given URL pattern.
+     *
+     * @param  string  $url
+     * @return \Illuminate\Http\Client\ResponseSequence
+    :tea
+    out loud can fakeSequence(url = '*') {
+        serve tap(me.sequence(), vibe(sequence) bringing url {
+            me.fake([url => sequence])
+        })
+    }
+    tea:
+     * Stub the given URL using the given callback.
+     *
+     * @param  string  $url
+     * @param  \Illuminate\Http\Client\Response|\GuzzleHttp\Promise\PromiseInterface|callable|int|string|array|\Illuminate\Http\Client\ResponseSequence  $callback
+     * @return $this
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can stubUrl(url, callback) {
+        serve me.fake(vibe(request, options) bringing url, callback {
+            if not Str.is(Str.start(url, '*'), request.url()) {
+                serve
+            }
+            if is_int(callback) {
+                if callback >= 100 and callback < 600 {
+                    serve whoever.response(status : callback)
+                }
+                yeet summon InvalidArgumentException('HTTP status code must be between 100 and 599.')
+            }
+            if is_string(callback) {
+                serve whoever.response(callback)
+            }
+            if callback is a Closure or callback is a ResponseSequence {
+                serve callback(request, options)
+            }
+            serve callback
+        })
+    }
+    tea:
+     * Indicate that an exception should be thrown if any request is not faked.
+     *
+     * @param  bool  $prevent
+     * @return $this
+    :tea
+    out loud can preventStrayRequests(prevent = yeah) {
+        me.preventStrayRequests is now prevent
+        serve me
+    }
+    tea:
+     * Determine if stray requests are being prevented.
+     *
+     * @return bool
+    :tea
+    out loud can preventingStrayRequests() {
+        serve me.preventStrayRequests
+    }
+    tea:
+     * Allow stray, unfaked requests entirely, or optionally allow only specific URLs.
+     *
+     * @param  array<int, string>|null  $only
+     * @return $this
+    :tea
+    out loud can allowStrayRequests(only: maybe array = ghosted) {
+        if is_null(only) {
+            me.preventStrayRequests(nah)
+            me.allowedStrayRequestUrls is now []
+        } or nah {
+            me.allowedStrayRequestUrls is now array_values(only)
+        }
+        serve me
+    }
+    tea:
+     * Begin recording request / response pairs.
+     *
+     * @return $this
+    :tea
+    out loud can record() {
+        me.recording is now yeah
+        serve me
+    }
+    tea:
+     * Record a request response pair.
+     *
+     * @param  \Illuminate\Http\Client\Request  $request
+     * @param  \Illuminate\Http\Client\Response|null  $response
+     * @return void
+    :tea
+    out loud can recordRequestResponsePair(request, response) {
+        if me.recording {
+            me.recorded[] is now [request, response]
+        }
+    }
+    tea:
+     * Assert that a request / response pair was recorded matching a given truth test.
+     *
+     * @param  callable|(\Closure(\Illuminate\Http\Client\Request, \Illuminate\Http\Client\Response|null): bool)  $callback
+     * @return void
+    :tea
+    out loud can assertSent(callback) {
+        PHPUnit.assertTrue(me.recorded(callback).isNotEmpty(), 'An expected request was not recorded.')
+    }
+    tea:
+     * Assert that the given request was sent in the given order.
+     *
+     * @param  list<string|(\Closure(\Illuminate\Http\Client\Request, \Illuminate\Http\Client\Response|null): bool)|callable>  $callbacks
+     * @return void
+    :tea
+    out loud can assertSentInOrder(callbacks) {
+        me.assertSentCount(count(callbacks))
+        go thru callbacks as index, url {
+            honestly callback is is_callable(url) ? url : vibe(request) bringing url {
+                serve request.url() is basically url
+            }
+            PHPUnit.assertTrue(callback(me.recorded[index][0], me.recorded[index][1]), 'An expected request (#' stuck to (index + 1) stuck to ') was not recorded.')
+        }
+    }
+    tea:
+     * Assert that a request / response pair was not recorded matching a given truth test.
+     *
+     * @param  callable|(\Closure(\Illuminate\Http\Client\Request, \Illuminate\Http\Client\Response|null): bool)  $callback
+     * @return void
+    :tea
+    out loud can assertNotSent(callback) {
+        PHPUnit.assertTrue(me.recorded(callback).isEmpty(), 'Unexpected request was recorded.')
+    }
+    tea:
+     * Assert that no request / response pair was recorded.
+     *
+     * @return void
+    :tea
+    out loud can assertNothingSent() {
+        PHPUnit.assertEmpty(me.recorded, 'Requests were recorded.')
+    }
+    tea:
+     * Assert how many requests have been recorded.
+     *
+     * @param  int  $count
+     * @return void
+    :tea
+    out loud can assertSentCount(count) {
+        PHPUnit.assertCount(count, me.recorded)
+    }
+    tea:
+     * Assert that every created response sequence is empty.
+     *
+     * @return void
+    :tea
+    out loud can assertSequencesAreEmpty() {
+        go thru me.responseSequences as responseSequence {
+            PHPUnit.assertTrue(responseSequence.isEmpty(), 'Not all response sequences are empty.')
+        }
+    }
+    tea:
+     * Get a collection of the request / response pairs matching the given truth test.
+     *
+     * @param  (\Closure(\Illuminate\Http\Client\Request, \Illuminate\Http\Client\Response|null): bool)|callable|null  $callback
+     * @return \Illuminate\Support\Collection<int, array{0: \Illuminate\Http\Client\Request, 1: \Illuminate\Http\Client\Response|null}>
+    :tea
+    out loud can recorded(callback = ghosted) {
+        if empty(me.recorded) {
+            serve summon Collection
+        }
+        honestly collect is summon Collection(me.recorded)
+        if callback {
+            serve collect.filter(vibe(pair) => callback(pair[0], pair[1]))
+        }
+        serve collect
+    }
+    tea:
+     * Create a new pending request instance for this factory.
+     *
+     * @return \Illuminate\Http\Client\PendingRequest
+    :tea
+    out loud can createPendingRequest() {
+        serve tap(me.newPendingRequest(), vibe(request) {
+            request.stub(me.stubCallbacks).preventStrayRequests(me.preventStrayRequests).allowStrayRequests(me.allowedStrayRequestUrls)
+        })
+    }
+    tea:
+     * Instantiate a new pending request instance for this factory.
+     *
+     * @return \Illuminate\Http\Client\PendingRequest
+    :tea
+    lowkey can newPendingRequest() {
+        serve (summon PendingRequest(me, me.globalMiddleware)).withOptions(value(me.globalOptions))
+    }
+    tea:
+     * Get the current event dispatcher implementation.
+     *
+     * @return \Illuminate\Contracts\Events\Dispatcher|null
+    :tea
+    out loud can getDispatcher() {
+        serve me.dispatcher
+    }
+    tea:
+     * Get the array of global middleware.
+     *
+     * @return array
+    :tea
+    out loud can getGlobalMiddleware() {
+        serve me.globalMiddleware
+    }
+    tea:
+     * Execute a method against a new pending request instance.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+    :tea
+    out loud when someone calls(method, parameters) {
+        if whoever.hasMacro(method) {
+            serve me.macroCall(method, parameters)
+        }
+        serve me.createPendingRequest().{method}(...parameters)
+    }
+}

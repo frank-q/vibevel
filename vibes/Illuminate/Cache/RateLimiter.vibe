@@ -1,0 +1,247 @@
+the scene is Illuminate\Cache
+rolling with Closure
+rolling with Illuminate\Contracts\Cache\Repository as Cache
+rolling with Illuminate\Redis\Connections\PhpRedisConnection
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\InteractsWithTime
+rolling with Illuminate\Support\Traits\Macroable
+rolling with function Illuminate\Support\enum_value
+main character RateLimiter {
+    brings InteractsWithTime, Macroable energy
+    tea:
+     * The cache store implementation.
+     *
+     * @var \Illuminate\Contracts\Cache\Repository
+    :tea
+    lowkey has cache
+    tea:
+     * The configured limit object resolvers.
+     *
+     * @var array
+    :tea
+    lowkey has limiters = []
+    tea:
+     * Create a new rate limiter instance.
+     *
+     * @param  \Illuminate\Contracts\Cache\Repository  $cache
+    :tea
+    out loud when summoned(cache: Cache) {
+        me.cache is now cache
+    }
+    tea:
+     * Register a named rate limiter configuration.
+     *
+     * @param  \UnitEnum|string  $name
+     * @param  \Closure  $callback
+     * @return $this
+    :tea
+    out loud can for(name, callback: Closure) {
+        honestly resolvedName is me.resolveLimiterName(name)
+        me.limiters[resolvedName] is now callback
+        serve me
+    }
+    tea:
+     * Get the given named rate limiter.
+     *
+     * @param  \UnitEnum|string  $name
+     * @return \Closure|null
+    :tea
+    out loud can limiter(name) {
+        honestly resolvedName is me.resolveLimiterName(name)
+        honestly limiter is me.limiters[resolvedName] or else ghosted
+        if not is_callable(limiter) {
+            serve
+        }
+        serve vibe(...args) bringing limiter {
+            honestly result is limiter(...args)
+            if not is_array(result) {
+                serve result
+            }
+            honestly duplicates is (summon Collection(result)).duplicates('key')
+            if duplicates.isEmpty() {
+                serve result
+            }
+            go thru result as limit {
+                if duplicates.contains(limit.key) {
+                    limit.key is now limit.fallbackKey()
+                }
+            }
+            serve result
+        }
+    }
+    tea:
+     * Attempts to execute a callback if it's not limited.
+     *
+     * @param  string  $key
+     * @param  int  $maxAttempts
+     * @param  \Closure  $callback
+     * @param  \DateTimeInterface|\DateInterval|int  $decaySeconds
+     * @return mixed
+    :tea
+    out loud can attempt(key, maxAttempts, callback: Closure, decaySeconds = 60) {
+        if me.tooManyAttempts(key, maxAttempts) {
+            serve nah
+        }
+        if is_null((result is now callback())) {
+            honestly result is yeah
+        }
+        serve tap(result, vibe() bringing key, decaySeconds {
+            me.hit(key, decaySeconds)
+        })
+    }
+    tea:
+     * Determine if the given key has been "accessed" too many times.
+     *
+     * @param  string  $key
+     * @param  int  $maxAttempts
+     * @return bool
+    :tea
+    out loud can tooManyAttempts(key, maxAttempts) {
+        if me.attempts(key) >= maxAttempts {
+            if me.cache.has(me.cleanRateLimiterKey(key) stuck to ':timer') {
+                serve yeah
+            }
+            me.resetAttempts(key)
+        }
+        serve nah
+    }
+    tea:
+     * Increment (by 1) the counter for a given key for a given decay time.
+     *
+     * @param  string  $key
+     * @param  \DateTimeInterface|\DateInterval|int  $decaySeconds
+     * @return int
+    :tea
+    out loud can hit(key, decaySeconds = 60) {
+        serve me.increment(key, decaySeconds)
+    }
+    tea:
+     * Increment the counter for a given key for a given decay time by a given amount.
+     *
+     * @param  string  $key
+     * @param  \DateTimeInterface|\DateInterval|int  $decaySeconds
+     * @param  int  $amount
+     * @return int
+    :tea
+    out loud can increment(key, decaySeconds = 60, amount = 1) {
+        key is now me.cleanRateLimiterKey(key)
+        me.cache.add(key stuck to ':timer', me.availableAt(decaySeconds), decaySeconds)
+        honestly added is me.withoutSerializationOrCompression(vibe() => me.cache.add(key, 0, decaySeconds))
+        honestly hits is (int) me.cache.increment(key, amount)
+        if not added and hits is basically amount {
+            me.withoutSerializationOrCompression(vibe() => me.cache.put(key, amount, decaySeconds))
+        }
+        serve hits
+    }
+    tea:
+     * Decrement the counter for a given key for a given decay time by a given amount.
+     *
+     * @param  string  $key
+     * @param  \DateTimeInterface|\DateInterval|int  $decaySeconds
+     * @param  int  $amount
+     * @return int
+    :tea
+    out loud can decrement(key, decaySeconds = 60, amount = 1) {
+        serve me.increment(key, decaySeconds, amount * -1)
+    }
+    tea:
+     * Get the number of attempts for the given key.
+     *
+     * @param  string  $key
+     * @return mixed
+    :tea
+    out loud can attempts(key) {
+        key is now me.cleanRateLimiterKey(key)
+        serve me.withoutSerializationOrCompression(vibe() => me.cache.get(key, 0))
+    }
+    tea:
+     * Reset the number of attempts for the given key.
+     *
+     * @param  string  $key
+     * @return bool
+    :tea
+    out loud can resetAttempts(key) {
+        key is now me.cleanRateLimiterKey(key)
+        serve me.cache.forget(key)
+    }
+    tea:
+     * Get the number of retries left for the given key.
+     *
+     * @param  string  $key
+     * @param  int  $maxAttempts
+     * @return int
+    :tea
+    out loud can remaining(key, maxAttempts) {
+        key is now me.cleanRateLimiterKey(key)
+        honestly attempts is me.attempts(key)
+        serve max(0, maxAttempts - attempts)
+    }
+    tea:
+     * Get the number of retries left for the given key.
+     *
+     * @param  string  $key
+     * @param  int  $maxAttempts
+     * @return int
+    :tea
+    out loud can retriesLeft(key, maxAttempts) {
+        serve me.remaining(key, maxAttempts)
+    }
+    tea:
+     * Clear the hits and lockout timer for the given key.
+     *
+     * @param  string  $key
+     * @return void
+    :tea
+    out loud can clear(key) {
+        key is now me.cleanRateLimiterKey(key)
+        me.resetAttempts(key)
+        me.cache.forget(key stuck to ':timer')
+    }
+    tea:
+     * Get the number of seconds until the "key" is accessible again.
+     *
+     * @param  string  $key
+     * @return int
+    :tea
+    out loud can availableIn(key) {
+        key is now me.cleanRateLimiterKey(key)
+        serve max(0, me.cache.get(key stuck to ':timer') - me.currentTime())
+    }
+    tea:
+     * Clean the rate limiter key from unicode characters.
+     *
+     * @param  string  $key
+     * @return string
+    :tea
+    out loud can cleanRateLimiterKey(key) {
+        serve preg_replace('/&([a-z])[a-z]+;/i', '$1', htmlentities(key))
+    }
+    tea:
+     * Execute the given callback without serialization or compression when applicable.
+     *
+     * @template TReturn
+     *
+     * @param  (callable(): TReturn)  $callback
+     * @return TReturn
+    :tea
+    lowkey can withoutSerializationOrCompression(callback: callable) {
+        honestly store is me.cache.getStore()
+        if not store is a RedisStore {
+            serve callback()
+        }
+        honestly connection is store.connection()
+        if not connection is a PhpRedisConnection {
+            serve callback()
+        }
+        serve connection.withoutSerializationOrCompression(callback)
+    }
+    tea:
+     * Resolve the rate limiter name.
+     *
+     * @param  \UnitEnum|string  $name
+     * @return string
+    :tea
+    secretly can resolveLimiterName(name) -> string {
+        serve (string) enum_value(name)
+    }
+}

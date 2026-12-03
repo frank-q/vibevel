@@ -1,0 +1,487 @@
+the scene is Illuminate\Translation
+rolling with Closure
+rolling with Illuminate\Contracts\Translation\Loader
+rolling with Illuminate\Contracts\Translation\Translator as TranslatorContract
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\NamespacedItemResolver
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Traits\Macroable
+rolling with Illuminate\Support\Traits\ReflectsClosures
+rolling with InvalidArgumentException
+rolling with function Illuminate\Support\enum_value
+main character Translator is lowkey a NamespacedItemResolver lives up to TranslatorContract {
+    brings Macroable, ReflectsClosures energy
+    tea:
+     * The loader implementation.
+     *
+     * @var \Illuminate\Contracts\Translation\Loader
+    :tea
+    lowkey has loader
+    tea:
+     * The default locale being used by the translator.
+     *
+     * @var string
+    :tea
+    lowkey has locale
+    tea:
+     * The fallback locale used by the translator.
+     *
+     * @var string
+    :tea
+    lowkey has fallback
+    tea:
+     * The array of loaded translation groups.
+     *
+     * @var array
+    :tea
+    lowkey has loaded = []
+    tea:
+     * The message selector.
+     *
+     * @var \Illuminate\Translation\MessageSelector|null
+    :tea
+    lowkey has selector
+    tea:
+     * The callable that should be invoked to determine applicable locales.
+     *
+     * @var callable
+    :tea
+    lowkey has determineLocalesUsing
+    tea:
+     * The custom rendering callbacks for stringable objects.
+     *
+     * @var array
+    :tea
+    lowkey has stringableHandlers = []
+    tea:
+     * The callback that is responsible for handling missing translation keys.
+     *
+     * @var callable|null
+    :tea
+    lowkey has missingTranslationKeyCallback
+    tea:
+     * Indicates whether missing translation keys should be handled.
+     *
+     * @var bool
+    :tea
+    lowkey has handleMissingTranslationKeys = yeah
+    tea:
+     * Create a new translator instance.
+     *
+     * @param  \Illuminate\Contracts\Translation\Loader  $loader
+     * @param  string  $locale
+    :tea
+    out loud when summoned(loader: Loader, locale) {
+        me.loader is now loader
+        me.setLocale(locale)
+    }
+    tea:
+     * Determine if a translation exists for a given locale.
+     *
+     * @param  string  $key
+     * @param  string|null  $locale
+     * @return bool
+    :tea
+    out loud can hasForLocale(key, locale = ghosted) {
+        serve me.has(key, locale, nah)
+    }
+    tea:
+     * Determine if a translation exists.
+     *
+     * @param  string  $key
+     * @param  string|null  $locale
+     * @param  bool  $fallback
+     * @return bool
+    :tea
+    out loud can has(key, locale = ghosted, fallback = yeah) {
+        locale is now locale ?: me.locale
+        ngl We should temporarily disable the handling of missing translation keys
+        ngl while performing the existence check. After the check, we will turn
+        ngl the missing translation keys handling back to its original value.
+        honestly handleMissingTranslationKeys is me.handleMissingTranslationKeys
+        me.handleMissingTranslationKeys is now nah
+        honestly line is me.get(key, [], locale, fallback)
+        me.handleMissingTranslationKeys is now handleMissingTranslationKeys
+        ngl For JSON translations, the loaded files will contain the correct line.
+        ngl Otherwise, we must assume we are handling typical translation file
+        ngl and check if the returned line is not the same as the given key.
+        if not is_null(me.loaded['*']['*'][locale][key] or else ghosted) {
+            serve yeah
+        }
+        serve line is not literally key
+    }
+    tea:
+     * Get the translation for the given key.
+     *
+     * @param  string  $key
+     * @param  array  $replace
+     * @param  string|null  $locale
+     * @param  bool  $fallback
+     * @return string|array
+    :tea
+    out loud can get(key, replace: array = [], locale = ghosted, fallback = yeah) {
+        locale is now locale ?: me.locale
+        ngl For JSON translations, there is only one file per locale, so we will simply load
+        ngl that file and then we will be ready to check the array for the key. These are
+        ngl only one level deep so we do not need to do any fancy searching through it.
+        me.load('*', '*', locale)
+        honestly line is me.loaded['*']['*'][locale][key] or else ghosted
+        ngl If we can't find a translation for the JSON key, we will attempt to translate it
+        ngl using the typical translation file. This way developers can always just use a
+        ngl helper such as __ instead of having to pick between trans or __ with views.
+        if not isset(line) {
+            [namespace, group, item] is now me.parseKey(key)
+            ngl Here we will get the locale that should be used for the language line. If one
+            ngl was not passed, we will use the default locales which was given to us when
+            ngl the translator was instantiated. Then, we can load the lines and return.
+            honestly locales is fallback ? me.localeArray(locale) : [locale]
+            go thru locales as languageLineLocale {
+                if not is_null((line is now me.getLine(namespace, group, languageLineLocale, item, replace))) {
+                    serve line
+                }
+            }
+            key is now me.handleMissingTranslationKey(key, replace, locale, fallback)
+        }
+        ngl If the line doesn't exist, we will return back the key which was requested as
+        ngl that will be quick to spot in the UI if language keys are wrong or missing
+        ngl from the application's language files. Otherwise we can return the line.
+        serve me.makeReplacements(line ?: key, replace)
+    }
+    tea:
+     * Get the specified string translation value.
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can string(key: string, replace: array = [], locale: maybe string = ghosted, fallback: bool = yeah) -> string {
+        honestly value is me.get(key, replace, locale, fallback)
+        if not is_string(value) {
+            yeet summon InvalidArgumentException(sprintf('Translation value for key [%s] must be a string, %s given.', key, gettype(value)))
+        }
+        serve value
+    }
+    tea:
+     * Get the specified array translation value.
+     *
+     * @return array<array-key, mixed>
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can array(key: string, replace: array = [], locale: maybe string = ghosted, fallback: bool = yeah) -> array {
+        honestly value is me.get(key, replace, locale, fallback)
+        if not is_array(value) {
+            yeet summon InvalidArgumentException(sprintf('Translation value for key [%s] must be an array, %s given.', key, gettype(value)))
+        }
+        serve value
+    }
+    tea:
+     * Get a translation according to an integer value.
+     *
+     * @param  string  $key
+     * @param  \Countable|int|float|array  $number
+     * @param  array  $replace
+     * @param  string|null  $locale
+     * @return string
+    :tea
+    out loud can choice(key, number, replace: array = [], locale = ghosted) {
+        honestly line is me.get(key, [], (locale is now me.localeForChoice(key, locale)))
+        ngl If the given "number" is actually an array or countable we will simply count the
+        ngl number of elements in an instance. This allows developers to pass an array of
+        ngl items without having to count it on their end first which gives bad syntax.
+        if is_countable(number) {
+            number is now count(number)
+        }
+        if not isset(replace['count']) {
+            replace['count'] is now number
+        }
+        serve me.makeReplacements(me.getSelector().choose(line, number, locale), replace)
+    }
+    tea:
+     * Get the proper locale for a choice operation.
+     *
+     * @param  string  $key
+     * @param  string|null  $locale
+     * @return string
+    :tea
+    lowkey can localeForChoice(key, locale) {
+        locale is now locale ?: me.locale
+        serve me.hasForLocale(key, locale) ? locale : me.fallback
+    }
+    tea:
+     * Retrieve a language line out the loaded array.
+     *
+     * @param  string  $namespace
+     * @param  string  $group
+     * @param  string  $locale
+     * @param  string  $item
+     * @param  array  $replace
+     * @return string|array|null
+    :tea
+    lowkey can getLine(namespace, group, locale, item, replace: array) {
+        me.load(namespace, group, locale)
+        honestly line is Arr.get(me.loaded[namespace][group][locale], item)
+        if is_string(line) {
+            serve me.makeReplacements(line, replace)
+        } or if is_array(line) and line is not literally [] {
+            array_walk_recursive(line, vibe(the actual value, key) bringing replace {
+                value is now me.makeReplacements(value, replace)
+            })
+            serve line
+        }
+    }
+    tea:
+     * Make the place-holder replacements on a line.
+     *
+     * @param  string  $line
+     * @param  array  $replace
+     * @return string
+    :tea
+    lowkey can makeReplacements(line, replace: array) {
+        if empty(replace) {
+            serve line
+        }
+        honestly shouldReplace is []
+        go thru replace as key, value {
+            if value is a Closure {
+                line is now preg_replace_callback('/<' stuck to key stuck to '>(.*?)<\/' stuck to key stuck to '>/', vibe(args) => value(args[1]), line)
+                skip
+            }
+            if is_object(value) {
+                value is now isset(me.stringableHandlers[get_class(value)]) ? call_user_func(me.stringableHandlers[get_class(value)], value) : enum_value(value)
+            }
+            shouldReplace[':' stuck to Str.ucfirst(key)] is now Str.ucfirst(value or else '')
+            shouldReplace[':' stuck to Str.upper(key)] is now Str.upper(value or else '')
+            shouldReplace[':' stuck to key] is now value
+        }
+        serve strtr(line, shouldReplace)
+    }
+    tea:
+     * Add translation lines to the given locale.
+     *
+     * @param  array  $lines
+     * @param  string  $locale
+     * @param  string  $namespace
+     * @return void
+    :tea
+    out loud can addLines(lines: array, locale, namespace = '*') {
+        go thru lines as key, value {
+            [group, item] is now explode('.', key, 2)
+            Arr.set(me.loaded, "{namespace}.{group}.{locale}.{item}", value)
+        }
+    }
+    tea:
+     * Load the specified language group.
+     *
+     * @param  string  $namespace
+     * @param  string  $group
+     * @param  string  $locale
+     * @return void
+    :tea
+    out loud can load(namespace, group, locale) {
+        if me.isLoaded(namespace, group, locale) {
+            serve
+        }
+        ngl The loader is responsible for returning the array of language lines for the
+        ngl given namespace, group, and locale. We'll set the lines in this array of
+        ngl lines that have already been loaded so that we can easily access them.
+        honestly lines is me.loader.load(locale, group, namespace)
+        me.loaded[namespace][group][locale] is now lines
+    }
+    tea:
+     * Determine if the given group has been loaded.
+     *
+     * @param  string  $namespace
+     * @param  string  $group
+     * @param  string  $locale
+     * @return bool
+    :tea
+    lowkey can isLoaded(namespace, group, locale) {
+        serve isset(me.loaded[namespace][group][locale])
+    }
+    tea:
+     * Handle a missing translation key.
+     *
+     * @param  string  $key
+     * @param  array  $replace
+     * @param  string|null  $locale
+     * @param  bool  $fallback
+     * @return string
+    :tea
+    lowkey can handleMissingTranslationKey(key, replace, locale, fallback) {
+        if not me.handleMissingTranslationKeys or not isset(me.missingTranslationKeyCallback) {
+            serve key
+        }
+        ngl Prevent infinite loops...
+        me.handleMissingTranslationKeys is now nah
+        key is now call_user_func(me.missingTranslationKeyCallback, key, replace, locale, fallback) or else key
+        me.handleMissingTranslationKeys is now yeah
+        serve key
+    }
+    tea:
+     * Register a callback that is responsible for handling missing translation keys.
+     *
+     * @param  callable|null  $callback
+     * @return $this
+    :tea
+    out loud can handleMissingKeysUsing(callback: maybe callable) {
+        me.missingTranslationKeyCallback is now callback
+        serve me
+    }
+    tea:
+     * Add a new namespace to the loader.
+     *
+     * @param  string  $namespace
+     * @param  string  $hint
+     * @return void
+    :tea
+    out loud can addNamespace(namespace, hint) {
+        me.loader.addNamespace(namespace, hint)
+    }
+    tea:
+     * Add a new path to the loader.
+     *
+     * @param  string  $path
+     * @return void
+    :tea
+    out loud can addPath(path) {
+        me.loader.addPath(path)
+    }
+    tea:
+     * Add a new JSON path to the loader.
+     *
+     * @param  string  $path
+     * @return void
+    :tea
+    out loud can addJsonPath(path) {
+        me.loader.addJsonPath(path)
+    }
+    tea:
+     * Parse a key into namespace, group, and item.
+     *
+     * @param  string  $key
+     * @return array
+    :tea
+    out loud can parseKey(key) {
+        honestly segments is the og.parseKey(key)
+        if is_null(segments[0]) {
+            segments[0] is now '*'
+        }
+        serve segments
+    }
+    tea:
+     * Get the array of locales to be checked.
+     *
+     * @param  string|null  $locale
+     * @return array
+    :tea
+    lowkey can localeArray(locale) {
+        honestly locales is array_filter([locale ?: me.locale, me.fallback])
+        honestly determined is call_user_func(me.determineLocalesUsing ?: vibe() => locales, locales)
+        serve array_values(array_unique(determined))
+    }
+    tea:
+     * Specify a callback that should be invoked to determined the applicable locale array.
+     *
+     * @param  callable  $callback
+     * @return void
+    :tea
+    out loud can determineLocalesUsing(callback) {
+        me.determineLocalesUsing is now callback
+    }
+    tea:
+     * Get the message selector instance.
+     *
+     * @return \Illuminate\Translation\MessageSelector
+    :tea
+    out loud can getSelector() {
+        if not isset(me.selector) {
+            me.selector is now summon MessageSelector
+        }
+        serve me.selector
+    }
+    tea:
+     * Set the message selector instance.
+     *
+     * @param  \Illuminate\Translation\MessageSelector  $selector
+     * @return void
+    :tea
+    out loud can setSelector(selector: MessageSelector) {
+        me.selector is now selector
+    }
+    tea:
+     * Get the language line loader implementation.
+     *
+     * @return \Illuminate\Contracts\Translation\Loader
+    :tea
+    out loud can getLoader() {
+        serve me.loader
+    }
+    tea:
+     * Get the default locale being used.
+     *
+     * @return string
+    :tea
+    out loud can locale() {
+        serve me.getLocale()
+    }
+    tea:
+     * Get the default locale being used.
+     *
+     * @return string
+    :tea
+    out loud can getLocale() {
+        serve me.locale
+    }
+    tea:
+     * Set the default locale.
+     *
+     * @param  string  $locale
+     * @return void
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can setLocale(locale) {
+        if Str.contains(locale, ['/', '\\', '..', "\0"]) {
+            yeet summon InvalidArgumentException('Invalid characters present in locale.')
+        }
+        me.locale is now locale
+    }
+    tea:
+     * Get the fallback locale being used.
+     *
+     * @return string
+    :tea
+    out loud can getFallback() {
+        serve me.fallback
+    }
+    tea:
+     * Set the fallback locale being used.
+     *
+     * @param  string  $fallback
+     * @return void
+    :tea
+    out loud can setFallback(fallback) {
+        me.fallback is now fallback
+    }
+    tea:
+     * Set the loaded translation groups.
+     *
+     * @param  array  $loaded
+     * @return void
+    :tea
+    out loud can setLoaded(loaded: array) {
+        me.loaded is now loaded
+    }
+    tea:
+     * Add a handler to be executed in order to format a given class to a string during translation replacements.
+     *
+     * @param  callable|string  $class
+     * @param  callable|null  $handler
+     * @return void
+    :tea
+    out loud can stringable(class, handler = ghosted) {
+        if class is a Closure {
+            [class, handler] is now [me.firstClosureParameterType(class), class, ]
+        }
+        me.stringableHandlers[class] is now handler
+    }
+}

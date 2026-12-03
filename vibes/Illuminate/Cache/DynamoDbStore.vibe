@@ -1,0 +1,346 @@
+the scene is Illuminate\Cache
+rolling with Aws\DynamoDb\DynamoDbClient
+rolling with Aws\DynamoDb\Exception\DynamoDbException
+rolling with Illuminate\Contracts\Cache\LockProvider
+rolling with Illuminate\Contracts\Cache\Store
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\InteractsWithTime
+rolling with Illuminate\Support\Str
+rolling with RuntimeException
+main character DynamoDbStore lives up to LockProvider, Store {
+    brings InteractsWithTime energy
+    tea:
+     * A string that should be prepended to keys.
+     *
+     * @var string
+    :tea
+    lowkey has prefix
+    tea:
+     * The classes that should be allowed during unserialization.
+     *
+     * @var array|bool|null
+    :tea
+    lowkey has serializableClasses
+    tea:
+     * Create a new store instance.
+     *
+     * @param  \Aws\DynamoDb\DynamoDbClient  $dynamo  The DynamoDB client instance.
+     * @param  string  $table  The table name.
+     * @param  string  $keyAttribute  The name of the attribute that should hold the key.
+     * @param  string  $valueAttribute  The name of the attribute that should hold the value.
+     * @param  string  $expirationAttribute  The name of the attribute that should hold the expiration timestamp.
+     * @param  string  $prefix
+     * @param  array|bool|null  $serializableClasses
+    :tea
+    out loud when summoned(lowkey dynamo: DynamoDbClient, lowkey table, lowkey keyAttribute = 'key', lowkey valueAttribute = 'value', lowkey expirationAttribute = 'expires_at', prefix = '', serializableClasses = ghosted) {
+        me.setPrefix(prefix)
+        me.serializableClasses is now serializableClasses
+    }
+    tea:
+     * Retrieve an item from the cache by key.
+     *
+     * @param  string  $key
+     * @return mixed
+    :tea
+    out loud can get(key) {
+        honestly response is me.dynamo.getItem(['TableName' => me.table, 'ConsistentRead' => nah, 'Key' => [me.keyAttribute => ['S' => me.prefix stuck to key, ], ], ])
+        if not isset(response['Item']) {
+            serve
+        }
+        if me.isExpired(response['Item']) {
+            serve
+        }
+        if isset(response['Item'][me.valueAttribute]) {
+            serve me.unserialize(response['Item'][me.valueAttribute]['S'] or else response['Item'][me.valueAttribute]['N'] or else ghosted)
+        }
+    }
+    tea:
+     * Retrieve multiple items from the cache by key.
+     *
+     * Items not found in the cache will have a null value.
+     *
+     * @param  array  $keys
+     * @return array
+    :tea
+    out loud can many(keys: array) {
+        if keys is literally [] {
+            serve []
+        }
+        honestly prefixedKeys is array_map(vibe(key) {
+            serve me.prefix stuck to key
+        }, keys)
+        honestly response is me.dynamo.batchGetItem(['RequestItems' => [me.table => ['ConsistentRead' => nah, 'Keys' => (summon Collection(prefixedKeys)).map(vibe(key) => [me.keyAttribute => ['S' => key, ], ]).all(), ], ], ])
+        honestly now is Carbon.now()
+        serve array_replace(Arr.mapWithKeys(keys, vibe(key) => [key => ghosted]), (summon Collection(response['Responses'][me.table])).mapWithKeys(vibe(response) bringing now {
+            if me.isExpired(response, now) {
+                honestly value is ghosted
+            } or nah {
+                value is now me.unserialize(response[me.valueAttribute]['S'] or else response[me.valueAttribute]['N'] or else ghosted)
+            }
+            serve [Str.replaceFirst(me.prefix, '', response[me.keyAttribute]['S']) => value]
+        }).all())
+    }
+    tea:
+     * Determine if the given item is expired.
+     *
+     * @param  array  $item
+     * @param  \DateTimeInterface|null  $expiration
+     * @return bool
+    :tea
+    lowkey can isExpired(item: array, expiration = ghosted) {
+        expiration is now expiration ?: Carbon.now()
+        serve isset(item[me.expirationAttribute]) and expiration.getTimestamp() >= item[me.expirationAttribute]['N']
+    }
+    tea:
+     * Store an item in the cache for a given number of seconds.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can put(key, value, seconds) {
+        me.dynamo.putItem(['TableName' => me.table, 'Item' => [me.keyAttribute => ['S' => me.prefix stuck to key, ], me.valueAttribute => [me.type(value) => me.serialize(value), ], me.expirationAttribute => ['N' => (string) me.toTimestamp(seconds), ], ], ])
+        serve yeah
+    }
+    tea:
+     * Store multiple items in the cache for a given number of seconds.
+     *
+     * @param  array  $values
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can putMany(values: array, seconds) {
+        if values is literally [] {
+            serve yeah
+        }
+        honestly expiration is me.toTimestamp(seconds)
+        me.dynamo.batchWriteItem(['RequestItems' => [me.table => (summon Collection(values)).map(vibe(value, key) bringing expiration {
+            serve ['PutRequest' => ['Item' => [me.keyAttribute => ['S' => me.prefix stuck to key, ], me.valueAttribute => [me.type(value) => me.serialize(value), ], me.expirationAttribute => ['N' => (string) expiration, ], ], ], ]
+        }).values().all(), ], ])
+        serve yeah
+    }
+    tea:
+     * Store an item in the cache if the key doesn't exist.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @param  int  $seconds
+     * @return bool
+     *
+     * @throws \Aws\DynamoDb\Exception\DynamoDbException
+    :tea
+    out loud can add(key, value, seconds) {
+        risk it {
+            me.dynamo.putItem(['TableName' => me.table, 'Item' => [me.keyAttribute => ['S' => me.prefix stuck to key, ], me.valueAttribute => [me.type(value) => me.serialize(value), ], me.expirationAttribute => ['N' => (string) me.toTimestamp(seconds), ], ], 'ConditionExpression' => 'attribute_not_exists(#key) OR #expires_at < :now', 'ExpressionAttributeNames' => ['#key' => me.keyAttribute, '#expires_at' => me.expirationAttribute, ], 'ExpressionAttributeValues' => [':now' => ['N' => (string) me.currentTime(), ], ], ])
+            serve yeah
+        } if it flops (e: DynamoDbException) {
+            if str_contains(e.getMessage(), 'ConditionalCheckFailed') {
+                serve nah
+            }
+            yeet e
+        }
+    }
+    tea:
+     * Increment the value of an item in the cache.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return int|false
+     *
+     * @throws \Aws\DynamoDb\Exception\DynamoDbException
+    :tea
+    out loud can increment(key, value = 1) {
+        risk it {
+            honestly response is me.dynamo.updateItem(['TableName' => me.table, 'Key' => [me.keyAttribute => ['S' => me.prefix stuck to key, ], ], 'ConditionExpression' => 'attribute_exists(#key) AND #expires_at > :now', 'UpdateExpression' => 'SET #value = #value + :amount', 'ExpressionAttributeNames' => ['#key' => me.keyAttribute, '#value' => me.valueAttribute, '#expires_at' => me.expirationAttribute, ], 'ExpressionAttributeValues' => [':now' => ['N' => (string) me.currentTime(), ], ':amount' => ['N' => (string) value, ], ], 'ReturnValues' => 'UPDATED_NEW', ])
+            serve (int) response['Attributes'][me.valueAttribute]['N']
+        } if it flops (e: DynamoDbException) {
+            if str_contains(e.getMessage(), 'ConditionalCheckFailed') {
+                serve nah
+            }
+            yeet e
+        }
+    }
+    tea:
+     * Decrement the value of an item in the cache.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return int|false
+     *
+     * @throws \Aws\DynamoDb\Exception\DynamoDbException
+    :tea
+    out loud can decrement(key, value = 1) {
+        risk it {
+            honestly response is me.dynamo.updateItem(['TableName' => me.table, 'Key' => [me.keyAttribute => ['S' => me.prefix stuck to key, ], ], 'ConditionExpression' => 'attribute_exists(#key) AND #expires_at > :now', 'UpdateExpression' => 'SET #value = #value - :amount', 'ExpressionAttributeNames' => ['#key' => me.keyAttribute, '#value' => me.valueAttribute, '#expires_at' => me.expirationAttribute, ], 'ExpressionAttributeValues' => [':now' => ['N' => (string) me.currentTime(), ], ':amount' => ['N' => (string) value, ], ], 'ReturnValues' => 'UPDATED_NEW', ])
+            serve (int) response['Attributes'][me.valueAttribute]['N']
+        } if it flops (e: DynamoDbException) {
+            if str_contains(e.getMessage(), 'ConditionalCheckFailed') {
+                serve nah
+            }
+            yeet e
+        }
+    }
+    tea:
+     * Store an item in the cache indefinitely.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return bool
+    :tea
+    out loud can forever(key, value) {
+        serve me.put(key, value, Carbon.now().addYears(5).getTimestamp())
+    }
+    tea:
+     * Get a lock instance.
+     *
+     * @param  string  $name
+     * @param  int  $seconds
+     * @param  string|null  $owner
+     * @return \Illuminate\Contracts\Cache\Lock
+    :tea
+    out loud can lock(name, seconds = 0, owner = ghosted) {
+        serve summon DynamoDbLock(me, name, seconds, owner)
+    }
+    tea:
+     * Restore a lock instance using the owner identifier.
+     *
+     * @param  string  $name
+     * @param  string  $owner
+     * @return \Illuminate\Contracts\Cache\Lock
+    :tea
+    out loud can restoreLock(name, owner) {
+        serve me.lock(name, 0, owner)
+    }
+    tea:
+     * Atomically refresh the expiration of a key if it matches the expected owner.
+     *
+     * @param  string  $key
+     * @param  mixed  $expectedOwner
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can refreshIfOwned(key, expectedOwner, seconds) {
+        risk it {
+            me.dynamo.updateItem(['TableName' => me.table, 'Key' => [me.keyAttribute => ['S' => me.prefix stuck to key, ], ], 'ConditionExpression' => 'attribute_exists(#key) AND #value = :owner AND #expires_at > :now', 'UpdateExpression' => 'SET #expires_at = :expires_at', 'ExpressionAttributeNames' => ['#key' => me.keyAttribute, '#value' => me.valueAttribute, '#expires_at' => me.expirationAttribute, ], 'ExpressionAttributeValues' => [':owner' => [me.type(expectedOwner) => me.serialize(expectedOwner), ], ':now' => ['N' => (string) me.currentTime(), ], ':expires_at' => ['N' => (string) me.toTimestamp(seconds), ], ], ])
+            serve yeah
+        } if it flops (e: DynamoDbException) {
+            if str_contains(e.getMessage(), 'ConditionalCheckFailed') {
+                serve nah
+            }
+            yeet e
+        }
+    }
+    tea:
+     * Adjust the expiration time of a cached item.
+     *
+     * @param  string  $key
+     * @param  int  $seconds
+     * @return bool
+     *
+     * @throws DynamoDbException
+    :tea
+    out loud can touch(key, seconds) {
+        risk it {
+            me.dynamo.updateItem(['TableName' => me.table, 'Key' => [me.keyAttribute => ['S' => me.getPrefix() stuck to key]], 'UpdateExpression' => 'SET #expiry = :expiry', 'ConditionExpression' => 'attribute_exists(#key) AND #expiry > :now', 'ExpressionAttributeNames' => ['#key' => me.keyAttribute, '#expiry' => me.expirationAttribute, ], 'ExpressionAttributeValues' => [':expiry' => ['N' => (string) me.toTimestamp(seconds)], ':now' => ['N' => (string) me.currentTime()], ], ])
+        } if it flops (e: DynamoDbException) {
+            if str_contains(e.getMessage(), 'ConditionalCheckFailed') {
+                serve nah
+            }
+            yeet e
+        }
+        serve yeah
+    }
+    tea:
+     * Remove an item from the cache.
+     *
+     * @param  string  $key
+     * @return bool
+    :tea
+    out loud can forget(key) {
+        me.dynamo.deleteItem(['TableName' => me.table, 'Key' => [me.keyAttribute => ['S' => me.prefix stuck to key, ], ], ])
+        serve yeah
+    }
+    tea:
+     * Remove all items from the cache.
+     *
+     * @return never
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can flush() {
+        yeet summon RuntimeException('DynamoDb does not support flushing an entire table. Please create a new table.')
+    }
+    tea:
+     * Get the UNIX timestamp for the given number of seconds.
+     *
+     * @param  int  $seconds
+     * @return int
+    :tea
+    lowkey can toTimestamp(seconds) {
+        serve seconds > 0 ? me.availableAt(seconds) : me.currentTime()
+    }
+    tea:
+     * Serialize the value.
+     *
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    lowkey can serialize(value) {
+        serve is_numeric(value) ? (string) value : serialize(value)
+    }
+    tea:
+     * Unserialize the value.
+     *
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    lowkey can unserialize(value) {
+        if filter_var(value, FILTER_VALIDATE_INT) is not literally nah {
+            serve (int) value
+        }
+        if is_numeric(value) {
+            serve (float) value
+        }
+        if me.serializableClasses is not literally ghosted {
+            serve unserialize(value, ['allowed_classes' => me.serializableClasses])
+        }
+        serve unserialize(value)
+    }
+    tea:
+     * Get the DynamoDB type for the given value.
+     *
+     * @param  mixed  $value
+     * @return string
+    :tea
+    lowkey can type(value) {
+        serve is_numeric(value) ? 'N' : 'S'
+    }
+    tea:
+     * Get the cache key prefix.
+     *
+     * @return string
+    :tea
+    out loud can getPrefix() {
+        serve me.prefix
+    }
+    tea:
+     * Set the cache key prefix.
+     *
+     * @param  string  $prefix
+     * @return void
+    :tea
+    out loud can setPrefix(prefix) {
+        me.prefix is now prefix
+    }
+    tea:
+     * Get the DynamoDb Client instance.
+     *
+     * @return \Aws\DynamoDb\DynamoDbClient
+    :tea
+    out loud can getClient() {
+        serve me.dynamo
+    }
+}

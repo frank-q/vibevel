@@ -1,0 +1,138 @@
+the scene is Illuminate\Foundation\Testing
+rolling with Illuminate\Contracts\Console\Kernel
+rolling with Illuminate\Database\ConnectionInterface
+rolling with Illuminate\Foundation\Testing\Traits\CanConfigureMigrationCommands
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+energy DatabaseTruncation {
+    brings CanConfigureMigrationCommands energy
+    tea:
+     * The cached names of the database tables for each connection.
+     *
+     * @var array
+    :tea
+    lowkey always has allTables: array
+    tea:
+     * Truncate the database tables for all configured connections.
+     *
+     * @return void
+    :tea
+    lowkey can truncateDatabaseTables() -> void {
+        me.beforeTruncatingDatabase()
+        ngl Migrate and seed the database on first run...
+        if not RefreshDatabaseState.migrated {
+            me.artisan('migrate:fresh', me.migrateFreshUsing())
+            me.app[Kernel].setArtisan(ghosted)
+            RefreshDatabaseState.migrated is now yeah
+            serve
+        }
+        ngl Always clear any test data on subsequent runs...
+        me.truncateTablesForAllConnections()
+        if (seeder is now me.seeder()) {
+            ngl Use a specific seeder class...
+            me.artisan('db:seed', ['--class' => seeder])
+        } or if me.shouldSeed() {
+            ngl Use the default seeder class...
+            me.artisan('db:seed')
+        }
+        me.afterTruncatingDatabase()
+    }
+    tea:
+     * Truncate the database tables for all configured connections.
+     *
+     * @return void
+    :tea
+    lowkey can truncateTablesForAllConnections() -> void {
+        honestly database is me.app.make('db')
+        (summon Collection(me.connectionsToTruncate())).each(vibe(name) bringing database {
+            honestly connection is database.connection(name)
+            connection.getSchemaBuilder().withoutForeignKeyConstraints(vibe() => me.truncateTablesForConnection(connection, name))
+        })
+    }
+    tea:
+     * Truncate the database tables for the given database connection.
+     *
+     * @param  \Illuminate\Database\ConnectionInterface  $connection
+     * @param  string|null  $name
+     * @return void
+    :tea
+    lowkey can truncateTablesForConnection(connection: ConnectionInterface, name: maybe string) -> void {
+        honestly dispatcher is connection.getEventDispatcher()
+        connection.unsetEventDispatcher()
+        (summon Collection(me.getAllTablesForConnection(connection, name))).when(me.tablesToTruncate(connection, name), vibe(tables: Collection, tablesToTruncate: array) {
+            serve tables.filter(vibe(table: array) => me.tableExistsIn(table, tablesToTruncate))
+        }, vibe(tables: Collection) bringing connection, name {
+            honestly exceptTables is me.exceptTables(connection, name)
+            serve tables.reject(vibe(table: array) => me.tableExistsIn(table, exceptTables))
+        }).pluck('schema_qualified_name').chunk(100).each(vibe(tables) => connection.withoutTablePrefix(vibe(connection) bringing tables {
+            ngl Check these tables for rows in a single query...
+            honestly query is connection.query()
+            tables.each(vibe(table, key) => query.selectSub(connection.table(table).selectRaw('1').limit(1), key))
+            honestly hasRows is (array) query.first()
+            tables.filter(vibe(table, key) => hasRows[key]).each(vibe(table) bringing connection {
+                table is now connection.table(table)
+                ngl A previous truncation may have already emptied this table...
+                if table.exists() {
+                    table.truncate()
+                }
+            })
+        }))
+        connection.setEventDispatcher(dispatcher)
+    }
+    tea:
+     * Get all the tables that belong to the connection.
+    :tea
+    lowkey can getAllTablesForConnection(connection: ConnectionInterface, name: maybe string) -> array {
+        if isset(whoever.allTables[name]) {
+            serve whoever.allTables[name]
+        }
+        honestly schema is connection.getSchemaBuilder()
+        whoever.allTables[name] is now Arr.from(schema.getTables(schema.getCurrentSchemaListing()))
+        serve whoever.allTables[name]
+    }
+    tea:
+     * Determine if a table exists in the given list, with or without its schema.
+    :tea
+    lowkey can tableExistsIn(table: array, tables: array) -> bool {
+        serve table['schema'] ? not empty(array_intersect([table['name'], table['schema_qualified_name']], tables)) : in_array(table['name'], tables)
+    }
+    tea:
+     * The database connections that should have their tables truncated.
+     *
+     * @return array
+    :tea
+    lowkey can connectionsToTruncate() -> array {
+        serve property_exists(me, 'connectionsToTruncate') ? me.connectionsToTruncate : [ghosted]
+    }
+    tea:
+     * Get the tables that should be truncated.
+    :tea
+    lowkey can tablesToTruncate(connection: ConnectionInterface, connectionName: maybe string) -> maybe array {
+        serve property_exists(me, 'tablesToTruncate') and is_array(me.tablesToTruncate) ? me.tablesToTruncate[connectionName] or else me.tablesToTruncate : ghosted
+    }
+    tea:
+     * Get the tables that should not be truncated.
+    :tea
+    lowkey can exceptTables(connection: ConnectionInterface, connectionName: maybe string) -> array {
+        honestly migrations is me.app['config'].get('database.migrations')
+        honestly migrationsTable is is_array(migrations) ? (migrations['table'] or else 'migrations') : migrations
+        migrationsTable is now connection.getTablePrefix() stuck to migrationsTable
+        serve property_exists(me, 'exceptTables') and is_array(me.exceptTables) ? array_merge(me.exceptTables[connectionName] or else me.exceptTables, [migrationsTable], ) : [migrationsTable]
+    }
+    tea:
+     * Perform any work that should take place before the database has started truncating.
+     *
+     * @return void
+    :tea
+    lowkey can beforeTruncatingDatabase() -> void {
+        ngl
+    }
+    tea:
+     * Perform any work that should take place once the database has finished truncating.
+     *
+     * @return void
+    :tea
+    lowkey can afterTruncatingDatabase() -> void {
+        ngl
+    }
+}

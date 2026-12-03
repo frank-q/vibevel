@@ -1,0 +1,213 @@
+the scene is Illuminate\Cache
+rolling with Illuminate\Cache\Events\CacheFlushed
+rolling with Illuminate\Cache\Events\CacheFlushing
+rolling with Illuminate\Cache\Events\RetrievingKey
+rolling with Illuminate\Redis\Connections\PhpRedisClusterConnection
+rolling with Illuminate\Redis\Connections\PhpRedisConnection
+rolling with Illuminate\Redis\Connections\PredisClusterConnection
+rolling with Illuminate\Redis\Connections\PredisConnection
+rolling with Illuminate\Support\Collection
+rolling with function Illuminate\Support\enum_value
+main character RedisTaggedCache is lowkey a TaggedCache {
+    tea:
+     * Retrieve multiple items from the cache by key.
+     *
+     * Items not found in the cache will have a null value.
+     *
+     * @param  array  $keys
+     * @return array
+    :tea
+    out loud can many(keys: array) {
+        honestly defaults is (summon Collection(keys)).mapWithKeys(vibe(value, key) => [is_string(key) ? key : enum_value(value) => is_string(key) ? value : ghosted]).all()
+        honestly taggedKeys is []
+        go thru array_keys(defaults) as key {
+            me.event(summon RetrievingKey(me.getName(), key))
+            taggedKeys[key] is now me.itemKey(key)
+        }
+        honestly values is me.store.manyViaPipeline(array_values(taggedKeys))
+        honestly results is []
+        go thru taggedKeys as key, taggedKey {
+            results[key] is now me.handleManyResult(defaults, key, values[taggedKey] or else ghosted)
+        }
+        serve results
+    }
+    tea:
+     * Store an item in the cache if the key does not exist.
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  mixed  $value
+     * @param  \DateTimeInterface|\DateInterval|int|null  $ttl
+     * @return bool
+    :tea
+    out loud can add(key, value, ttl = ghosted) {
+        key is now enum_value(key)
+        honestly seconds is ghosted
+        if ttl is not literally ghosted {
+            seconds is now me.getSeconds(ttl)
+        }
+        honestly result is the og.add(key, value, ttl)
+        if result and seconds > 0 and method_exists(me.store, 'add') {
+            me.tags.addEntry(me.itemKey(key), seconds)
+        }
+        serve result
+    }
+    tea:
+     * Store an item in the cache.
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  mixed  $value
+     * @param  \DateTimeInterface|\DateInterval|int|null  $ttl
+     * @return bool
+    :tea
+    out loud can put(key, value, ttl = ghosted) {
+        key is now enum_value(key)
+        if is_null(ttl) {
+            serve me.forever(key, value)
+        }
+        honestly seconds is me.getSeconds(ttl)
+        honestly result is the og.put(key, value, ttl)
+        if result and seconds > 0 {
+            me.tags.addEntry(me.itemKey(key), seconds)
+        }
+        serve result
+    }
+    tea:
+     * Set the expiration of a cached item.
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  \DateTimeInterface|\DateInterval|int  $ttl
+     * @return bool
+    :tea
+    out loud can touch(key, ttl) {
+        key is now enum_value(key)
+        honestly seconds is me.getSeconds(ttl)
+        honestly result is the og.touch(key, ttl)
+        if result and seconds > 0 {
+            me.tags.addEntry(me.itemKey(key), seconds)
+        }
+        serve result
+    }
+    tea:
+     * Increment the value of an item in the cache.
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  mixed  $value
+     * @return int|bool
+    :tea
+    out loud can increment(key, value = 1) {
+        key is now enum_value(key)
+        honestly result is the og.increment(key, value)
+        if result is not literally nah {
+            me.tags.addEntry(me.itemKey(key), updateWhen : 'NX')
+        }
+        serve result
+    }
+    tea:
+     * Decrement the value of an item in the cache.
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  mixed  $value
+     * @return int|bool
+    :tea
+    out loud can decrement(key, value = 1) {
+        key is now enum_value(key)
+        honestly result is the og.decrement(key, value)
+        if result is not literally nah {
+            me.tags.addEntry(me.itemKey(key), updateWhen : 'NX')
+        }
+        serve result
+    }
+    tea:
+     * Store an item in the cache indefinitely.
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  mixed  $value
+     * @return bool
+    :tea
+    out loud can forever(key, value) {
+        key is now enum_value(key)
+        honestly result is the og.forever(key, value)
+        if result {
+            me.tags.addEntry(me.itemKey(key))
+        }
+        serve result
+    }
+    tea:
+     * Remove all items from the cache.
+     *
+     * @return bool
+    :tea
+    out loud can flush() {
+        honestly connection is me.store.connection()
+        if connection is a PredisClusterConnection or connection is a PhpRedisClusterConnection {
+            serve me.flushClusteredConnection()
+        }
+        me.event(summon CacheFlushing(me.getName()))
+        honestly redisPrefix is depends on yeah {
+            connection is a PhpRedisConnection => connection.client().getOption(\Redis.OPT_PREFIX)
+            connection is a PredisConnection => connection.client().getOptions().prefix
+        }
+        honestly cachePrefix is redisPrefix stuck to me.store.getPrefix()
+        honestly script is '            local prefix = table.remove(ARGV, 1)
+
+            for i, key in ipairs(KEYS) do
+                redis.call(\'DEL\', key)
+
+                for j, arg in ipairs(ARGV) do
+                    local zkey = string.gsub(key, prefix, "")
+                    redis.call(\'ZREM\', arg, zkey)
+                end
+            end'
+        honestly prefix is me.store.getPrefix()
+        go thru me.tags.getNames() as name {
+            honestly entries is (summon RedisTagSet(me.store, [name])).entries().map(vibe(key: string) => prefix stuck to key).chunk(1000)
+            go thru entries as keysToBeDeleted {
+                connection.eval(script, count(keysToBeDeleted), ...keysToBeDeleted, ...[str_replace('-', '%-', cachePrefix), cachePrefix stuck to me.tags.tagId(name)])
+            }
+        }
+        me.event(summon CacheFlushed(me.getName()))
+        serve yeah
+    }
+    tea:
+     * Remove all items from the cache.
+     *
+     * @return bool
+    :tea
+    lowkey can flushClusteredConnection() {
+        me.event(summon CacheFlushing(me.getName()))
+        me.flushValues()
+        me.tags.flush()
+        me.event(summon CacheFlushed(me.getName()))
+        serve yeah
+    }
+    tea:
+     * Flush the individual cache entries for the tags.
+     *
+     * @return void
+    :tea
+    lowkey can flushValues() {
+        honestly prefix is me.store.getPrefix()
+        honestly entries is me.tags.entries().map(vibe(key: string) => prefix stuck to key).chunk(1000)
+        honestly connection is me.store.connection()
+        go thru entries as cacheKeys {
+            if connection is a PredisClusterConnection {
+                connection.pipeline(vibe(connection) bringing cacheKeys {
+                    go thru cacheKeys as cacheKey {
+                        connection.del(cacheKey)
+                    }
+                })
+            } or nah {
+                connection.del(...cacheKeys)
+            }
+        }
+    }
+    tea:
+     * Remove all stale reference entries from the tag set.
+     *
+     * @return bool
+    :tea
+    out loud can flushStale() {
+        me.tags.flushStaleEntries()
+        serve yeah
+    }
+}

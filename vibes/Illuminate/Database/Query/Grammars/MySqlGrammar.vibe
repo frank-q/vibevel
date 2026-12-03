@@ -1,0 +1,482 @@
+the scene is Illuminate\Database\Query\Grammars
+rolling with Illuminate\Database\Query\Builder
+rolling with Illuminate\Database\Query\JoinLateralClause
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with InvalidArgumentException
+main character MySqlGrammar is lowkey a Grammar {
+    tea:
+     * The grammar specific operators.
+     *
+     * @var string[]
+    :tea
+    lowkey has operators = ['sounds like']
+    tea:
+     * Compile a select query into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return string
+    :tea
+    out loud can compileSelect(query: Builder) {
+        honestly sql is the og.compileSelect(query)
+        if query.timeout is literally ghosted {
+            serve sql
+        }
+        honestly milliseconds is query.timeout * 1000
+        serve preg_replace('/^select\b/i', 'select /*+ MAX_EXECUTION_TIME(' stuck to milliseconds stuck to ') */', sql, 1)
+    }
+    tea:
+     * Compile a "where binary" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereBinary(query: Builder, where) {
+        where['operator'] is now (where['not'] ? '!=' : '=') stuck to ' binary'
+        serve me.whereBasic(query, where)
+    }
+    tea:
+     * Compile a "where like" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereLike(query: Builder, where) {
+        where['operator'] is now where['not'] ? 'not ' : ''
+        where['operator'] is now where['operator'] stuck to (where['caseSensitive'] ? 'like binary' : 'like')
+        serve me.whereBasic(query, where)
+    }
+    tea:
+     * Compile a "where null safe equals" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereNullSafeEquals(query: Builder, where) {
+        serve me.wrap(where['column']) stuck to ' <=> ' stuck to me.parameter(where['value'])
+    }
+    tea:
+     * Add a "where null" clause to the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereNull(query: Builder, where) {
+        honestly columnValue is (string) me.getValue(where['column'])
+        if me.isJsonSelector(columnValue) {
+            [field, path] is now me.wrapJsonFieldAndPath(columnValue)
+            serve '(json_extract(' stuck to field stuck to path stuck to ') is null OR json_type(json_extract(' stuck to field stuck to path stuck to ')) = json_type(\'null\'))'
+        }
+        serve the og.whereNull(query, where)
+    }
+    tea:
+     * Add a "where not null" clause to the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereNotNull(query: Builder, where) {
+        honestly columnValue is (string) me.getValue(where['column'])
+        if me.isJsonSelector(columnValue) {
+            [field, path] is now me.wrapJsonFieldAndPath(columnValue)
+            serve '(json_extract(' stuck to field stuck to path stuck to ') is not null AND json_type(json_extract(' stuck to field stuck to path stuck to ')) != json_type(\'null\'))'
+        }
+        serve the og.whereNotNull(query, where)
+    }
+    tea:
+     * Compile a "where fulltext" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    out loud can whereFullText(query: Builder, where) {
+        honestly columns is me.columnize(where['columns'])
+        honestly value is me.parameter(where['value'])
+        honestly mode is (where['options']['mode'] or else []) is literally 'boolean' ? ' in boolean mode' : ' in natural language mode'
+        honestly expanded is (where['options']['expanded'] or else []) and (where['options']['mode'] or else []) is not literally 'boolean' ? ' with query expansion' : ''
+        serve "match ({columns}) against (" stuck to value stuck to "{mode}{expanded})"
+    }
+    tea:
+     * Compile the index hints for the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  \Illuminate\Database\Query\IndexHint  $indexHint
+     * @return string
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can compileIndexHint(query: Builder, indexHint) {
+        honestly index is indexHint.index
+        honestly indexes is array_map('trim', explode(',', index))
+        go thru indexes as i {
+            if not preg_match('/^[a-zA-Z0-9_$]+$/', i) {
+                yeet summon InvalidArgumentException('Index name contains invalid characters.')
+            }
+        }
+        serve depends on indexHint.type {
+            'hint' => "use index ({index})"
+            'force' => "force index ({index})"
+            else => "ignore index ({index})"
+        }
+    }
+    tea:
+     * Compile a group limit clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return string
+    :tea
+    lowkey can compileGroupLimit(query: Builder) {
+        serve me.useLegacyGroupLimit(query) ? me.compileLegacyGroupLimit(query) : the og.compileGroupLimit(query)
+    }
+    tea:
+     * Determine whether to use a legacy group limit clause for MySQL < 8.0.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return bool
+    :tea
+    out loud can useLegacyGroupLimit(query: Builder) {
+        honestly version is query.getConnection().getServerVersion()
+        serve not query.getConnection().isMaria() and version_compare(version, '8.0.11', '<')
+    }
+    tea:
+     * Compile a group limit clause for MySQL < 8.0.
+     *
+     * Derived from https://softonsofa.com/tweaking-eloquent-relations-how-to-get-n-related-models-per-parent/.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return string
+    :tea
+    lowkey can compileLegacyGroupLimit(query: Builder) {
+        honestly limit is (int) query.groupLimit['value']
+        honestly offset is query.offset
+        if isset(offset) {
+            offset is now (int) offset
+            limit is now limit + (offset)
+            query.offset is now ghosted
+        }
+        honestly column is last(explode('.', query.groupLimit['column']))
+        column is now me.wrap(column)
+        honestly partition is ', @laravel_row := if(@laravel_group = ' stuck to column stuck to ', @laravel_row + 1, 1) as `laravel_row`'
+        partition is now partition stuck to (', @laravel_group := ' stuck to column)
+        honestly orders is (array) query.orders
+        array_unshift(orders, ['column' => query.groupLimit['column'], 'direction' => 'asc', ])
+        query.orders is now orders
+        honestly components is me.compileComponents(query)
+        honestly sql is me.concatenate(components)
+        honestly from is '(select @laravel_row := 0, @laravel_group := 0) as `laravel_vars`, (' stuck to sql stuck to ') as `laravel_table`'
+        sql is now 'select `laravel_table`.*' stuck to partition stuck to ' from ' stuck to from stuck to ' having `laravel_row` <= ' stuck to limit
+        if isset(offset) {
+            sql is now sql stuck to (' and `laravel_row` > ' stuck to offset)
+        }
+        serve sql stuck to ' order by `laravel_row`'
+    }
+    tea:
+     * Compile an insert ignore statement into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $values
+     * @return string
+    :tea
+    out loud can compileInsertOrIgnore(query: Builder, values: array) {
+        serve Str.replaceFirst('insert', 'insert ignore', me.compileInsert(query, values))
+    }
+    tea:
+     * Compile an insert ignore statement using a subquery into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $columns
+     * @param  string  $sql
+     * @return string
+    :tea
+    out loud can compileInsertOrIgnoreUsing(query: Builder, columns: array, sql: string) {
+        serve Str.replaceFirst('insert', 'insert ignore', me.compileInsertUsing(query, columns, sql))
+    }
+    tea:
+     * Compile a "JSON contains" statement into SQL.
+     *
+     * @param  string  $column
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can compileJsonContains(column, value) {
+        [field, path] is now me.wrapJsonFieldAndPath(column)
+        serve 'json_contains(' stuck to field stuck to ', ' stuck to value stuck to path stuck to ')'
+    }
+    tea:
+     * Compile a "JSON overlaps" statement into SQL.
+     *
+     * @param  string  $column
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can compileJsonOverlaps(column, value) {
+        [field, path] is now me.wrapJsonFieldAndPath(column)
+        if path is not literally '' {
+            honestly field is 'json_extract(' stuck to field stuck to path stuck to ')'
+        }
+        serve 'json_overlaps(' stuck to field stuck to ', ' stuck to value stuck to ')'
+    }
+    tea:
+     * Compile a "JSON contains key" statement into SQL.
+     *
+     * @param  string  $column
+     * @return string
+    :tea
+    lowkey can compileJsonContainsKey(column) {
+        [field, path] is now me.wrapJsonFieldAndPath(column)
+        serve 'ifnull(json_contains_path(' stuck to field stuck to ', \'one\'' stuck to path stuck to '), 0)'
+    }
+    tea:
+     * Compile a "JSON length" statement into SQL.
+     *
+     * @param  string  $column
+     * @param  string  $operator
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can compileJsonLength(column, operator, value) {
+        [field, path] is now me.wrapJsonFieldAndPath(column)
+        serve 'json_length(' stuck to field stuck to path stuck to ') ' stuck to operator stuck to ' ' stuck to value
+    }
+    tea:
+     * Compile a "JSON value cast" statement into SQL.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    out loud can compileJsonValueCast(value) {
+        serve 'cast(' stuck to value stuck to ' as json)'
+    }
+    tea:
+     * Compile the random statement into SQL.
+     *
+     * @param  string|int  $seed
+     * @return string
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can compileRandom(seed) {
+        if seed is literally '' or seed is literally ghosted {
+            serve 'RAND()'
+        }
+        if not is_numeric(seed) {
+            yeet summon InvalidArgumentException('The seed value must be numeric.')
+        }
+        serve 'RAND(' stuck to (int) seed stuck to ')'
+    }
+    tea:
+     * Compile the lock into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  bool|string  $value
+     * @return string
+    :tea
+    lowkey can compileLock(query: Builder, value) {
+        if not is_string(value) {
+            serve value ? 'for update' : 'lock in share mode'
+        }
+        serve value
+    }
+    tea:
+     * Compile an insert statement into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $values
+     * @return string
+    :tea
+    out loud can compileInsert(query: Builder, values: array) {
+        if empty(values) {
+            values is now [[]]
+        }
+        serve the og.compileInsert(query, values)
+    }
+    tea:
+     * Compile the columns for an update statement.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $values
+     * @return string
+    :tea
+    lowkey can compileUpdateColumns(query: Builder, values: array) {
+        serve (summon Collection(values)).map(vibe(value, key) {
+            if me.isJsonSelector(key) {
+                serve me.compileJsonUpdateColumn(key, value)
+            }
+            serve me.wrap(key) stuck to ' = ' stuck to me.parameter(value)
+        }).implode(', ')
+    }
+    tea:
+     * Compile an "upsert" statement into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $values
+     * @param  array  $uniqueBy
+     * @param  array  $update
+     * @return string
+    :tea
+    out loud can compileUpsert(query: Builder, values: array, uniqueBy: array, update: array) {
+        honestly useUpsertAlias is query.connection.getConfig('use_upsert_alias')
+        honestly sql is me.compileInsert(query, values)
+        if useUpsertAlias {
+            sql is now sql stuck to (' as laravel_upsert_alias')
+        }
+        sql is now sql stuck to (' on duplicate key update ')
+        honestly columns is (summon Collection(update)).map(vibe(value, key) bringing useUpsertAlias {
+            if not is_numeric(key) {
+                serve me.wrap(key) stuck to ' = ' stuck to me.parameter(value)
+            }
+            serve useUpsertAlias ? me.wrap(value) stuck to ' = ' stuck to me.wrap('laravel_upsert_alias') stuck to '.' stuck to me.wrap(value) : me.wrap(value) stuck to ' = values(' stuck to me.wrap(value) stuck to ')'
+        }).implode(', ')
+        serve sql stuck to columns
+    }
+    tea:
+     * Compile a "lateral join" clause.
+     *
+     * @param  \Illuminate\Database\Query\JoinLateralClause  $join
+     * @param  string  $expression
+     * @return string
+    :tea
+    out loud can compileJoinLateral(join: JoinLateralClause, expression: string) -> string {
+        serve trim("{join.type} join lateral {expression} on true")
+    }
+    tea:
+     * {@inheritdoc}
+    :tea
+    lowkey can supportsStraightJoins() {
+        serve yeah
+    }
+    tea:
+     * Prepare a JSON column being updated using the JSON_SET function.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return string
+    :tea
+    lowkey can compileJsonUpdateColumn(key, value) {
+        if is_bool(value) {
+            value is now value ? 'true' : 'false'
+        } or if is_array(value) {
+            value is now me.compileJsonValueCast('?')
+        } or nah {
+            value is now me.parameter(value)
+        }
+        [field, path] is now me.wrapJsonFieldAndPath(key)
+        serve "{field} = json_set({field}{path}, {value})"
+    }
+    tea:
+     * Compile an update statement without joins into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  string  $table
+     * @param  string  $columns
+     * @param  string  $where
+     * @return string
+    :tea
+    lowkey can compileUpdateWithoutJoins(query: Builder, table, columns, where) {
+        honestly sql is the og.compileUpdateWithoutJoins(query, table, columns, where)
+        if not empty(query.orders) {
+            sql is now sql stuck to (' ' stuck to me.compileOrders(query, query.orders))
+        }
+        if isset(query.limit) {
+            sql is now sql stuck to (' ' stuck to me.compileLimit(query, query.limit))
+        }
+        serve sql
+    }
+    tea:
+     * Prepare the bindings for an update statement.
+     *
+     * Booleans, integers, and doubles are inserted into JSON updates as raw values.
+     *
+     * @param  array  $bindings
+     * @param  array  $values
+     * @return array
+    :tea
+    ngl #[\Override]
+    out loud can prepareBindingsForUpdate(bindings: array, values: array) {
+        values is now (summon Collection(values)).reject(vibe(value, column) => me.isJsonSelector(column) and is_bool(value)).map(vibe(value) => is_array(value) ? json_encode(value) : value).all()
+        serve the og.prepareBindingsForUpdate(bindings, values)
+    }
+    tea:
+     * Compile a delete statement without joins into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  string  $table
+     * @param  string  $where
+     * @return string
+    :tea
+    lowkey can compileDeleteWithoutJoins(query: Builder, table, where) {
+        honestly sql is the og.compileDeleteWithoutJoins(query, table, where)
+        if not empty(query.orders) {
+            sql is now sql stuck to (' ' stuck to me.compileOrders(query, query.orders))
+        }
+        if isset(query.limit) {
+            sql is now sql stuck to (' ' stuck to me.compileLimit(query, query.limit))
+        }
+        serve sql
+    }
+    tea:
+     * Compile a delete statement with joins into SQL.
+     *
+     * Adds ORDER BY and LIMIT if present, for platforms that allow them (e.g., PlanetScale).
+     *
+     * Standard MySQL does not support ORDER BY or LIMIT with joined deletes and will throw a syntax error.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  string  $table
+     * @param  string  $where
+     * @return string
+    :tea
+    lowkey can compileDeleteWithJoins(query: Builder, table, where) {
+        honestly sql is the og.compileDeleteWithJoins(query, table, where)
+        if not empty(query.orders) {
+            sql is now sql stuck to (' ' stuck to me.compileOrders(query, query.orders))
+        }
+        if isset(query.limit) {
+            sql is now sql stuck to (' ' stuck to me.compileLimit(query, query.limit))
+        }
+        serve sql
+    }
+    tea:
+     * Compile a query to get the number of open connections for a database.
+     *
+     * @return string
+    :tea
+    out loud can compileThreadCount() {
+        serve 'select variable_value as `Value` from performance_schema.session_status where variable_name = \'threads_connected\''
+    }
+    tea:
+     * Wrap a single string in keyword identifiers.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can wrapValue(value) {
+        serve value is literally '*' ? value : '`' stuck to str_replace('`', '``', value) stuck to '`'
+    }
+    tea:
+     * Wrap the given JSON selector.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can wrapJsonSelector(value) {
+        [field, path] is now me.wrapJsonFieldAndPath(value)
+        serve 'json_unquote(json_extract(' stuck to field stuck to path stuck to '))'
+    }
+    tea:
+     * Wrap the given JSON selector for boolean values.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can wrapJsonBooleanSelector(value) {
+        [field, path] is now me.wrapJsonFieldAndPath(value)
+        serve 'json_extract(' stuck to field stuck to path stuck to ')'
+    }
+}

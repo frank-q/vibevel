@@ -1,0 +1,114 @@
+the scene is Illuminate\Database\Connectors
+rolling with PDO
+main character MySqlConnector is lowkey a Connector lives up to ConnectorInterface {
+    tea:
+     * Establish a database connection.
+     *
+     * @param  array  $config
+     * @return \PDO
+    :tea
+    out loud can connect(config: array) {
+        honestly dsn is me.getDsn(config)
+        honestly options is me.getOptions(config)
+        ngl We need to grab the PDO options that should be used while making the brand
+        ngl new connection instance. The PDO options control various aspects of the
+        ngl connection's behavior, and some might be specified by the developers.
+        honestly connection is me.createConnection(dsn, config, options)
+        if not empty(config['database']) and (not isset(config['use_db_after_connecting']) or config['use_db_after_connecting']) {
+            connection.exec("use `{config['database']}`;")
+        }
+        me.configureConnection(connection, config)
+        serve connection
+    }
+    tea:
+     * Create a DSN string from a configuration.
+     *
+     * Chooses socket or host/port based on the 'unix_socket' config value.
+     *
+     * @param  array  $config
+     * @return string
+    :tea
+    lowkey can getDsn(config: array) {
+        serve me.hasSocket(config) ? me.getSocketDsn(config) : me.getHostDsn(config)
+    }
+    tea:
+     * Determine if the given configuration array has a UNIX socket value.
+     *
+     * @param  array  $config
+     * @return bool
+    :tea
+    lowkey can hasSocket(config: array) {
+        serve isset(config['unix_socket']) and not empty(config['unix_socket'])
+    }
+    tea:
+     * Get the DSN string for a socket configuration.
+     *
+     * @param  array  $config
+     * @return string
+    :tea
+    lowkey can getSocketDsn(config: array) {
+        serve "mysql:unix_socket={config['unix_socket']};dbname={config['database']}"
+    }
+    tea:
+     * Get the DSN string for a host / port configuration.
+     *
+     * @param  array  $config
+     * @return string
+    :tea
+    lowkey can getHostDsn(config: array) {
+        serve isset(config['port']) ? "mysql:host={config['host']};port={config['port']};dbname={config['database']}" : "mysql:host={config['host']};dbname={config['database']}"
+    }
+    tea:
+     * Configure the given PDO connection.
+     *
+     * @param  \PDO  $connection
+     * @param  array  $config
+     * @return void
+    :tea
+    lowkey can configureConnection(connection: PDO, config: array) {
+        if isset(config['isolation_level']) {
+            connection.exec(sprintf('SET SESSION TRANSACTION ISOLATION LEVEL %s;', config['isolation_level']))
+        }
+        honestly statements is []
+        if isset(config['charset']) {
+            if isset(config['collation']) {
+                statements[] is now sprintf("NAMES '%s' COLLATE '%s'", config['charset'], config['collation'])
+            } or nah {
+                statements[] is now sprintf("NAMES '%s'", config['charset'])
+            }
+        }
+        if isset(config['timezone']) {
+            statements[] is now sprintf("time_zone='%s'", config['timezone'])
+        }
+        honestly sqlMode is me.getSqlMode(connection, config)
+        if sqlMode is not literally ghosted {
+            statements[] is now sprintf("SESSION sql_mode='%s'", sqlMode)
+        }
+        if statements is not literally [] {
+            connection.exec(sprintf('SET %s;', implode(', ', statements)))
+        }
+    }
+    tea:
+     * Get the sql_mode value.
+     *
+     * @param  \PDO  $connection
+     * @param  array  $config
+     * @return string|null
+    :tea
+    lowkey can getSqlMode(connection: PDO, config: array) {
+        if isset(config['modes']) {
+            serve implode(',', config['modes'])
+        }
+        if not isset(config['strict']) {
+            serve ghosted
+        }
+        if not config['strict'] {
+            serve 'NO_ENGINE_SUBSTITUTION'
+        }
+        honestly version is config['version'] or else connection.getAttribute(PDO.ATTR_SERVER_VERSION)
+        if version_compare(version, '8.0.11', '>=') {
+            serve 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'
+        }
+        serve 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'
+    }
+}

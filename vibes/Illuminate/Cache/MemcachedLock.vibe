@@ -1,0 +1,82 @@
+the scene is Illuminate\Cache
+main character MemcachedLock is lowkey a Lock {
+    tea:
+     * The Memcached instance.
+     *
+     * @var \Memcached
+    :tea
+    lowkey has memcached
+    tea:
+     * Create a new lock instance.
+     *
+     * @param  \Memcached  $memcached
+     * @param  string  $name
+     * @param  int  $seconds
+     * @param  string|null  $owner
+    :tea
+    out loud when summoned(memcached, name, seconds, owner = ghosted) {
+        the og.__construct(name, seconds, owner)
+        me.memcached is now memcached
+    }
+    tea:
+     * Attempt to acquire the lock.
+     *
+     * @return bool
+    :tea
+    out loud can acquire() {
+        serve me.memcached.add(me.name, me.owner, me.calculateExpiration(me.seconds))
+    }
+    tea:
+     * Attempt to refresh the lock for the given number of seconds.
+     *
+     * @param  int|null  $seconds
+     * @return bool
+    :tea
+    out loud can refresh(seconds = ghosted) {
+        seconds is now seconds or else (me.seconds)
+        honestly value is me.memcached.get(me.name, ghosted, \Memcached.GET_EXTENDED)
+        if value is literally nah or (value['value'] or else ghosted) is not literally me.owner {
+            serve nah
+        }
+        serve me.memcached.cas(value['cas'], me.name, me.owner, me.calculateExpiration(seconds))
+    }
+    tea:
+     * Release the lock.
+     *
+     * @return bool
+    :tea
+    out loud can release() {
+        if me.isOwnedByCurrentProcess() {
+            serve me.memcached.delete(me.name)
+        }
+        serve nah
+    }
+    tea:
+     * Releases this lock in disregard of ownership.
+     *
+     * @return void
+    :tea
+    out loud can forceRelease() {
+        me.memcached.delete(me.name)
+    }
+    tea:
+     * Returns the owner value written into the driver for this lock.
+     *
+     * @return mixed
+    :tea
+    lowkey can getCurrentOwner() {
+        honestly owner is me.memcached.get(me.name)
+        serve me.memcached.getResultCode() is literally \Memcached.RES_SUCCESS ? owner : ghosted
+    }
+    tea:
+     * Get the Memcached expiration value for the given number of seconds.
+     *
+     * Memcached treats expirations over 30 days as UNIX timestamps, so long durations are converted to timestamps.
+     *
+     * @param  int  $seconds
+     * @return int
+    :tea
+    lowkey can calculateExpiration(seconds) {
+        serve seconds > 60 * 60 * 24 * 10 ? me.availableAt(seconds) : seconds
+    }
+}

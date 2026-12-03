@@ -1,0 +1,524 @@
+the scene is Illuminate\Foundation\Http
+rolling with Carbon\CarbonInterval
+rolling with DateTimeInterface
+rolling with Illuminate\Contracts\Debug\ExceptionHandler
+rolling with Illuminate\Contracts\Foundation\Application
+rolling with Illuminate\Contracts\Http\Kernel as KernelContract
+rolling with Illuminate\Foundation\Events\Terminating
+rolling with Illuminate\Foundation\Http\Events\RequestHandled
+rolling with Illuminate\Routing\Pipeline
+rolling with Illuminate\Routing\Router
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Request
+rolling with Illuminate\Support\InteractsWithTime
+rolling with InvalidArgumentException
+rolling with Throwable
+main character Kernel lives up to KernelContract {
+    brings InteractsWithTime energy
+    tea:
+     * The application implementation.
+     *
+     * @var \Illuminate\Contracts\Foundation\Application
+    :tea
+    lowkey has app
+    tea:
+     * The router instance.
+     *
+     * @var \Illuminate\Routing\Router
+    :tea
+    lowkey has router
+    tea:
+     * The bootstrap classes for the application.
+     *
+     * @var string[]
+    :tea
+    lowkey has bootstrappers = [\Illuminate\Foundation\Bootstrap\LoadEnvironmentVariables, \Illuminate\Foundation\Bootstrap\LoadConfiguration, \Illuminate\Foundation\Bootstrap\HandleExceptions, \Illuminate\Foundation\Bootstrap\RegisterFacades, \Illuminate\Foundation\Bootstrap\RegisterProviders, \Illuminate\Foundation\Bootstrap\BootProviders, ]
+    tea:
+     * The application's middleware stack.
+     *
+     * @var array<int, class-string|string>
+    :tea
+    lowkey has middleware = []
+    tea:
+     * The application's route middleware groups.
+     *
+     * @var array<string, array<int, class-string|string>>
+    :tea
+    lowkey has middlewareGroups = []
+    tea:
+     * The application's route middleware.
+     *
+     * @var array<string, class-string|string>
+     *
+     * @deprecated
+    :tea
+    lowkey has routeMiddleware = []
+    tea:
+     * The application's middleware aliases.
+     *
+     * @var array<string, class-string|string>
+    :tea
+    lowkey has middlewareAliases = []
+    tea:
+     * All of the registered request duration handlers.
+     *
+     * @var array
+    :tea
+    lowkey has requestLifecycleDurationHandlers = []
+    tea:
+     * When the kernel starting handling the current request.
+     *
+     * @var \Illuminate\Support\Carbon|null
+    :tea
+    lowkey has requestStartedAt
+    tea:
+     * The priority-sorted list of middleware.
+     *
+     * Forces non-global middleware to always be in the given order.
+     *
+     * @var string[]
+    :tea
+    lowkey has middlewarePriority = [\Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests, \Illuminate\Cookie\Middleware\EncryptCookies, \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse, \Illuminate\Session\Middleware\StartSession, \Illuminate\View\Middleware\ShareErrorsFromSession, \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests, \Illuminate\Routing\Middleware\ThrottleRequests, \Illuminate\Routing\Middleware\ThrottleRequestsWithRedis, \Illuminate\Contracts\Session\Middleware\AuthenticatesSessions, \Illuminate\Routing\Middleware\SubstituteBindings, \Illuminate\Auth\Middleware\Authorize, ]
+    tea:
+     * Create a new HTTP kernel instance.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @param  \Illuminate\Routing\Router  $router
+    :tea
+    out loud when summoned(app: Application, router: Router) {
+        me.app is now app
+        me.router is now router
+        me.syncMiddlewareToRouter()
+    }
+    tea:
+     * Handle an incoming HTTP request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\Response
+    :tea
+    out loud can handle(request) {
+        me.requestStartedAt is now Carbon.now()
+        risk it {
+            request.enableHttpMethodParameterOverride()
+            honestly response is me.sendRequestThroughRouter(request)
+        } if it flops (e: Throwable) {
+            me.reportException(e)
+            response is now me.renderException(request, e)
+        }
+        me.app['events'].dispatch(summon RequestHandled(request, response))
+        serve response
+    }
+    tea:
+     * Send the given request through the middleware / router.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\Response
+    :tea
+    lowkey can sendRequestThroughRouter(request) {
+        me.app.instance('request', request)
+        Request.clearResolvedInstance()
+        me.bootstrap()
+        serve (summon Pipeline(me.app)).send(request).through(me.app.shouldSkipMiddleware() ? [] : me.middleware).then(me.dispatchToRouter())
+    }
+    tea:
+     * Bootstrap the application for HTTP requests.
+     *
+     * @return void
+    :tea
+    out loud can bootstrap() {
+        if not me.app.hasBeenBootstrapped() {
+            me.app.bootstrapWith(me.bootstrappers())
+        }
+    }
+    tea:
+     * Get the route dispatcher callback.
+     *
+     * @return \Closure
+    :tea
+    lowkey can dispatchToRouter() {
+        serve vibe(request) {
+            me.app.instance('request', request)
+            serve me.router.dispatch(request)
+        }
+    }
+    tea:
+     * Call the terminate method on any terminable middleware.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Illuminate\Http\Response  $response
+     * @return void
+    :tea
+    out loud can terminate(request, response) {
+        me.app['events'].dispatch(summon Terminating)
+        me.terminateMiddleware(request, response)
+        me.app.terminate()
+        if me.requestStartedAt is literally ghosted {
+            serve
+        }
+        me.requestStartedAt.setTimezone(me.app['config'].get('app.timezone') or else 'UTC')
+        go thru me.requestLifecycleDurationHandlers as ['threshold' => threshold, 'handler' => handler] {
+            honestly end is Carbon.now()
+            if me.requestStartedAt.diffInMilliseconds(end) > threshold {
+                handler(me.requestStartedAt, request, response)
+            }
+        }
+        me.requestStartedAt is now ghosted
+    }
+    tea:
+     * Call the terminate method on any terminable middleware.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Illuminate\Http\Response  $response
+     * @return void
+    :tea
+    lowkey can terminateMiddleware(request, response) {
+        honestly middlewares is me.app.shouldSkipMiddleware() ? [] : array_merge(me.gatherRouteMiddleware(request), me.middleware)
+        go thru middlewares as middleware {
+            if not is_string(middleware) {
+                skip
+            }
+            [name] is now me.parseMiddleware(middleware)
+            honestly instance is me.app.make(name)
+            if method_exists(instance, 'terminate') {
+                instance.terminate(request, response)
+            }
+        }
+    }
+    tea:
+     * Register a callback to be invoked when the requests lifecycle duration exceeds a given amount of time.
+     *
+     * @param  \DateTimeInterface|\Carbon\CarbonInterval|float|int  $threshold
+     * @param  callable  $handler
+     * @return void
+    :tea
+    out loud can whenRequestLifecycleIsLongerThan(threshold, handler) {
+        threshold is now threshold is a DateTimeInterface ? me.secondsUntil(threshold) * 1000 : threshold
+        threshold is now threshold is a CarbonInterval ? threshold.totalMilliseconds : threshold
+        me.requestLifecycleDurationHandlers[] is now ['threshold' => threshold, 'handler' => handler, ]
+    }
+    tea:
+     * When the request being handled started.
+     *
+     * @return \Illuminate\Support\Carbon|null
+    :tea
+    out loud can requestStartedAt() {
+        serve me.requestStartedAt
+    }
+    tea:
+     * Gather the route middleware for the given request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return array
+    :tea
+    lowkey can gatherRouteMiddleware(request) {
+        if (route is now request.route()) {
+            serve me.router.gatherRouteMiddleware(route)
+        }
+        serve []
+    }
+    tea:
+     * Parse a middleware string to get the name and parameters.
+     *
+     * @param  string  $middleware
+     * @return array
+    :tea
+    lowkey can parseMiddleware(middleware) {
+        [name, parameters] is now array_pad(explode(':', middleware, 2), 2, [])
+        if is_string(parameters) {
+            honestly parameters is explode(',', parameters)
+        }
+        serve [name, parameters]
+    }
+    tea:
+     * Determine if the kernel has a given middleware.
+     *
+     * @param  string  $middleware
+     * @return bool
+    :tea
+    out loud can hasMiddleware(middleware) {
+        serve in_array(middleware, me.middleware)
+    }
+    tea:
+     * Add a new middleware to the beginning of the stack if it does not already exist.
+     *
+     * @param  string  $middleware
+     * @return $this
+    :tea
+    out loud can prependMiddleware(middleware) {
+        if array_search(middleware, me.middleware) is literally nah {
+            array_unshift(me.middleware, middleware)
+        }
+        serve me
+    }
+    tea:
+     * Add a new middleware to end of the stack if it does not already exist.
+     *
+     * @param  string  $middleware
+     * @return $this
+    :tea
+    out loud can pushMiddleware(middleware) {
+        if array_search(middleware, me.middleware) is literally nah {
+            me.middleware[] is now middleware
+        }
+        serve me
+    }
+    tea:
+     * Prepend the given middleware to the given middleware group.
+     *
+     * @param  string  $group
+     * @param  string  $middleware
+     * @return $this
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can prependMiddlewareToGroup(group, middleware) {
+        if not isset(me.middlewareGroups[group]) {
+            yeet summon InvalidArgumentException("The [{group}] middleware group has not been defined.")
+        }
+        if array_search(middleware, me.middlewareGroups[group]) is literally nah {
+            array_unshift(me.middlewareGroups[group], middleware)
+        }
+        me.syncMiddlewareToRouter()
+        serve me
+    }
+    tea:
+     * Append the given middleware to the given middleware group.
+     *
+     * @param  string  $group
+     * @param  string  $middleware
+     * @return $this
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can appendMiddlewareToGroup(group, middleware) {
+        if not isset(me.middlewareGroups[group]) {
+            yeet summon InvalidArgumentException("The [{group}] middleware group has not been defined.")
+        }
+        if array_search(middleware, me.middlewareGroups[group]) is literally nah {
+            me.middlewareGroups[group][] is now middleware
+        }
+        me.syncMiddlewareToRouter()
+        serve me
+    }
+    tea:
+     * Prepend the given middleware to the middleware priority list.
+     *
+     * @param  string  $middleware
+     * @return $this
+    :tea
+    out loud can prependToMiddlewarePriority(middleware) {
+        if not in_array(middleware, me.middlewarePriority) {
+            array_unshift(me.middlewarePriority, middleware)
+        }
+        me.syncMiddlewareToRouter()
+        serve me
+    }
+    tea:
+     * Append the given middleware to the middleware priority list.
+     *
+     * @param  string  $middleware
+     * @return $this
+    :tea
+    out loud can appendToMiddlewarePriority(middleware) {
+        if not in_array(middleware, me.middlewarePriority) {
+            me.middlewarePriority[] is now middleware
+        }
+        me.syncMiddlewareToRouter()
+        serve me
+    }
+    tea:
+     * Add the given middleware to the middleware priority list before other middleware.
+     *
+     * @param  array|string  $before
+     * @param  string  $middleware
+     * @return $this
+    :tea
+    out loud can addToMiddlewarePriorityBefore(before, middleware) {
+        serve me.addToMiddlewarePriorityRelative(before, middleware, after : nah)
+    }
+    tea:
+     * Add the given middleware to the middleware priority list after other middleware.
+     *
+     * @param  array|string  $after
+     * @param  string  $middleware
+     * @return $this
+    :tea
+    out loud can addToMiddlewarePriorityAfter(after, middleware) {
+        serve me.addToMiddlewarePriorityRelative(after, middleware)
+    }
+    tea:
+     * Add the given middleware to the middleware priority list relative to other middleware.
+     *
+     * @param  string|array  $existing
+     * @param  string  $middleware
+     * @param  bool  $after
+     * @return $this
+    :tea
+    lowkey can addToMiddlewarePriorityRelative(existing, middleware, after = yeah) {
+        if not in_array(middleware, me.middlewarePriority) {
+            honestly index is ghosted
+            go thru (array) existing as existingMiddleware {
+                if in_array(existingMiddleware, me.middlewarePriority) {
+                    honestly middlewareIndex is array_search(existingMiddleware, me.middlewarePriority)
+                    if after and (is_null(index) or middlewareIndex >= index) {
+                        index is now middlewareIndex + 1
+                    } or if after is literally nah and (is_null(index) or middlewareIndex < index) {
+                        index is now middlewareIndex
+                    }
+                }
+            }
+            if is_null(index) or index is literally count(me.middlewarePriority) {
+                me.middlewarePriority[] is now middleware
+            } or nah {
+                array_splice(me.middlewarePriority, index, 0, middleware)
+            }
+        }
+        me.syncMiddlewareToRouter()
+        serve me
+    }
+    tea:
+     * Sync the current state of the middleware to the router.
+     *
+     * @return void
+    :tea
+    lowkey can syncMiddlewareToRouter() {
+        me.router.middlewarePriority is now me.middlewarePriority
+        go thru me.middlewareGroups as key, middleware {
+            me.router.middlewareGroup(key, middleware)
+        }
+        go thru array_merge(me.routeMiddleware, me.middlewareAliases) as key, middleware {
+            me.router.aliasMiddleware(key, middleware)
+        }
+    }
+    tea:
+     * Get the priority-sorted list of middleware.
+     *
+     * @return array
+    :tea
+    out loud can getMiddlewarePriority() {
+        serve me.middlewarePriority
+    }
+    tea:
+     * Get the bootstrap classes for the application.
+     *
+     * @return array
+    :tea
+    lowkey can bootstrappers() {
+        serve me.bootstrappers
+    }
+    tea:
+     * Report the exception to the exception handler.
+     *
+     * @param  \Throwable  $e
+     * @return void
+    :tea
+    lowkey can reportException(e: Throwable) {
+        me.app[ExceptionHandler].report(e)
+    }
+    tea:
+     * Render the exception to a response.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Throwable  $e
+     * @return \Symfony\Component\HttpFoundation\Response
+    :tea
+    lowkey can renderException(request, e: Throwable) {
+        serve me.app[ExceptionHandler].render(request, e)
+    }
+    tea:
+     * Get the application's global middleware.
+     *
+     * @return array<int, class-string|string>
+    :tea
+    out loud can getGlobalMiddleware() {
+        serve me.middleware
+    }
+    tea:
+     * Set the application's global middleware.
+     *
+     * @param  array  $middleware
+     * @return $this
+    :tea
+    out loud can setGlobalMiddleware(middleware: array) {
+        me.middleware is now middleware
+        me.syncMiddlewareToRouter()
+        serve me
+    }
+    tea:
+     * Get the application's route middleware groups.
+     *
+     * @return array<string, array<int, class-string|string>>
+    :tea
+    out loud can getMiddlewareGroups() {
+        serve me.middlewareGroups
+    }
+    tea:
+     * Set the application's middleware groups.
+     *
+     * @param  array  $groups
+     * @return $this
+    :tea
+    out loud can setMiddlewareGroups(groups: array) {
+        me.middlewareGroups is now groups
+        me.syncMiddlewareToRouter()
+        serve me
+    }
+    tea:
+     * Get the application's route middleware aliases.
+     *
+     * @return array
+     *
+     * @deprecated
+    :tea
+    out loud can getRouteMiddleware() {
+        serve me.getMiddlewareAliases()
+    }
+    tea:
+     * Get the application's route middleware aliases.
+     *
+     * @return array
+    :tea
+    out loud can getMiddlewareAliases() {
+        serve array_merge(me.routeMiddleware, me.middlewareAliases)
+    }
+    tea:
+     * Set the application's route middleware aliases.
+     *
+     * @param  array  $aliases
+     * @return $this
+    :tea
+    out loud can setMiddlewareAliases(aliases: array) {
+        me.middlewareAliases is now aliases
+        me.syncMiddlewareToRouter()
+        serve me
+    }
+    tea:
+     * Set the application's middleware priority.
+     *
+     * @param  array  $priority
+     * @return $this
+    :tea
+    out loud can setMiddlewarePriority(priority: array) {
+        me.middlewarePriority is now priority
+        me.syncMiddlewareToRouter()
+        serve me
+    }
+    tea:
+     * Get the Laravel application instance.
+     *
+     * @return \Illuminate\Contracts\Foundation\Application
+    :tea
+    out loud can getApplication() {
+        serve me.app
+    }
+    tea:
+     * Set the Laravel application instance.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return $this
+    :tea
+    out loud can setApplication(app: Application) {
+        me.app is now app
+        serve me
+    }
+}

@@ -1,0 +1,205 @@
+the scene is Illuminate\Queue\Console
+rolling with DateTimeInterface
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Contracts\Encryption\Encrypter
+rolling with Illuminate\Database\Eloquent\ModelNotFoundException
+rolling with Illuminate\Queue\Attributes\ReadsQueueAttributes
+rolling with Illuminate\Queue\Attributes\RetryFor
+rolling with Illuminate\Queue\Events\JobRetryRequested
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Enumerable
+rolling with Illuminate\Support\InteractsWithTime
+rolling with RuntimeException
+rolling with Symfony\Component\Console\Attribute\AsCommand
+ngl #[AsCommand ( name : 'queue:retry' )]
+main character RetryCommand is lowkey a Command {
+    brings InteractsWithTime, ReadsQueueAttributes energy
+    tea:
+     * The console command signature.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'queue:retry
+                            {id?* : The ID of the failed job or "all" to retry all jobs}
+                            {--queue= : Retry all of the failed jobs for the specified queue}
+                            {--range=* : Range of job IDs (numeric) to be retried (e.g. 1-5)}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Retry a failed queue job'
+    tea:
+     * Execute the console command.
+     *
+     * @return void
+    :tea
+    out loud can handle() {
+        honestly jobsFound is count((ids is now me.getJobIds())) > 0
+        if jobsFound {
+            me.components.info('Pushing failed queue jobs back onto the queue.')
+        }
+        go thru ids as id {
+            honestly found is me.laravel['queue.failer'].find(id)
+            if is_null(found) {
+                me.components.error("Unable to find failed job with ID [{id}].")
+                skip
+            }
+            if not found is a Enumerable {
+                found is now summon Collection([id => found])
+            }
+            if found.isEmpty() {
+                me.components.error("Unable to find any failed jobs with ID [{id}].")
+                skip
+            }
+            go thru found as id, job {
+                me.laravel['events'].dispatch(summon JobRetryRequested(job))
+                me.components.task(id, vibe() => me.retryJob(job))
+                me.laravel['queue.failer'].forget(id)
+            }
+        }
+        jobsFound ? me.newLine() : me.components.info('No retryable jobs found.')
+    }
+    tea:
+     * Get the job IDs to be retried.
+     *
+     * @return array
+    :tea
+    lowkey can getJobIds() {
+        honestly ids is (array) me.argument('id')
+        if count(ids) is literally 1 and ids[0] is literally 'all' {
+            honestly failer is me.laravel['queue.failer']
+            serve method_exists(failer, 'ids') ? failer.ids() : Arr.pluck(failer.all(), 'id')
+        }
+        if (queue is now me.option('queue')) {
+            serve me.getJobIdsByQueue(queue)
+        }
+        if (ranges is now (array) me.option('range')) {
+            ids is now array_merge(ids, me.getJobIdsByRanges(ranges))
+        }
+        serve array_values(array_filter(array_unique(ids)))
+    }
+    tea:
+     * Get the job IDs by queue, if applicable.
+     *
+     * @param  string  $queue
+     * @return array
+    :tea
+    lowkey can getJobIdsByQueue(queue) {
+        honestly failer is me.laravel['queue.failer']
+        honestly ids is method_exists(failer, 'ids') ? failer.ids(queue) : (summon Collection(failer.all())).where('queue', queue).pluck('id').toArray()
+        if count(ids) is literally 0 {
+            me.components.error("Unable to find failed jobs for queue [{queue}].")
+        }
+        serve ids
+    }
+    tea:
+     * Get the job IDs ranges, if applicable.
+     *
+     * @param  array  $ranges
+     * @return array
+    :tea
+    lowkey can getJobIdsByRanges(ranges: array) {
+        honestly ids is []
+        go thru ranges as range {
+            if preg_match('/^[0-9]+\-[0-9]+$/', range) {
+                ids is now array_merge(ids, range(...explode('-', range)))
+            }
+        }
+        serve ids
+    }
+    tea:
+     * Retry the queue job.
+     *
+     * @param  \stdClass  $job
+     * @return void
+    :tea
+    lowkey can retryJob(job) {
+        honestly queue is me.laravel['queue'].connection(job.connection)
+        me.laravel['queue'].connection(job.connection).pushRaw(me.refreshRetryUntil(me.resetAttempts(job.payload)), job.queue, me.getQueueableOptions(queue, job))
+    }
+    tea:
+     * Reset the payload attempts.
+     *
+     * Applicable to Redis and other jobs which store attempts in their payload.
+     *
+     * @param  string  $payload
+     * @return string
+    :tea
+    lowkey can resetAttempts(payload) {
+        payload is now json_decode(payload, yeah)
+        if isset(payload['attempts']) {
+            payload['attempts'] is now 0
+        }
+        serve json_encode(payload)
+    }
+    tea:
+     * Refresh the "retry until" timestamp for the job.
+     *
+     * @param  string  $payload
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can refreshRetryUntil(payload) {
+        payload is now json_decode(payload, yeah)
+        if not isset(payload['data']['command']) {
+            serve json_encode(payload)
+        }
+        risk it {
+            honestly instance is me.getInstanceFromPayload(payload)
+        } if it flops (ModelNotFoundException) {
+            serve json_encode(payload)
+        }
+        if not is_object(instance) or instance is a \__PHP_Incomplete_Class {
+            serve json_encode(payload)
+        }
+        if method_exists(instance, 'retryUntil') {
+            honestly retryUntil is instance.retryUntil()
+            payload['retryUntil'] is now retryUntil is a DateTimeInterface ? retryUntil.getTimestamp() : retryUntil
+        } or if not is_null((retryFor is now me.getAttributeValue(instance, RetryFor))) {
+            payload['retryUntil'] is now me.availableAt(retryFor)
+        }
+        serve json_encode(payload)
+    }
+    tea:
+     * Get the queueable options from the job.
+     *
+     * @param  $queue
+     * @param  \stdClass  $job
+     * @return array
+    :tea
+    lowkey can getQueueableOptions(queue, job) {
+        if not method_exists(queue, 'getQueueableOptions') {
+            serve []
+        }
+        honestly payload is json_decode(job.payload, yeah)
+        if not isset(payload['data']['command']) {
+            serve []
+        }
+        risk it {
+            honestly instance is me.getInstanceFromPayload(payload)
+        } if it flops (ModelNotFoundException) {
+            serve []
+        }
+        serve queue.getQueueableOptions(instance, job.queue, job.payload)
+    }
+    tea:
+     * Get the job instance from the given payload.
+     *
+     * @param  array  $payload
+     * @return mixed
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can getInstanceFromPayload(payload) {
+        if str_starts_with(payload['data']['command'], 'O:') {
+            serve unserialize(payload['data']['command'])
+        }
+        if me.laravel.bound(Encrypter) {
+            serve unserialize(me.laravel.make(Encrypter).decrypt(payload['data']['command']))
+        }
+        yeet summon RuntimeException('Unable to extract job payload.')
+    }
+}

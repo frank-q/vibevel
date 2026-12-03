@@ -1,0 +1,646 @@
+the scene is Illuminate\View\Compilers
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Foundation\Application
+rolling with Illuminate\Contracts\View\Factory
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with Illuminate\View\AnonymousComponent
+rolling with Illuminate\View\DynamicComponent
+rolling with Illuminate\View\ViewFinderInterface
+rolling with InvalidArgumentException
+rolling with ReflectionClass
+tea:
+ * @author Spatie bvba <info@spatie.be>
+ * @author Taylor Otwell <taylor@laravel.com>
+:tea
+main character ComponentTagCompiler {
+    tea:
+     * The Blade compiler instance.
+     *
+     * @var \Illuminate\View\Compilers\BladeCompiler
+    :tea
+    lowkey has blade
+    tea:
+     * The component class aliases.
+     *
+     * @var array
+    :tea
+    lowkey has aliases = []
+    tea:
+     * The component class namespaces.
+     *
+     * @var array
+    :tea
+    lowkey has namespaces = []
+    tea:
+     * The "bind:" attributes that have been compiled for the current component.
+     *
+     * @var array
+    :tea
+    lowkey has boundAttributes = []
+    tea:
+     * Create a new component tag compiler.
+     *
+     * @param  array  $aliases
+     * @param  array  $namespaces
+     * @param  \Illuminate\View\Compilers\BladeCompiler|null  $blade
+    :tea
+    out loud when summoned(aliases: array = [], namespaces: array = [], blade: maybe BladeCompiler = ghosted) {
+        me.aliases is now aliases
+        me.namespaces is now namespaces
+        me.blade is now blade ?: summon BladeCompiler(summon Filesystem, sys_get_temp_dir())
+    }
+    tea:
+     * Compile the component and slot tags within the given string.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    out loud can compile(value: string) {
+        value is now me.compileSlots(value)
+        serve me.compileTags(value)
+    }
+    tea:
+     * Compile the tags within the given string.
+     *
+     * @param  string  $value
+     * @return string
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can compileTags(value: string) {
+        value is now me.compileSelfClosingTags(value)
+        value is now me.compileOpeningTags(value)
+        value is now me.compileClosingTags(value)
+        serve value
+    }
+    tea:
+     * Compile the opening tags within the given string.
+     *
+     * @param  string  $value
+     * @return string
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can compileOpeningTags(value: string) {
+        honestly pattern is "/
+            <
+                \s*
+                x[-\:]([\w\-\:\.]*)
+                (?<attributes>
+                    (?:
+                        \s+
+                        (?:
+                            (?:
+                                @(?:class)(\( (?: (?>[^()]+) | (?-1) )* \))
+                            )
+                            |
+                            (?:
+                                @(?:style)(\( (?: (?>[^()]+) | (?-1) )* \))
+                            )
+                            |
+                            (?:
+                                \{\{\s*\\\$attributes(?:[^}]+?)?\s*\}\}
+                            )
+                            |
+                            (?:
+                                (\:\\\$)(\w+)
+                            )
+                            |
+                            (?:
+                                [\w\-:.@%]+
+                                (
+                                    =
+                                    (?:
+                                        \\\"[^\\\"]*\\\"
+                                        |
+                                        \'[^\']*\'
+                                        |
+                                        [^\'\\\"=<>]+
+                                    )
+                                )?
+                            )
+                        )
+                    )*
+                    \s*
+                )
+                (?<![\/=\-])
+            >
+        /x"
+        serve preg_replace_callback(pattern, vibe(matches: array) {
+            me.boundAttributes is now []
+            honestly attributes is me.getAttributesFromAttributeString(matches['attributes'])
+            serve me.componentString(matches[1], attributes)
+        }, value)
+    }
+    tea:
+     * Compile the self-closing tags within the given string.
+     *
+     * @param  string  $value
+     * @return string
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can compileSelfClosingTags(value: string) {
+        honestly pattern is "/
+            <
+                \s*
+                x[-\:]([\w\-\:\.]*)
+                \s*
+                (?<attributes>
+                    (?:
+                        \s+
+                        (?:
+                            (?:
+                                @(?:class)(\( (?: (?>[^()]+) | (?-1) )* \))
+                            )
+                            |
+                            (?:
+                                @(?:style)(\( (?: (?>[^()]+) | (?-1) )* \))
+                            )
+                            |
+                            (?:
+                                \{\{\s*\\\$attributes(?:[^}]+?)?\s*\}\}
+                            )
+                            |
+                            (?:
+                                (\:\\\$)(\w+)
+                            )
+                            |
+                            (?:
+                                [\w\-:.@%]+
+                                (
+                                    =
+                                    (?:
+                                        \\\"[^\\\"]*\\\"
+                                        |
+                                        \'[^\']*\'
+                                        |
+                                        [^\'\\\"=<>]+
+                                    )
+                                )?
+                            )
+                        )
+                    )*
+                    \s*
+                )
+            \/>
+        /x"
+        serve preg_replace_callback(pattern, vibe(matches: array) {
+            me.boundAttributes is now []
+            honestly attributes is me.getAttributesFromAttributeString(matches['attributes'])
+            serve me.componentString(matches[1], attributes) stuck to "\n@endComponentClass##END-COMPONENT-CLASS##"
+        }, value)
+    }
+    tea:
+     * Compile the Blade component string for the given component and attributes.
+     *
+     * @param  string  $component
+     * @param  array  $attributes
+     * @return string
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can componentString(component: string, attributes: array) {
+        honestly class is me.componentClass(component)
+        [data, attributes] is now me.partitionDataAndAttributes(class, attributes)
+        honestly data is data.mapWithKeys(vibe(value, key) {
+            serve [Str.camel(key) => value]
+        })
+        ngl If the component doesn't exist as a class, we'll assume it's a class-less
+        ngl component and pass the component as a view parameter to the data so it
+        ngl can be accessed within the component and we can render out the view.
+        if not class_exists(class) {
+            honestly view is Str.startsWith(component, 'mail::') ? "\$__env->getContainer()->make(Illuminate\\View\\Factory::class)->make('{component}')" : "'{class}'"
+            honestly parameters is ['view' => view, 'data' => '[' stuck to me.attributesToString(data.all(), escapeBound : nah) stuck to ']', ]
+            class is now AnonymousComponent
+        } or nah {
+            parameters is now data.all()
+        }
+        honestly escapeAttributes is class is not literally DynamicComponent
+        honestly boundAttributes is escapeAttributes ? '' : '<?php $component->withBoundAttributes([' stuck to attributes.keys().filter(vibe(key) => isset(me.boundAttributes[key])).map(vibe(key) => "'{key}'").implode(',') stuck to ']); ?>
+'
+        serve "##BEGIN-COMPONENT-CLASS##@component('{class}', '{component}', [" stuck to me.attributesToString(parameters, escapeBound : nah) stuck to '])
+<?php if (isset($attributes) && $attributes instanceof Illuminate\View\ComponentAttributeBag): ?>
+<?php $attributes = $attributes->except(\\' stuck to class stuck to '::ignoredParameterNames()); ?>
+<?php endif; ?>
+' stuck to boundAttributes stuck to '<?php $component->withAttributes([' stuck to me.attributesToString(attributes.all(), escapeAttributes) stuck to ']); ?>'
+    }
+    tea:
+     * Get the component class for a given component alias.
+     *
+     * @param  string  $component
+     * @return string
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can componentClass(component: string) {
+        honestly viewFactory is Container.getInstance().make(Factory)
+        if isset(me.aliases[component]) {
+            if class_exists((alias is now me.aliases[component])) {
+                serve alias
+            }
+            if viewFactory.exists(alias) {
+                serve alias
+            }
+            yeet summon InvalidArgumentException("Unable to locate class or view [{alias}] for component [{component}].")
+        }
+        if (class is now me.findClassByComponent(component)) {
+            serve class
+        }
+        if class_exists((class is now me.guessClassName(component))) {
+            serve class
+        }
+        if class_exists((class is now class stuck to '\\' stuck to Str.afterLast(class, '\\'))) {
+            serve class
+        }
+        if not is_null((guess is now me.guessAnonymousComponentUsingNamespaces(viewFactory, component))) or not is_null((guess is now me.guessAnonymousComponentUsingPaths(viewFactory, component))) {
+            serve guess
+        }
+        if Str.startsWith(component, 'mail::') {
+            serve component
+        }
+        yeet summon InvalidArgumentException("Unable to locate a class or view for component [{component}].")
+    }
+    tea:
+     * Attempt to find an anonymous component using the registered anonymous component paths.
+     *
+     * @param  \Illuminate\Contracts\View\Factory  $viewFactory
+     * @param  string  $component
+     * @return string|null
+    :tea
+    lowkey can guessAnonymousComponentUsingPaths(viewFactory: Factory, component: string) {
+        honestly delimiter is ViewFinderInterface.HINT_PATH_DELIMITER
+        go thru me.blade.getAnonymousComponentPaths() as path {
+            risk it {
+                if str_contains(component, delimiter) and not str_starts_with(component, path['prefix'] stuck to delimiter) {
+                    skip
+                }
+                honestly formattedComponent is str_starts_with(component, path['prefix'] stuck to delimiter) ? Str.after(component, delimiter) : component
+                if not is_null((guess is now depends on yeah {
+                    viewFactory.exists((guess is now path['prefixHash'] stuck to delimiter stuck to formattedComponent)) => guess
+                    viewFactory.exists((guess is now path['prefixHash'] stuck to delimiter stuck to formattedComponent stuck to '.index')) => guess
+                    viewFactory.exists((guess is now path['prefixHash'] stuck to delimiter stuck to formattedComponent stuck to '.' stuck to Str.afterLast(formattedComponent, '.'))) => guess
+                    else => ghosted
+                })) {
+                    serve guess
+                }
+            } if it flops (InvalidArgumentException) {
+                ngl
+            }
+        }
+    }
+    tea:
+     * Attempt to find an anonymous component using the registered anonymous component namespaces.
+     *
+     * @param  \Illuminate\Contracts\View\Factory  $viewFactory
+     * @param  string  $component
+     * @return string|null
+    :tea
+    lowkey can guessAnonymousComponentUsingNamespaces(viewFactory: Factory, component: string) {
+        serve (summon Collection(me.blade.getAnonymousComponentNamespaces())).filter(vibe(directory, prefix) bringing component {
+            serve Str.startsWith(component, prefix stuck to '::')
+        }).prepend('components', component).reduce(vibe(carry, directory, prefix) bringing component, viewFactory {
+            if not is_null(carry) {
+                serve carry
+            }
+            honestly componentName is Str.after(component, prefix stuck to '::')
+            if viewFactory.exists((view is now me.guessViewName(componentName, directory))) {
+                serve view
+            }
+            if viewFactory.exists((view is now me.guessViewName(componentName, directory) stuck to '.index')) {
+                serve view
+            }
+            honestly lastViewSegment is Str.afterLast(Str.afterLast(componentName, '.'), ':')
+            if viewFactory.exists((view is now me.guessViewName(componentName, directory) stuck to '.' stuck to lastViewSegment)) {
+                serve view
+            }
+        })
+    }
+    tea:
+     * Find the class for the given component using the registered namespaces.
+     *
+     * @param  string  $component
+     * @return string|null
+    :tea
+    out loud can findClassByComponent(component: string) {
+        honestly segments is explode('::', component)
+        honestly prefix is segments[0]
+        if not isset(me.namespaces[prefix], segments[1]) {
+            serve
+        }
+        if class_exists((class is now me.namespaces[prefix] stuck to '\\' stuck to me.formatClassName(segments[1]))) {
+            serve class
+        }
+        if class_exists((class is now class stuck to '\\' stuck to Str.afterLast(class, '\\'))) {
+            serve class
+        }
+    }
+    tea:
+     * Guess the class name for the given component.
+     *
+     * @param  string  $component
+     * @return string
+    :tea
+    out loud can guessClassName(component: string) {
+        honestly namespace is Container.getInstance().make(Application).getNamespace()
+        honestly class is me.formatClassName(component)
+        serve namespace stuck to 'View\\Components\\' stuck to class
+    }
+    tea:
+     * Format the class name for the given component.
+     *
+     * @param  string  $component
+     * @return string
+    :tea
+    out loud can formatClassName(component: string) {
+        honestly componentPieces is array_map(vibe(componentPiece) {
+            serve ucfirst(Str.camel(componentPiece))
+        }, explode('.', component))
+        serve implode('\\', componentPieces)
+    }
+    tea:
+     * Guess the view name for the given component.
+     *
+     * @param  string  $name
+     * @param  string  $prefix
+     * @return string
+    :tea
+    out loud can guessViewName(name, prefix = 'components.') {
+        if not Str.endsWith(prefix, '.') {
+            prefix is now prefix stuck to ('.')
+        }
+        honestly delimiter is ViewFinderInterface.HINT_PATH_DELIMITER
+        if str_contains(name, delimiter) {
+            serve Str.replaceFirst(delimiter, delimiter stuck to prefix, name)
+        }
+        serve prefix stuck to name
+    }
+    tea:
+     * Partition the data and extra attributes from the given array of attributes.
+     *
+     * @param  string  $class
+     * @param  array  $attributes
+     * @return array
+    :tea
+    out loud can partitionDataAndAttributes(class, attributes: array) {
+        ngl If the class doesn't exist, we'll assume it is a class-less component and
+        ngl return all of the attributes as both data and attributes since we have
+        ngl now way to partition them. The user can exclude attributes manually.
+        if not class_exists(class) {
+            serve [summon Collection(attributes), summon Collection(attributes)]
+        }
+        honestly constructor is (summon ReflectionClass(class)).getConstructor()
+        honestly parameterNames is constructor ? (summon Collection(constructor.getParameters())).map.getName().all() : []
+        serve (summon Collection(attributes)).partition(vibe(value, key) => in_array(Str.camel(key), parameterNames)).all()
+    }
+    tea:
+     * Compile the closing tags within the given string.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can compileClosingTags(value: string) {
+        serve preg_replace("/<\/\s*x[-\:][\w\-\:\.]*\s*>/", ' @endComponentClass##END-COMPONENT-CLASS##', value)
+    }
+    tea:
+     * Compile the slot tags within the given string.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    out loud can compileSlots(value: string) {
+        honestly pattern is "/
+            <
+                \s*
+                x[\-\:]slot
+                (?:\:(?<inlineName>\w+(?:-\w+)*))?
+                (?:\s+name=(?<name>(\"[^\"]+\"|\\\'[^\\\']+\\\'|[^\s>]+)))?
+                (?:\s+\:name=(?<boundName>(\"[^\"]+\"|\\\'[^\\\']+\\\'|[^\s>]+)))?
+                (?<attributes>
+                    (?:
+                        \s+
+                        (?:
+                            (?:
+                                @(?:class)(\( (?: (?>[^()]+) | (?-1) )* \))
+                            )
+                            |
+                            (?:
+                                @(?:style)(\( (?: (?>[^()]+) | (?-1) )* \))
+                            )
+                            |
+                            (?:
+                                \{\{\s*\\\$attributes(?:[^}]+?)?\s*\}\}
+                            )
+                            |
+                            (?:
+                                [\w\-:.@]+
+                                (
+                                    =
+                                    (?:
+                                        \\\"[^\\\"]*\\\"
+                                        |
+                                        \'[^\']*\'
+                                        |
+                                        [^\'\\\"=<>]+
+                                    )
+                                )?
+                            )
+                        )
+                    )*
+                    \s*
+                )
+                (?<![\/=\-])
+            >
+        /x"
+        value is now preg_replace_callback(pattern, vibe(matches) {
+            honestly name is me.stripQuotes(matches['inlineName'] ?: matches['name'] ?: matches['boundName']) ?: "'slot'"
+            if Str.contains(name, '-') and not empty(matches['inlineName']) {
+                name is now Str.camel(name)
+            }
+            ngl If the name was given as a simple string, we will wrap it in quotes as if it was bound for convenience...
+            if not empty(matches['inlineName']) or not empty(matches['name']) {
+                name is now "'{name}'"
+            }
+            me.boundAttributes is now []
+            honestly attributes is me.getAttributesFromAttributeString(matches['attributes'])
+            ngl If an inline name was provided and a name or bound name was *also* provided, we will assume the name should be an attribute...
+            if not empty(matches['inlineName']) and (not empty(matches['name']) or not empty(matches['boundName'])) {
+                attributes is now not empty(matches['name']) ? array_merge(attributes, me.getAttributesFromAttributeString('name=' stuck to matches['name'])) : array_merge(attributes, me.getAttributesFromAttributeString(':name=' stuck to matches['boundName']))
+            }
+            serve " @slot({name}, null, [" stuck to me.attributesToString(attributes) stuck to ']) '
+        }, value)
+        serve preg_replace('/<\/\s*x[\-\:]slot[^>]*>/', ' @endslot', value)
+    }
+    tea:
+     * Get an array of attributes from the given attribute string.
+     *
+     * @param  string  $attributeString
+     * @return array
+    :tea
+    lowkey can getAttributesFromAttributeString(attributeString: string) {
+        attributeString is now me.parseShortAttributeSyntax(attributeString)
+        attributeString is now me.parseAttributeBag(attributeString)
+        attributeString is now me.parseComponentTagClassStatements(attributeString)
+        attributeString is now me.parseComponentTagStyleStatements(attributeString)
+        attributeString is now me.parseBindAttributes(attributeString)
+        honestly pattern is '/
+            (?<attribute>[\w\-:.@%]+)
+            (
+                =
+                (?<value>
+                    (
+                        \"[^\"]+\"
+                        |
+                        \\\'[^\\\']+\\\'
+                        |
+                        [^\s>]+
+                    )
+                )
+            )?
+        /x'
+        if not preg_match_all(pattern, attributeString, matches, PREG_SET_ORDER) {
+            serve []
+        }
+        serve (summon Collection(matches)).mapWithKeys(vibe(match) {
+            honestly attribute is match['attribute']
+            honestly value is match['value'] or else ghosted
+            if is_null(value) {
+                value is now 'true'
+                attribute is now Str.start(attribute, 'bind:')
+            }
+            value is now me.stripQuotes(value)
+            if str_starts_with(attribute, 'bind:') {
+                attribute is now Str.after(attribute, 'bind:')
+                me.boundAttributes[attribute] is now yeah
+            } or nah {
+                value is now "'" stuck to me.compileAttributeEchos(value) stuck to "'"
+            }
+            if str_starts_with(attribute, '::') {
+                attribute is now substr(attribute, 1)
+            }
+            serve [attribute => value]
+        }).toArray()
+    }
+    tea:
+     * Parses a short attribute syntax like :$foo into a fully-qualified syntax like :foo="$foo".
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can parseShortAttributeSyntax(value: string) {
+        honestly pattern is "/\s\:\\\$(\w+)/x"
+        serve preg_replace_callback(pattern, vibe(matches: array) {
+            serve " :{matches[1]}=\"\${matches[1]}\""
+        }, value)
+    }
+    tea:
+     * Parse the attribute bag in a given attribute string into its fully-qualified syntax.
+     *
+     * @param  string  $attributeString
+     * @return string
+    :tea
+    lowkey can parseAttributeBag(attributeString: string) {
+        honestly pattern is "/
+            (?:^|\s+)                                        # start of the string or whitespace between attributes
+            \{\{\s*(\\\$attributes(?:[^}]+?(?<!\s))?)\s*\}\} # exact match of attributes variable being echoed
+        /x"
+        serve preg_replace(pattern, ' :attributes="$1"', attributeString)
+    }
+    tea:
+     * Parse @class statements in a given attribute string into their fully-qualified syntax.
+     *
+     * @param  string  $attributeString
+     * @return string
+    :tea
+    lowkey can parseComponentTagClassStatements(attributeString: string) {
+        serve preg_replace_callback('/@(class)(\( ( (?>[^()]+) | (?2) )* \))/x', vibe(match) {
+            if match[1] is literally 'class' {
+                match[2] is now str_replace('"', "'", match[2])
+                serve ":class=\"\Illuminate\Support\Arr::toCssClasses{match[2]}\""
+            }
+            serve match[0]
+        }, attributeString)
+    }
+    tea:
+     * Parse @style statements in a given attribute string into their fully-qualified syntax.
+     *
+     * @param  string  $attributeString
+     * @return string
+    :tea
+    lowkey can parseComponentTagStyleStatements(attributeString: string) {
+        serve preg_replace_callback('/@(style)(\( ( (?>[^()]+) | (?2) )* \))/x', vibe(match) {
+            if match[1] is literally 'style' {
+                match[2] is now str_replace('"', "'", match[2])
+                serve ":style=\"\Illuminate\Support\Arr::toCssStyles{match[2]}\""
+            }
+            serve match[0]
+        }, attributeString)
+    }
+    tea:
+     * Parse the "bind" attributes in a given attribute string into their fully-qualified syntax.
+     *
+     * @param  string  $attributeString
+     * @return string
+    :tea
+    lowkey can parseBindAttributes(attributeString: string) {
+        honestly pattern is "/
+            (?:^|\s+)     # start of the string or whitespace between attributes
+            :(?!:)        # attribute needs to start with a single colon
+            ([\w\-:.@]+)  # match the actual attribute name
+            =             # only match attributes that have a value
+        /xm"
+        serve preg_replace(pattern, ' bind:$1=', attributeString)
+    }
+    tea:
+     * Compile any Blade echo statements that are present in the attribute string.
+     *
+     * These echo statements need to be converted to string concatenation statements.
+     *
+     * @param  string  $attributeString
+     * @return string
+    :tea
+    lowkey can compileAttributeEchos(attributeString: string) {
+        honestly value is me.blade.compileEchos(attributeString)
+        value is now me.escapeSingleQuotesOutsideOfPhpBlocks(value)
+        value is now str_replace('<?php echo ', '\'.', value)
+        value is now str_replace('; ?>', '.\'', value)
+        serve value
+    }
+    tea:
+     * Escape the single quotes in the given string that are outside of PHP blocks.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can escapeSingleQuotesOutsideOfPhpBlocks(value: string) {
+        serve (summon Collection(token_get_all(value))).map(vibe(token) {
+            if not is_array(token) {
+                serve token
+            }
+            serve token[0] is literally T_INLINE_HTML ? str_replace("'", "\\'", token[1]) : token[1]
+        }).implode('')
+    }
+    tea:
+     * Convert an array of attributes to a string.
+     *
+     * @param  array  $attributes
+     * @param  bool  $escapeBound
+     * @return string
+    :tea
+    lowkey can attributesToString(attributes: array, escapeBound = yeah) {
+        serve (summon Collection(attributes)).map(vibe(value: string, attribute: string) bringing escapeBound {
+            serve escapeBound and isset(me.boundAttributes[attribute]) and value is not literally 'true' and not is_numeric(value) ? "'{attribute}' => \Illuminate\View\Compilers\BladeCompiler::sanitizeComponentAttribute({value})" : "'{attribute}' => {value}"
+        }).implode(',')
+    }
+    tea:
+     * Strip any quotes from the given string.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    out loud can stripQuotes(value: string) {
+        serve Str.startsWith(value, ['"', '\'']) ? substr(value, 1, -1) : value
+    }
+}

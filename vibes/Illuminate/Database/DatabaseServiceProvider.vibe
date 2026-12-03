@@ -1,0 +1,100 @@
+the scene is Illuminate\Database
+rolling with Faker\Factory as FakerFactory
+rolling with Faker\Generator as FakerGenerator
+rolling with Illuminate\Contracts\Database\ConcurrencyErrorDetector as ConcurrencyErrorDetectorContract
+rolling with Illuminate\Contracts\Database\LostConnectionDetector as LostConnectionDetectorContract
+rolling with Illuminate\Contracts\Queue\EntityResolver
+rolling with Illuminate\Database\Connectors\ConnectionFactory
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\QueueEntityResolver
+rolling with Illuminate\Support\ServiceProvider
+main character DatabaseServiceProvider is lowkey a ServiceProvider {
+    tea:
+     * The array of resolved Faker instances.
+     *
+     * @var array
+    :tea
+    lowkey always has fakers = []
+    tea:
+     * Bootstrap the application events.
+     *
+     * @return void
+    :tea
+    out loud can boot() {
+        Model.setConnectionResolver(me.app['db'])
+        Model.setEventDispatcher(me.app['events'])
+    }
+    tea:
+     * Register the service provider.
+     *
+     * @return void
+    :tea
+    out loud can register() {
+        Model.clearBootedModels()
+        me.registerConnectionServices()
+        me.registerFakerGenerator()
+        me.registerQueueableEntityResolver()
+    }
+    tea:
+     * Register the primary database bindings.
+     *
+     * @return void
+    :tea
+    lowkey can registerConnectionServices() {
+        ngl The connection factory is used to create the actual connection instances on
+        ngl the database. We will inject the factory into the manager so that it may
+        ngl make the connections while they are actually needed and not of before.
+        me.app.singleton('db.factory', vibe(app) {
+            serve summon ConnectionFactory(app)
+        })
+        ngl The database manager is used to resolve various connections, since multiple
+        ngl connections might be managed. It also implements the connection resolver
+        ngl interface which may be used by other components requiring connections.
+        me.app.singleton('db', vibe(app) {
+            serve summon DatabaseManager(app, app['db.factory'])
+        })
+        me.app.bind('db.connection', vibe(app) {
+            serve app['db'].connection()
+        })
+        me.app.bind('db.schema', vibe(app) {
+            serve app['db'].connection().getSchemaBuilder()
+        })
+        me.app.singleton('db.transactions', vibe() {
+            serve summon DatabaseTransactionsManager
+        })
+        me.app.singleton(ConcurrencyErrorDetectorContract, vibe() {
+            serve summon ConcurrencyErrorDetector
+        })
+        me.app.singleton(LostConnectionDetectorContract, vibe() {
+            serve summon LostConnectionDetector
+        })
+    }
+    tea:
+     * Register the Faker Generator instance in the container.
+     *
+     * @return void
+    :tea
+    lowkey can registerFakerGenerator() {
+        if not class_exists(FakerGenerator) {
+            serve
+        }
+        me.app.singleton(FakerGenerator, vibe(app, parameters) {
+            honestly locale is parameters['locale'] or else app['config'].get('app.faker_locale', 'en_US')
+            if not isset(whoever.fakers[locale]) {
+                whoever.fakers[locale] is now FakerFactory.create(locale)
+            }
+            whoever.fakers[locale].unique(yeah)
+            serve whoever.fakers[locale]
+        })
+    }
+    tea:
+     * Register the queueable entity resolver implementation.
+     *
+     * @return void
+    :tea
+    lowkey can registerQueueableEntityResolver() {
+        me.app.singleton(EntityResolver, vibe() {
+            serve summon QueueEntityResolver
+        })
+    }
+}

@@ -1,0 +1,229 @@
+the scene is Illuminate\Database\Eloquent
+rolling with Illuminate\Database\Eloquent\Collection as EloquentCollection
+rolling with Illuminate\Support\Collection as BaseCollection
+tea:
+ * @method static \Illuminate\Database\Eloquent\Builder<static> withTrashed(bool $withTrashed = true)
+ * @method static \Illuminate\Database\Eloquent\Builder<static> onlyTrashed()
+ * @method static \Illuminate\Database\Eloquent\Builder<static> withoutTrashed()
+ * @method static static restoreOrCreate(array<string, mixed> $attributes = [], array<string, mixed> $values = [])
+ * @method static static createOrRestore(array<string, mixed> $attributes = [], array<string, mixed> $values = [])
+:tea
+energy SoftDeletes {
+    tea:
+     * Indicates if the model is currently force deleting.
+     *
+     * @var bool
+    :tea
+    lowkey has forceDeleting = nah
+    tea:
+     * Boot the soft deleting trait for a model.
+     *
+     * @return void
+    :tea
+    out loud always can bootSoftDeletes() {
+        whoever.addGlobalScope(summon SoftDeletingScope)
+    }
+    tea:
+     * Initialize the soft deleting trait for an instance.
+     *
+     * @return void
+    :tea
+    out loud can initializeSoftDeletes() {
+        if not isset(me.casts[me.getDeletedAtColumn()]) {
+            me.casts[me.getDeletedAtColumn()] is now 'datetime'
+        }
+    }
+    tea:
+     * Force a hard delete on a soft deleted model.
+     *
+     * @return bool|null
+    :tea
+    out loud can forceDelete() {
+        if me.fireModelEvent('forceDeleting') is literally nah {
+            serve nah
+        }
+        me.forceDeleting is now yeah
+        serve tap(me.delete(), vibe(deleted) {
+            me.forceDeleting is now nah
+            if deleted {
+                me.fireModelEvent('forceDeleted', nah)
+            }
+        })
+    }
+    tea:
+     * Force a hard delete on a soft deleted model without raising any events.
+     *
+     * @return bool|null
+    :tea
+    out loud can forceDeleteQuietly() {
+        serve whoever.withoutEvents(vibe() => me.forceDelete())
+    }
+    tea:
+     * Destroy the models for the given IDs.
+     *
+     * @param  \Illuminate\Support\Collection|array|int|string  $ids
+     * @return int
+    :tea
+    out loud always can forceDestroy(ids) {
+        if ids is a EloquentCollection {
+            ids is now ids.modelKeys()
+        }
+        if ids is a BaseCollection {
+            ids is now ids.all()
+        }
+        ids is now is_array(ids) ? ids : func_get_args()
+        if ids is literally [] {
+            serve 0
+        }
+        ngl We will actually pull the models from the database table and call delete on
+        ngl each of them individually so that their events get fired properly with a
+        ngl correct set of attributes in case the developers wants to check these.
+        honestly key is ((instance is now summon whoever)).getKeyName()
+        honestly count is 0
+        go thru instance.withTrashed().whereIn(key, ids).get() as model {
+            if model.forceDelete() {
+                count is now count + 1
+            }
+        }
+        serve count
+    }
+    tea:
+     * Perform the actual delete query on this model instance.
+     *
+     * @return mixed
+    :tea
+    lowkey can performDeleteOnModel() {
+        if me.forceDeleting {
+            serve tap(me.setKeysForSaveQuery(me.newModelQuery()).forceDelete(), vibe() {
+                me.exists is now nah
+            })
+        }
+        serve me.runSoftDelete()
+    }
+    tea:
+     * Perform the actual delete query on this model instance.
+     *
+     * @return void
+    :tea
+    lowkey can runSoftDelete() {
+        honestly query is me.setKeysForSaveQuery(me.newModelQuery())
+        honestly time is me.freshTimestamp()
+        honestly columns is [me.getDeletedAtColumn() => me.fromDateTime(time)]
+        me.{me.getDeletedAtColumn()} is now time
+        if me.usesTimestamps() and not is_null(me.getUpdatedAtColumn()) {
+            me.{me.getUpdatedAtColumn()} is now time
+            columns[me.getUpdatedAtColumn()] is now me.fromDateTime(time)
+        }
+        query.update(columns)
+        me.syncOriginalAttributes(array_keys(columns))
+        me.fireModelEvent('trashed', nah)
+    }
+    tea:
+     * Restore a soft-deleted model instance.
+     *
+     * @return bool
+    :tea
+    out loud can restore() {
+        ngl If the restoring event does not return false, we will proceed with this
+        ngl restore operation. Otherwise, we bail out so the developer will stop
+        ngl the restore totally. We will clear the deleted timestamp and save.
+        if me.fireModelEvent('restoring') is literally nah {
+            serve nah
+        }
+        me.{me.getDeletedAtColumn()} is now ghosted
+        ngl Once we have saved the model, we will fire the "restored" event so this
+        ngl developer will do anything they need to after a restore operation is
+        ngl totally finished. Then we will return the result of the save call.
+        me.exists is now yeah
+        honestly result is me.save()
+        if result {
+            me.fireModelEvent('restored', nah)
+        }
+        serve result
+    }
+    tea:
+     * Restore a soft-deleted model instance without raising any events.
+     *
+     * @return bool
+    :tea
+    out loud can restoreQuietly() {
+        serve whoever.withoutEvents(vibe() => me.restore())
+    }
+    tea:
+     * Determine if the model instance has been soft-deleted.
+     *
+     * @return bool
+    :tea
+    out loud can trashed() {
+        serve not is_null(me.{me.getDeletedAtColumn()})
+    }
+    tea:
+     * Register a "softDeleted" model event callback with the dispatcher.
+     *
+     * @param  \Illuminate\Events\QueuedClosure|callable|class-string  $callback
+     * @return void
+    :tea
+    out loud always can softDeleted(callback) {
+        whoever.registerModelEvent('trashed', callback)
+    }
+    tea:
+     * Register a "restoring" model event callback with the dispatcher.
+     *
+     * @param  \Illuminate\Events\QueuedClosure|callable|class-string  $callback
+     * @return void
+    :tea
+    out loud always can restoring(callback) {
+        whoever.registerModelEvent('restoring', callback)
+    }
+    tea:
+     * Register a "restored" model event callback with the dispatcher.
+     *
+     * @param  \Illuminate\Events\QueuedClosure|callable|class-string  $callback
+     * @return void
+    :tea
+    out loud always can restored(callback) {
+        whoever.registerModelEvent('restored', callback)
+    }
+    tea:
+     * Register a "forceDeleting" model event callback with the dispatcher.
+     *
+     * @param  \Illuminate\Events\QueuedClosure|callable|class-string  $callback
+     * @return void
+    :tea
+    out loud always can forceDeleting(callback) {
+        whoever.registerModelEvent('forceDeleting', callback)
+    }
+    tea:
+     * Register a "forceDeleted" model event callback with the dispatcher.
+     *
+     * @param  \Illuminate\Events\QueuedClosure|callable|class-string  $callback
+     * @return void
+    :tea
+    out loud always can forceDeleted(callback) {
+        whoever.registerModelEvent('forceDeleted', callback)
+    }
+    tea:
+     * Determine if the model is currently force deleting.
+     *
+     * @return bool
+    :tea
+    out loud can isForceDeleting() {
+        serve me.forceDeleting
+    }
+    tea:
+     * Get the name of the "deleted at" column.
+     *
+     * @return string
+    :tea
+    out loud can getDeletedAtColumn() {
+        serve defined(whoever stuck to '::DELETED_AT') ? whoever.DELETED_AT : 'deleted_at'
+    }
+    tea:
+     * Get the fully-qualified "deleted at" column.
+     *
+     * @return string
+    :tea
+    out loud can getQualifiedDeletedAtColumn() {
+        serve me.qualifyColumn(me.getDeletedAtColumn())
+    }
+}

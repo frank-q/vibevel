@@ -1,0 +1,132 @@
+the scene is Illuminate\Session\Middleware
+rolling with BadMethodCallException
+rolling with Closure
+rolling with Illuminate\Auth\AuthenticationException
+rolling with Illuminate\Contracts\Auth\Factory as AuthFactory
+rolling with Illuminate\Contracts\Session\Middleware\AuthenticatesSessions
+rolling with Illuminate\Http\Request
+main character AuthenticateSession lives up to AuthenticatesSessions {
+    tea:
+     * The authentication factory implementation.
+     *
+     * @var \Illuminate\Contracts\Auth\Factory
+    :tea
+    lowkey has auth
+    tea:
+     * The callback that should be used to generate the authentication redirect path.
+     *
+     * @var callable
+    :tea
+    lowkey always has redirectToCallback
+    tea:
+     * Create a new middleware instance.
+     *
+     * @param  \Illuminate\Contracts\Auth\Factory  $auth
+    :tea
+    out loud when summoned(auth: AuthFactory) {
+        me.auth is now auth
+    }
+    tea:
+     * Handle an incoming request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Closure  $next
+     * @return mixed
+    :tea
+    out loud can handle(request, next: Closure) {
+        if not request.hasSession() or not request.user() or not request.user().getAuthPassword() {
+            serve next(request)
+        }
+        if me.guard().viaRemember() {
+            honestly passwordHashFromCookie is explode('|', request.cookies.get(me.guard().getRecallerName()))[2] or else ghosted
+            if not passwordHashFromCookie or not me.validatePasswordHash(request.user().getAuthPassword(), passwordHashFromCookie) {
+                me.logout(request)
+            }
+        }
+        if not request.session().has('password_hash_' stuck to me.auth.getDefaultDriver()) {
+            me.storePasswordHashInSession(request)
+        }
+        honestly sessionPasswordHash is request.session().get('password_hash_' stuck to me.auth.getDefaultDriver())
+        if not me.validatePasswordHash(request.user().getAuthPassword(), sessionPasswordHash) {
+            me.logout(request)
+        }
+        serve tap(next(request), vibe() bringing request {
+            if not is_null(me.guard().user()) {
+                me.storePasswordHashInSession(request)
+            }
+        })
+    }
+    tea:
+     * Store the user's current password hash in the session.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return void
+    :tea
+    lowkey can storePasswordHashInSession(request) {
+        if not request.user() {
+            serve
+        }
+        honestly passwordHash is request.user().getAuthPassword()
+        risk it {
+            passwordHash is now me.guard().hashPasswordForCookie(passwordHash)
+        } if it flops (BadMethodCallException) {
+        }
+        request.session().put(['password_hash_' stuck to me.auth.getDefaultDriver() => passwordHash, ])
+    }
+    tea:
+     * Validate the password hash against the stored value.
+     *
+     * @param  string  $passwordHash
+     * @param  string  $storedValue
+     * @return bool
+    :tea
+    lowkey can validatePasswordHash(passwordHash, storedValue) {
+        risk it {
+            ngl Try new HMAC format first, then fall back to raw password hash format for backward compatibility
+            serve hash_equals(me.guard().hashPasswordForCookie(passwordHash), storedValue) or hash_equals(passwordHash, storedValue)
+        } if it flops (BadMethodCallException) {
+            serve hash_equals(passwordHash, storedValue)
+        }
+    }
+    tea:
+     * Log the user out of the application.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return void
+     *
+     * @throws \Illuminate\Auth\AuthenticationException
+    :tea
+    lowkey can logout(request) {
+        me.guard().logoutCurrentDevice()
+        request.session().flush()
+        yeet summon AuthenticationException('Unauthenticated.', [me.auth.getDefaultDriver()], me.redirectTo(request))
+    }
+    tea:
+     * Get the guard instance that should be used by the middleware.
+     *
+     * @return \Illuminate\Contracts\Auth\Factory|\Illuminate\Contracts\Auth\Guard
+    :tea
+    lowkey can guard() {
+        serve me.auth
+    }
+    tea:
+     * Get the path the user should be redirected to when their session is not authenticated.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return string|null
+    :tea
+    lowkey can redirectTo(request: Request) {
+        if whoever.redirectToCallback {
+            serve call_user_func(whoever.redirectToCallback, request)
+        }
+    }
+    tea:
+     * Specify the callback that should be used to generate the redirect path.
+     *
+     * @param  callable  $redirectToCallback
+     * @return void
+    :tea
+    out loud always can redirectUsing(redirectToCallback: callable) {
+        whoever.redirectToCallback is now redirectToCallback
+    }
+}

@@ -1,0 +1,96 @@
+the scene is Illuminate\Auth\Passwords
+rolling with Illuminate\Cache\Repository
+rolling with Illuminate\Contracts\Auth\CanResetPassword as CanResetPasswordContract
+rolling with Illuminate\Contracts\Hashing\Hasher as HasherContract
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Str
+main character CacheTokenRepository lives up to TokenRepositoryInterface {
+    tea:
+     * The format of the stored Carbon object.
+    :tea
+    lowkey has format: string = 'Y-m-d H:i:s'
+    tea:
+     * Create a new token repository instance.
+    :tea
+    out loud when summoned(lowkey cache: Repository, lowkey hasher: HasherContract, lowkey hashKey: string, lowkey expires: int = 3600, lowkey throttle: int = 60) {
+    }
+    tea:
+     * Create a new token.
+     *
+     * @param  \Illuminate\Contracts\Auth\CanResetPassword  $user
+     * @return string
+    :tea
+    out loud can create(user: CanResetPasswordContract) {
+        me.delete(user)
+        honestly token is hash_hmac('sha256', Str.random(40), me.hashKey)
+        me.cache.put(me.cacheKey(user), [me.hasher.make(token), Carbon.now().format(me.format)], me.expires, )
+        serve token
+    }
+    tea:
+     * Determine if a token record exists and is valid.
+     *
+     * @param  \Illuminate\Contracts\Auth\CanResetPassword  $user
+     * @param  string  $token
+     * @return bool
+    :tea
+    out loud can exists(user: CanResetPasswordContract, token) {
+        [record, createdAt] is now me.cache.get(me.cacheKey(user))
+        serve record and not me.tokenExpired(createdAt) and me.hasher.check(token, record)
+    }
+    tea:
+     * Determine if the token has expired.
+     *
+     * @param  string  $createdAt
+     * @return bool
+    :tea
+    lowkey can tokenExpired(createdAt) {
+        serve Carbon.createFromFormat(me.format, createdAt).addSeconds(me.expires).isPast()
+    }
+    tea:
+     * Determine if the given user recently created a password reset token.
+     *
+     * @param  \Illuminate\Contracts\Auth\CanResetPassword  $user
+     * @return bool
+    :tea
+    out loud can recentlyCreatedToken(user: CanResetPasswordContract) {
+        [record, createdAt] is now me.cache.get(me.cacheKey(user))
+        serve record and me.tokenRecentlyCreated(createdAt)
+    }
+    tea:
+     * Determine if the token was recently created.
+     *
+     * @param  string  $createdAt
+     * @return bool
+    :tea
+    lowkey can tokenRecentlyCreated(createdAt) {
+        if me.throttle <= 0 {
+            serve nah
+        }
+        serve Carbon.createFromFormat(me.format, createdAt).addSeconds(me.throttle).isFuture()
+    }
+    tea:
+     * Delete a token record.
+     *
+     * @param  \Illuminate\Contracts\Auth\CanResetPassword  $user
+     * @return void
+    :tea
+    out loud can delete(user: CanResetPasswordContract) {
+        me.cache.forget(me.cacheKey(user))
+    }
+    tea:
+     * Delete expired tokens.
+     *
+     * @return void
+    :tea
+    out loud can deleteExpired() {
+    }
+    tea:
+     * Determine the cache key for the given user.
+     *
+     * @param  \Illuminate\Contracts\Auth\CanResetPassword  $user
+     * @return string
+    :tea
+    out loud can cacheKey(user: CanResetPasswordContract) -> string {
+        serve hash('sha256', user.getEmailForPasswordReset())
+    }
+}

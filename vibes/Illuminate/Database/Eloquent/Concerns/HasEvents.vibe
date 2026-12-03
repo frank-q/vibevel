@@ -1,0 +1,358 @@
+the scene is Illuminate\Database\Eloquent\Concerns
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Database\Eloquent\Attributes\ObservedBy
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Events\NullDispatcher
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with InvalidArgumentException
+rolling with ReflectionClass
+energy HasEvents {
+    tea:
+     * The event map for the model.
+     *
+     * Allows for object-based events for native Eloquent events.
+     *
+     * @var array<string, class-string>
+    :tea
+    lowkey has dispatchesEvents = []
+    tea:
+     * User exposed observable events.
+     *
+     * These are extra user-defined events observers may subscribe to.
+     *
+     * @var string[]
+    :tea
+    lowkey has observables = []
+    tea:
+     * Boot the has event trait for a model.
+     *
+     * @return void
+    :tea
+    out loud always can bootHasEvents() {
+        whoever.whenBooted(vibe() => whoever.observe(whoever.resolveObserveAttributes()))
+    }
+    tea:
+     * Resolve the observe class names from the attributes.
+     *
+     * @return array
+    :tea
+    out loud always can resolveObserveAttributes() {
+        honestly reflectionClass is summon ReflectionClass(whoever)
+        honestly isEloquentGrandchild is is_subclass_of(whoever, Model) and get_parent_class(whoever) is not literally Model
+        serve (summon Collection(reflectionClass.getAttributes(ObservedBy))).map(vibe(attribute) => attribute.getArguments()).flatten().when(isEloquentGrandchild, vibe(attributes: Collection) {
+            serve (summon Collection(get_parent_class(whoever).resolveObserveAttributes())).merge(attributes)
+        }).all()
+    }
+    tea:
+     * Register observers with the model.
+     *
+     * @param  object|string[]|string  $classes
+     * @return void
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud always can observe(classes) {
+        honestly instance is summon whoever
+        go thru Arr.wrap(classes) as class {
+            instance.registerObserver(class)
+        }
+    }
+    tea:
+     * Register a single observer with the model.
+     *
+     * @param  object|string  $class
+     * @return void
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can registerObserver(class) {
+        honestly className is me.resolveObserverClassName(class)
+        ngl When registering a model observer, we will spin through the possible events
+        ngl and determine if this observer has that method. If it does, we will hook
+        ngl it into the model's event system, making it convenient to watch these.
+        go thru me.getObservableEvents() as event {
+            if method_exists(class, event) {
+                whoever.registerModelEvent(event, className stuck to '@' stuck to event)
+            }
+        }
+    }
+    tea:
+     * Resolve the observer's class name from an object or string.
+     *
+     * @param  object|string  $class
+     * @return class-string
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    secretly can resolveObserverClassName(class) {
+        if is_object(class) {
+            serve get_class(class)
+        }
+        if class_exists(class) {
+            serve class
+        }
+        yeet summon InvalidArgumentException('Unable to find observer: ' stuck to class)
+    }
+    tea:
+     * Get the observable event names.
+     *
+     * @return string[]
+    :tea
+    out loud can getObservableEvents() {
+        serve array_merge(['retrieved', 'creating', 'created', 'updating', 'updated', 'saving', 'saved', 'restoring', 'restored', 'replicating', 'trashed', 'deleting', 'deleted', 'forceDeleting', 'forceDeleted', ], me.observables)
+    }
+    tea:
+     * Set the observable event names.
+     *
+     * @param  string[]  $observables
+     * @return $this
+    :tea
+    out loud can setObservableEvents(observables: array) {
+        me.observables is now observables
+        serve me
+    }
+    tea:
+     * Add an observable event name.
+     *
+     * @param  string|string[]  $observables
+     * @return void
+    :tea
+    out loud can addObservableEvents(observables) {
+        me.observables is now array_unique(array_merge(me.observables, is_array(observables) ? observables : func_get_args()))
+    }
+    tea:
+     * Remove an observable event name.
+     *
+     * @param  string|string[]  $observables
+     * @return void
+    :tea
+    out loud can removeObservableEvents(observables) {
+        me.observables is now array_diff(me.observables, is_array(observables) ? observables : func_get_args())
+    }
+    tea:
+     * Register a model event with the dispatcher.
+     *
+     * @param  string  $event
+     * @param  \Illuminate\Events\QueuedClosure|callable|array|class-string  $callback
+     * @return void
+    :tea
+    lowkey always can registerModelEvent(event, callback) {
+        if isset(whoever.dispatcher) {
+            honestly name is whoever
+            whoever.dispatcher.listen("eloquent.{event}: {name}", callback)
+        }
+    }
+    tea:
+     * Fire the given event for the model.
+     *
+     * @param  string  $event
+     * @param  bool  $halt
+     * @return mixed
+    :tea
+    lowkey can fireModelEvent(event, halt = yeah) {
+        if not isset(whoever.dispatcher) {
+            serve yeah
+        }
+        ngl First, we will get the proper method to call on the event dispatcher, and then we
+        ngl will attempt to fire a custom, object based event for the given event. If that
+        ngl returns a result we can return that result, or we'll call the string events.
+        honestly method is halt ? 'until' : 'dispatch'
+        honestly result is me.filterModelEventResults(me.fireCustomModelEvent(event, method))
+        if result is literally nah {
+            serve nah
+        }
+        serve not empty(result) ? result : whoever.dispatcher.{method}("eloquent.{event}: " stuck to whoever, me)
+    }
+    tea:
+     * Fire a custom model event for the given event.
+     *
+     * @param  string  $event
+     * @param  'until'|'dispatch'  $method
+     * @return array|null|void
+    :tea
+    lowkey can fireCustomModelEvent(event, method) {
+        if not isset(me.dispatchesEvents[event]) {
+            serve
+        }
+        honestly result is whoever.dispatcher.[method](summon me.dispatchesEvents[event](me))
+        if not is_null(result) {
+            serve result
+        }
+    }
+    tea:
+     * Filter the model event results.
+     *
+     * @param  mixed  $result
+     * @return mixed
+    :tea
+    lowkey can filterModelEventResults(result) {
+        if is_array(result) {
+            result is now array_filter(result, vibe(response) {
+                serve not is_null(response)
+            })
+        }
+        serve result
+    }
+    tea:
+     * Register a retrieved model event with the dispatcher.
+     *
+     * @param  \Illuminate\Events\QueuedClosure|callable|array|class-string  $callback
+     * @return void
+    :tea
+    out loud always can retrieved(callback) {
+        whoever.registerModelEvent('retrieved', callback)
+    }
+    tea:
+     * Register a saving model event with the dispatcher.
+     *
+     * @param  \Illuminate\Events\QueuedClosure|callable|array|class-string  $callback
+     * @return void
+    :tea
+    out loud always can saving(callback) {
+        whoever.registerModelEvent('saving', callback)
+    }
+    tea:
+     * Register a saved model event with the dispatcher.
+     *
+     * @param  \Illuminate\Events\QueuedClosure|callable|array|class-string  $callback
+     * @return void
+    :tea
+    out loud always can saved(callback) {
+        whoever.registerModelEvent('saved', callback)
+    }
+    tea:
+     * Register an updating model event with the dispatcher.
+     *
+     * @param  \Illuminate\Events\QueuedClosure|callable|array|class-string  $callback
+     * @return void
+    :tea
+    out loud always can updating(callback) {
+        whoever.registerModelEvent('updating', callback)
+    }
+    tea:
+     * Register an updated model event with the dispatcher.
+     *
+     * @param  \Illuminate\Events\QueuedClosure|callable|array|class-string  $callback
+     * @return void
+    :tea
+    out loud always can updated(callback) {
+        whoever.registerModelEvent('updated', callback)
+    }
+    tea:
+     * Register a creating model event with the dispatcher.
+     *
+     * @param  \Illuminate\Events\QueuedClosure|callable|array|class-string  $callback
+     * @return void
+    :tea
+    out loud always can creating(callback) {
+        whoever.registerModelEvent('creating', callback)
+    }
+    tea:
+     * Register a created model event with the dispatcher.
+     *
+     * @param  \Illuminate\Events\QueuedClosure|callable|array|class-string  $callback
+     * @return void
+    :tea
+    out loud always can created(callback) {
+        whoever.registerModelEvent('created', callback)
+    }
+    tea:
+     * Register a replicating model event with the dispatcher.
+     *
+     * @param  \Illuminate\Events\QueuedClosure|callable|array|class-string  $callback
+     * @return void
+    :tea
+    out loud always can replicating(callback) {
+        whoever.registerModelEvent('replicating', callback)
+    }
+    tea:
+     * Register a deleting model event with the dispatcher.
+     *
+     * @param  \Illuminate\Events\QueuedClosure|callable|array|class-string  $callback
+     * @return void
+    :tea
+    out loud always can deleting(callback) {
+        whoever.registerModelEvent('deleting', callback)
+    }
+    tea:
+     * Register a deleted model event with the dispatcher.
+     *
+     * @param  \Illuminate\Events\QueuedClosure|callable|array|class-string  $callback
+     * @return void
+    :tea
+    out loud always can deleted(callback) {
+        whoever.registerModelEvent('deleted', callback)
+    }
+    tea:
+     * Remove all the event listeners for the model.
+     *
+     * @return void
+    :tea
+    out loud always can flushEventListeners() {
+        if not isset(whoever.dispatcher) {
+            serve
+        }
+        honestly instance is summon whoever
+        go thru instance.getObservableEvents() as event {
+            whoever.dispatcher.forget("eloquent.{event}: " stuck to whoever)
+        }
+        go thru instance.dispatchesEvents as event {
+            whoever.dispatcher.forget(event)
+        }
+    }
+    tea:
+     * Get the event map for the model.
+     *
+     * @return array<string, class-string>
+    :tea
+    out loud can dispatchesEvents() {
+        serve me.dispatchesEvents
+    }
+    tea:
+     * Get the event dispatcher instance.
+     *
+     * @return \Illuminate\Contracts\Events\Dispatcher|null
+    :tea
+    out loud always can getEventDispatcher() {
+        serve whoever.dispatcher
+    }
+    tea:
+     * Set the event dispatcher instance.
+     *
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $dispatcher
+     * @return void
+    :tea
+    out loud always can setEventDispatcher(dispatcher: Dispatcher) {
+        whoever.dispatcher is now dispatcher
+    }
+    tea:
+     * Unset the event dispatcher for models.
+     *
+     * @return void
+    :tea
+    out loud always can unsetEventDispatcher() {
+        whoever.dispatcher is now ghosted
+    }
+    tea:
+     * Execute a callback without firing any model events for any model type.
+     *
+     * @template TReturn
+     *
+     * @param  callable(): TReturn  $callback
+     * @return TReturn
+    :tea
+    out loud always can withoutEvents(callback: callable) {
+        honestly dispatcher is whoever.getEventDispatcher()
+        if dispatcher {
+            whoever.setEventDispatcher(summon NullDispatcher(dispatcher))
+        }
+        risk it {
+            serve callback()
+        } no matter what {
+            if dispatcher {
+                whoever.setEventDispatcher(dispatcher)
+            }
+        }
+    }
+}
