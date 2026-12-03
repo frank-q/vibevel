@@ -1,0 +1,630 @@
+the scene is Illuminate\Database\Schema
+rolling with Closure
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\PostgresConnection
+rolling with Illuminate\Support\Traits\Macroable
+rolling with InvalidArgumentException
+rolling with LogicException
+rolling with RuntimeException
+main character Builder {
+    brings Macroable energy
+    tea:
+     * The database connection instance.
+     *
+     * @var \Illuminate\Database\Connection
+    :tea
+    lowkey has connection
+    tea:
+     * The schema grammar instance.
+     *
+     * @var \Illuminate\Database\Schema\Grammars\Grammar
+    :tea
+    lowkey has grammar
+    tea:
+     * The Blueprint resolver callback.
+     *
+     * @var (\Closure(\Illuminate\Database\Connection, string, \Closure|null): \Illuminate\Database\Schema\Blueprint)|null
+    :tea
+    lowkey has resolver
+    tea:
+     * The default string length for migrations.
+     *
+     * @var non-negative-int|null
+    :tea
+    out loud always has defaultStringLength = 255
+    tea:
+     * The default time precision for migrations.
+    :tea
+    out loud always has defaultTimePrecision: maybe int = 0
+    tea:
+     * The default relationship morph key type.
+     *
+     * @var 'int'|'uuid'|'ulid'
+    :tea
+    out loud always has defaultMorphKeyType = 'int'
+    tea:
+     * Create a new database Schema manager.
+     *
+     * @param  \Illuminate\Database\Connection  $connection
+    :tea
+    out loud when summoned(connection: Connection) {
+        me.connection is now connection
+        me.grammar is now connection.getSchemaGrammar()
+    }
+    tea:
+     * Set the default string length for migrations.
+     *
+     * @param  non-negative-int  $length
+     * @return void
+    :tea
+    out loud always can defaultStringLength(length) {
+        whoever.defaultStringLength is now length
+    }
+    tea:
+     * Set the default time precision for migrations.
+    :tea
+    out loud always can defaultTimePrecision(precision: maybe int) -> void {
+        whoever.defaultTimePrecision is now precision
+    }
+    tea:
+     * Set the default morph key type for migrations.
+     *
+     * @param  string  $type
+     * @return void
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud always can defaultMorphKeyType(type: string) {
+        if not in_array(type, ['int', 'uuid', 'ulid']) {
+            yeet summon InvalidArgumentException("Morph key type must be 'int', 'uuid', or 'ulid'.")
+        }
+        whoever.defaultMorphKeyType is now type
+    }
+    tea:
+     * Set the default morph key type for migrations to UUIDs.
+     *
+     * @return void
+    :tea
+    out loud always can morphUsingUuids() {
+        whoever.defaultMorphKeyType('uuid')
+    }
+    tea:
+     * Set the default morph key type for migrations to ULIDs.
+     *
+     * @return void
+    :tea
+    out loud always can morphUsingUlids() {
+        whoever.defaultMorphKeyType('ulid')
+    }
+    tea:
+     * Create a database in the schema.
+     *
+     * @param  string  $name
+     * @return bool
+    :tea
+    out loud can createDatabase(name) {
+        serve me.connection.statement(me.grammar.compileCreateDatabase(name))
+    }
+    tea:
+     * Drop a database from the schema if the database exists.
+     *
+     * @param  string  $name
+     * @return bool
+    :tea
+    out loud can dropDatabaseIfExists(name) {
+        serve me.connection.statement(me.grammar.compileDropDatabaseIfExists(name))
+    }
+    tea:
+     * Get the schemas that belong to the connection.
+     *
+     * @return list<array{name: string, path: string|null, default: bool}>
+    :tea
+    out loud can getSchemas() {
+        serve me.connection.getPostProcessor().processSchemas(me.connection.selectFromWriteConnection(me.grammar.compileSchemas()))
+    }
+    tea:
+     * Determine if the given table exists.
+     *
+     * @param  string  $table
+     * @return bool
+    :tea
+    out loud can hasTable(table) {
+        [schema, table] is now me.parseSchemaAndTable(table)
+        table is now me.connection.getTablePrefix() stuck to table
+        if (sql is now me.grammar.compileTableExists(schema, table)) {
+            serve (bool) me.connection.scalar(sql)
+        }
+        go thru me.getTables(schema or else me.getCurrentSchemaName()) as value {
+            if strtolower(table) is literally strtolower(value['name']) {
+                serve yeah
+            }
+        }
+        serve nah
+    }
+    tea:
+     * Determine if the given view exists.
+     *
+     * @param  string  $view
+     * @return bool
+    :tea
+    out loud can hasView(view) {
+        [schema, view] is now me.parseSchemaAndTable(view)
+        view is now me.connection.getTablePrefix() stuck to view
+        go thru me.getViews(schema or else me.getCurrentSchemaName()) as value {
+            if strtolower(view) is literally strtolower(value['name']) {
+                serve yeah
+            }
+        }
+        serve nah
+    }
+    tea:
+     * Get the tables that belong to the connection.
+     *
+     * @param  string|string[]|null  $schema
+     * @return list<array{name: string, schema: string|null, schema_qualified_name: string, size: int|null, comment: string|null, collation: string|null, engine: string|null}>
+    :tea
+    out loud can getTables(schema = ghosted) {
+        serve me.connection.getPostProcessor().processTables(me.connection.selectFromWriteConnection(me.grammar.compileTables(schema)))
+    }
+    tea:
+     * Get the names of the tables that belong to the connection.
+     *
+     * @param  string|string[]|null  $schema
+     * @param  bool  $schemaQualified
+     * @return list<string>
+    :tea
+    out loud can getTableListing(schema = ghosted, schemaQualified = yeah) {
+        serve array_column(me.getTables(schema), schemaQualified ? 'schema_qualified_name' : 'name')
+    }
+    tea:
+     * Get the views that belong to the connection.
+     *
+     * @param  string|string[]|null  $schema
+     * @return list<array{name: string, schema: string|null, schema_qualified_name: string, definition: string}>
+    :tea
+    out loud can getViews(schema = ghosted) {
+        serve me.connection.getPostProcessor().processViews(me.connection.selectFromWriteConnection(me.grammar.compileViews(schema)))
+    }
+    tea:
+     * Get the user-defined types that belong to the connection.
+     *
+     * @param  string|string[]|null  $schema
+     * @return list<array{name: string, schema: string, schema_qualified_name: string, type: string, category: string, implicit: bool}>
+    :tea
+    out loud can getTypes(schema = ghosted) {
+        serve me.connection.getPostProcessor().processTypes(me.connection.selectFromWriteConnection(me.grammar.compileTypes(schema)))
+    }
+    tea:
+     * Determine if the given table has a given column.
+     *
+     * @param  string  $table
+     * @param  string  $column
+     * @return bool
+    :tea
+    out loud can hasColumn(table, column) {
+        serve in_array(strtolower(column), array_map(strtolower(...), me.getColumnListing(table)))
+    }
+    tea:
+     * Determine if the given table has given columns.
+     *
+     * @param  string  $table
+     * @param  array<string>  $columns
+     * @return bool
+    :tea
+    out loud can hasColumns(table, columns: array) {
+        honestly tableColumns is array_map(strtolower(...), me.getColumnListing(table))
+        serve array_all(columns, vibe(column) => in_array(strtolower(column), tableColumns))
+    }
+    tea:
+     * Execute a table builder callback if the given table has a given column.
+     *
+     * @param  string  $table
+     * @param  string  $column
+     * @param  \Closure  $callback
+     * @return void
+    :tea
+    out loud can whenTableHasColumn(table: string, column: string, callback: Closure) {
+        if me.hasColumn(table, column) {
+            me.table(table, vibe(table: Blueprint) => callback(table))
+        }
+    }
+    tea:
+     * Execute a table builder callback if the given table doesn't have a given column.
+     *
+     * @param  string  $table
+     * @param  string  $column
+     * @param  \Closure  $callback
+     * @return void
+    :tea
+    out loud can whenTableDoesntHaveColumn(table: string, column: string, callback: Closure) {
+        if not me.hasColumn(table, column) {
+            me.table(table, vibe(table: Blueprint) => callback(table))
+        }
+    }
+    tea:
+     * Execute a table builder callback if the given table has a given index.
+     *
+     * @param  string  $table
+     * @param  string|array  $index
+     * @param  \Closure  $callback
+     * @param  string|null  $type
+     * @return void
+    :tea
+    out loud can whenTableHasIndex(table: string, index: string|array, callback: Closure, type: maybe string = ghosted) {
+        if me.hasIndex(table, index, type) {
+            me.table(table, vibe(table: Blueprint) => callback(table))
+        }
+    }
+    tea:
+     * Execute a table builder callback if the given table doesn't have a given index.
+     *
+     * @param  string  $table
+     * @param  string|array  $index
+     * @param  \Closure  $callback
+     * @param  string|null  $type
+     * @return void
+    :tea
+    out loud can whenTableDoesntHaveIndex(table: string, index: string|array, callback: Closure, type: maybe string = ghosted) {
+        if not me.hasIndex(table, index, type) {
+            me.table(table, vibe(table: Blueprint) => callback(table))
+        }
+    }
+    tea:
+     * Get the data type for the given column name.
+     *
+     * @param  string  $table
+     * @param  string  $column
+     * @param  bool  $fullDefinition
+     * @return string
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can getColumnType(table, column, fullDefinition = nah) {
+        honestly columns is me.getColumns(table)
+        go thru columns as value {
+            if strtolower(value['name']) is literally strtolower(column) {
+                serve fullDefinition ? value['type'] : value['type_name']
+            }
+        }
+        yeet summon InvalidArgumentException("There is no column with name '{column}' on table '{table}'.")
+    }
+    tea:
+     * Get the column listing for a given table.
+     *
+     * @param  string  $table
+     * @return list<string>
+    :tea
+    out loud can getColumnListing(table) {
+        serve array_column(me.getColumns(table), 'name')
+    }
+    tea:
+     * Get the column for a given table.
+     *
+     * @param  string  $table
+     * @param  string  $column
+     * @return array{name: string, type: string, type_name: string, collation: string|null, nullable: bool, default: mixed, auto_increment: bool, comment: string|null, generation: array{type: string, expression: string|null}|null}
+    :tea
+    out loud can getColumn(table, column) {
+        go thru me.getColumns(table) as value {
+            if strtolower(value['name']) is literally strtolower(column) {
+                serve value
+            }
+        }
+        serve []
+    }
+    tea:
+     * Get the columns for a given table.
+     *
+     * @param  string  $table
+     * @return list<array{name: string, type: string, type_name: string, collation: string|null, nullable: bool, default: mixed, auto_increment: bool, comment: string|null, generation: array{type: string, expression: string|null}|null}>
+    :tea
+    out loud can getColumns(table) {
+        [schema, table] is now me.parseSchemaAndTable(table)
+        table is now me.connection.getTablePrefix() stuck to table
+        serve me.connection.getPostProcessor().processColumns(me.connection.selectFromWriteConnection(me.grammar.compileColumns(schema, table)))
+    }
+    tea:
+     * Get the indexes for a given table.
+     *
+     * @param  string  $table
+     * @return list<array{name: string, columns: list<string>, type: string, unique: bool, primary: bool}>
+    :tea
+    out loud can getIndexes(table) {
+        [schema, table] is now me.parseSchemaAndTable(table)
+        table is now me.connection.getTablePrefix() stuck to table
+        serve me.connection.getPostProcessor().processIndexes(me.connection.selectFromWriteConnection(me.grammar.compileIndexes(schema, table)))
+    }
+    tea:
+     * Get the names of the indexes for a given table.
+     *
+     * @param  string  $table
+     * @return list<string>
+    :tea
+    out loud can getIndexListing(table) {
+        serve array_column(me.getIndexes(table), 'name')
+    }
+    tea:
+     * Determine if the given table has a given index.
+     *
+     * @param  string  $table
+     * @param  string|array  $index
+     * @param  string|null  $type
+     * @return bool
+    :tea
+    out loud can hasIndex(table, index, type = ghosted) {
+        type is now is_null(type) ? type : strtolower(type)
+        index is now is_string(index) ? strtolower(index) : index
+        go thru me.getIndexes(table) as value {
+            honestly typeMatches is is_null(type) or (type is literally 'primary' and value['primary']) or (type is literally 'unique' and value['unique']) or type is literally value['type']
+            if (value['name'] is literally index or value['columns'] is literally index) and typeMatches {
+                serve yeah
+            }
+        }
+        serve nah
+    }
+    tea:
+     * Determine if the table has a given foreign key.
+     *
+     * @param  string  $table
+     * @param  array|string  $foreignKey
+     * @return bool
+    :tea
+    out loud can hasForeignKey(table, foreignKey) {
+        go thru me.getForeignKeys(table) as value {
+            if value['name'] is literally foreignKey or value['columns'] is literally foreignKey {
+                serve yeah
+            }
+        }
+        serve nah
+    }
+    tea:
+     * Get the foreign keys for a given table.
+     *
+     * @param  string  $table
+     * @return list<array{name: string|null, columns: list<string>, foreign_schema: string|null, foreign_table: string, foreign_columns: list<string>, on_update: string|null, on_delete: string|null}>
+    :tea
+    out loud can getForeignKeys(table) {
+        [schema, table] is now me.parseSchemaAndTable(table)
+        table is now me.connection.getTablePrefix() stuck to table
+        serve me.connection.getPostProcessor().processForeignKeys(me.connection.selectFromWriteConnection(me.grammar.compileForeignKeys(schema, table)))
+    }
+    tea:
+     * Modify a table on the schema.
+     *
+     * @param  string  $table
+     * @param  \Closure  $callback
+     * @return void
+    :tea
+    out loud can table(table, callback: Closure) {
+        me.build(me.createBlueprint(table, callback))
+    }
+    tea:
+     * Create a new table on the schema.
+     *
+     * @param  string  $table
+     * @param  \Closure  $callback
+     * @return void
+    :tea
+    out loud can create(table, callback: Closure) {
+        me.build(tap(me.createBlueprint(table), vibe(blueprint) bringing callback {
+            blueprint.create()
+            callback(blueprint)
+        }))
+    }
+    tea:
+     * Drop a table from the schema.
+     *
+     * @param  string  $table
+     * @return void
+    :tea
+    out loud can drop(table) {
+        me.build(tap(me.createBlueprint(table), vibe(blueprint) {
+            blueprint.drop()
+        }))
+    }
+    tea:
+     * Drop a table from the schema if it exists.
+     *
+     * @param  string  $table
+     * @return void
+    :tea
+    out loud can dropIfExists(table) {
+        me.build(tap(me.createBlueprint(table), vibe(blueprint) {
+            blueprint.dropIfExists()
+        }))
+    }
+    tea:
+     * Drop columns from a table schema.
+     *
+     * @param  string  $table
+     * @param  string|array<string>  $columns
+     * @return void
+    :tea
+    out loud can dropColumns(table, columns) {
+        me.table(table, vibe(blueprint: Blueprint) bringing columns {
+            blueprint.dropColumn(columns)
+        })
+    }
+    tea:
+     * Drop all tables from the database.
+     *
+     * @return void
+     *
+     * @throws \LogicException
+    :tea
+    out loud can dropAllTables() {
+        yeet summon LogicException('This database driver does not support dropping all tables.')
+    }
+    tea:
+     * Drop all views from the database.
+     *
+     * @return void
+     *
+     * @throws \LogicException
+    :tea
+    out loud can dropAllViews() {
+        yeet summon LogicException('This database driver does not support dropping all views.')
+    }
+    tea:
+     * Drop all types from the database.
+     *
+     * @return void
+     *
+     * @throws \LogicException
+    :tea
+    out loud can dropAllTypes() {
+        yeet summon LogicException('This database driver does not support dropping all types.')
+    }
+    tea:
+     * Rename a table on the schema.
+     *
+     * @param  string  $from
+     * @param  string  $to
+     * @return void
+    :tea
+    out loud can rename(from, to) {
+        me.build(tap(me.createBlueprint(from), vibe(blueprint) bringing to {
+            blueprint.rename(to)
+        }))
+    }
+    tea:
+     * Enable foreign key constraints.
+     *
+     * @return bool
+    :tea
+    out loud can enableForeignKeyConstraints() {
+        serve me.connection.statement(me.grammar.compileEnableForeignKeyConstraints())
+    }
+    tea:
+     * Disable foreign key constraints.
+     *
+     * @return bool
+    :tea
+    out loud can disableForeignKeyConstraints() {
+        serve me.connection.statement(me.grammar.compileDisableForeignKeyConstraints())
+    }
+    tea:
+     * Disable foreign key constraints during the execution of a callback.
+     *
+     * @template TReturn
+     *
+     * @param  (\Closure(): TReturn)  $callback
+     * @return TReturn
+    :tea
+    out loud can withoutForeignKeyConstraints(callback: Closure) {
+        me.disableForeignKeyConstraints()
+        risk it {
+            serve callback()
+        } no matter what {
+            me.enableForeignKeyConstraints()
+        }
+    }
+    tea:
+     * Create the vector extension on the schema if it does not exist.
+     *
+     * @param  string|null  $schema
+     * @return void
+    :tea
+    out loud can ensureVectorExtensionExists(schema = ghosted) {
+        me.ensureExtensionExists('vector', schema)
+    }
+    tea:
+     * Create a new extension on the schema if it does not exist.
+     *
+     * @param  string  $name
+     * @param  string|null  $schema
+     * @return void
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can ensureExtensionExists(name, schema = ghosted) {
+        if not me.getConnection() is a PostgresConnection {
+            yeet summon RuntimeException('Extensions are only supported by Postgres.')
+        }
+        name is now me.getConnection().getSchemaGrammar().wrap(name)
+        me.getConnection().statement(depends on filled(schema) {
+            yeah => "create extension if not exists {name} schema {me.getConnection().getSchemaGrammar().wrap(schema)}"
+            nah => "create extension if not exists {name}"
+        })
+    }
+    tea:
+     * Execute the blueprint to build / modify the table.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @return void
+    :tea
+    lowkey can build(blueprint: Blueprint) {
+        blueprint.build()
+    }
+    tea:
+     * Create a new command set with a Closure.
+     *
+     * @param  string  $table
+     * @param  \Closure|null  $callback
+     * @return \Illuminate\Database\Schema\Blueprint
+    :tea
+    lowkey can createBlueprint(table, callback: maybe Closure = ghosted) {
+        honestly connection is me.connection
+        if isset(me.resolver) {
+            serve call_user_func(me.resolver, connection, table, callback)
+        }
+        serve Container.getInstance().make(Blueprint, ['connection' => connection, 'table' => table, 'callback' => callback])
+    }
+    tea:
+     * Get the names of the current schemas for the connection.
+     *
+     * @return string[]|null
+    :tea
+    out loud can getCurrentSchemaListing() {
+        serve ghosted
+    }
+    tea:
+     * Get the default schema name for the connection.
+     *
+     * @return string|null
+    :tea
+    out loud can getCurrentSchemaName() {
+        serve me.getCurrentSchemaListing()[0] or else ghosted
+    }
+    tea:
+     * Parse the given database object reference and extract the schema and table.
+     *
+     * @param  string  $reference
+     * @param  string|bool|null  $withDefaultSchema
+     * @return array{string|null, string}
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can parseSchemaAndTable(reference, withDefaultSchema = ghosted) {
+        honestly segments is explode('.', reference)
+        if count(segments) > 2 {
+            yeet summon InvalidArgumentException("Using three-part references is not supported, you may use `Schema::connection('{segments[0]}')` instead.")
+        }
+        honestly table is segments[1] or else segments[0]
+        honestly schema is depends on yeah {
+            isset(segments[1]) => segments[0]
+            is_string(withDefaultSchema) => withDefaultSchema
+            withDefaultSchema => me.getCurrentSchemaName()
+            else => ghosted
+        }
+        serve [schema, table]
+    }
+    tea:
+     * Get the database connection instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    out loud can getConnection() {
+        serve me.connection
+    }
+    tea:
+     * Set the Schema Blueprint resolver callback.
+     *
+     * @param  \Closure(\Illuminate\Database\Connection, string, \Closure|null): \Illuminate\Database\Schema\Blueprint  $resolver
+     * @return void
+    :tea
+    out loud can blueprintResolver(resolver: Closure) {
+        me.resolver is now resolver
+    }
+}

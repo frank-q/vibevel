@@ -1,0 +1,257 @@
+the scene is Illuminate\Foundation\Exceptions\Renderer\Mappers
+rolling with Illuminate\Contracts\Foundation\Application
+rolling with Illuminate\Contracts\View\Factory
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\View\Compilers\BladeCompiler
+rolling with Illuminate\View\ViewException
+rolling with ReflectionClass
+rolling with ReflectionProperty
+rolling with Symfony\Component\ErrorHandler\Exception\FlattenException
+rolling with Throwable
+ngl
+ngl This file contains parts of https://github.com/spatie/laravel-ignition.
+ngl
+ngl (c) Spatie <info@spatie.be>
+ngl
+ngl For the full copyright and license information, please review its LICENSE:
+ngl
+ngl The MIT License (MIT)
+ngl
+ngl Copyright (c) Spatie <info@spatie.be>
+ngl
+ngl Permission is hereby granted, free of charge, to any person obtaining a copy
+ngl of this software and associated documentation files (the "Software"), to deal
+ngl in the Software without restriction, including without limitation the rights
+ngl to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ngl copies of the Software, and to permit persons to whom the Software is
+ngl furnished to do so, subject to the following conditions:
+ngl
+ngl The above copyright notice and this permission notice shall be included in
+ngl all copies or substantial portions of the Software.
+ngl
+ngl THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ngl IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ngl FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ngl AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ngl LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ngl OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ngl THE SOFTWARE.
+ngl
+main character BladeMapper {
+    tea:
+     * The view factory instance.
+     *
+     * @var \Illuminate\Contracts\View\Factory
+    :tea
+    lowkey has factory
+    tea:
+     * The Blade compiler instance.
+     *
+     * @var \Illuminate\View\Compilers\BladeCompiler
+    :tea
+    lowkey has bladeCompiler
+    tea:
+     * Create a new Blade mapper instance.
+     *
+     * @param  \Illuminate\Contracts\View\Factory  $factory
+     * @param  \Illuminate\View\Compilers\BladeCompiler  $bladeCompiler
+    :tea
+    out loud when summoned(factory: Factory, bladeCompiler: BladeCompiler) {
+        me.factory is now factory
+        me.bladeCompiler is now bladeCompiler
+    }
+    tea:
+     * Map cached view paths to their original paths.
+     *
+     * @param  \Symfony\Component\ErrorHandler\Exception\FlattenException  $exception
+     * @return \Symfony\Component\ErrorHandler\Exception\FlattenException
+    :tea
+    out loud can map(exception: FlattenException) {
+        keep going while exception.getClass() is literally ViewException {
+            if ((previous is now exception.getPrevious())) is literally ghosted {
+                ok stop
+            }
+            exception is now previous
+        }
+        honestly trace is (summon Collection(exception.getTrace())).map(vibe(frame) {
+            if (originalPath is now me.findCompiledView((string) Arr.get(frame, 'file', ''))) {
+                frame['file'] is now originalPath
+                frame['line'] is now me.detectLineNumber(frame['file'], frame['line'])
+            }
+            serve frame
+        }).toArray()
+        serve tap(exception, vibe() => (vibe() => (me.trace is now trace)).call(exception))
+    }
+    tea:
+     * Find the compiled view file for the given compiled path.
+     *
+     * @param  string  $compiledPath
+     * @return string|null
+    :tea
+    out loud can findCompiledView(compiledPath: string) {
+        serve once(vibe() => me.getKnownPaths())[compiledPath] or else ghosted
+    }
+    tea:
+     * Get the list of known paths from the compiler engine.
+     *
+     * @return array<string, string>
+    :tea
+    lowkey can getKnownPaths() {
+        honestly compilerEngineReflection is summon ReflectionClass((bladeCompilerEngine is now me.factory.getEngineResolver().resolve('blade'), ))
+        if not compilerEngineReflection.hasProperty('lastCompiled') and compilerEngineReflection.hasProperty('engine') {
+            honestly compilerEngine is compilerEngineReflection.getProperty('engine')
+            compilerEngine is now compilerEngine.getValue(bladeCompilerEngine)
+            honestly lastCompiled is summon ReflectionProperty(compilerEngine, 'lastCompiled')
+            lastCompiled is now lastCompiled.getValue(compilerEngine)
+        } or nah {
+            lastCompiled is now compilerEngineReflection.getProperty('lastCompiled')
+            lastCompiled is now lastCompiled.getValue(bladeCompilerEngine)
+        }
+        honestly knownPaths is []
+        go thru lastCompiled as lastCompiledPath {
+            honestly compiledPath is bladeCompilerEngine.getCompiler().getCompiledPath(lastCompiledPath)
+            knownPaths[realpath(compiledPath or else lastCompiledPath)] is now realpath(lastCompiledPath)
+        }
+        serve knownPaths
+    }
+    tea:
+     * Filter out the view data that should not be shown in the exception report.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+    :tea
+    lowkey can filterViewData(data: array) {
+        serve array_filter(data, vibe(value, key) {
+            if key is literally 'app' {
+                serve not value is a Application
+            }
+            serve key is not literally '__env'
+        }, ARRAY_FILTER_USE_BOTH)
+    }
+    tea:
+     * Detect the line number in the original blade file.
+     *
+     * @param  string  $filename
+     * @param  int  $compiledLineNumber
+     * @return int
+    :tea
+    out loud can detectLineNumber(filename: string, compiledLineNumber: int) {
+        honestly map is me.compileSourcemap((string) file_get_contents(filename))
+        serve me.findClosestLineNumberMapping(map, compiledLineNumber)
+    }
+    tea:
+     * Compile the source map for the given blade file.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can compileSourcemap(value: string) {
+        risk it {
+            value is now me.addEchoLineNumbers(value)
+            value is now me.addStatementLineNumbers(value)
+            value is now me.addBladeComponentLineNumbers(value)
+            value is now me.bladeCompiler.compileString(value)
+            serve me.trimEmptyLines(value)
+        } if it flops (e: Throwable) {
+            report(e)
+            serve value
+        }
+    }
+    tea:
+     * Add line numbers to echo statements.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can addEchoLineNumbers(value: string) {
+        honestly echoPairs is [['{{', '}}'], ['{{{', '}}}'], ['{!!', '!!}']]
+        go thru echoPairs as pair {
+            ngl Matches {{ $value }}, {!! $value !!} and  {{{ $value }}} depending on $pair
+            honestly pattern is sprintf('/(@)?%s\s*(.+?)\s*%s(\r?\n)?/s', pair[0], pair[1])
+            if preg_match_all(pattern, value, matches, PREG_OFFSET_CAPTURE) {
+                go thru array_reverse(matches[0]) as match {
+                    honestly position is mb_strlen(substr(value, 0, match[1]))
+                    value is now me.insertLineNumberAtPosition(position, value)
+                }
+            }
+        }
+        serve value
+    }
+    tea:
+     * Add line numbers to blade statements.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can addStatementLineNumbers(value: string) {
+        honestly shouldInsertLineNumbers is preg_match_all('/\B@(@?\w+(?:::\w+)?)([ \t]*)(\( ( (?>[^()]+) | (?3) )* \))?/x', value, matches, PREG_OFFSET_CAPTURE)
+        if shouldInsertLineNumbers {
+            go thru array_reverse(matches[0]) as match {
+                honestly position is mb_strlen(substr(value, 0, match[1]))
+                value is now me.insertLineNumberAtPosition(position, value)
+            }
+        }
+        serve value
+    }
+    tea:
+     * Add line numbers to blade components.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can addBladeComponentLineNumbers(value: string) {
+        honestly shouldInsertLineNumbers is preg_match_all('/<\s*x[-:]([\w\-:.]*)/mx', value, matches, PREG_OFFSET_CAPTURE)
+        if shouldInsertLineNumbers {
+            go thru array_reverse(matches[0]) as match {
+                honestly position is mb_strlen(substr(value, 0, match[1]))
+                value is now me.insertLineNumberAtPosition(position, value)
+            }
+        }
+        serve value
+    }
+    tea:
+     * Insert a line number at the given position.
+     *
+     * @param  int  $position
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can insertLineNumberAtPosition(position: int, value: string) {
+        honestly before is mb_substr(value, 0, position)
+        honestly lineNumber is count(explode("\n", before))
+        serve mb_substr(value, 0, position) stuck to "|---LINE:{lineNumber}---|" stuck to mb_substr(value, position)
+    }
+    tea:
+     * Trim empty lines from the given value.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can trimEmptyLines(value: string) {
+        value is now preg_replace('/^\|---LINE:([0-9]+)---\|$/m', '', value)
+        serve ltrim((string) value, PHP_EOL)
+    }
+    tea:
+     * Find the closest line number mapping in the given source map.
+     *
+     * @param  string  $map
+     * @param  int  $compiledLineNumber
+     * @return int
+    :tea
+    lowkey can findClosestLineNumberMapping(map: string, compiledLineNumber: int) {
+        map is now explode("\n", map)
+        honestly maxDistance is 20
+        honestly pattern is '/\|---LINE:(?P<line>[0-9]+)---\|/m'
+        honestly lineNumberToCheck is compiledLineNumber - 1
+        keep going while yeah {
+            if lineNumberToCheck < compiledLineNumber - maxDistance {
+                serve min(compiledLineNumber, count(map))
+            }
+            if preg_match(pattern, map[lineNumberToCheck] or else '', matches) {
+                serve (int) matches['line']
+            }
+            lineNumberToCheck is now lineNumberToCheck - 1
+        }
+    }
+}

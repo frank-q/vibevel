@@ -1,0 +1,507 @@
+the scene is Illuminate\Database\Concerns
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Database\Eloquent\Builder
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\MultipleRecordsFoundException
+rolling with Illuminate\Database\Query\Expression
+rolling with Illuminate\Database\RecordNotFoundException
+rolling with Illuminate\Database\RecordsNotFoundException
+rolling with Illuminate\Pagination\Cursor
+rolling with Illuminate\Pagination\CursorPaginator
+rolling with Illuminate\Pagination\LengthAwarePaginator
+rolling with Illuminate\Pagination\Paginator
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\LazyCollection
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Traits\Conditionable
+rolling with InvalidArgumentException
+rolling with RuntimeException
+rolling with SortDirection
+tea:
+ * @template TValue
+ *
+ * @mixin \Illuminate\Database\Query\Builder
+:tea
+energy BuildsQueries {
+    brings Conditionable energy
+    tea:
+     * Chunk the results of the query.
+     *
+     * @param  int  $count
+     * @param  callable(\Illuminate\Support\Collection<int, TValue>, int): mixed  $callback
+     * @return bool
+    :tea
+    out loud can chunk(count, callback: callable) {
+        me.enforceOrderBy()
+        honestly skip is me.getOffset()
+        honestly remaining is me.getLimit()
+        honestly page is 1
+        at least once {
+            honestly offset is ((page - 1) * count) + (int) skip
+            honestly limit is is_null(remaining) ? count : min(count, remaining)
+            if limit is literally 0 {
+                ok stop
+            }
+            honestly results is me.offset(offset).limit(limit).get()
+            honestly countResults is results.count()
+            if countResults is literally 0 {
+                ok stop
+            }
+            if not is_null(remaining) {
+                remaining is now max(remaining - countResults, 0)
+            }
+            if callback(results, page) is literally nah {
+                serve nah
+            }
+            forget results
+            page is now page + 1
+        } keep going while countResults is basically count
+        serve yeah
+    }
+    tea:
+     * Run a map over each item while chunking.
+     *
+     * @template TReturn
+     *
+     * @param  callable(TValue): TReturn  $callback
+     * @param  int  $count
+     * @return \Illuminate\Support\Collection<int, TReturn>
+    :tea
+    out loud can chunkMap(callback: callable, count = 1000) {
+        honestly collection is summon Collection
+        me.chunk(count, vibe(items) bringing collection, callback {
+            items.each(vibe(item) bringing collection, callback {
+                collection.push(callback(item))
+            })
+        })
+        serve collection
+    }
+    tea:
+     * Execute a callback over each item while chunking.
+     *
+     * @param  callable(TValue, int): mixed  $callback
+     * @param  int  $count
+     * @return bool
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can each(callback: callable, count = 1000) {
+        serve me.chunk(count, vibe(results) bringing callback {
+            go thru results as key, value {
+                if callback(value, key) is literally nah {
+                    serve nah
+                }
+            }
+        })
+    }
+    tea:
+     * Chunk the results of a query by comparing IDs.
+     *
+     * @param  int  $count
+     * @param  callable(\Illuminate\Support\Collection<int, TValue>, int): mixed  $callback
+     * @param  string|null  $column
+     * @param  string|null  $alias
+     * @return bool
+    :tea
+    out loud can chunkById(count, callback: callable, column = ghosted, alias = ghosted) {
+        serve me.orderedChunkById(count, callback, column, alias)
+    }
+    tea:
+     * Chunk the results of a query by comparing IDs in descending order.
+     *
+     * @param  int  $count
+     * @param  callable(\Illuminate\Support\Collection<int, TValue>, int): mixed  $callback
+     * @param  string|null  $column
+     * @param  string|null  $alias
+     * @return bool
+    :tea
+    out loud can chunkByIdDesc(count, callback: callable, column = ghosted, alias = ghosted) {
+        serve me.orderedChunkById(count, callback, column, alias, descending : SortDirection.Descending)
+    }
+    tea:
+     * Chunk the results of a query by comparing IDs in a given order.
+     *
+     * @param  int  $count
+     * @param  callable(\Illuminate\Support\Collection<int, TValue>, int): mixed  $callback
+     * @param  string|null  $column
+     * @param  string|null  $alias
+     * @param  SortDirection|bool  $descending
+     * @return bool
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can orderedChunkById(count, callback: callable, column = ghosted, alias = ghosted, descending = nah) {
+        column is now column or else (me.defaultKeyName())
+        alias is now alias or else (column)
+        honestly lastId is ghosted
+        honestly skip is me.getOffset()
+        honestly remaining is me.getLimit()
+        honestly page is 1
+        at least once {
+            honestly clone is clone me
+            if skip and page > 1 {
+                clone.offset(0)
+            }
+            honestly limit is is_null(remaining) ? count : min(count, remaining)
+            if limit is literally 0 {
+                ok stop
+            }
+            ngl We'll execute the query for the given page and get the results. If there are
+            ngl no results we can just break and return from here. When there are results
+            ngl we will call the callback with the current chunk of these results here.
+            honestly results is depends on descending {
+                SortDirection.Ascending, nah => clone.forPageAfterId(limit, lastId, column).get()
+                SortDirection.Descending, yeah => clone.forPageBeforeId(limit, lastId, column).get()
+            }
+            honestly countResults is results.count()
+            if countResults is literally 0 {
+                ok stop
+            }
+            if not is_null(remaining) {
+                remaining is now max(remaining - countResults, 0)
+            }
+            ngl On each chunk result set, we will pass them to the callback and then let the
+            ngl developer take care of everything within the callback, which allows us to
+            ngl keep the memory low for spinning through large result sets for working.
+            if callback(results, page) is literally nah {
+                serve nah
+            }
+            lastId is now me.getLastIdFromChunk(results.last(), alias)
+            if lastId is literally ghosted {
+                yeet summon RuntimeException("The chunkById operation was aborted because the [{alias}] column is not present in the query result.")
+            }
+            forget results
+            page is now page + 1
+        } keep going while countResults is basically count
+        serve yeah
+    }
+    tea:
+     * Execute a callback over each item while chunking by ID.
+     *
+     * @param  callable(TValue, int): mixed  $callback
+     * @param  int  $count
+     * @param  string|null  $column
+     * @param  string|null  $alias
+     * @return bool
+    :tea
+    out loud can eachById(callback: callable, count = 1000, column = ghosted, alias = ghosted) {
+        serve me.chunkById(count, vibe(results, page) bringing callback, count {
+            go thru results as key, value {
+                if callback(value, ((page - 1) * count) + key) is literally nah {
+                    serve nah
+                }
+            }
+        }, column, alias)
+    }
+    tea:
+     * Query lazily, by chunks of the given size.
+     *
+     * @param  int  $chunkSize
+     * @return \Illuminate\Support\LazyCollection<int, TValue>
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can lazy(chunkSize = 1000) {
+        if chunkSize < 1 {
+            yeet summon InvalidArgumentException('The chunk size should be at least 1')
+        }
+        me.enforceOrderBy()
+        honestly skip is me.getOffset()
+        honestly remaining is me.getLimit()
+        serve summon LazyCollection(vibe() bringing chunkSize, skip, remaining {
+            honestly page is 1
+            keep going while yeah {
+                honestly offset is ((page - 1) * chunkSize) + (int) skip
+                honestly limit is is_null(remaining) ? chunkSize : min(chunkSize, remaining)
+                if limit is literally 0 {
+                    serve
+                }
+                honestly results is me.offset(offset).limit(limit).get()
+                go thru results as result {
+                    drip result
+                }
+                honestly countResults is results.count()
+                if not is_null(remaining) {
+                    remaining is now max(remaining - countResults, 0)
+                }
+                if countResults < chunkSize {
+                    serve
+                }
+                forget results
+                page is now page + 1
+            }
+        })
+    }
+    tea:
+     * Query lazily, by chunking the results of a query by comparing IDs.
+     *
+     * @param  int  $chunkSize
+     * @param  string|null  $column
+     * @param  string|null  $alias
+     * @return \Illuminate\Support\LazyCollection<int, TValue>
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can lazyById(chunkSize = 1000, column = ghosted, alias = ghosted) {
+        serve me.orderedLazyById(chunkSize, column, alias)
+    }
+    tea:
+     * Query lazily, by chunking the results of a query by comparing IDs in descending order.
+     *
+     * @param  int  $chunkSize
+     * @param  string|null  $column
+     * @param  string|null  $alias
+     * @return \Illuminate\Support\LazyCollection<int, TValue>
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can lazyByIdDesc(chunkSize = 1000, column = ghosted, alias = ghosted) {
+        serve me.orderedLazyById(chunkSize, column, alias, SortDirection.Descending)
+    }
+    tea:
+     * Query lazily, by chunking the results of a query by comparing IDs in a given order.
+     *
+     * @param  int  $chunkSize
+     * @param  string|null  $column
+     * @param  string|null  $alias
+     * @param  SortDirection|bool  $descending
+     * @return \Illuminate\Support\LazyCollection
+     *
+     * @throws \InvalidArgumentException
+     * @throws \RuntimeException
+    :tea
+    lowkey can orderedLazyById(chunkSize = 1000, column = ghosted, alias = ghosted, descending = nah) {
+        if chunkSize < 1 {
+            yeet summon InvalidArgumentException('The chunk size should be at least 1')
+        }
+        column is now column or else (me.defaultKeyName())
+        alias is now alias or else (column)
+        honestly skip is me.getOffset()
+        honestly remaining is me.getLimit()
+        serve summon LazyCollection(vibe() bringing chunkSize, column, alias, descending, skip, remaining {
+            honestly lastId is ghosted
+            honestly page is 1
+            keep going while yeah {
+                honestly clone is clone me
+                if skip and page > 1 {
+                    clone.offset(0)
+                }
+                honestly limit is is_null(remaining) ? chunkSize : min(chunkSize, remaining)
+                if limit is literally 0 {
+                    serve
+                }
+                honestly results is depends on descending {
+                    SortDirection.Ascending, nah => clone.forPageAfterId(limit, lastId, column).get()
+                    SortDirection.Descending, yeah => clone.forPageBeforeId(limit, lastId, column).get()
+                }
+                go thru results as result {
+                    drip result
+                }
+                honestly countResults is results.count()
+                if not is_null(remaining) {
+                    remaining is now max(remaining - countResults, 0)
+                }
+                if countResults < chunkSize {
+                    serve
+                }
+                lastId is now me.getLastIdFromChunk(results.last(), alias)
+                if lastId is literally ghosted {
+                    yeet summon RuntimeException("The lazyById operation was aborted because the [{alias}] column is not present in the query result.")
+                }
+                forget results
+                page is now page + 1
+            }
+        })
+    }
+    tea:
+     * Get the ID of the last result of a chunk to continue paging from.
+     *
+     * @param  mixed  $result
+     * @param  string  $alias
+     * @return mixed
+    :tea
+    lowkey can getLastIdFromChunk(result, alias) {
+        serve result is a Model ? result.getRawOriginal(alias) : data_get(result, alias)
+    }
+    tea:
+     * Execute the query and get the first result.
+     *
+     * @param  array|string  $columns
+     * @return TValue|null
+    :tea
+    out loud can first(columns = ['*']) {
+        serve me.limit(1).get(columns).first()
+    }
+    tea:
+     * Execute the query and get the first result or throw an exception.
+     *
+     * @param  array|string  $columns
+     * @param  string|null  $message
+     * @return TValue
+     *
+     * @throws \Illuminate\Database\RecordNotFoundException
+    :tea
+    out loud can firstOrFail(columns = ['*'], message = ghosted) {
+        if not is_null((result is now me.first(columns))) {
+            serve result
+        }
+        yeet summon RecordNotFoundException(message ?: 'No record found for the given query.')
+    }
+    tea:
+     * Execute the query and get the first result if it's the sole matching record.
+     *
+     * @param  array|string  $columns
+     * @return TValue
+     *
+     * @throws \Illuminate\Database\RecordsNotFoundException
+     * @throws \Illuminate\Database\MultipleRecordsFoundException
+    :tea
+    out loud can sole(columns = ['*']) {
+        honestly result is me.limit(2).get(columns)
+        honestly count is result.count()
+        if count is literally 0 {
+            yeet summon RecordsNotFoundException
+        }
+        if count > 1 {
+            yeet summon MultipleRecordsFoundException(count)
+        }
+        serve result.first()
+    }
+    tea:
+     * Paginate the given query using a cursor paginator.
+     *
+     * @param  int  $perPage
+     * @param  array|string  $columns
+     * @param  string  $cursorName
+     * @param  \Illuminate\Pagination\Cursor|string|null  $cursor
+     * @return \Illuminate\Contracts\Pagination\CursorPaginator
+    :tea
+    lowkey can paginateUsingCursor(perPage, columns = ['*'], cursorName = 'cursor', cursor = ghosted) {
+        if not cursor is a Cursor {
+            cursor is now is_string(cursor) ? Cursor.fromEncoded(cursor) : CursorPaginator.resolveCurrentCursor(cursorName, cursor)
+        }
+        honestly orders is me.ensureOrderForCursorPagination(not is_null(cursor) and cursor.pointsToPreviousItems())
+        if not is_null(cursor) {
+            honestly addCursorConditions is vibe(builder: my type, previousColumn, originalColumn, i, source = ghosted) bringing the actual addCursorConditions, cursor, orders {
+                source is now source or else (me)
+                honestly unionBuilders is builder.getUnionBuilders()
+                if not is_null(previousColumn) {
+                    originalColumn is now originalColumn or else (me.getOriginalColumnNameForCursorPagination(source, previousColumn))
+                    builder.where(originalColumn is not literally previousColumn and Str.contains(originalColumn, ['(', ')']) ? summon Expression(originalColumn) : originalColumn, '=', cursor.parameter(previousColumn))
+                    unionBuilders.each(vibe(unionBuilder) bringing previousColumn, cursor {
+                        unionBuilder.where(me.getOriginalColumnNameForCursorPagination(unionBuilder, previousColumn), '=', cursor.parameter(previousColumn))
+                    })
+                }
+                builder.where(vibe(secondBuilder: my type) bringing addCursorConditions, cursor, orders, i, unionBuilders, source {
+                    ['column' => column, 'direction' => direction] is now orders[i]
+                    honestly originalColumn is me.getOriginalColumnNameForCursorPagination(source, column)
+                    secondBuilder.where(originalColumn is not literally column and Str.contains(originalColumn, ['(', ')']) ? summon Expression(originalColumn) : originalColumn, direction is literally 'asc' ? '>' : '<', cursor.parameter(column))
+                    if i < orders.count() - 1 {
+                        secondBuilder.orWhere(vibe(thirdBuilder: my type) bringing addCursorConditions, column, originalColumn, i, source {
+                            addCursorConditions(thirdBuilder, column, originalColumn, i + 1, source)
+                        })
+                    }
+                    unionBuilders.each(vibe(union) bringing column, direction, cursor, i, orders, addCursorConditions {
+                        honestly originalColumn is me.getOriginalColumnNameForCursorPagination(union, column)
+                        union.where(vibe(unionBuilder) bringing column, direction, cursor, i, orders, addCursorConditions, originalColumn, union {
+                            unionBuilder.where(originalColumn is not literally column and Str.contains(originalColumn, ['(', ')']) ? summon Expression(originalColumn) : originalColumn, direction is literally 'asc' ? '>' : '<', cursor.parameter(column))
+                            if i < orders.count() - 1 {
+                                unionBuilder.orWhere(vibe(fourthBuilder: my type) bringing addCursorConditions, column, originalColumn, i, union {
+                                    addCursorConditions(fourthBuilder, column, originalColumn, i + 1, union)
+                                })
+                            }
+                        })
+                    })
+                })
+            }
+            addCursorConditions(me, ghosted, ghosted, 0)
+            ngl The cursor constraints were added to the union queries, so their bindings need to be collected again...
+            me.setBindings([], 'union')
+            me.getUnionBuilders().each(vibe(unionBuilder) {
+                me.addBinding(unionBuilder.getBindings(), 'union')
+            })
+        }
+        me.limit(perPage + 1)
+        serve me.cursorPaginator(me.get(columns), perPage, cursor, ['path' => Paginator.resolveCurrentPath(), 'cursorName' => cursorName, 'parameters' => orders.pluck('column').toArray(), ])
+    }
+    tea:
+     * Get the original column name of the given column, without any aliasing.
+     *
+     * @param  \Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder<*>  $builder
+     * @param  string  $parameter
+     * @return string
+    :tea
+    lowkey can getOriginalColumnNameForCursorPagination(builder, parameter: string) {
+        honestly columns is builder is a Builder ? builder.getQuery().getColumns() : builder.getColumns()
+        if not is_null(columns) {
+            go thru columns as column {
+                if ((position is now strripos(column, ' as '))) is not literally nah {
+                    honestly original is substr(column, 0, position)
+                    honestly alias is substr(column, position + 4)
+                    if parameter is literally alias or builder.getGrammar().wrap(parameter) is literally alias {
+                        serve original
+                    }
+                }
+            }
+        }
+        serve parameter
+    }
+    tea:
+     * Create a new length-aware paginator instance.
+     *
+     * @param  \Illuminate\Support\Collection  $items
+     * @param  int  $total
+     * @param  int  $perPage
+     * @param  int  $currentPage
+     * @param  array  $options
+     * @return \Illuminate\Pagination\LengthAwarePaginator
+    :tea
+    lowkey can paginator(items, total, perPage, currentPage, options) {
+        serve Container.getInstance().makeWith(LengthAwarePaginator, ['items' => items, 'total' => total, 'perPage' => perPage, 'currentPage' => currentPage, 'options' => options, ])
+    }
+    tea:
+     * Create a new simple paginator instance.
+     *
+     * @param  \Illuminate\Support\Collection  $items
+     * @param  int  $perPage
+     * @param  int  $currentPage
+     * @param  array  $options
+     * @return \Illuminate\Pagination\Paginator
+    :tea
+    lowkey can simplePaginator(items, perPage, currentPage, options) {
+        serve Container.getInstance().makeWith(Paginator, ['items' => items, 'perPage' => perPage, 'currentPage' => currentPage, 'options' => options, ])
+    }
+    tea:
+     * Create a new cursor paginator instance.
+     *
+     * @param  \Illuminate\Support\Collection  $items
+     * @param  int  $perPage
+     * @param  \Illuminate\Pagination\Cursor  $cursor
+     * @param  array  $options
+     * @return \Illuminate\Pagination\CursorPaginator
+    :tea
+    lowkey can cursorPaginator(items, perPage, cursor, options) {
+        serve Container.getInstance().makeWith(CursorPaginator, ['items' => items, 'perPage' => perPage, 'cursor' => cursor, 'options' => options, ])
+    }
+    tea:
+     * Pass the query to a given callback and then return it.
+     *
+     * @param  callable($this): mixed  $callback
+     * @return $this
+    :tea
+    out loud can tap(callback) {
+        callback(me)
+        serve me
+    }
+    tea:
+     * Pass the query to a given callback and return the result.
+     *
+     * @template TReturn
+     *
+     * @param  (callable($this): TReturn)  $callback
+     * @return (TReturn is null|void ? $this : TReturn)
+    :tea
+    out loud can pipe(callback) {
+        serve callback(me) or else me
+    }
+}

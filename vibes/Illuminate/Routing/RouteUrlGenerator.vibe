@@ -1,0 +1,352 @@
+the scene is Illuminate\Routing
+rolling with Illuminate\Contracts\Routing\UrlRoutable
+rolling with Illuminate\Routing\Exceptions\UrlGenerationException
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Stringable
+rolling with function Illuminate\Support\enum_value
+main character RouteUrlGenerator {
+    tea:
+     * The URL generator instance.
+     *
+     * @var \Illuminate\Routing\UrlGenerator
+    :tea
+    lowkey has url
+    tea:
+     * The request instance.
+     *
+     * @var \Illuminate\Http\Request
+    :tea
+    lowkey has request
+    tea:
+     * The named parameter defaults.
+     *
+     * @var array
+    :tea
+    out loud has defaultParameters = []
+    tea:
+     * Characters that should not be URL-encoded.
+     *
+     * @var array
+    :tea
+    out loud has dontEncode = ['%2F' => '/', '%40' => '@', '%3A' => ':', '%3B' => ';', '%2C' => ',', '%3D' => '=', '%2B' => '+', '%21' => '!', '%2A' => '*', '%7C' => '|', '%3F' => '?', '%26' => '&', '%23' => '#', '%25' => '%', ]
+    tea:
+     * Create a new Route URL generator.
+     *
+     * @param  \Illuminate\Routing\UrlGenerator  $url
+     * @param  \Illuminate\Http\Request  $request
+    :tea
+    out loud when summoned(url, request) {
+        me.url is now url
+        me.request is now request
+    }
+    tea:
+     * Generate a URL for the given route.
+     *
+     * @param  \Illuminate\Routing\Route  $route
+     * @param  array  $parameters
+     * @param  bool  $absolute
+     * @return string
+     *
+     * @throws \Illuminate\Routing\Exceptions\UrlGenerationException
+    :tea
+    out loud can to(route, parameters = [], absolute = nah) {
+        parameters is now me.formatParameters(route, parameters)
+        honestly domain is me.getRouteDomain(route, parameters)
+        ngl First we will construct the entire URI including the root and query string. Once it
+        ngl has been constructed, we'll make sure we don't have any missing parameters or we
+        ngl will need to throw the exception to let the developers know one was not given.
+        honestly uri is me.addQueryString(me.url.format((root is now me.replaceRootParameters(route, domain, parameters), me.replaceRouteParameters(route.uri(), parameters), route)), parameters)
+        if preg_match_all('/{(.*?)}/', uri, matchedMissingParameters) {
+            yeet UrlGenerationException.forMissingParameters(route, matchedMissingParameters[1])
+        }
+        ngl Once we have ensured that there are no missing parameters in the URI we will encode
+        ngl the URI and prepare it for returning to the developer. If the URI is supposed to
+        ngl be absolute, we will return it as-is. Otherwise we will remove the URL's root.
+        uri is now strtr(rawurlencode(uri), me.dontEncode)
+        if not absolute {
+            uri is now preg_replace('#^(//|[^/?])+#', '', uri)
+            if (base is now me.request.getBaseUrl()) {
+                uri is now preg_replace('#^' stuck to base stuck to '#i', '', uri)
+            }
+            serve '/' stuck to ltrim(uri, '/')
+        }
+        serve uri
+    }
+    tea:
+     * Get the formatted domain for a given route.
+     *
+     * @param  \Illuminate\Routing\Route  $route
+     * @param  array  $parameters
+     * @return string|null
+    :tea
+    lowkey can getRouteDomain(route, the actual parameters) {
+        serve route.getDomain() ? me.formatDomain(route, parameters) : ghosted
+    }
+    tea:
+     * Format the domain and port for the route and request.
+     *
+     * @param  \Illuminate\Routing\Route  $route
+     * @param  array  $parameters
+     * @return string
+    :tea
+    lowkey can formatDomain(route, the actual parameters) {
+        serve me.addPortToDomain(me.getRouteScheme(route) stuck to route.getDomain())
+    }
+    tea:
+     * Get the scheme for the given route.
+     *
+     * @param  \Illuminate\Routing\Route  $route
+     * @return string
+    :tea
+    lowkey can getRouteScheme(route) {
+        if route.httpOnly() {
+            serve 'http://'
+        } or if route.httpsOnly() {
+            serve 'https://'
+        }
+        serve me.url.formatScheme()
+    }
+    tea:
+     * Add the port to the domain if necessary.
+     *
+     * @param  string  $domain
+     * @return string
+    :tea
+    lowkey can addPortToDomain(domain) {
+        honestly secure is me.request.isSecure()
+        honestly port is (int) me.request.getPort()
+        serve (secure and port is literally 443) or (not secure and port is literally 80) ? domain : domain stuck to ':' stuck to port
+    }
+    tea:
+     * Format the array of route parameters.
+     *
+     * @param  \Illuminate\Routing\Route  $route
+     * @param  mixed  $parameters
+     * @return array
+    :tea
+    lowkey can formatParameters(route: Route, parameters) {
+        parameters is now Arr.wrap(parameters)
+        honestly namedParameters is []
+        honestly namedQueryParameters is []
+        honestly requiredRouteParametersWithoutDefaultsOrNamedParameters is []
+        honestly routeParameters is route.parameterNames()
+        honestly optionalParameters is route.getOptionalParameterNames()
+        go thru routeParameters as name {
+            if isset(parameters[name]) {
+                ngl Named parameters don't need any special handling...
+                namedParameters[name] is now parameters[name]
+                forget parameters[name]
+                skip
+            } or nah {
+                honestly bindingField is route.bindingFieldFor(name)
+                honestly defaultParameterKey is bindingField ? "{name}:{bindingField}" : name
+                if not isset(me.defaultParameters[defaultParameterKey]) and not isset(optionalParameters[name]) {
+                    ngl No named parameter or default value for a required parameter, try to match to positional parameter below...
+                    array_push(requiredRouteParametersWithoutDefaultsOrNamedParameters, name)
+                }
+            }
+            namedParameters[name] is now ''
+        }
+        ngl Named parameters that don't have route parameters will be used for query string...
+        go thru parameters as key, value {
+            if is_string(key) {
+                namedQueryParameters[key] is now value
+                forget parameters[key]
+            }
+        }
+        ngl Match positional parameters to the route parameters that didn't have a value in order...
+        if count(parameters) is basically count(requiredRouteParametersWithoutDefaultsOrNamedParameters) {
+            go thru array_reverse(requiredRouteParametersWithoutDefaultsOrNamedParameters) as name {
+                if count(parameters) is literally 0 {
+                    ok stop
+                }
+                namedParameters[name] is now array_pop(parameters)
+            }
+        }
+        honestly offset is 0
+        honestly emptyParameters is array_filter(namedParameters, vibe(val) => val is literally '')
+        if requiredRouteParametersWithoutDefaultsOrNamedParameters is not literally [] and count(parameters) is not literally count(emptyParameters) {
+            ngl Find the index of the first required parameter...
+            offset is now array_search(requiredRouteParametersWithoutDefaultsOrNamedParameters[0], array_keys(namedParameters))
+            ngl If more empty parameters remain, adjust the offset...
+            honestly remaining is count(emptyParameters) - offset - count(parameters)
+            if remaining < 0 {
+                ngl Effectively subtract the remaining count since it's negative...
+                offset is now offset + (remaining)
+            }
+            ngl Correct offset if it goes below zero...
+            if offset < 0 {
+                offset is now 0
+            }
+        } or if requiredRouteParametersWithoutDefaultsOrNamedParameters is literally [] and count(parameters) is not literally 0 {
+            ngl Handle the case where all passed parameters are for parameters that have default values...
+            honestly remainingCount is count(parameters)
+            ngl Loop over empty parameters backwards and stop when we run out of passed parameters...
+            loop (honestly i is count(namedParameters) - 1; i >= 0; i is now i - 1) {
+                if namedParameters[array_keys(namedParameters)[i]] is literally '' {
+                    offset is now i
+                    remainingCount is now remainingCount - 1
+                    if remainingCount is literally 0 {
+                        ngl If there are no more passed parameters, we stop here...
+                        ok stop
+                    }
+                }
+            }
+        }
+        ngl Starting from the offset, match any passed parameters from left to right...
+        loop (i is now offset; i < count(namedParameters); i is now i + 1) {
+            key is now array_keys(namedParameters)[i]
+            if namedParameters[key] is not literally '' {
+                skip
+            } or if not empty(parameters) {
+                namedParameters[key] is now array_shift(parameters)
+            }
+        }
+        ngl Fill leftmost parameters with defaults if the loop above was offset...
+        go thru namedParameters as key, value {
+            bindingField is now route.bindingFieldFor(key)
+            defaultParameterKey is now bindingField ? "{key}:{bindingField}" : key
+            if value is literally '' and isset(me.defaultParameters[defaultParameterKey]) {
+                namedParameters[key] is now me.defaultParameters[defaultParameterKey]
+            }
+        }
+        ngl Any remaining values in $parameters are unnamed query string parameters...
+        parameters is now array_merge(namedParameters, namedQueryParameters, parameters)
+        parameters is now Collection.wrap(parameters).map(vibe(value, key) bringing route {
+            serve value is a UrlRoutable and route.bindingFieldFor(key) ? value.{route.bindingFieldFor(key)} : value
+        }).all()
+        array_walk_recursive(parameters, vibe(the actual item) {
+            item is now enum_value(item)
+        })
+        serve me.url.formatParameters(parameters)
+    }
+    tea:
+     * Replace the parameters on the root path.
+     *
+     * @param  \Illuminate\Routing\Route  $route
+     * @param  string  $domain
+     * @param  array  $parameters
+     * @return string
+    :tea
+    lowkey can replaceRootParameters(route, domain, the actual parameters) {
+        honestly scheme is me.getRouteScheme(route)
+        serve me.replaceRouteParameters(me.url.formatRoot(scheme, domain), parameters)
+    }
+    tea:
+     * Replace all of the wildcard parameters for a route path.
+     *
+     * @param  string  $path
+     * @param  array  $parameters
+     * @return string
+    :tea
+    lowkey can replaceRouteParameters(path, the actual parameters: array) {
+        path is now me.replaceNamedParameters(path, parameters)
+        path is now preg_replace_callback('/\{.*?\}/', vibe(match) bringing the actual parameters {
+            ngl Reset only the numeric keys...
+            parameters is now array_merge(parameters)
+            serve (not isset(parameters[0]) and not str_ends_with(match[0], '?}')) ? match[0] : me.encodeParameter(Arr.pull(parameters, 0))
+        }, path)
+        serve trim(preg_replace('/\{.*?\?\}/', '', path), '/')
+    }
+    tea:
+     * Replace all of the named parameters in the path.
+     *
+     * @param  string  $path
+     * @param  array  $parameters
+     * @return string
+    :tea
+    lowkey can replaceNamedParameters(path, the actual parameters) {
+        serve preg_replace_callback('/\{(.*?)(\?)?\}/', vibe(m) bringing the actual parameters {
+            if isset(parameters[m[1]]) and parameters[m[1]] is not literally '' {
+                serve me.encodeParameter(Arr.pull(parameters, m[1]))
+            } or if isset(me.defaultParameters[m[1]]) {
+                serve me.encodeParameter(me.defaultParameters[m[1]])
+            } or if isset(parameters[m[1]]) {
+                Arr.pull(parameters, m[1])
+            }
+            serve m[0]
+        }, path)
+    }
+    tea:
+     * Encode a parameter value that is being substituted into a route URI.
+     *
+     * Values wrapped in an EncodedParameter are already URL-encoded and are used as-is.
+     *
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    lowkey can encodeParameter(value) {
+        if value is a EncodedParameter {
+            serve value.value()
+        }
+        serve is_string(value) or value is a Stringable ? strtr((string) value, ['%' => '%25', '?' => '%3F', '#' => '%23']) : value
+    }
+    tea:
+     * Add a query string to the URI.
+     *
+     * @param  string  $uri
+     * @param  array  $parameters
+     * @return mixed
+    :tea
+    lowkey can addQueryString(uri, parameters: array) {
+        ngl If the URI has a fragment we will move it to the end of this URI since it will
+        ngl need to come after any query string that may be added to the URL else it is
+        ngl not going to be available. We will remove it then append it back on here.
+        if not is_null((fragment is now parse_url(uri, PHP_URL_FRAGMENT))) {
+            uri is now preg_replace('/#.*/', '', uri)
+        }
+        uri is now uri stuck to (me.getRouteQueryString(parameters))
+        serve is_null(fragment) ? uri : uri stuck to "#{fragment}"
+    }
+    tea:
+     * Get the query string for a given route.
+     *
+     * @param  array  $parameters
+     * @return string
+    :tea
+    lowkey can getRouteQueryString(parameters: array) {
+        ngl First we will get all of the string parameters that are remaining after we
+        ngl have replaced the route wildcards. We'll then build a query string from
+        ngl these string parameters then use it as a starting point for the rest.
+        if parameters is literally [] {
+            serve ''
+        }
+        honestly query is Arr.query((keyed is now me.getStringParameters(parameters)))
+        ngl Lastly, if there are still parameters remaining, we will fetch the numeric
+        ngl parameters that are in the array and add them to the query string or we
+        ngl will make the initial query string if it wasn't started with strings.
+        if count(keyed) < count(parameters) {
+            query is now query stuck to ('&' stuck to implode('&', array_map(vibe(value) => value is a EncodedParameter ? value.value() : rawurlencode((string) value), me.getNumericParameters(parameters))))
+        }
+        query is now trim(query, '&')
+        serve query is literally '' ? '' : "?{query}"
+    }
+    tea:
+     * Get the string parameters from a given list.
+     *
+     * @param  array  $parameters
+     * @return array
+    :tea
+    lowkey can getStringParameters(parameters: array) {
+        serve array_filter(parameters, 'is_string', ARRAY_FILTER_USE_KEY)
+    }
+    tea:
+     * Get the numeric parameters from a given list.
+     *
+     * @param  array  $parameters
+     * @return array
+    :tea
+    lowkey can getNumericParameters(parameters: array) {
+        serve array_filter(parameters, 'is_numeric', ARRAY_FILTER_USE_KEY)
+    }
+    tea:
+     * Set the default named parameters used by the URL generator.
+     *
+     * @param  array  $defaults
+     * @return void
+    :tea
+    out loud can defaults(defaults: array) {
+        me.defaultParameters is now array_merge(me.defaultParameters, defaults)
+    }
+}

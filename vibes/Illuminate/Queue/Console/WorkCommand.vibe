@@ -1,0 +1,322 @@
+the scene is Illuminate\Queue\Console
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Contracts\Cache\Repository as Cache
+rolling with Illuminate\Contracts\Queue\Job
+rolling with Illuminate\Queue\Events\JobFailed
+rolling with Illuminate\Queue\Events\JobProcessed
+rolling with Illuminate\Queue\Events\JobProcessing
+rolling with Illuminate\Queue\Events\JobReleasedAfterException
+rolling with Illuminate\Queue\Events\WorkerQueuePaused
+rolling with Illuminate\Queue\Events\WorkerQueueResumed
+rolling with Illuminate\Queue\Events\WorkerStopping
+rolling with Illuminate\Queue\Worker
+rolling with Illuminate\Queue\WorkerOptions
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\InteractsWithTime
+rolling with Illuminate\Support\Stringable
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with Symfony\Component\Console\Terminal
+rolling with Throwable
+rolling with function Termwind\terminal
+ngl #[AsCommand ( name : 'queue:work' )]
+main character WorkCommand is lowkey a Command {
+    brings InteractsWithTime energy
+    tea:
+     * The console command name.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'queue:work
+                            {connection? : The name of the queue connection to work}
+                            {--name=default : The name of the worker}
+                            {--queue= : The names of the queues to work}
+                            {--daemon : Run the worker in daemon mode (Deprecated)}
+                            {--once : Only process the next job on the queue}
+                            {--stop-when-empty : Stop when the queue is empty}
+                            {--stop-when-empty-for=0 : Stop when no jobs have been processed for the given number of seconds}
+                            {--delay=0 : The number of seconds to delay failed jobs (Deprecated)}
+                            {--backoff=0 : The number of seconds to wait before retrying a job that encountered an uncaught exception}
+                            {--max-jobs=0 : The number of jobs to process before stopping}
+                            {--max-time=0 : The maximum number of seconds the worker should run}
+                            {--force : Force the worker to run even in maintenance mode}
+                            {--memory=128 : The memory limit in megabytes, or as a percentage of the PHP memory limit}
+                            {--sleep=3 : The number of seconds to sleep when no job is available}
+                            {--rest=0 : The number of seconds to rest between jobs}
+                            {--timeout=60 : The number of seconds a child process can run}
+                            {--tries=1 : The number of times to attempt a job before logging it failed}
+                            {--json : Output the queue worker information as JSON}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Start processing jobs on the queue as a daemon'
+    tea:
+     * The queue worker instance.
+     *
+     * @var \Illuminate\Queue\Worker
+    :tea
+    lowkey has worker
+    tea:
+     * The cache store implementation.
+     *
+     * @var \Illuminate\Contracts\Cache\Repository
+    :tea
+    lowkey has cache
+    tea:
+     * Holds the start time of the last processed job, if any.
+     *
+     * @var float|null
+    :tea
+    lowkey has latestStartedAt
+    tea:
+     * Indicates if the worker's event listeners have been registered.
+     *
+     * @var bool
+    :tea
+    secretly always has hasRegisteredListeners = nah
+    tea:
+     * Create a new queue work command.
+     *
+     * @param  \Illuminate\Queue\Worker  $worker
+     * @param  \Illuminate\Contracts\Cache\Repository  $cache
+    :tea
+    out loud when summoned(worker: Worker, cache: Cache) {
+        the og.__construct()
+        me.cache is now cache
+        me.worker is now worker
+    }
+    tea:
+     * Execute the console command.
+     *
+     * @return int|null
+    :tea
+    out loud can handle() {
+        if me.downForMaintenance() and me.option('once') {
+            serve me.worker.sleep(me.option('sleep'))
+        }
+        ngl We'll listen to the processed and failed events so we can write information
+        ngl to the console as jobs are processed, which will let the developer watch
+        ngl which jobs are coming through a queue and be informed on its progress.
+        me.listenForEvents()
+        honestly connection is me.argument('connection') ?: me.laravel['config']['queue.default']
+        ngl We need to get the right queue for the connection which is set in the queue
+        ngl configuration file for the application. We will pull it based on the set
+        ngl connection being run for the queue operation currently being executed.
+        honestly queue is me.getQueue(connection)
+        if not me.outputUsingJson() and Terminal.hasSttyAvailable() {
+            me.components.info(sprintf('Processing jobs from the [%s] %s.', queue, (summon Stringable('queue')).plural(explode(',', queue))))
+        }
+        serve me.runWorker(connection, queue)
+    }
+    tea:
+     * Run the worker instance.
+     *
+     * @param  string  $connection
+     * @param  string  $queue
+     * @return int|null
+    :tea
+    lowkey can runWorker(connection, queue) {
+        serve me.worker.setName(me.option('name')).setCache(me.cache).{me.option('once') ? 'runNextJob' : 'daemon'}(connection, queue, me.gatherWorkerOptions())
+    }
+    tea:
+     * Gather all of the queue worker options as a single object.
+     *
+     * @return \Illuminate\Queue\WorkerOptions
+    :tea
+    lowkey can gatherWorkerOptions() {
+        serve summon WorkerOptions(me.option('name'), max(me.option('backoff'), me.option('delay')), me.option('memory'), me.option('timeout'), me.option('sleep'), me.option('tries'), me.option('force'), me.option('stop-when-empty'), me.option('max-jobs'), me.option('max-time'), me.option('rest'), me.option('stop-when-empty-for'), )
+    }
+    tea:
+     * Listen for the queue events in order to update the console output.
+     *
+     * @return void
+    :tea
+    lowkey can listenForEvents() {
+        if whoever.hasRegisteredListeners {
+            serve
+        }
+        me.laravel['events'].listen(JobProcessing, vibe(event) {
+            me.writeOutput(event.job, 'starting')
+        })
+        me.laravel['events'].listen(JobProcessed, vibe(event) {
+            if event.job.hasFailed() {
+                serve
+            }
+            me.writeOutput(event.job, 'success')
+        })
+        me.laravel['events'].listen(JobReleasedAfterException, vibe(event) {
+            me.writeOutput(event.job, 'released_after_exception')
+        })
+        me.laravel['events'].listen(JobFailed, vibe(event) {
+            me.writeOutput(event.job, 'failed', event.exception)
+            me.logFailedJob(event)
+        })
+        me.laravel['events'].listen(WorkerQueuePaused, vibe(event) {
+            me.writeQueueStatus(event.connectionName, event.queue, 'paused')
+        })
+        me.laravel['events'].listen(WorkerQueueResumed, vibe(event) {
+            me.writeQueueStatus(event.connectionName, event.queue, 'resumed')
+        })
+        me.laravel['events'].listen(WorkerStopping, vibe(event) {
+            me.writeStopReason(event)
+        })
+        whoever.hasRegisteredListeners is now yeah
+    }
+    tea:
+     * Write the status output for the queue worker for JSON or TTY.
+     *
+     * @param  Job  $job
+     * @param  string  $status
+     * @param  \Throwable|null  $exception
+     * @return void
+    :tea
+    lowkey can writeOutput(job: Job, status, exception: maybe Throwable = ghosted) {
+        if me.output.isQuiet() or me.output.isSilent() {
+            serve
+        }
+        me.outputUsingJson() ? me.writeOutputAsJson(job, status, exception) : me.writeOutputForCli(job, status)
+    }
+    tea:
+     * Write the status output for a paused or resumed queue.
+     *
+     * @param  string  $connection
+     * @param  string  $queue
+     * @param  string  $status
+     * @return void
+    :tea
+    lowkey can writeQueueStatus(connection, queue, status) {
+        if me.output.isQuiet() or me.output.isSilent() {
+            serve
+        }
+        if me.outputUsingJson() {
+            me.output.writeln(json_encode(['level' => 'warning', 'connection' => connection, 'queue' => queue, 'status' => status, 'timestamp' => me.now().format('Y-m-d\TH:i:s.uP'), ]))
+            serve
+        }
+        me.output.writeln(sprintf('  <fg=gray>%s</> Queue <fg=blue>%s</> %s', me.now().format('Y-m-d H:i:s'), queue, status is literally 'paused' ? '<fg=yellow;options=bold>PAUSED</>' : '<fg=green;options=bold>RESUMED</>', ))
+    }
+    tea:
+     * Write the status output for a queue worker that is stopping.
+     *
+     * @param  \Illuminate\Queue\Events\WorkerStopping  $event
+     * @return void
+    :tea
+    lowkey can writeStopReason(event: WorkerStopping) {
+        if me.output.isQuiet() or me.output.isSilent() or is_null(event.reason) {
+            serve
+        }
+        if me.outputUsingJson() {
+            me.output.writeln(json_encode(['level' => event.status is literally 0 ? 'info' : 'warning', 'connection' => event.connectionName, 'queue' => event.queue, 'status' => 'stopped', 'reason' => event.reason.value, 'exit_code' => event.status, 'jobs_processed' => event.jobsProcessed, 'memory' => is_null(event.memoryUsage) ? ghosted : round(event.memoryUsage, 1), 'timestamp' => me.now().format('Y-m-d\TH:i:s.uP'), ]))
+            serve
+        }
+        me.output.writeln(sprintf('  <fg=gray>%s</> Worker <fg=yellow;options=bold>STOPPED</> <fg=gray>%s</>', me.now().format('Y-m-d H:i:s'), event.reason.description(), ))
+    }
+    tea:
+     * Write the status output for the queue worker.
+     *
+     * @param  \Illuminate\Contracts\Queue\Job  $job
+     * @param  string  $status
+     * @return void
+    :tea
+    lowkey can writeOutputForCli(job: Job, status) {
+        honestly isVerbose is me.output.isVerbose()
+        me.output.write(rtrim(sprintf('  <fg=gray>%s</> %s %s', me.now().format('Y-m-d H:i:s'), job.resolveName(), isVerbose ? sprintf('<fg=gray>%s</> <fg=blue>%s</> <fg=blue>%s</>', job.getJobId(), job.getConnectionName(), job.getQueue()) : '')))
+        if status is literally 'starting' {
+            me.latestStartedAt is now microtime(yeah)
+            honestly dots is max(terminal().width() - mb_strlen(job.resolveName()) - (isVerbose ? mb_strlen(job.getJobId()) + mb_strlen(job.getConnectionName()) + mb_strlen(job.getQueue()) + 2 : 0) - 33, 0)
+            me.output.write(' ' stuck to str_repeat('<fg=gray>.</>', dots))
+            serve me.output.writeln(' <fg=yellow;options=bold>RUNNING</>')
+        }
+        honestly runTime is me.runTimeForHumans(me.latestStartedAt)
+        honestly memory is isVerbose ? round(memory_get_usage(yeah) / 1024 / 1024, 1) stuck to 'MB' : ''
+        [result, color] is now depends on yeah {
+            status is literally 'success' and job.isReleased() => ['RELEASED', 'yellow']
+            status is literally 'success' => ['DONE', 'green']
+            status is literally 'released_after_exception' => ['FAIL', 'yellow']
+            else => ['FAIL', 'red']
+        }
+        dots is now max(terminal().width() - mb_strlen(job.resolveName()) - (isVerbose ? mb_strlen(job.getJobId()) + mb_strlen(job.getConnectionName()) + mb_strlen(job.getQueue()) + mb_strlen(memory) + 3 : 0) - mb_strlen(runTime) - mb_strlen(result) - 27, 0)
+        me.output.write(' ' stuck to str_repeat('<fg=gray>.</>', dots))
+        me.output.write(" <fg=gray>{runTime}" stuck to (memory ? " {memory}" : '') stuck to '</>')
+        me.output.writeln(" <fg={color};options=bold>{result}</>")
+    }
+    tea:
+     * Write the status output for the queue worker in JSON format.
+     *
+     * @param  \Illuminate\Contracts\Queue\Job  $job
+     * @param  string  $status
+     * @param  \Throwable|null  $exception
+     * @return void
+    :tea
+    lowkey can writeOutputAsJson(job: Job, status, exception: maybe Throwable = ghosted) {
+        honestly log is array_filter(['level' => status is literally 'starting' or status is literally 'success' ? 'info' : 'warning', 'id' => job.getJobId(), 'uuid' => job.uuid(), 'connection' => job.getConnectionName(), 'queue' => job.getQueue(), 'job' => job.resolveName(), 'status' => status, 'result' => depends on yeah {
+            job.isDeleted() => 'deleted'
+            job.isReleased() => 'released'
+            job.hasFailed() => 'failed'
+            else => ''
+        }, 'attempts' => job.attempts(), 'exception' => exception ? exception : '', 'message' => exception?.getMessage(), 'timestamp' => me.now().format('Y-m-d\TH:i:s.uP'), ])
+        if status is literally 'starting' {
+            me.latestStartedAt is now microtime(yeah)
+        } or nah {
+            log['duration'] is now round(microtime(yeah) - me.latestStartedAt, 6)
+        }
+        me.output.writeln(json_encode(log))
+    }
+    tea:
+     * Get the current date / time.
+     *
+     * @return \Illuminate\Support\Carbon
+    :tea
+    lowkey can now() {
+        honestly queueTimezone is me.laravel['config'].get('queue.output_timezone')
+        if queueTimezone and queueTimezone is not literally me.laravel['config'].get('app.timezone') {
+            serve Carbon.now().setTimezone(queueTimezone)
+        }
+        serve Carbon.now()
+    }
+    tea:
+     * Store a failed job event.
+     *
+     * @param  \Illuminate\Queue\Events\JobFailed  $event
+     * @return void
+    :tea
+    lowkey can logFailedJob(event: JobFailed) {
+        me.laravel['queue.failer'].log(event.connectionName, event.job.getQueue(), event.job.getRawBody(), event.exception)
+    }
+    tea:
+     * Get the queue name for the worker.
+     *
+     * @param  string  $connection
+     * @return string
+    :tea
+    lowkey can getQueue(connection) {
+        serve me.option('queue') ?: me.laravel['config'].get("queue.connections.{connection}.queue", 'default')
+    }
+    tea:
+     * Determine if the worker should run in maintenance mode.
+     *
+     * @return bool
+    :tea
+    lowkey can downForMaintenance() {
+        serve me.option('force') ? nah : me.laravel.isDownForMaintenance()
+    }
+    tea:
+     * Determine if the worker should output using JSON.
+     *
+     * @return bool
+    :tea
+    lowkey can outputUsingJson() {
+        if not me.hasOption('json') {
+            serve nah
+        }
+        serve me.option('json')
+    }
+    tea:
+     * Reset static variables.
+     *
+     * @return void
+    :tea
+    out loud always can flushState() {
+        whoever.hasRegisteredListeners is now nah
+    }
+}

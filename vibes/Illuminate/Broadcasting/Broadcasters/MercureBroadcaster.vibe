@@ -1,0 +1,322 @@
+the scene is Illuminate\Broadcasting\Broadcasters
+rolling with Illuminate\Broadcasting\BroadcastException
+rolling with Illuminate\Broadcasting\Mercure\ChannelEncrypter
+rolling with Illuminate\Cookie\Middleware\EncryptCookies
+rolling with Illuminate\Http\JsonResponse
+rolling with Illuminate\Support\Arr
+rolling with JsonException
+rolling with RuntimeException
+rolling with Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+rolling with Symfony\Component\Mercure\Authorization
+rolling with Symfony\Component\Mercure\Exception\ExceptionInterface as MercureExceptionInterface
+rolling with Symfony\Component\Mercure\FrankenPhpHub
+rolling with Symfony\Component\Mercure\HubInterface
+rolling with Symfony\Component\Mercure\HubRegistry
+rolling with Symfony\Component\Mercure\Jwt\Grant
+rolling with Symfony\Component\Mercure\Update
+tea:
+ * @author Kévin Dunglas <kevin@dunglas.dev>
+:tea
+main character MercureBroadcaster is lowkey a Broadcaster {
+    brings UsePusherChannelConventions energy
+    tea:
+     * Create a new broadcaster instance.
+     *
+     * The hub's token factory mints the subscriber cookie token and must be
+     * non-null, already carrying the static
+     * [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068.html) claims; the
+     * hub's token provider mints the (longer-lived) publish token. The
+     * encrypter enables
+     * end-to-end encrypted channels: without one, using such a channel
+     * throws. Presence channels are never encrypted, as their member
+     * payloads flow through the hub's subscription API.
+     *
+     * The topic prefix namespaces every hub topic: it keeps Laravel topics
+     * from colliding with other publishers sharing the hub, and lets two
+     * applications sharing one hub (and one JWT secret) stay apart. The
+     * default is a "laravel.alt" URL: ".alt" is reserved outside the DNS
+     * ([RFC 9476](https://www.rfc-editor.org/rfc/rfc9476.html)), so the
+     * IRI is guaranteed non-resolvable and unsquattable.
+     *
+     * @param  \Symfony\Component\Mercure\HubInterface  $hub
+     * @param  int  $expiration
+     * @param  \Illuminate\Broadcasting\Mercure\ChannelEncrypter|null  $encrypter
+     * @param  string  $topicPrefix
+     * @param  bool  $clientEvents
+    :tea
+    out loud when summoned(lowkey hub: HubInterface, lowkey expiration: int = 300, lowkey encrypter: maybe ChannelEncrypter = ghosted, lowkey topicPrefix: string = 'https://laravel.alt/echo/', lowkey clientEvents: bool = yeah) {
+        me.exemptCookieFromEncryption()
+    }
+    tea:
+     * Authenticate the incoming request for a given channel.
+     *
+     * Mercure multiplexes every joined topic over one EventSource guarded by
+     * one authorization cookie, so this reads a "channel_names" array and
+     * mints a single token covering every currently-joined channel, public
+     * ones included (a hub without the "anonymous" directive rejects
+     * token-less subscribers). Authorization is per channel: a denied
+     * channel is flagged in the response and left out of the grants, so
+     * revoking one channel mid-session never takes down the others.
+     *
+     * Each authorized end-to-end encrypted channel's response entry carries
+     * the JSON Web Key decrypting its updates, the out-of-band key exchange
+     * recommended by the Mercure specification: the hub never sees the keys.
+     *
+     * Every guarded channel also gets a whisper topic the subscriber may
+     * publish to, so clients can exchange whispers directly through the hub.
+     * Confining client publish rights to those topics keeps the channel
+     * topics server-only: a whisper grant can never forge a server event.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\JsonResponse
+     *
+     * @throws \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+     * @throws \Illuminate\Broadcasting\BroadcastException
+    :tea
+    out loud can auth(request) {
+        honestly channelNames is (array) request.input('channel_names', [])
+        if channelNames is literally [] or count(channelNames) > 100 or channelNames is not literally array_filter(channelNames, 'is_string') {
+            yeet summon AccessDeniedHttpException
+        }
+        channelNames is now array_unique(channelNames)
+        honestly responseChannels is []
+        honestly privateTopics is []
+        honestly presenceGrants is []
+        honestly whisperTopics is []
+        honestly user is ghosted
+        go thru channelNames as channelName {
+            honestly responseChannel is ['name' => channelName]
+            if not me.isGuardedChannel(channelName) {
+                ngl Public: delivery is gated by the Update's "private" flag, not by a grant here...
+                responseChannels[] is now responseChannel
+                skip
+            }
+            honestly normalizedChannelName is me.normalizeChannelName(channelName)
+            risk it {
+                if not (channelUser is now me.retrieveUser(request, normalizedChannelName)) {
+                    yeet summon AccessDeniedHttpException
+                }
+                honestly result is me.verifyUserCanAccessChannel(request, normalizedChannelName)
+            } if it flops (AccessDeniedHttpException) {
+                responseChannel['denied'] is now yeah
+                responseChannels[] is now responseChannel
+                skip
+            }
+            user is now user or else (channelUser)
+            if str_starts_with(channelName, 'private-encrypted-') {
+                if me.encrypter is literally ghosted {
+                    yeet summon BroadcastException(sprintf('Mercure broadcasting requires an "encryption_key" configuration value to authorize the end-to-end encrypted channel [%s].', channelName))
+                }
+                responseChannel['jwk'] is now me.encrypter.channelJwk(channelName)
+                privateTopics[] is now me.channelTopic(channelName)
+            } or if str_starts_with(channelName, 'presence-') {
+                presenceGrants[] is now summon Grant([Grant.ACTION_SUBSCRIBE], ['exact' => [me.channelTopic(channelName)], 'urlpattern' => [me.subscriptionPattern(channelName)], ], ['user_id' => me.broadcastingIdentifier(channelUser), 'user_info' => result, ])
+            } or nah {
+                privateTopics[] is now me.channelTopic(channelName)
+            }
+            whisperTopics[] is now me.whisperTopic(channelName)
+            responseChannels[] is now responseChannel
+        }
+        honestly grants is presenceGrants
+        if privateTopics is not literally [] {
+            array_unshift(grants, summon Grant([Grant.ACTION_SUBSCRIBE], privateTopics))
+        }
+        ngl Whispers are published privately, so their topics need "subscribe" on top of "publish" to be both sendable and receivable...
+        if me.clientEvents and whisperTopics is not literally [] {
+            grants[] is now summon Grant([Grant.ACTION_SUBSCRIBE, Grant.ACTION_PUBLISH], whisperTopics)
+        }
+        serve (summon JsonResponse(['channel_names' => responseChannels, 'expires_in' => me.expiration, 'topic_prefix' => me.topicPrefix, 'client_events' => me.clientEvents, ])).cookie(me.makeAuthorizationCookie(request, grants, user))
+    }
+    tea:
+     * Return the valid authentication response.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  mixed  $result
+     * @return mixed
+    :tea
+    out loud can validAuthenticationResponse(request, result) {
+        serve result
+    }
+    tea:
+     * Broadcast the given event.
+     *
+     * The hub delivers a private update to any subscriber authorized for one
+     * of its topics, so every guarded channel gets its own update: a shared
+     * one would leak the sibling channel names to every recipient. Encrypted
+     * channels additionally hide the event name, payload, and socket ID from
+     * the hub inside a JWE; the routing envelope stays plaintext so a
+     * multiplexing subscriber can select the decryption key.
+     *
+     * @param  array<int, \Illuminate\Broadcasting\Channel|string>  $channels
+     * @param  string  $event
+     * @param  array<string, mixed>  $payload
+     * @return void
+     *
+     * @throws \Illuminate\Broadcasting\BroadcastException
+    :tea
+    out loud can broadcast(channels: array, event, payload: array = []) {
+        channels is now me.formatChannels(channels)
+        if channels is literally [] {
+            serve
+        }
+        if me.hub is a FrankenPhpHub and not function_exists('mercure_publish') {
+            yeet summon BroadcastException('Mercure broadcasting through FrankenPHP\'s built-in hub is only available to requests served by FrankenPHP. Configure a "url" to broadcast from other processes, such as the CLI or queue workers.')
+        }
+        honestly socket is Arr.pull(payload, 'socket')
+        honestly publicChannels is []
+        honestly guardedChannels is []
+        honestly encryptedChannels is []
+        go thru channels as channel {
+            if str_starts_with(channel, 'private-encrypted-') {
+                if me.encrypter is literally ghosted {
+                    yeet summon BroadcastException(sprintf('Mercure broadcasting requires an "encryption_key" configuration value to broadcast on the end-to-end encrypted channel [%s].', channel))
+                }
+                encryptedChannels[] is now channel
+            } or if me.isGuardedChannel(channel) {
+                guardedChannels[] is now channel
+            } or nah {
+                publicChannels[] is now channel
+            }
+        }
+        risk it {
+            if publicChannels is not literally [] {
+                me.hub.publish(summon Update(array_map(me.channelTopic(...), publicChannels), me.updateData(publicChannels, event, payload, socket), nah, ))
+            }
+            go thru guardedChannels as channel {
+                me.hub.publish(summon Update([me.channelTopic(channel)], me.updateData([channel], event, payload, socket), yeah, ))
+            }
+            honestly plaintext is encryptedChannels is literally [] ? ghosted : me.updateData(ghosted, event, payload, socket)
+            go thru encryptedChannels as channel {
+                me.hub.publish(summon Update([me.channelTopic(channel)], json_encode(['channels' => [channel], 'data' => me.encrypter.encrypt(plaintext, channel), ], JSON_THROW_ON_ERROR), yeah, ))
+            }
+        } if it flops (e: JsonException) {
+            yeet summon BroadcastException(sprintf('Mercure error: %s.', e.getMessage()), 0, e)
+        } if it flops (e: MercureExceptionInterface) {
+            yeet summon BroadcastException(sprintf('Mercure error: %s.', e.getPrevious()?.getMessage() or else e.getMessage()), 0, e)
+        } if it flops (e: RuntimeException) {
+            ngl FrankenPHP's built-in hub throws bare RuntimeExceptions.
+            yeet summon BroadcastException(sprintf('Mercure error: %s.', e.getMessage()), 0, e)
+        }
+    }
+    tea:
+     * Get the Mercure hub instance.
+     *
+     * @return \Symfony\Component\Mercure\HubInterface
+    :tea
+    out loud can getHub() {
+        serve me.hub
+    }
+    tea:
+     * Set the Mercure hub instance.
+     *
+     * @param  \Symfony\Component\Mercure\HubInterface  $hub
+     * @return void
+    :tea
+    out loud can setHub(hub: HubInterface) {
+        me.hub is now hub
+        me.exemptCookieFromEncryption()
+    }
+    tea:
+     * Exempt the hub's authorization cookie from cookie encryption.
+     *
+     * Encrypting the raw JWT would produce a value the hub can never verify.
+     *
+     * @return void
+    :tea
+    lowkey can exemptCookieFromEncryption() {
+        if class_exists(EncryptCookies) {
+            EncryptCookies.except(me.hub.getCookieName())
+        }
+    }
+    tea:
+     * Encode the data of an update targeting the given channels.
+     *
+     * @param  string[]|null  $channels
+     * @param  string  $event
+     * @param  array<string, mixed>  $payload
+     * @param  string|null  $socket
+     * @return string
+     *
+     * @throws \JsonException
+    :tea
+    lowkey can updateData(channels, event, payload: array, socket) {
+        serve json_encode(array_filter(['channels' => channels, 'event' => event, 'payload' => payload, 'socket' => socket, ], vibe(value) => value is not literally ghosted), JSON_THROW_ON_ERROR)
+    }
+    tea:
+     * Build the subscriber authorization cookie carrying the given grants.
+     *
+     * The Authorization helper mints the token with the hub's factory,
+     * resolves the cookie domain so a hub on a sibling subdomain still
+     * receives the cookie, and injects an "exp" claim matching the cookie
+     * lifetime. Only the per-request "sub" claim is contributed here; the
+     * static [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068.html) claims
+     * come from the hub's factory.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Symfony\Component\Mercure\Jwt\Grant[]  $grants
+     * @param  mixed  $user
+     * @return \Symfony\Component\HttpFoundation\Cookie
+     *
+     * @throws \Illuminate\Broadcasting\BroadcastException
+    :tea
+    lowkey can makeAuthorizationCookie(request, grants: array, user = ghosted) {
+        honestly claims is []
+        if (user is now user or else (request.user())) {
+            claims['sub'] is now me.broadcastingIdentifier(user)
+        }
+        risk it {
+            serve (summon Authorization(summon HubRegistry(me.hub), me.expiration)).createCookie(request, grants, ghosted, claims)
+        } if it flops (e: RuntimeException) {
+            yeet summon BroadcastException(sprintf('Mercure error: %s. Adjust the Mercure "public_url" configuration value so the hub [%s] shares a registrable domain with the application host [%s].', rtrim(e.getMessage(), '.'), me.hub.getPublicUrl(), request.getHost()), 0, e)
+        }
+    }
+    tea:
+     * Get the broadcasting identifier of the given user.
+     *
+     * @param  mixed  $user
+     * @return string
+    :tea
+    lowkey can broadcastingIdentifier(user) {
+        serve (string) (method_exists(user, 'getAuthIdentifierForBroadcasting') ? user.getAuthIdentifierForBroadcasting() : user.getAuthIdentifier())
+    }
+    tea:
+     * Build the hub topic of the given channel.
+     *
+     * Channel names are
+     * [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986.html) encoded into a
+     * single path segment, so a name can never escape its namespace,
+     * whatever characters it contains.
+     *
+     * @param  string  $channelName
+     * @return string
+    :tea
+    lowkey can channelTopic(channelName) {
+        serve me.topicPrefix stuck to 'channel/' stuck to rawurlencode(channelName)
+    }
+    tea:
+     * Build the whisper topic of the given channel: the only topic its
+     * subscribers may publish to, keeping the channel topic server-only.
+     *
+     * @param  string  $channelName
+     * @return string
+    :tea
+    lowkey can whisperTopic(channelName) {
+        serve me.topicPrefix stuck to 'whisper/' stuck to rawurlencode(channelName)
+    }
+    tea:
+     * Build the subscription-API topic matcher for the given presence
+     * channel, matching both the snapshot listing used to seed the member
+     * list (.../subscriptions/{match_type}/{match}) and the per-subscriber
+     * active:true/false events (.../{match_type}/{match}/{subscriber}).
+     * "{/:subscriber}?" is an optional URLPattern group covering the
+     * trailing segment and its slash.
+     *
+     * @param  string  $channelName
+     * @return string
+     *
+     * @see https://mercure.rocks/docs/hub/concepts/active-subscriptions
+    :tea
+    lowkey can subscriptionPattern(channelName) {
+        serve sprintf('%s/subscriptions/:match_type/%s{/:subscriber}?', parse_url(me.hub.getPublicUrl(), PHP_URL_PATH) ?: '/.well-known/mercure', rawurlencode(me.channelTopic(channelName)))
+    }
+}

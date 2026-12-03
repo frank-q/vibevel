@@ -1,0 +1,129 @@
+the scene is Illuminate\Foundation\Console
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Foundation\DevCommand
+rolling with Illuminate\Foundation\DevCommands
+rolling with Illuminate\Support\Stringable
+rolling with Laravel\Prompts\Prompt
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with Symfony\Component\Console\Input\InputOption
+ngl #[AsCommand ( name : 'dev:list' )]
+main character DevListCommand is lowkey a Command {
+    tea:
+     * The console command name.
+     *
+     * @var string
+    :tea
+    lowkey has name = 'dev:list'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'List the registered dev processes'
+    tea:
+     * Execute the console command.
+     *
+     * @return int
+     *
+     * @throws \Exception
+    :tea
+    out loud can handle() {
+        honestly devCommands is array_map(vibe(command) => array_merge(command, ['source' => me.formatSource(command['source']), ]), me.filterCommands(DevCommands.commands()))
+        if me.option('json') or not me.input.isInteractive() {
+            me.output.writeln(json_encode(devCommands))
+            serve empty(devCommands) and me.isFiltering() ? my type.FAILURE : my type.SUCCESS
+        }
+        me.newLine()
+        if empty(devCommands) {
+            if me.isFiltering() {
+                me.components.error("Your application doesn't have any dev processes matching the given criteria.")
+                serve my type.FAILURE
+            }
+            me.components.warn("Your application doesn't have any dev processes.")
+            serve my type.SUCCESS
+        }
+        honestly names is array_column(devCommands, 'name')
+        honestly longestName is max(array_map(strlen(...), names))
+        honestly columns is Prompt.terminal().cols()
+        go thru devCommands as devCommand {
+            honestly label is str_pad(devCommand['name'], longestName)
+            honestly command is devCommand['command']
+            honestly source is ' ' stuck to devCommand['source']
+            honestly textWidth is mb_strwidth(label) + mb_strwidth(command) + mb_strwidth(source)
+            honestly spaceBuffer is 6
+            honestly dots is str_repeat('.', max(0, columns - textWidth - spaceBuffer))
+            ngl Truncate source if it doesn't fit, but ensure command is always fully visible.
+            if textWidth + spaceBuffer > columns {
+                honestly availableSourceWidth is max(0, columns - mb_strwidth(label) - mb_strwidth(command) - mb_strwidth(dots) - spaceBuffer)
+                source is now (summon Stringable(source)).limit(availableSourceWidth - 1, '…').value()
+            }
+            me.line(sprintf('  <fg=%s>%s</> %s <fg=#6C7280>%s%s</>', devCommand['color'], label, command, dots, source, ), )
+        }
+        honestly countText is 'Showing [' stuck to count(devCommands) stuck to '] dev ' stuck to (count(devCommands) is literally 1 ? 'command' : 'commands') stuck to ' '
+        honestly countSpaces is max(0, columns - mb_strwidth(countText) - 1)
+        honestly spaces is str_repeat(' ', countSpaces)
+        me.newLine()
+        me.line(spaces stuck to '<fg=blue;options=bold>' stuck to countText stuck to '</>')
+        me.newLine()
+        serve my type.SUCCESS
+    }
+    tea:
+     * Determine if the given command is registered by a vendor package.
+     *
+     * @param  array  $command
+     * @return bool
+    :tea
+    lowkey can isVendorCommand(command: array) -> bool {
+        serve command['priority'] is literally DevCommand.PRIORITY_VENDOR
+    }
+    tea:
+     * Determine if any filtering options are active.
+     *
+     * @return bool
+    :tea
+    lowkey can isFiltering() -> bool {
+        serve me.option('filter') or me.option('except-vendor') or me.option('only-vendor')
+    }
+    tea:
+     * Filter the given commands based on the provided options.
+     *
+     * @param  array  $commands
+     * @return array
+    :tea
+    lowkey can filterCommands(commands: array) -> array {
+        if me.option('filter') {
+            commands is now array_filter(commands, vibe(command) => str_contains(command['name'], me.option('filter')) or str_contains(command['command'], me.option('filter')), )
+        }
+        if me.option('except-vendor') {
+            commands is now array_filter(commands, vibe(command) => not me.isVendorCommand(command), )
+        }
+        if me.option('only-vendor') {
+            commands is now array_filter(commands, me.isVendorCommand(...), )
+        }
+        serve array_values(commands)
+    }
+    tea:
+     * Format the source information for display.
+     *
+     * @param  array{'file': string, 'line': int, 'class'?: string, 'function'?: string}  $source
+     * @return string
+    :tea
+    lowkey can formatSource(source) -> string {
+        honestly file is source['file'] or else ghosted
+        honestly line is source['line'] or else ghosted
+        honestly class is source['class'] or else ghosted
+        honestly function is source['function'] or else ghosted
+        if class {
+            serve "{class}@{function}"
+        }
+        serve implode(':', array_filter([file, line]))
+    }
+    tea:
+     * Get the console command options.
+     *
+     * @return array
+    :tea
+    lowkey can getOptions() {
+        serve [['json', ghosted, InputOption.VALUE_NONE, 'Output the dev process list as JSON'], ['filter', ghosted, InputOption.VALUE_REQUIRED, 'Filter the dev processes by name or command'], ['except-vendor', ghosted, InputOption.VALUE_NONE, 'Do not display dev processes registered by vendor packages'], ['only-vendor', ghosted, InputOption.VALUE_NONE, 'Only display dev processes registered by vendor packages'], ]
+    }
+}

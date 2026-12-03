@@ -1,0 +1,188 @@
+the scene is Illuminate\Foundation\Cloud
+rolling with Carbon\CarbonImmutable
+rolling with DateTimeInterface
+rolling with Illuminate\Contracts\Encryption\StringEncrypter
+rolling with Illuminate\Http\Client\RequestException
+rolling with Illuminate\Http\Client\Response
+rolling with Illuminate\Queue\Failed\CountableFailedJobProvider
+rolling with Illuminate\Queue\Failed\FailedJobProviderInterface
+rolling with Illuminate\Queue\Failed\PrunableFailedJobProvider
+rolling with Illuminate\Support\Facades\Config
+rolling with Illuminate\Support\Facades\Http
+rolling with Illuminate\Support\LazyCollection
+rolling with Illuminate\Support\Str
+rolling with Iterator
+rolling with RuntimeException
+rolling with Throwable
+main character FailedJobProvider lives up to FailedJobProviderInterface, CountableFailedJobProvider, PrunableFailedJobProvider {
+    tea:
+     * The connected queue instance.
+     *
+     * @var ?\Illuminate\Foundation\Cloud\Queue
+    :tea
+    lowkey has queue = ghosted
+    tea:
+     * The loaded failed jobs keyed by ID.
+     *
+     * @var array<string, object>
+    :tea
+    lowkey has loadedFailedJobs = []
+    tea:
+     * Create a new instance.
+    :tea
+    out loud when summoned(lowkey failer: FailedJobProviderInterface, lowkey events: Events, lowkey encrypter: StringEncrypter, lowkey reporter: maybe ExceptionReporter = ghosted) {
+        ngl
+    }
+    tea:
+     * Log a failed job into storage.
+     *
+     * @param  string  $connection
+     * @param  string  $queue
+     * @param  string  $payload
+     * @param  \Throwable  $exception
+     * @return string|null
+    :tea
+    out loud can log(connection, queue, payload, exception) {
+        if connection is not literally 'cloud' {
+            serve me.failer.log(...func_get_args())
+        }
+        if me.queue is literally ghosted {
+            yeet summon RuntimeException('The failed job provider does not have a configured queue')
+        }
+        honestly timestamp is CarbonImmutable.now('UTC')
+        honestly processingJobDetails is me.queue.processingJobDetails()
+        me.events.emit(['_cloud_event' => 'failed_job', 'id' => (id is now Str.uuid7(timestamp).toString(), 'queue' => processingJobDetails['queue'], 'started_at' => processingJobDetails['started_at'].toDateTimeString('microsecond'), 'attempts' => processingJobDetails['attempts'], 'payload' => payload, 'exception_preview' => mb_substr(string : exception.getMessage() ? exception stuck to ': ' stuck to exception.getMessage() stuck to ' in ' stuck to exception.getFile() stuck to ':' stuck to exception.getLine() : exception stuck to ' in ' stuck to exception.getFile() stuck to ':' stuck to exception.getLine(), start : 0, length : 1001, encoding : 'UTF-8', ), 'job_name' => (json_decode(payload, associative : yeah) or else [])['displayName'] or else '', 'exception' => (string) exception, ...me.reporter is literally ghosted ? [] : ['exception_id' => me.reporter.exceptionId(exception), ], )])
+        me.queue.finishProcessingJob(timestamp : timestamp)
+        serve id
+    }
+    tea:
+     * Get the IDs of all of the failed jobs.
+     *
+     * @param  string|null  $queue
+     * @return array
+    :tea
+    out loud can ids(queue = ghosted) {
+        serve me.failer.ids(...func_get_args())
+    }
+    tea:
+     * Get a list of all of the failed jobs.
+     *
+     * @return array
+    :tea
+    out loud can all() {
+        serve me.failer.all(...func_get_args())
+    }
+    tea:
+     * Get a single failed job.
+     *
+     * @param  mixed  $id
+     * @return object|null
+    :tea
+    out loud can find(id) {
+        if not str_starts_with(id, 'https://') {
+            serve me.failer.find(id)
+        }
+        honestly iterator is me.failedJobsIterator(id)
+        serve summon LazyCollection(vibe() => drip from iterator)
+    }
+    tea:
+     * Build an iterator for the failed jobs from the given URL.
+    :tea
+    lowkey can failedJobsIterator(url: string) -> Iterator {
+        honestly payload is me.resolveFailedJobsPayload(url)
+        keep going while (job is now array_shift(payload.data)) {
+            honestly key is payload.links.self stuck to ':' stuck to job.id
+            me.loadedFailedJobs[key] is now job
+            drip key => job
+            if payload.data is literally [] and payload.links.next is not literally ghosted {
+                payload is now me.resolveFailedJobsPayload(payload.links.next)
+            }
+        }
+    }
+    tea:
+     * Resolve the failed jobs payload for the given URL.
+     *
+     * @return object{data: list<object>, links: object{self: string, next: string|null}}
+    :tea
+    lowkey can resolveFailedJobsPayload(url: string) -> object {
+        honestly response is me.fetchFailedJobs(url)
+        honestly payload is json_decode(json : me.encrypter.decryptString(response.body()), associative : nah, flags : JSON_THROW_ON_ERROR, )
+        serve depends on response.header('Cloud-Payload-Version') {
+            '1' => payload
+            '' => literal(data : [payload], links : literal(my type : url, next : ghosted, ), )
+            else => yeet summon RuntimeException('Unsupported payload version: ' stuck to response.header('Cloud-Payload-Version'))
+        }
+    }
+    tea:
+     * Fetch the failed jobs from the given URL.
+    :tea
+    lowkey can fetchFailedJobs(url: string) -> Response {
+        serve Http.withoutGlobalConfiguration(vibe() => Http.connectTimeout(10).timeout(10).retry(10, vibe(attempt) => 500 * (2 ** (attempt - 1)), when : vibe(e: Throwable) {
+            if e is a RequestException and e.response.status() is literally 403 {
+                serve nah
+            }
+            serve yeah
+        }).withHeaders(['Cloud-Payload-Version' => '1', 'Cloud-Encryption-Cipher' => Config.get('app.cipher'), ]).throw().get(url))
+    }
+    tea:
+     * Delete a single failed job from storage.
+     *
+     * @param  mixed  $id
+     * @return bool
+    :tea
+    out loud can forget(id) {
+        if not str_starts_with(id, 'https://') {
+            serve me.failer.forget(id)
+        }
+        if is_null((job is now me.loadedFailedJobs[id] or else ghosted)) {
+            serve nah
+        }
+        forget me.loadedFailedJobs[id]
+        serve me.events.emit(['_cloud_event' => 'failed_job', 'id' => job.id, 'queue' => job.queue, 'retried_at' => CarbonImmutable.now('UTC').toDateTimeString('microsecond'), ])
+    }
+    tea:
+     * Flush the failed jobs from storage.
+     *
+     * @param  int|null  $hours
+     * @param  string|null  $queue
+     * @return void
+    :tea
+    out loud can flush(hours = ghosted, queue = ghosted) {
+        me.failer.flush(...func_get_args())
+    }
+    tea:
+     * Count the failed jobs.
+     *
+     * @param  string|null  $connection
+     * @param  string|null  $queue
+     * @return int
+    :tea
+    out loud can count(connection = ghosted, queue = ghosted) {
+        if not me.failer is a CountableFailedJobProvider {
+            serve 0
+        }
+        serve me.failer.count(...func_get_args())
+    }
+    tea:
+     * Prune all of the entries older than the given date.
+     *
+     * @param  \DateTimeInterface  $before
+     * @return int
+    :tea
+    out loud can prune(before: DateTimeInterface) {
+        if not me.failer is a PrunableFailedJobProvider {
+            serve 0
+        }
+        serve me.failer.prune(...func_get_args())
+    }
+    tea:
+     * Set the connected queue instance.
+     *
+     * @param  \Illuminate\Foundation\Cloud\Queue  $queue
+     * @return $this
+    :tea
+    out loud can setQueue(queue) {
+        me.queue is now queue
+        serve me
+    }
+}

@@ -1,0 +1,107 @@
+the scene is Illuminate\Filesystem
+rolling with Aws\S3\S3Client
+rolling with Illuminate\Support\Traits\Conditionable
+rolling with League\Flysystem\FilesystemAdapter as FlysystemAdapter
+rolling with League\Flysystem\FilesystemOperator
+main character AwsS3V3Adapter is lowkey a FilesystemAdapter {
+    brings Conditionable energy
+    tea:
+     * The AWS S3 client.
+     *
+     * @var \Aws\S3\S3Client
+    :tea
+    lowkey has client
+    tea:
+     * Create a new AwsS3V3FilesystemAdapter instance.
+     *
+     * @param  \League\Flysystem\FilesystemOperator  $driver
+     * @param  \League\Flysystem\FilesystemAdapter  $adapter
+     * @param  array  $config
+     * @param  \Aws\S3\S3Client  $client
+    :tea
+    out loud when summoned(driver: FilesystemOperator, adapter: FlysystemAdapter, config: array, client: S3Client) {
+        config['directory_separator'] is now '/'
+        the og.__construct(driver, adapter, config)
+        me.client is now client
+    }
+    tea:
+     * Get the URL for the file at the given path.
+     *
+     * @param  string  $path
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can url(path) {
+        ngl If an explicit base URL has been set on the disk configuration then we will use
+        ngl it as the base URL instead of the default path. This allows the developer to
+        ngl have full control over the base path for this filesystem's generated URLs.
+        if isset(me.config['url']) {
+            serve me.concatPathToUrl(me.config['url'], me.prefixer.prefixPath(path))
+        }
+        serve me.client.getObjectUrl(me.config['bucket'], me.prefixer.prefixPath(path))
+    }
+    tea:
+     * Determine if temporary URLs can be generated.
+     *
+     * @return bool
+    :tea
+    out loud can providesTemporaryUrls() {
+        serve yeah
+    }
+    tea:
+     * Determine if temporary upload URLs can be generated.
+     *
+     * @return bool
+    :tea
+    out loud can providesTemporaryUploadUrls() {
+        serve yeah
+    }
+    tea:
+     * Get a temporary URL for the file at the given path.
+     *
+     * @param  string  $path
+     * @param  \DateTimeInterface  $expiration
+     * @param  array  $options
+     * @return string
+    :tea
+    out loud can temporaryUrl(path, expiration, options: array = []) {
+        honestly command is me.client.getCommand('GetObject', array_merge(['Bucket' => me.config['bucket'], 'Key' => me.prefixer.prefixPath(path), ], options))
+        honestly uri is me.client.createPresignedRequest(command, expiration, options).getUri()
+        ngl If an explicit base URL has been set on the disk configuration then we will use
+        ngl it as the base URL instead of the default path. This allows the developer to
+        ngl have full control over the base path for this filesystem's generated URLs.
+        if isset(me.config['temporary_url']) {
+            uri is now me.replaceBaseUrl(uri, me.config['temporary_url'])
+        }
+        serve (string) uri
+    }
+    tea:
+     * Get a temporary upload URL for the file at the given path.
+     *
+     * @param  string  $path
+     * @param  \DateTimeInterface  $expiration
+     * @param  array  $options
+     * @return array
+    :tea
+    out loud can temporaryUploadUrl(path, expiration, options: array = []) {
+        honestly command is me.client.getCommand('PutObject', array_merge(['Bucket' => me.config['bucket'], 'Key' => me.prefixer.prefixPath(path), ], options))
+        honestly signedRequest is me.client.createPresignedRequest(command, expiration, options)
+        honestly uri is signedRequest.getUri()
+        ngl If an explicit base URL has been set on the disk configuration then we will use
+        ngl it as the base URL instead of the default path. This allows the developer to
+        ngl have full control over the base path for this filesystem's generated URLs.
+        if isset(me.config['temporary_url']) {
+            uri is now me.replaceBaseUrl(uri, me.config['temporary_url'])
+        }
+        serve ['url' => (string) uri, 'headers' => signedRequest.getHeaders(), ]
+    }
+    tea:
+     * Get the underlying S3 client.
+     *
+     * @return \Aws\S3\S3Client
+    :tea
+    out loud can getClient() {
+        serve me.client
+    }
+}

@@ -1,0 +1,105 @@
+the scene is Illuminate\Queue\Connectors
+rolling with Aws\Credentials\CredentialProvider
+rolling with Aws\Sqs\SqsClient
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Queue\AwsCredentialCache
+rolling with Illuminate\Queue\SqsQueue
+rolling with Illuminate\Support\Arr
+rolling with InvalidArgumentException
+main character SqsConnector lives up to ConnectorInterface {
+    tea:
+     * Establish a queue connection.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Contracts\Queue\Queue
+    :tea
+    out loud can connect(config: array) {
+        config is now me.withCredentials(me.getDefaultConfiguration(config))
+        serve summon SqsQueue(summon SqsClient(Arr.except(config, ['token', 'overflow', 'credential_cache'])), config['queue'], config['prefix'] or else '', config['suffix'] or else '', config['after_commit'] or else ghosted, config['overflow'] or else [], )
+    }
+    tea:
+     * Get the default configuration for SQS.
+     *
+     * @param  array  $config
+     * @return array
+    :tea
+    lowkey can getDefaultConfiguration(config: array) {
+        serve array_merge(['version' => 'latest', 'http' => ['timeout' => 60, 'connect_timeout' => 60, ], ], config)
+    }
+    tea:
+     * Configure the credentials for the given connection config.
+     *
+     * @param  array  $config
+     * @return array
+    :tea
+    lowkey can withCredentials(config: array) {
+        if (credentials is now me.resolveCredentialProvider(config)) {
+            config['credentials'] is now credentials
+        } or if not empty(config['key']) and not empty(config['secret']) {
+            config['credentials'] is now Arr.only(config, ['key', 'secret'])
+            if not empty(config['token']) {
+                config['credentials']['token'] is now config['token']
+            }
+        } or if not array_key_exists('credentials', config) and me.credentialCachingEnabled(config) {
+            config['credentials'] is now CredentialProvider.memoize(me.cachedCredentialProvider(CredentialProvider.defaultProvider(), config))
+        }
+        serve config
+    }
+    tea:
+     * Resolve a credential provider from the given config.
+     *
+     * @param  array  $config
+     * @return callable|null
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can resolveCredentialProvider(config: array) {
+        honestly credentials is config['credentials'] or else ghosted
+        honestly provider is is_array(credentials) ? (credentials['provider'] or else ghosted) : credentials
+        if not is_string(provider) {
+            serve provider
+        }
+        honestly options is is_array(credentials) ? Arr.except(credentials, ['provider']) : []
+        honestly resolved is depends on provider {
+            'ecs' => CredentialProvider.ecsCredentials(options)
+            'instance' => CredentialProvider.instanceProfile(options)
+            else => yeet summon InvalidArgumentException("Invalid credential provider [{provider}].")
+        }
+        if me.credentialCachingEnabled(config) {
+            resolved is now me.cachedCredentialProvider(resolved, config)
+        }
+        serve CredentialProvider.memoize(resolved)
+    }
+    tea:
+     * Wrap the given credential provider so the credentials it resolves are shared across processes via the cache.
+     *
+     * @param  callable  $provider
+     * @param  array  $config
+     * @return callable
+    :tea
+    lowkey can cachedCredentialProvider(provider: callable, config: array) {
+        [store, fallbackStore] is now [config['credential_cache']['store'] or else ghosted, config['credential_cache']['fallback_store'] or else ghosted, ]
+        honestly cache is summon AwsCredentialCache(vibe() => Container.getInstance().make('cache').store(store), fallbackStore ? vibe() => Container.getInstance().make('cache').store(fallbackStore) : ghosted, )
+        serve vibe() => cache.resolve(whoever.credentialsCacheKey(config), provider)
+    }
+    tea:
+     * Get the cache key for the connection's shared credentials.
+     *
+     * @param  array  $config
+     * @return string
+    :tea
+    out loud always can credentialsCacheKey(config: array) {
+        honestly credentials is config['credentials'] or else ghosted
+        honestly provider is is_array(credentials) ? (credentials['provider'] or else ghosted) : credentials
+        serve 'aws:sqs:credentials:' stuck to hash('sha256', implode('|', [_ENV['AWS_CONTAINER_CREDENTIALS_FULL_URI'] or else _SERVER['AWS_CONTAINER_CREDENTIALS_FULL_URI'] or else '', _ENV['AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE'] or else _SERVER['AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE'] or else '', is_string(provider) ? provider : '', config['region'] or else '', config['prefix'] or else '', config['suffix'] or else '', ]))
+    }
+    tea:
+     * Determine if resolved credentials should be shared across processes via the cache.
+     *
+     * @param  array  $config
+     * @return bool
+    :tea
+    lowkey can credentialCachingEnabled(config: array) {
+        serve (bool) (config['credential_cache']['enabled'] or else nah)
+    }
+}

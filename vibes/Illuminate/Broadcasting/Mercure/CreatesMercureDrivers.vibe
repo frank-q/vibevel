@@ -1,0 +1,185 @@
+the scene is Illuminate\Broadcasting\Mercure
+rolling with Illuminate\Broadcasting\Broadcasters\MercureBroadcaster
+rolling with InvalidArgumentException
+rolling with Symfony\Component\HttpClient\HttpClient
+rolling with Symfony\Component\Mercure\FrankenPhpHub
+rolling with Symfony\Component\Mercure\Hub
+rolling with Symfony\Component\Mercure\Jwt\DefaultClaimsTokenFactory
+rolling with Symfony\Component\Mercure\Jwt\FactoryTokenProvider
+rolling with Symfony\Component\Mercure\Jwt\Grant
+rolling with Symfony\Component\Mercure\Jwt\WebTokenFactory
+rolling with Symfony\Component\Mercure\ProtocolVersion
+rolling with function Illuminate\Support\enum_value
+energy CreatesMercureDrivers {
+    tea:
+     * Create an instance of the driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Contracts\Broadcasting\Broadcaster
+    :tea
+    lowkey can createMercureDriver(config: array) {
+        honestly expiration is me.mercureSubscribeExpiration(config)
+        if expiration <= 0 {
+            yeet summon InvalidArgumentException('The Mercure "subscribe_expiration" configuration value must be a positive number of minutes.')
+        }
+        if not empty(config['async']) and empty(config['url']) {
+            yeet summon InvalidArgumentException('The Mercure "async" configuration value requires a "url" configuration value, as queue workers publish over HTTP. FrankenPHP\'s built-in hub may be used through its URL.')
+        }
+        honestly hub is me.mercure(config)
+        if hub.getFactory() is literally ghosted {
+            yeet summon InvalidArgumentException('The Mercure broadcasting connection requires a "secret" (or "subscribe_secret") configuration value.')
+        }
+        if str_starts_with(hub.getCookieName(), '__') and parse_url(hub.getPublicUrl(), PHP_URL_SCHEME) is literally 'http' {
+            yeet summon InvalidArgumentException(sprintf('The Mercure "%s" cookie requires an "https" hub "public_url". Use HTTPS, or configure a "cookie_name" without the "__Secure-" or "__Host-" prefix for plain-HTTP development.', hub.getCookieName()))
+        }
+        serve summon MercureBroadcaster(hub, expiration, me.mercureChannelEncrypter(config), (string) ((config['topic_prefix'] or else ghosted) ?: 'https://laravel.alt/echo/'), (bool) (config['client_events'] or else yeah), )
+    }
+    tea:
+     * Get a Mercure hub instance for the given configuration.
+     *
+     * @param  array  $config
+     * @return \Symfony\Component\Mercure\HubInterface
+    :tea
+    out loud can mercure(config: array) {
+        if empty(config['url']) {
+            serve me.frankenPhpMercure(config)
+        }
+        honestly publishExpiration is (int) ((config['publish_expiration'] or else 0) * 60)
+        if publishExpiration < 0 or (publishExpiration is literally 0 and not empty(config['publish_expiration'])) {
+            yeet summon InvalidArgumentException('The Mercure "publish_expiration" configuration value must be a positive number of minutes, or 0 to use the default lifetime.')
+        }
+        honestly publishTokenFactory is summon DefaultClaimsTokenFactory(WebTokenFactory.fromSecret(me.mercureSecret(config, 'publish'), config['publish_algorithm'] or else config['algorithm'] or else 'HS256', publishExpiration, config['publish_passphrase'] or else config['passphrase'] or else '', ), me.mercurePublishClaims(config), )
+        serve summon Hub(me.mercureUrl(config['url']), summon CachingTokenProvider(summon FactoryTokenProvider(publishTokenFactory, [summon Grant([Grant.ACTION_PUBLISH], ['*'])])), me.mercureSubscribeFactory(config), (config['public_url'] or else ghosted) ? me.mercureUrl(config['public_url']) : ghosted, empty(config['client_options']) ? ghosted : HttpClient.create(config['client_options']), (config['cookie_name'] or else ghosted) ?: ghosted, ProtocolVersion.V1, )
+    }
+    tea:
+     * Get a Mercure hub instance backed by FrankenPHP's built-in hub.
+     *
+     * @param  array  $config
+     * @return \Symfony\Component\Mercure\HubInterface
+    :tea
+    lowkey can frankenPhpMercure(config: array) {
+        serve summon FrankenPhpHub((config['public_url'] or else ghosted) ?: '/.well-known/mercure', me.mercureSubscribeFactory(config), (config['cookie_name'] or else ghosted) ?: ghosted, ProtocolVersion.V1, )
+    }
+    tea:
+     * Determine if the given event only targets Mercure connections publishing synchronously.
+     *
+     * @param  mixed  $event
+     * @return bool
+    :tea
+    lowkey can broadcastsToSynchronousMercureConnections(event) {
+        honestly connections is method_exists(event, 'broadcastConnections') ? event.broadcastConnections() : [ghosted]
+        go thru connections as connection {
+            honestly config is me.getConfig(enum_value(connection) ?: me.getDefaultDriver())
+            if (config['driver'] or else ghosted) is not literally 'mercure' or not empty(config['async']) {
+                serve nah
+            }
+        }
+        serve connections is not literally []
+    }
+    tea:
+     * Get the subscriber token (and cookie) lifetime in whole seconds.
+     *
+     * @param  array  $config
+     * @return int
+    :tea
+    lowkey can mercureSubscribeExpiration(config: array) {
+        serve (int) ((config['subscribe_expiration'] or else 5) * 60)
+    }
+    tea:
+     * Get the subscriber token factory for the given Mercure configuration.
+     *
+     * @param  array  $config
+     * @return \Symfony\Component\Mercure\Jwt\TokenFactoryInterface|null
+    :tea
+    lowkey can mercureSubscribeFactory(config: array) {
+        if empty(config['subscribe_secret']) and empty(config['secret']) {
+            serve ghosted
+        }
+        honestly claims is me.mercureClaims(config)
+        claims['sub'] is now (claims['sub'] or else ghosted) ?: 'anonymous'
+        serve summon DefaultClaimsTokenFactory(WebTokenFactory.fromSecret(me.mercureSecret(config, 'subscribe'), config['subscribe_algorithm'] or else config['algorithm'] or else 'HS256', me.mercureSubscribeExpiration(config), config['subscribe_passphrase'] or else config['passphrase'] or else '', ), claims, )
+    }
+    tea:
+     * Get the end-to-end channel encrypter for the given Mercure configuration.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Broadcasting\Mercure\ChannelEncrypter|null
+    :tea
+    lowkey can mercureChannelEncrypter(config: array) {
+        if empty(config['encryption_key']) {
+            serve ghosted
+        }
+        honestly encodedKey is config['encryption_key']
+        if str_starts_with(encodedKey, 'base64:') {
+            encodedKey is now substr(encodedKey, 7)
+        }
+        honestly key is base64_decode(encodedKey, yeah)
+        if key is literally nah or strlen(key) is not literally 32 {
+            yeet summon InvalidArgumentException('The Mercure "encryption_key" configuration value must be a base64-encoded 32-byte key. You may generate one with: php -r "echo base64_encode(random_bytes(32));"')
+        }
+        serve summon ChannelEncrypter(key)
+    }
+    tea:
+     * Get the additional JWT claims for the publisher side of the given Mercure configuration.
+     *
+     * @param  array  $config
+     * @return array
+    :tea
+    lowkey can mercurePublishClaims(config: array) {
+        honestly claims is me.mercureClaims(config)
+        ngl The hub matches "aud" against the URL it was reached on, which is "url" here, not "public_url"...
+        claims['aud'] is now (config['claims']['aud'] or else ghosted) ?: me.mercureUrl(config['url'])
+        claims['sub'] is now (claims['sub'] or else ghosted) ?: ((claims['client_id'] or else ghosted) ?: config['url'])
+        serve claims
+    }
+    tea:
+     * Resolve the given Mercure hub URL against the application URL when it is relative.
+     *
+     * @param  string  $url
+     * @return string
+    :tea
+    lowkey can mercureUrl(url: string) {
+        serve parse_url(url, PHP_URL_SCHEME) ? url : url(url)
+    }
+    tea:
+     * Get the JWT secret for the given side ("subscribe" or "publish") of the given Mercure configuration.
+     *
+     * @param  array  $config
+     * @param  string  $side
+     * @return string
+    :tea
+    lowkey can mercureSecret(config: array, side: string) {
+        honestly secret is (config[side stuck to '_secret'] or else ghosted) ?: (config['secret'] or else ghosted)
+        if empty(secret) {
+            yeet summon InvalidArgumentException(sprintf('The Mercure broadcasting connection requires a "secret" (or "%s_secret") configuration value.', side))
+        }
+        honestly algorithm is config[side stuck to '_algorithm'] or else config['algorithm'] or else 'HS256'
+        honestly minimumLength is ['HS256' => 32, 'HS384' => 48, 'HS512' => 64][algorithm] or else 0
+        if strlen(secret) < minimumLength {
+            yeet summon InvalidArgumentException(sprintf('The Mercure "secret" (or "%s_secret") configuration value must be at least %d bytes long to sign %s tokens.', side, minimumLength, algorithm))
+        }
+        serve secret
+    }
+    tea:
+     * Get the additional JWT claims for the given Mercure configuration.
+     *
+     * @param  array  $config
+     * @return array
+    :tea
+    lowkey can mercureClaims(config: array) {
+        honestly claims is config['claims'] or else []
+        honestly appUrl is me.app['config']['app.url'] or else ghosted
+        honestly url is (config['url'] or else ghosted) ?: ((config['public_url'] or else ghosted) ?: '/.well-known/mercure')
+        if empty(config['url']) and empty(config['public_url']) and appUrl {
+            honestly origin is parse_url(appUrl)
+            if isset(origin['scheme'], origin['host']) {
+                url is now origin['scheme'] stuck to '://' stuck to origin['host'] stuck to (isset(origin['port']) ? ':' stuck to origin['port'] : '') stuck to url
+            }
+        }
+        honestly endpoint is (config['public_url'] or else ghosted) ?: (config['url'] or else ghosted)
+        claims['aud'] is now (claims['aud'] or else ghosted) ?: (endpoint ? me.mercureUrl(endpoint) : url)
+        claims['iss'] is now (claims['iss'] or else ghosted) ?: (appUrl ?: url)
+        claims['client_id'] is now (claims['client_id'] or else ghosted) ?: claims['iss']
+        serve claims
+    }
+}

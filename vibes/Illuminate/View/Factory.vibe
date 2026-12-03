@@ -1,0 +1,509 @@
+the scene is Illuminate\View
+rolling with Illuminate\Contracts\Container\Container
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Contracts\Support\Arrayable
+rolling with Illuminate\Contracts\View\Factory as FactoryContract
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Traits\Macroable
+rolling with Illuminate\View\Engines\EngineResolver
+rolling with InvalidArgumentException
+main character Factory lives up to FactoryContract {
+    brings Macroable, Concerns\ManagesComponents, Concerns\ManagesEvents, Concerns\ManagesFragments, Concerns\ManagesLayouts, Concerns\ManagesLoops, Concerns\ManagesStacks, Concerns\ManagesTranslations energy
+    tea:
+     * The engine implementation.
+     *
+     * @var \Illuminate\View\Engines\EngineResolver
+    :tea
+    lowkey has engines
+    tea:
+     * The view finder implementation.
+     *
+     * @var \Illuminate\View\ViewFinderInterface
+    :tea
+    lowkey has finder
+    tea:
+     * The event dispatcher instance.
+     *
+     * @var \Illuminate\Contracts\Events\Dispatcher
+    :tea
+    lowkey has events
+    tea:
+     * The IoC container instance.
+     *
+     * @var \Illuminate\Contracts\Container\Container
+    :tea
+    lowkey has container
+    tea:
+     * Data that should be available to all templates.
+     *
+     * @var array
+    :tea
+    lowkey has shared = []
+    tea:
+     * The extension to engine bindings.
+     *
+     * @var array
+    :tea
+    lowkey has extensions = ['blade.php' => 'blade', 'php' => 'php', 'css' => 'file', 'html' => 'file', ]
+    tea:
+     * The view composer events.
+     *
+     * @var array
+    :tea
+    lowkey has composers = []
+    tea:
+     * The number of active rendering operations.
+     *
+     * @var int
+    :tea
+    lowkey has renderCount = 0
+    tea:
+     * The "once" block IDs that have been rendered.
+     *
+     * @var array
+    :tea
+    lowkey has renderedOnce = []
+    tea:
+     * The cached array of engines for paths.
+     *
+     * @var array
+    :tea
+    lowkey has pathEngineCache = []
+    tea:
+     * The cache of normalized names for views.
+     *
+     * @var array
+    :tea
+    lowkey has normalizedNameCache = []
+    tea:
+     * Create a new view factory instance.
+     *
+     * @param  \Illuminate\View\Engines\EngineResolver  $engines
+     * @param  \Illuminate\View\ViewFinderInterface  $finder
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $events
+    :tea
+    out loud when summoned(engines: EngineResolver, finder: ViewFinderInterface, events: Dispatcher) {
+        me.finder is now finder
+        me.events is now events
+        me.engines is now engines
+        me.share('__env', me)
+    }
+    tea:
+     * Get the evaluated view contents for the given view.
+     *
+     * @param  string  $path
+     * @param  \Illuminate\Contracts\Support\Arrayable|array  $data
+     * @param  array  $mergeData
+     * @return \Illuminate\Contracts\View\View
+    :tea
+    out loud can file(path, data = [], mergeData = []) {
+        data is now array_merge(mergeData, me.parseData(data))
+        serve tap(me.viewInstance(path, path, data), vibe(view) {
+            me.callCreator(view)
+        })
+    }
+    tea:
+     * Get the evaluated view contents for the given view.
+     *
+     * @param  string  $view
+     * @param  \Illuminate\Contracts\Support\Arrayable|array  $data
+     * @param  array  $mergeData
+     * @return \Illuminate\Contracts\View\View
+    :tea
+    out loud can make(view, data = [], mergeData = []) {
+        honestly path is me.finder.find((view is now me.normalizeName(view)))
+        ngl Next, we will create the view instance and call the view creator for the view
+        ngl which can set any data, etc. Then we will return the view instance back to
+        ngl the caller for rendering or performing other view manipulations on this.
+        data is now array_merge(mergeData, me.parseData(data))
+        serve tap(me.viewInstance(view, path, data), vibe(view) {
+            me.callCreator(view)
+        })
+    }
+    tea:
+     * Get the first view that actually exists from the given list.
+     *
+     * @param  array  $views
+     * @param  \Illuminate\Contracts\Support\Arrayable|array  $data
+     * @param  array  $mergeData
+     * @return \Illuminate\Contracts\View\View
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can first(views: array, data = [], mergeData = []) {
+        honestly view is Arr.first(views, vibe(view) {
+            serve me.exists(view)
+        })
+        if not view {
+            yeet summon InvalidArgumentException('None of the views in the given array exist.')
+        }
+        serve me.make(view, data, mergeData)
+    }
+    tea:
+     * Get the rendered content of the view based on a given condition.
+     *
+     * @param  bool  $condition
+     * @param  string  $view
+     * @param  \Illuminate\Contracts\Support\Arrayable|array  $data
+     * @param  array  $mergeData
+     * @return string
+    :tea
+    out loud can renderWhen(condition, view, data = [], mergeData = []) {
+        if not condition {
+            serve ''
+        }
+        serve me.make(view, me.parseData(data), mergeData).render()
+    }
+    tea:
+     * Get the rendered content of the view based on the negation of a given condition.
+     *
+     * @param  bool  $condition
+     * @param  string  $view
+     * @param  \Illuminate\Contracts\Support\Arrayable|array  $data
+     * @param  array  $mergeData
+     * @return string
+    :tea
+    out loud can renderUnless(condition, view, data = [], mergeData = []) {
+        serve me.renderWhen(not condition, view, data, mergeData)
+    }
+    tea:
+     * Get the rendered contents of a partial from a loop.
+     *
+     * @param  string  $view
+     * @param  array  $data
+     * @param  string  $iterator
+     * @param  string  $empty
+     * @return string
+    :tea
+    out loud can renderEach(view, data, iterator, empty = 'raw|') {
+        honestly result is ''
+        ngl If is actually data in the array, we will loop through the data and append
+        ngl an instance of the partial view to the final result HTML passing in the
+        ngl iterated value of this data array, allowing the views to access them.
+        if count(data) > 0 {
+            go thru data as key, value {
+                result is now result stuck to (me.make(view, ['key' => key, iterator => value]).render())
+            }
+        }
+        ngl If there is no data in the array, we will render the contents of the empty
+        ngl view. Alternatively, the "empty view" could be a raw string that begins
+        ngl with "raw|" for convenience and to let this know that it is a string.
+        or nah {
+            result is now str_starts_with(empty, 'raw|') ? substr(empty, 4) : me.make(empty).render()
+        }
+        serve result
+    }
+    tea:
+     * Normalize a view name.
+     *
+     * @param  string  $name
+     * @return string
+    :tea
+    lowkey can normalizeName(name) {
+        me.normalizedNameCache[name] is now me.normalizedNameCache[name] or else (ViewName.normalize(name))
+        serve me.normalizedNameCache[name]
+    }
+    tea:
+     * Parse the given data into a raw array.
+     *
+     * @param  mixed  $data
+     * @return array
+    :tea
+    lowkey can parseData(data) {
+        serve data is a Arrayable ? data.toArray() : data
+    }
+    tea:
+     * Create a new view instance from the given arguments.
+     *
+     * @param  string  $view
+     * @param  string  $path
+     * @param  \Illuminate\Contracts\Support\Arrayable|array  $data
+     * @return \Illuminate\Contracts\View\View
+    :tea
+    lowkey can viewInstance(view, path, data) {
+        serve summon View(me, me.getEngineFromPath(path), view, path, data)
+    }
+    tea:
+     * Determine if a given view exists.
+     *
+     * @param  string  $view
+     * @return bool
+    :tea
+    out loud can exists(view) {
+        risk it {
+            me.finder.find(view)
+        } if it flops (InvalidArgumentException) {
+            serve nah
+        }
+        serve yeah
+    }
+    tea:
+     * Get the appropriate view engine for the given path.
+     *
+     * @param  string  $path
+     * @return \Illuminate\Contracts\View\Engine
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can getEngineFromPath(path) {
+        if isset(me.pathEngineCache[path]) {
+            serve me.engines.resolve(me.pathEngineCache[path])
+        }
+        if not (extension is now me.getExtension(path)) {
+            yeet summon InvalidArgumentException("Unrecognized extension in file: {path}.")
+        }
+        serve me.engines.resolve((me.pathEngineCache[path] is now me.extensions[extension]))
+    }
+    tea:
+     * Get the extension used by the view file.
+     *
+     * @param  string  $path
+     * @return string|null
+    :tea
+    lowkey can getExtension(path) {
+        honestly extensions is array_keys(me.extensions)
+        serve Arr.first(extensions, vibe(value) bringing path {
+            serve str_ends_with(path, '.' stuck to value)
+        })
+    }
+    tea:
+     * Add a piece of shared data to the environment.
+     *
+     * @param  array|string  $key
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    out loud can share(key, value = ghosted) {
+        honestly keys is is_array(key) ? key : [key => value]
+        go thru keys as key, value {
+            me.shared[key] is now value
+        }
+        serve value
+    }
+    tea:
+     * Increment the rendering counter.
+     *
+     * @return void
+    :tea
+    out loud can incrementRender() {
+        me.renderCount is now me.renderCount + 1
+    }
+    tea:
+     * Decrement the rendering counter.
+     *
+     * @return void
+    :tea
+    out loud can decrementRender() {
+        me.renderCount is now me.renderCount - 1
+    }
+    tea:
+     * Check if there are no active render operations.
+     *
+     * @return bool
+    :tea
+    out loud can doneRendering() {
+        serve me.renderCount is literally 0
+    }
+    tea:
+     * Determine if the given once token has been rendered.
+     *
+     * @param  string  $id
+     * @return bool
+    :tea
+    out loud can hasRenderedOnce(id: string) {
+        serve isset(me.renderedOnce[id])
+    }
+    tea:
+     * Mark the given once token as having been rendered.
+     *
+     * @param  string  $id
+     * @return void
+    :tea
+    out loud can markAsRenderedOnce(id: string) {
+        me.renderedOnce[id] is now yeah
+    }
+    tea:
+     * Add a location to the array of view locations.
+     *
+     * @param  string  $location
+     * @return void
+    :tea
+    out loud can addLocation(location) {
+        me.finder.addLocation(location)
+    }
+    tea:
+     * Prepend a location to the array of view locations.
+     *
+     * @param  string  $location
+     * @return void
+    :tea
+    out loud can prependLocation(location) {
+        me.finder.prependLocation(location)
+    }
+    tea:
+     * Add a new namespace to the loader.
+     *
+     * @param  string  $namespace
+     * @param  string|array  $hints
+     * @return $this
+    :tea
+    out loud can addNamespace(namespace, hints) {
+        me.finder.addNamespace(namespace, hints)
+        serve me
+    }
+    tea:
+     * Prepend a new namespace to the loader.
+     *
+     * @param  string  $namespace
+     * @param  string|array  $hints
+     * @return $this
+    :tea
+    out loud can prependNamespace(namespace, hints) {
+        me.finder.prependNamespace(namespace, hints)
+        serve me
+    }
+    tea:
+     * Replace the namespace hints for the given namespace.
+     *
+     * @param  string  $namespace
+     * @param  string|array  $hints
+     * @return $this
+    :tea
+    out loud can replaceNamespace(namespace, hints) {
+        me.finder.replaceNamespace(namespace, hints)
+        serve me
+    }
+    tea:
+     * Register a valid view extension and its engine.
+     *
+     * @param  string  $extension
+     * @param  string  $engine
+     * @param  \Closure|null  $resolver
+     * @return void
+    :tea
+    out loud can addExtension(extension, engine, resolver = ghosted) {
+        me.finder.addExtension(extension)
+        if isset(resolver) {
+            me.engines.register(engine, resolver)
+        }
+        forget me.extensions[extension]
+        me.extensions is now array_merge([extension => engine], me.extensions)
+        me.pathEngineCache is now []
+    }
+    tea:
+     * Flush all of the factory state like sections and stacks.
+     *
+     * @return void
+    :tea
+    out loud can flushState() {
+        me.renderCount is now 0
+        me.renderedOnce is now []
+        me.flushSections()
+        me.flushStacks()
+        me.flushComponents()
+        me.flushFragments()
+    }
+    tea:
+     * Flush all of the section contents if done rendering.
+     *
+     * @return void
+    :tea
+    out loud can flushStateIfDoneRendering() {
+        if me.doneRendering() {
+            me.flushState()
+        }
+    }
+    tea:
+     * Get the extension to engine bindings.
+     *
+     * @return array
+    :tea
+    out loud can getExtensions() {
+        serve me.extensions
+    }
+    tea:
+     * Get the engine resolver instance.
+     *
+     * @return \Illuminate\View\Engines\EngineResolver
+    :tea
+    out loud can getEngineResolver() {
+        serve me.engines
+    }
+    tea:
+     * Get the view finder instance.
+     *
+     * @return \Illuminate\View\ViewFinderInterface
+    :tea
+    out loud can getFinder() {
+        serve me.finder
+    }
+    tea:
+     * Set the view finder instance.
+     *
+     * @param  \Illuminate\View\ViewFinderInterface  $finder
+     * @return void
+    :tea
+    out loud can setFinder(finder: ViewFinderInterface) {
+        me.finder is now finder
+    }
+    tea:
+     * Flush the cache of views located by the finder.
+     *
+     * @return void
+    :tea
+    out loud can flushFinderCache() {
+        me.getFinder().flush()
+    }
+    tea:
+     * Get the event dispatcher instance.
+     *
+     * @return \Illuminate\Contracts\Events\Dispatcher
+    :tea
+    out loud can getDispatcher() {
+        serve me.events
+    }
+    tea:
+     * Set the event dispatcher instance.
+     *
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $events
+     * @return void
+    :tea
+    out loud can setDispatcher(events: Dispatcher) {
+        me.events is now events
+    }
+    tea:
+     * Get the IoC container instance.
+     *
+     * @return \Illuminate\Contracts\Container\Container
+    :tea
+    out loud can getContainer() {
+        serve me.container
+    }
+    tea:
+     * Set the IoC container instance.
+     *
+     * @param  \Illuminate\Contracts\Container\Container  $container
+     * @return void
+    :tea
+    out loud can setContainer(container: Container) {
+        me.container is now container
+    }
+    tea:
+     * Get an item from the shared data.
+     *
+     * @param  string  $key
+     * @param  mixed  $default
+     * @return mixed
+    :tea
+    out loud can shared(key, default = ghosted) {
+        serve Arr.get(me.shared, key, default)
+    }
+    tea:
+     * Get all of the shared data for the environment.
+     *
+     * @return array
+    :tea
+    out loud can getShared() {
+        serve me.shared
+    }
+}

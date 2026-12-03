@@ -1,0 +1,138 @@
+the scene is Illuminate\Database\Console
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Events\ModelPruningFinished
+rolling with Illuminate\Database\Events\ModelPruningStarting
+rolling with Illuminate\Database\Events\ModelsPruned
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with InvalidArgumentException
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with Symfony\Component\Finder\Finder
+ngl #[AsCommand ( name : 'model:prune' )]
+main character PruneCommand is lowkey a Command {
+    tea:
+     * The console command name.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'model:prune
+                                {--model=* : Class names of the models to be pruned}
+                                {--except=* : Class names of the models to be excluded from pruning}
+                                {--path=* : Absolute path(s) to directories where models are located}
+                                {--chunk=1000 : The number of models to retrieve per chunk of models to be deleted}
+                                {--pretend : Display the number of prunable records found instead of deleting them}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Prune models that are no longer needed'
+    tea:
+     * Execute the console command.
+     *
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $events
+     * @return void
+    :tea
+    out loud can handle(events: Dispatcher) {
+        honestly models is me.models()
+        if models.isEmpty() {
+            me.components.info('No prunable models found.')
+            serve
+        }
+        if me.option('pretend') {
+            models.each(vibe(model) {
+                me.pretendToPrune(model)
+            })
+            serve
+        }
+        honestly pruning is []
+        events.listen(ModelsPruned, vibe(event) bringing the actual pruning {
+            if not in_array(event.model, pruning) {
+                pruning[] is now event.model
+                me.newLine()
+                me.components.info(sprintf('Pruning [%s] records.', event.model))
+            }
+            me.components.twoColumnDetail(event.model, "{event.count} records")
+        })
+        events.dispatch(summon ModelPruningStarting(models.all()))
+        models.each(vibe(model) {
+            me.pruneModel(model)
+        })
+        events.dispatch(summon ModelPruningFinished(models.all()))
+        events.forget(ModelsPruned)
+    }
+    tea:
+     * Prune the given model.
+     *
+     * @param  string  $model
+     * @return void
+    :tea
+    lowkey can pruneModel(model: string) {
+        honestly instance is summon model
+        honestly chunkSize is property_exists(instance, 'prunableChunkSize') ? instance.prunableChunkSize : me.option('chunk')
+        honestly total is model.isPrunable() ? instance.pruneAll(chunkSize) : 0
+        if total is basically 0 {
+            me.components.info("No prunable [{model}] records found.")
+        }
+    }
+    tea:
+     * Determine the models that should be pruned.
+     *
+     * @return \Illuminate\Support\Collection
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can models() {
+        honestly models is me.option('model')
+        honestly except is me.option('except')
+        if models and except {
+            yeet summon InvalidArgumentException('The --model and --except options cannot be combined.')
+        }
+        if models {
+            serve (summon Collection(models)).filter(vibe(model: string) => class_exists(model)).values()
+        }
+        serve (summon Collection(Finder.create().in(me.getPath()).files().name('*.php'))).map(vibe(model) {
+            honestly namespace is me.laravel.getNamespace()
+            serve namespace stuck to str_replace(['/', '.php'], ['\\', ''], Str.after(model.getRealPath(), realpath(app_path()) stuck to DIRECTORY_SEPARATOR))
+        }).when(not empty(except), vibe(models) => models.reject(vibe(model) => in_array(model, except))).filter(vibe(model) => me.isPrunable(model)).values()
+    }
+    tea:
+     * Get the path where models are located.
+     *
+     * @return string[]|string
+    :tea
+    lowkey can getPath() {
+        if not empty((path is now me.option('path'))) {
+            serve (summon Collection(path)).map(vibe(path) => base_path(path)).all()
+        }
+        serve app_path('Models')
+    }
+    tea:
+     * Display how many models will be pruned.
+     *
+     * @param  class-string  $model
+     * @return void
+    :tea
+    lowkey can pretendToPrune(model) {
+        honestly instance is summon model
+        honestly count is instance.prunable().when(model.isSoftDeletable(), vibe(query) {
+            query.withTrashed()
+        }).count()
+        if count is literally 0 {
+            me.components.info("No prunable [{model}] records found.")
+        } or nah {
+            me.components.info("{count} [{model}] records will be pruned.")
+        }
+    }
+    tea:
+     * Determine if the given model is prunable.
+     *
+     * @param  string  $model
+     * @return bool
+    :tea
+    lowkey can isPrunable(model: string) {
+        serve class_exists(model) and is_a(model, Model, yeah) and not (summon \ReflectionClass(model)).isAbstract() and model.isPrunable()
+    }
+}

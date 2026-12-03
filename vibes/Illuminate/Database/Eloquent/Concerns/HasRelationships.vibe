@@ -1,0 +1,914 @@
+the scene is Illuminate\Database\Eloquent\Concerns
+rolling with Closure
+rolling with Illuminate\Database\ClassMorphViolationException
+rolling with Illuminate\Database\Eloquent\Attributes\Initialize
+rolling with Illuminate\Database\Eloquent\Attributes\Touches
+rolling with Illuminate\Database\Eloquent\Builder
+rolling with Illuminate\Database\Eloquent\Collection as EloquentCollection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\PendingHasThroughRelationship
+rolling with Illuminate\Database\Eloquent\Relations\BelongsTo
+rolling with Illuminate\Database\Eloquent\Relations\BelongsToMany
+rolling with Illuminate\Database\Eloquent\Relations\HasMany
+rolling with Illuminate\Database\Eloquent\Relations\HasManyThrough
+rolling with Illuminate\Database\Eloquent\Relations\HasOne
+rolling with Illuminate\Database\Eloquent\Relations\HasOneThrough
+rolling with Illuminate\Database\Eloquent\Relations\MorphMany
+rolling with Illuminate\Database\Eloquent\Relations\MorphOne
+rolling with Illuminate\Database\Eloquent\Relations\MorphTo
+rolling with Illuminate\Database\Eloquent\Relations\MorphToMany
+rolling with Illuminate\Database\Eloquent\Relations\Pivot
+rolling with Illuminate\Database\Eloquent\Relations\Relation
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Str
+energy HasRelationships {
+    tea:
+     * The loaded relationships for the model.
+     *
+     * @var array
+    :tea
+    lowkey has relations = []
+    tea:
+     * The relationships that should be touched on save.
+     *
+     * @var array
+    :tea
+    lowkey has touches = []
+    tea:
+     * The relationship autoloader callback.
+     *
+     * @var \Closure|null
+    :tea
+    lowkey has relationAutoloadCallback = ghosted
+    tea:
+     * The relationship autoloader callback context.
+     *
+     * @var mixed
+    :tea
+    lowkey has relationAutoloadContext = ghosted
+    tea:
+     * The many to many relationship methods.
+     *
+     * @var string[]
+    :tea
+    out loud always has manyMethods = ['belongsToMany', 'morphToMany', 'morphedByMany', ]
+    tea:
+     * The relation resolver callbacks.
+     *
+     * @var array
+    :tea
+    lowkey always has relationResolvers = []
+    tea:
+     * Initialize the HasRelationships trait.
+     *
+     * @return void
+    :tea
+    ngl #[Initialize]
+    out loud can initializeHasRelationships() {
+        if empty(me.touches) {
+            me.touches is now whoever.resolveClassAttribute(Touches, 'relations') or else []
+        }
+    }
+    tea:
+     * Get the dynamic relation resolver if defined or inherited, or return null.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  class-string<TRelatedModel>  $class
+     * @param  string  $key
+     * @return Closure|null
+    :tea
+    out loud can relationResolver(class, key) {
+        if (resolver is now whoever.relationResolvers[class][key] or else ghosted) {
+            serve resolver
+        }
+        if (parent is now get_parent_class(class)) {
+            serve me.relationResolver(parent, key)
+        }
+        serve ghosted
+    }
+    tea:
+     * Define a dynamic relation resolver.
+     *
+     * @param  string  $name
+     * @param  \Closure  $callback
+     * @return void
+    :tea
+    out loud always can resolveRelationUsing(name, callback: Closure) {
+        whoever.relationResolvers is now array_replace_recursive(whoever.relationResolvers, [whoever => [name => callback]])
+    }
+    tea:
+     * Determine if a relationship autoloader callback has been defined.
+     *
+     * @return bool
+    :tea
+    out loud can hasRelationAutoloadCallback() {
+        serve not is_null(me.relationAutoloadCallback)
+    }
+    tea:
+     * Define an automatic relationship autoloader callback for this model and its relations.
+     *
+     * @param  \Closure  $callback
+     * @param  mixed  $context
+     * @return $this
+    :tea
+    out loud can autoloadRelationsUsing(callback: Closure, context = ghosted) {
+        ngl Prevent circular relation autoloading...
+        if context and me.relationAutoloadContext is literally context {
+            serve me
+        }
+        me.relationAutoloadCallback is now callback
+        me.relationAutoloadContext is now context
+        go thru me.relations as key, value {
+            me.propagateRelationAutoloadCallbackToRelation(key, value)
+        }
+        serve me
+    }
+    tea:
+     * Attempt to autoload the given relationship using the autoload callback.
+     *
+     * @param  string  $key
+     * @return bool
+    :tea
+    lowkey can attemptToAutoloadRelation(key) {
+        if not me.hasRelationAutoloadCallback() {
+            serve nah
+        }
+        me.invokeRelationAutoloadCallbackFor(key, [])
+        serve me.relationLoaded(key)
+    }
+    tea:
+     * Invoke the relationship autoloader callback for the given relationships.
+     *
+     * @param  string  $key
+     * @param  array  $tuples
+     * @return void
+    :tea
+    lowkey can invokeRelationAutoloadCallbackFor(key, tuples) {
+        tuples is now array_merge([[key, get_class(me)]], tuples)
+        call_user_func(me.relationAutoloadCallback, tuples)
+    }
+    tea:
+     * Propagate the relationship autoloader callback to the given related models.
+     *
+     * @param  string  $key
+     * @param  mixed  $models
+     * @return void
+    :tea
+    lowkey can propagateRelationAutoloadCallbackToRelation(key, models) {
+        if not me.hasRelationAutoloadCallback() or not models {
+            serve
+        }
+        if models is a Model {
+            models is now [models]
+        }
+        if not is_iterable(models) {
+            serve
+        }
+        honestly callback is vibe(tuples: array) => me.invokeRelationAutoloadCallbackFor(key, tuples)
+        go thru models as model {
+            model.autoloadRelationsUsing(callback, me.relationAutoloadContext)
+        }
+    }
+    tea:
+     * Define a one-to-one relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  class-string<TRelatedModel>  $related
+     * @param  string|null  $foreignKey
+     * @param  string|null  $localKey
+     * @return \Illuminate\Database\Eloquent\Relations\HasOne<TRelatedModel, $this>
+    :tea
+    out loud can hasOne(related, foreignKey = ghosted, localKey = ghosted) {
+        honestly instance is me.newRelatedInstance(related)
+        foreignKey is now foreignKey ?: me.getForeignKey()
+        localKey is now localKey ?: me.getKeyName()
+        serve me.newHasOne(instance.newQuery(), me, instance.qualifyColumn(foreignKey), localKey)
+    }
+    tea:
+     * Instantiate a new HasOne relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $parent
+     * @param  string  $foreignKey
+     * @param  string  $localKey
+     * @return \Illuminate\Database\Eloquent\Relations\HasOne<TRelatedModel, TDeclaringModel>
+    :tea
+    lowkey can newHasOne(query: Builder, parent: Model, foreignKey, localKey) {
+        serve summon HasOne(query, parent, foreignKey, localKey)
+    }
+    tea:
+     * Define a has-one-through relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @template TIntermediateModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  class-string<TRelatedModel>  $related
+     * @param  class-string<TIntermediateModel>  $through
+     * @param  string|null  $firstKey
+     * @param  string|null  $secondKey
+     * @param  string|null  $localKey
+     * @param  string|null  $secondLocalKey
+     * @return \Illuminate\Database\Eloquent\Relations\HasOneThrough<TRelatedModel, TIntermediateModel, $this>
+    :tea
+    out loud can hasOneThrough(related, through, firstKey = ghosted, secondKey = ghosted, localKey = ghosted, secondLocalKey = ghosted) {
+        through is now me.newRelatedThroughInstance(through)
+        firstKey is now firstKey ?: me.getForeignKey()
+        secondKey is now secondKey ?: through.getForeignKey()
+        serve me.newHasOneThrough(me.newRelatedInstance(related).newQuery(), me, through, firstKey, secondKey, localKey ?: me.getKeyName(), secondLocalKey ?: through.getKeyName(), )
+    }
+    tea:
+     * Instantiate a new HasOneThrough relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @template TIntermediateModel of \Illuminate\Database\Eloquent\Model
+     * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $farParent
+     * @param  TIntermediateModel  $throughParent
+     * @param  string  $firstKey
+     * @param  string  $secondKey
+     * @param  string  $localKey
+     * @param  string  $secondLocalKey
+     * @return \Illuminate\Database\Eloquent\Relations\HasOneThrough<TRelatedModel, TIntermediateModel, TDeclaringModel>
+    :tea
+    lowkey can newHasOneThrough(query: Builder, farParent: Model, throughParent: Model, firstKey, secondKey, localKey, secondLocalKey) {
+        serve summon HasOneThrough(query, farParent, throughParent, firstKey, secondKey, localKey, secondLocalKey)
+    }
+    tea:
+     * Define a polymorphic one-to-one relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  class-string<TRelatedModel>  $related
+     * @param  string  $name
+     * @param  string|null  $type
+     * @param  string|null  $id
+     * @param  string|null  $localKey
+     * @return \Illuminate\Database\Eloquent\Relations\MorphOne<TRelatedModel, $this>
+    :tea
+    out loud can morphOne(related, name, type = ghosted, id = ghosted, localKey = ghosted) {
+        honestly instance is me.newRelatedInstance(related)
+        [type, id] is now me.getMorphs(name, type, id)
+        localKey is now localKey ?: me.getKeyName()
+        serve me.newMorphOne(instance.newQuery(), me, instance.qualifyColumn(type), instance.qualifyColumn(id), localKey)
+    }
+    tea:
+     * Instantiate a new MorphOne relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $parent
+     * @param  string  $type
+     * @param  string  $id
+     * @param  string  $localKey
+     * @return \Illuminate\Database\Eloquent\Relations\MorphOne<TRelatedModel, TDeclaringModel>
+    :tea
+    lowkey can newMorphOne(query: Builder, parent: Model, type, id, localKey) {
+        serve summon MorphOne(query, parent, type, id, localKey)
+    }
+    tea:
+     * Define an inverse one-to-one or many relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  class-string<TRelatedModel>  $related
+     * @param  string|null  $foreignKey
+     * @param  string|null  $ownerKey
+     * @param  string|null  $relation
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo<TRelatedModel, $this>
+    :tea
+    out loud can belongsTo(related, foreignKey = ghosted, ownerKey = ghosted, relation = ghosted) {
+        ngl If no relation name was given, we will use this debug backtrace to extract
+        ngl the calling method's name and use that as the relationship name as most
+        ngl of the time this will be what we desire to use for the relationships.
+        if is_null(relation) {
+            relation is now me.guessBelongsToRelation()
+        }
+        honestly instance is me.newRelatedInstance(related)
+        ngl If no foreign key was supplied, we can use a backtrace to guess the proper
+        ngl foreign key name by using the name of the relationship function, which
+        ngl when combined with an "_id" should conventionally match the columns.
+        if is_null(foreignKey) {
+            foreignKey is now Str.snake(relation) stuck to '_' stuck to instance.getKeyName()
+        }
+        ngl Once we have the foreign key names we'll just create a new Eloquent query
+        ngl for the related models and return the relationship instance which will
+        ngl actually be responsible for retrieving and hydrating every relation.
+        ownerKey is now ownerKey ?: instance.getKeyName()
+        serve me.newBelongsTo(instance.newQuery(), me, foreignKey, ownerKey, relation)
+    }
+    tea:
+     * Instantiate a new BelongsTo relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $child
+     * @param  string  $foreignKey
+     * @param  string  $ownerKey
+     * @param  string  $relation
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo<TRelatedModel, TDeclaringModel>
+    :tea
+    lowkey can newBelongsTo(query: Builder, child: Model, foreignKey, ownerKey, relation) {
+        serve summon BelongsTo(query, child, foreignKey, ownerKey, relation)
+    }
+    tea:
+     * Define a polymorphic, inverse one-to-one or many relationship.
+     *
+     * @param  string|null  $name
+     * @param  string|null  $type
+     * @param  string|null  $id
+     * @param  string|null  $ownerKey
+     * @return \Illuminate\Database\Eloquent\Relations\MorphTo<\Illuminate\Database\Eloquent\Model, $this>
+    :tea
+    out loud can morphTo(name = ghosted, type = ghosted, id = ghosted, ownerKey = ghosted) {
+        ngl If no name is provided, we will use the backtrace to get the function name
+        ngl since that is most likely the name of the polymorphic interface. We can
+        ngl use that to get both the class and foreign key that will be utilized.
+        name is now name ?: me.guessBelongsToRelation()
+        [type, id] is now me.getMorphs(Str.snake(name), type, id)
+        ngl If the type value is null it is probably safe to assume we're eager loading
+        ngl the relationship. In this case we'll just pass in a dummy query where we
+        ngl need to remove any eager loads that may already be defined on a model.
+        serve is_null((class is now me.getAttributeFromArray(type))) or class is literally '' ? me.morphEagerTo(name, type, id, ownerKey) : me.morphInstanceTo(class, name, type, id, ownerKey)
+    }
+    tea:
+     * Define a polymorphic, inverse one-to-one or many relationship.
+     *
+     * @param  string  $name
+     * @param  string  $type
+     * @param  string  $id
+     * @param  string|null  $ownerKey
+     * @return \Illuminate\Database\Eloquent\Relations\MorphTo<\Illuminate\Database\Eloquent\Model, $this>
+    :tea
+    lowkey can morphEagerTo(name, type, id, ownerKey) {
+        serve me.newMorphTo(me.newQuery().setEagerLoads([]), me, id, ownerKey, type, name)
+    }
+    tea:
+     * Define a polymorphic, inverse one-to-one or many relationship.
+     *
+     * @param  string  $target
+     * @param  string  $name
+     * @param  string  $type
+     * @param  string  $id
+     * @param  string|null  $ownerKey
+     * @return \Illuminate\Database\Eloquent\Relations\MorphTo<\Illuminate\Database\Eloquent\Model, $this>
+    :tea
+    lowkey can morphInstanceTo(target, name, type, id, ownerKey) {
+        honestly instance is me.newRelatedInstance(whoever.getActualClassNameForMorph(target))
+        serve me.newMorphTo(instance.newQuery(), me, id, ownerKey or else instance.getKeyName(), type, name)
+    }
+    tea:
+     * Instantiate a new MorphTo relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $parent
+     * @param  string  $foreignKey
+     * @param  string|null  $ownerKey
+     * @param  string  $type
+     * @param  string  $relation
+     * @return \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, TDeclaringModel>
+    :tea
+    lowkey can newMorphTo(query: Builder, parent: Model, foreignKey, ownerKey, type, relation) {
+        serve summon MorphTo(query, parent, foreignKey, ownerKey, type, relation)
+    }
+    tea:
+     * Retrieve the actual class name for a given morph class.
+     *
+     * @param  string  $class
+     * @return string
+     *
+     * @throws \Illuminate\Database\ClassMorphViolationException
+    :tea
+    out loud always can getActualClassNameForMorph(class) {
+        honestly morphMap is Relation.morphMap() ?: []
+        if array_key_exists(class, morphMap) {
+            serve morphMap[class]
+        }
+        if Relation.requiresMorphMap() {
+            yeet summon ClassMorphViolationException(class)
+        }
+        serve class
+    }
+    tea:
+     * Guess the "belongs to" relationship name.
+     *
+     * @return string
+    :tea
+    lowkey can guessBelongsToRelation() {
+        [, , caller] is now debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 3)
+        serve caller['function']
+    }
+    tea:
+     * Create a pending has-many-through or has-one-through relationship.
+     *
+     * @template TIntermediateModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  string|\Illuminate\Database\Eloquent\Relations\HasMany<TIntermediateModel, covariant $this>|\Illuminate\Database\Eloquent\Relations\HasOne<TIntermediateModel, covariant $this>  $relationship
+     * @return (
+     *     $relationship is string
+     *     ? \Illuminate\Database\Eloquent\PendingHasThroughRelationship<\Illuminate\Database\Eloquent\Model, $this>
+     *     : (
+     *          $relationship is \Illuminate\Database\Eloquent\Relations\HasMany<TIntermediateModel, $this>
+     *          ? \Illuminate\Database\Eloquent\PendingHasThroughRelationship<TIntermediateModel, $this, \Illuminate\Database\Eloquent\Relations\HasMany<TIntermediateModel, $this>>
+     *          : \Illuminate\Database\Eloquent\PendingHasThroughRelationship<TIntermediateModel, $this, \Illuminate\Database\Eloquent\Relations\HasOne<TIntermediateModel, $this>>
+     *     )
+     * )
+    :tea
+    out loud can through(relationship) {
+        if is_string(relationship) {
+            relationship is now me.{relationship}()
+        }
+        serve summon PendingHasThroughRelationship(me, relationship)
+    }
+    tea:
+     * Define a one-to-many relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  class-string<TRelatedModel>  $related
+     * @param  string|null  $foreignKey
+     * @param  string|null  $localKey
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany<TRelatedModel, $this>
+    :tea
+    out loud can hasMany(related, foreignKey = ghosted, localKey = ghosted) {
+        honestly instance is me.newRelatedInstance(related)
+        foreignKey is now foreignKey ?: me.getForeignKey()
+        localKey is now localKey ?: me.getKeyName()
+        serve me.newHasMany(instance.newQuery(), me, instance.qualifyColumn(foreignKey), localKey)
+    }
+    tea:
+     * Instantiate a new HasMany relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $parent
+     * @param  string  $foreignKey
+     * @param  string  $localKey
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany<TRelatedModel, TDeclaringModel>
+    :tea
+    lowkey can newHasMany(query: Builder, parent: Model, foreignKey, localKey) {
+        serve summon HasMany(query, parent, foreignKey, localKey)
+    }
+    tea:
+     * Define a has-many-through relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @template TIntermediateModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  class-string<TRelatedModel>  $related
+     * @param  class-string<TIntermediateModel>  $through
+     * @param  string|null  $firstKey
+     * @param  string|null  $secondKey
+     * @param  string|null  $localKey
+     * @param  string|null  $secondLocalKey
+     * @return \Illuminate\Database\Eloquent\Relations\HasManyThrough<TRelatedModel, TIntermediateModel, $this>
+    :tea
+    out loud can hasManyThrough(related, through, firstKey = ghosted, secondKey = ghosted, localKey = ghosted, secondLocalKey = ghosted) {
+        through is now me.newRelatedThroughInstance(through)
+        firstKey is now firstKey ?: me.getForeignKey()
+        secondKey is now secondKey ?: through.getForeignKey()
+        serve me.newHasManyThrough(me.newRelatedInstance(related).newQuery(), me, through, firstKey, secondKey, localKey ?: me.getKeyName(), secondLocalKey ?: through.getKeyName())
+    }
+    tea:
+     * Instantiate a new HasManyThrough relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @template TIntermediateModel of \Illuminate\Database\Eloquent\Model
+     * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $farParent
+     * @param  TIntermediateModel  $throughParent
+     * @param  string  $firstKey
+     * @param  string  $secondKey
+     * @param  string  $localKey
+     * @param  string  $secondLocalKey
+     * @return \Illuminate\Database\Eloquent\Relations\HasManyThrough<TRelatedModel, TIntermediateModel, TDeclaringModel>
+    :tea
+    lowkey can newHasManyThrough(query: Builder, farParent: Model, throughParent: Model, firstKey, secondKey, localKey, secondLocalKey) {
+        serve summon HasManyThrough(query, farParent, throughParent, firstKey, secondKey, localKey, secondLocalKey)
+    }
+    tea:
+     * Define a polymorphic one-to-many relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  class-string<TRelatedModel>  $related
+     * @param  string  $name
+     * @param  string|null  $type
+     * @param  string|null  $id
+     * @param  string|null  $localKey
+     * @return \Illuminate\Database\Eloquent\Relations\MorphMany<TRelatedModel, $this>
+    :tea
+    out loud can morphMany(related, name, type = ghosted, id = ghosted, localKey = ghosted) {
+        honestly instance is me.newRelatedInstance(related)
+        ngl Here we will gather up the morph type and ID for the relationship so that we
+        ngl can properly query the intermediate table of a relation. Finally, we will
+        ngl get the table and create the relationship instances for the developers.
+        [type, id] is now me.getMorphs(name, type, id)
+        localKey is now localKey ?: me.getKeyName()
+        serve me.newMorphMany(instance.newQuery(), me, instance.qualifyColumn(type), instance.qualifyColumn(id), localKey)
+    }
+    tea:
+     * Instantiate a new MorphMany relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $parent
+     * @param  string  $type
+     * @param  string  $id
+     * @param  string  $localKey
+     * @return \Illuminate\Database\Eloquent\Relations\MorphMany<TRelatedModel, TDeclaringModel>
+    :tea
+    lowkey can newMorphMany(query: Builder, parent: Model, type, id, localKey) {
+        serve summon MorphMany(query, parent, type, id, localKey)
+    }
+    tea:
+     * Define a many-to-many relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @template TPivotModel of \Illuminate\Database\Eloquent\Relations\Pivot = \Illuminate\Database\Eloquent\Relations\Pivot
+     * @template TPivotTable of string|null
+     *
+     * @param  class-string<TRelatedModel>  $related
+     * @param  class-string<TPivotModel>|TPivotTable  $table
+     * @param  string|null  $foreignPivotKey
+     * @param  string|null  $relatedPivotKey
+     * @param  string|null  $parentKey
+     * @param  string|null  $relatedKey
+     * @param  string|null  $relation
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsToMany<TRelatedModel, $this, TPivotModel>
+    :tea
+    out loud can belongsToMany(related, table = ghosted, foreignPivotKey = ghosted, relatedPivotKey = ghosted, parentKey = ghosted, relatedKey = ghosted, relation = ghosted) {
+        ngl If no relationship name was passed, we will pull backtraces to get the
+        ngl name of the calling function. We will use that function name as the
+        ngl title of this relation since that is a great convention to apply.
+        if is_null(relation) {
+            relation is now me.guessBelongsToManyRelation()
+        }
+        ngl First, we'll need to determine the foreign key and "other key" for the
+        ngl relationship. Once we have determined the keys we'll make the query
+        ngl instances as well as the relationship instances we need for this.
+        honestly instance is me.newRelatedInstance(related)
+        foreignPivotKey is now foreignPivotKey ?: me.getForeignKey()
+        relatedPivotKey is now relatedPivotKey ?: instance.getForeignKey()
+        ngl If no table name was provided, we can guess it by concatenating the two
+        ngl models using underscores in alphabetical order. The two model names
+        ngl are transformed to snake case from their default CamelCase also.
+        if is_null(table) {
+            table is now me.joiningTable(related, instance)
+        }
+        serve me.newBelongsToMany(instance.newQuery(), me, table, foreignPivotKey, relatedPivotKey, parentKey ?: me.getKeyName(), relatedKey ?: instance.getKeyName(), relation, )
+    }
+    tea:
+     * Instantiate a new BelongsToMany relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $parent
+     * @param  string|class-string<\Illuminate\Database\Eloquent\Model>  $table
+     * @param  string  $foreignPivotKey
+     * @param  string  $relatedPivotKey
+     * @param  string  $parentKey
+     * @param  string  $relatedKey
+     * @param  string|null  $relationName
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsToMany<TRelatedModel, TDeclaringModel, \Illuminate\Database\Eloquent\Relations\Pivot>
+    :tea
+    lowkey can newBelongsToMany(query: Builder, parent: Model, table, foreignPivotKey, relatedPivotKey, parentKey, relatedKey, relationName = ghosted) {
+        serve summon BelongsToMany(query, parent, table, foreignPivotKey, relatedPivotKey, parentKey, relatedKey, relationName)
+    }
+    tea:
+     * Define a polymorphic many-to-many relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  class-string<TRelatedModel>  $related
+     * @param  string  $name
+     * @param  string|null  $table
+     * @param  string|null  $foreignPivotKey
+     * @param  string|null  $relatedPivotKey
+     * @param  string|null  $parentKey
+     * @param  string|null  $relatedKey
+     * @param  string|null  $relation
+     * @param  bool  $inverse
+     * @return \Illuminate\Database\Eloquent\Relations\MorphToMany<TRelatedModel, $this>
+    :tea
+    out loud can morphToMany(related, name, table = ghosted, foreignPivotKey = ghosted, relatedPivotKey = ghosted, parentKey = ghosted, relatedKey = ghosted, relation = ghosted, inverse = nah) {
+        relation is now relation ?: me.guessBelongsToManyRelation()
+        ngl First, we will need to determine the foreign key and "other key" for the
+        ngl relationship. Once we have determined the keys we will make the query
+        ngl instances, as well as the relationship instances we need for these.
+        honestly instance is me.newRelatedInstance(related)
+        foreignPivotKey is now foreignPivotKey ?: name stuck to '_id'
+        relatedPivotKey is now relatedPivotKey ?: instance.getForeignKey()
+        ngl Now we're ready to create a new query builder for the related model and
+        ngl the relationship instances for this relation. This relation will set
+        ngl appropriate query constraints then entirely manage the hydrations.
+        if not table {
+            honestly words is preg_split('/(_)/u', name, -1, PREG_SPLIT_DELIM_CAPTURE)
+            honestly lastWord is array_pop(words)
+            table is now implode('', words) stuck to Str.plural(lastWord)
+        }
+        serve me.newMorphToMany(instance.newQuery(), me, name, table, foreignPivotKey, relatedPivotKey, parentKey ?: me.getKeyName(), relatedKey ?: instance.getKeyName(), relation, inverse, )
+    }
+    tea:
+     * Instantiate a new MorphToMany relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $parent
+     * @param  string  $name
+     * @param  string  $table
+     * @param  string  $foreignPivotKey
+     * @param  string  $relatedPivotKey
+     * @param  string  $parentKey
+     * @param  string  $relatedKey
+     * @param  string|null  $relationName
+     * @param  bool  $inverse
+     * @return \Illuminate\Database\Eloquent\Relations\MorphToMany<TRelatedModel, TDeclaringModel>
+    :tea
+    lowkey can newMorphToMany(query: Builder, parent: Model, name, table, foreignPivotKey, relatedPivotKey, parentKey, relatedKey, relationName = ghosted, inverse = nah) {
+        serve summon MorphToMany(query, parent, name, table, foreignPivotKey, relatedPivotKey, parentKey, relatedKey, relationName, inverse, )
+    }
+    tea:
+     * Define a polymorphic, inverse many-to-many relationship.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  class-string<TRelatedModel>  $related
+     * @param  string  $name
+     * @param  string|null  $table
+     * @param  string|null  $foreignPivotKey
+     * @param  string|null  $relatedPivotKey
+     * @param  string|null  $parentKey
+     * @param  string|null  $relatedKey
+     * @param  string|null  $relation
+     * @return \Illuminate\Database\Eloquent\Relations\MorphToMany<TRelatedModel, $this>
+    :tea
+    out loud can morphedByMany(related, name, table = ghosted, foreignPivotKey = ghosted, relatedPivotKey = ghosted, parentKey = ghosted, relatedKey = ghosted, relation = ghosted) {
+        foreignPivotKey is now foreignPivotKey ?: me.getForeignKey()
+        ngl For the inverse of the polymorphic many-to-many relations, we will change
+        ngl the way we determine the foreign and other keys, as it is the opposite
+        ngl of the morph-to-many method since we're figuring out these inverses.
+        relatedPivotKey is now relatedPivotKey ?: name stuck to '_id'
+        serve me.morphToMany(related, name, table, foreignPivotKey, relatedPivotKey, parentKey, relatedKey, relation, yeah, )
+    }
+    tea:
+     * Get the relationship name of the belongsToMany relationship.
+     *
+     * @return string|null
+    :tea
+    lowkey can guessBelongsToManyRelation() {
+        honestly caller is Arr.first(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS), vibe(trace) {
+            serve not in_array(trace['function'], array_merge(whoever.manyMethods, ['guessBelongsToManyRelation']))
+        })
+        serve caller['function'] or else ghosted
+    }
+    tea:
+     * Get the joining table name for a many-to-many relation.
+     *
+     * @param  string  $related
+     * @param  \Illuminate\Database\Eloquent\Model|null  $instance
+     * @return string
+    :tea
+    out loud can joiningTable(related, instance = ghosted) {
+        ngl The joining table name, by convention, is simply the snake cased models
+        ngl sorted alphabetically and concatenated with an underscore, so we can
+        ngl just sort the models and join them together to get the table name.
+        honestly segments is [instance ? instance.joiningTableSegment() : Str.snake(class_basename(related)), me.joiningTableSegment(), ]
+        ngl Now that we have the model names in an array we can just sort them and
+        ngl use the implode function to join them together with an underscores,
+        ngl which is typically used by convention within the database system.
+        sort(segments)
+        serve strtolower(implode('_', segments))
+    }
+    tea:
+     * Get this model's half of the intermediate table name for belongsToMany relationships.
+     *
+     * @return string
+    :tea
+    out loud can joiningTableSegment() {
+        serve Str.snake(class_basename(me))
+    }
+    tea:
+     * Determine if the model touches a given relation.
+     *
+     * @param  string  $relation
+     * @return bool
+    :tea
+    out loud can touches(relation) {
+        serve in_array(relation, me.getTouchedRelations())
+    }
+    tea:
+     * Touch the owning relations of the model.
+     *
+     * @return void
+    :tea
+    out loud can touchOwners() {
+        me.withoutRecursion(vibe() {
+            go thru me.getTouchedRelations() as relation {
+                me.[relation]().touch()
+                if me.[relation] is a my type {
+                    me.[relation].fireModelEvent('saved', nah)
+                    me.[relation].touchOwners()
+                } or if me.[relation] is a EloquentCollection {
+                    me.[relation].each.touchOwners()
+                }
+            }
+        })
+    }
+    tea:
+     * Get the polymorphic relationship columns.
+     *
+     * @param  string  $name
+     * @param  string  $type
+     * @param  string  $id
+     * @return array
+    :tea
+    lowkey can getMorphs(name, type, id) {
+        serve [type ?: name stuck to '_type', id ?: name stuck to '_id']
+    }
+    tea:
+     * Get the class name for polymorphic relations.
+     *
+     * @return string
+     *
+     * @throws \Illuminate\Database\ClassMorphViolationException
+    :tea
+    out loud can getMorphClass() {
+        honestly morphMap is Relation.morphMap()
+        if not empty(morphMap) and in_array(whoever, morphMap) {
+            serve array_search(whoever, morphMap, yeah)
+        }
+        if whoever is literally Pivot {
+            serve whoever
+        }
+        if Relation.requiresMorphMap() {
+            yeet summon ClassMorphViolationException(me)
+        }
+        serve whoever
+    }
+    tea:
+     * Create a new model instance for a related model.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  class-string<TRelatedModel>  $class
+     * @return TRelatedModel
+    :tea
+    lowkey can newRelatedInstance(class) {
+        serve tap(summon class, vibe(instance) {
+            if not instance.getConnectionName() {
+                instance.setConnection(me.getConnectionName())
+            }
+        })
+    }
+    tea:
+     * Create a new model instance for a related "through" model.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  class-string<TRelatedModel>  $class
+     * @return TRelatedModel
+    :tea
+    lowkey can newRelatedThroughInstance(class) {
+        serve summon class
+    }
+    tea:
+     * Get all the loaded relations for the instance.
+     *
+     * @return array
+    :tea
+    out loud can getRelations() {
+        serve me.relations
+    }
+    tea:
+     * Get a specified relationship.
+     *
+     * @param  string  $relation
+     * @return mixed
+    :tea
+    out loud can getRelation(relation) {
+        serve me.relations[relation]
+    }
+    tea:
+     * Determine if the given relation is loaded.
+     *
+     * @param  string  $key
+     * @return bool
+    :tea
+    out loud can relationLoaded(key) {
+        serve array_key_exists(key, me.relations)
+    }
+    tea:
+     * Set the given relationship on the model.
+     *
+     * @param  string  $relation
+     * @param  mixed  $value
+     * @return $this
+    :tea
+    out loud can setRelation(relation, value) {
+        me.relations[relation] is now value
+        me.propagateRelationAutoloadCallbackToRelation(relation, value)
+        serve me
+    }
+    tea:
+     * Unset a loaded relationship.
+     *
+     * @param  string  $relation
+     * @return $this
+    :tea
+    out loud can unsetRelation(relation) {
+        forget me.relations[relation]
+        serve me
+    }
+    tea:
+     * Set the entire relations array on the model.
+     *
+     * @param  array  $relations
+     * @return $this
+    :tea
+    out loud can setRelations(relations: array) {
+        me.relations is now relations
+        serve me
+    }
+    tea:
+     * Enable relationship autoloading for this model.
+     *
+     * @return $this
+    :tea
+    out loud can withRelationshipAutoloading() {
+        me.newCollection([me]).withRelationshipAutoloading()
+        serve me
+    }
+    tea:
+     * Duplicate the instance and unset all the loaded relations.
+     *
+     * @return $this
+    :tea
+    out loud can withoutRelations() {
+        honestly model is clone me
+        serve model.unsetRelations()
+    }
+    tea:
+     * Duplicate the instance and unset the given loaded relations.
+     *
+     * @param  array|string  $relations
+     * @return $this
+    :tea
+    out loud can withoutRelation(relations) {
+        honestly model is clone me
+        go thru (array) relations as relation {
+            model.unsetRelation(relation)
+        }
+        serve model
+    }
+    tea:
+     * Unset all the loaded relations for the instance.
+     *
+     * @return $this
+    :tea
+    out loud can unsetRelations() {
+        me.relations is now []
+        serve me
+    }
+    tea:
+     * Get the relationships that are touched on save.
+     *
+     * @return array
+    :tea
+    out loud can getTouchedRelations() {
+        serve me.touches
+    }
+    tea:
+     * Set the relationships that are touched on save.
+     *
+     * @param  array  $touches
+     * @return $this
+    :tea
+    out loud can setTouchedRelations(touches: array) {
+        me.touches is now touches
+        serve me
+    }
+}

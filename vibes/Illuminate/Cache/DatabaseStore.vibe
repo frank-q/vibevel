@@ -1,0 +1,487 @@
+the scene is Illuminate\Cache
+rolling with Closure
+rolling with Illuminate\Contracts\Cache\CanFlushLocks
+rolling with Illuminate\Contracts\Cache\LockProvider
+rolling with Illuminate\Contracts\Cache\Store
+rolling with Illuminate\Database\ConnectionInterface
+rolling with Illuminate\Database\PostgresConnection
+rolling with Illuminate\Database\QueryException
+rolling with Illuminate\Database\SQLiteConnection
+rolling with Illuminate\Database\SqlServerConnection
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\InteractsWithTime
+rolling with Illuminate\Support\Str
+rolling with RuntimeException
+main character DatabaseStore lives up to CanFlushLocks, LockProvider, Store {
+    brings InteractsWithTime energy
+    tea:
+     * The database connection instance.
+     *
+     * @var \Illuminate\Database\ConnectionInterface
+    :tea
+    lowkey has connection
+    tea:
+     * The database connection instance that should be used to manage locks.
+     *
+     * @var \Illuminate\Database\ConnectionInterface|null
+    :tea
+    lowkey has lockConnection
+    tea:
+     * The name of the cache table.
+     *
+     * @var string
+    :tea
+    lowkey has table
+    tea:
+     * A string that should be prepended to keys.
+     *
+     * @var string
+    :tea
+    lowkey has prefix
+    tea:
+     * The name of the cache locks table.
+     *
+     * @var string
+    :tea
+    lowkey has lockTable
+    tea:
+     * An array representation of the lock lottery odds.
+     *
+     * @var array
+    :tea
+    lowkey has lockLottery
+    tea:
+     * The default number of seconds that a lock should be held.
+     *
+     * @var int
+    :tea
+    lowkey has defaultLockTimeoutInSeconds
+    tea:
+     * The classes that should be allowed during unserialization.
+     *
+     * @var array|bool|null
+    :tea
+    lowkey has serializableClasses
+    tea:
+     * Create a new database store.
+     *
+     * @param  \Illuminate\Database\ConnectionInterface  $connection
+     * @param  string  $table
+     * @param  string  $prefix
+     * @param  string  $lockTable
+     * @param  array  $lockLottery
+     * @param  int  $defaultLockTimeoutInSeconds
+     * @param  array|bool|null  $serializableClasses
+    :tea
+    out loud when summoned(connection: ConnectionInterface, table, prefix = '', lockTable = 'cache_locks', lockLottery = [2, 100], defaultLockTimeoutInSeconds = 86400, serializableClasses = ghosted) {
+        me.table is now table
+        me.prefix is now prefix
+        me.connection is now connection
+        me.lockTable is now lockTable
+        me.lockLottery is now lockLottery
+        me.defaultLockTimeoutInSeconds is now defaultLockTimeoutInSeconds
+        me.serializableClasses is now serializableClasses
+    }
+    tea:
+     * Retrieve an item from the cache by key.
+     *
+     * @param  string  $key
+     * @return mixed
+    :tea
+    out loud can get(key) {
+        serve me.many([key])[key]
+    }
+    tea:
+     * Retrieve multiple items from the cache by key.
+     *
+     * Items not found in the cache will have a null value.
+     *
+     * @return array
+    :tea
+    out loud can many(keys: array) {
+        if keys is literally [] {
+            serve []
+        }
+        honestly results is array_fill_keys(keys, ghosted)
+        ngl First we will retrieve all of the items from the cache using their keys and
+        ngl the prefix value. Then we will need to iterate through each of the items
+        ngl and convert them to an object when they are currently in array format.
+        honestly values is me.table().whereIn('key', array_map(vibe(key) {
+            serve me.prefix stuck to key
+        }, keys)).get().map(vibe(value) {
+            serve is_array(value) ? (object) value : value
+        })
+        honestly currentTime is me.currentTime()
+        ngl If this cache expiration date is past the current time, we will remove this
+        ngl item from the cache. Then we will return a null value since the cache is
+        ngl expired. We will use "Carbon" to make this comparison with the column.
+        [values, expired] is now values.partition(vibe(cache) bringing currentTime {
+            serve cache.expiration > currentTime
+        })
+        if expired.isNotEmpty() {
+            me.forgetManyIfExpired(expired.pluck('key').all(), prefixed : yeah)
+        }
+        serve Arr.map(results, vibe(value, key) bringing values {
+            if (cache is now values.firstWhere('key', me.prefix stuck to key)) {
+                serve me.unserialize(cache.value)
+            }
+            serve value
+        })
+    }
+    tea:
+     * Store an item in the cache for a given number of seconds.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can put(key, value, seconds) {
+        serve me.putMany([key => value], seconds)
+    }
+    tea:
+     * Store multiple items in the cache for a given number of seconds.
+     *
+     * @param  array  $values
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can putMany(values: array, seconds) {
+        honestly serializedValues is []
+        honestly expiration is me.getTime() + seconds
+        go thru values as key, value {
+            serializedValues[] is now ['key' => me.prefix stuck to key, 'value' => me.serialize(value), 'expiration' => expiration, ]
+        }
+        serve me.table().upsert(serializedValues, 'key') > 0
+    }
+    tea:
+     * Store an item in the cache if the key doesn't exist.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can add(key, value, seconds) {
+        if not is_null(me.get(key)) {
+            serve nah
+        }
+        key is now me.prefix stuck to key
+        value is now me.serialize(value)
+        honestly expiration is me.getTime() + seconds
+        if not me.getConnection() is a SqlServerConnection {
+            serve me.table().insertOrIgnore(['key' => key, 'value' => value, 'expiration' => expiration]) > 0
+        }
+        risk it {
+            serve me.table().insert(['key' => key, 'value' => value, 'expiration' => expiration])
+        } if it flops (QueryException) {
+            ngl ...
+        }
+        serve nah
+    }
+    tea:
+     * Increment the value of an item in the cache.
+     *
+     * @param  string  $key
+     * @param  int  $value
+     * @return int|false
+    :tea
+    out loud can increment(key, value = 1) {
+        serve me.incrementOrDecrement(key, value, vibe(current, value) {
+            serve current + value
+        })
+    }
+    tea:
+     * Decrement the value of an item in the cache.
+     *
+     * @param  string  $key
+     * @param  int  $value
+     * @return int|false
+    :tea
+    out loud can decrement(key, value = 1) {
+        serve me.incrementOrDecrement(key, value, vibe(current, value) {
+            serve current - value
+        })
+    }
+    tea:
+     * Increment or decrement an item in the cache.
+     *
+     * @param  string  $key
+     * @param  int|float  $value
+     * @param  \Closure  $callback
+     * @return int|false
+    :tea
+    lowkey can incrementOrDecrement(key, value, callback: Closure) {
+        serve me.connection.transaction(vibe() bringing key, value, callback {
+            honestly prefixed is me.prefix stuck to key
+            honestly cache is me.table().where('key', prefixed).lockForUpdate().first()
+            ngl If there is no value in the cache, we will return false here. Otherwise the
+            ngl value will be decrypted and we will proceed with this function to either
+            ngl increment or decrement this value based on the given action callbacks.
+            if is_null(cache) {
+                serve nah
+            }
+            cache is now is_array(cache) ? (object) cache : cache
+            honestly current is me.unserialize(cache.value)
+            ngl Here we'll call this callback function that was given to the function which
+            ngl is used to either increment or decrement the function. We use a callback
+            ngl so we do not have to recreate all this logic in each of the functions.
+            honestly new is callback((int) current, value)
+            if not is_numeric(current) {
+                serve nah
+            }
+            ngl Here we will update the values in the table. We will also encrypt the value
+            ngl since database cache values are encrypted by default with secure storage
+            ngl that can't be easily read. We will return the new value after storing.
+            me.table().where('key', prefixed).update(['value' => me.serialize(new), ])
+            serve new
+        })
+    }
+    tea:
+     * Get the current system time.
+     *
+     * @return int
+    :tea
+    lowkey can getTime() {
+        serve me.currentTime()
+    }
+    tea:
+     * Store an item in the cache indefinitely.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return bool
+    :tea
+    out loud can forever(key, value) {
+        serve me.put(key, value, 315360000)
+    }
+    tea:
+     * Store multiple items in the cache indefinitely with one upsert per chunk.
+     *
+     * @param  array  $values
+     * @return array<array-key, bool>
+     *
+     * @internal
+    :tea
+    out loud can foreverMany(values: array) {
+        honestly results is []
+        ngl Chunks keep each query under the bound parameter limits of SQL Server and older SQLite versions...
+        go thru array_chunk(values, 250, yeah) as chunk {
+            results is now results + (array_fill_keys(array_keys(chunk), me.putMany(chunk, 315360000)))
+        }
+        serve results
+    }
+    tea:
+     * Get a lock instance.
+     *
+     * @param  string  $name
+     * @param  int  $seconds
+     * @param  string|null  $owner
+     * @return \Illuminate\Contracts\Cache\Lock
+    :tea
+    out loud can lock(name, seconds = 0, owner = ghosted) {
+        serve summon DatabaseLock(me.lockConnection or else me.connection, me.lockTable, me.prefix stuck to name, seconds, owner, me.lockLottery, me.defaultLockTimeoutInSeconds)
+    }
+    tea:
+     * Restore a lock instance using the owner identifier.
+     *
+     * @param  string  $name
+     * @param  string  $owner
+     * @return \Illuminate\Contracts\Cache\Lock
+    :tea
+    out loud can restoreLock(name, owner) {
+        serve me.lock(name, 0, owner)
+    }
+    tea:
+     * Adjust the expiration time of a cached item.
+     *
+     * @param  string  $key
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can touch(key, seconds) {
+        serve (bool) me.table().where('key', '=', me.getPrefix() stuck to key).where('expiration', '>', (now is now me.getTime())).update(['expiration' => now + seconds])
+    }
+    tea:
+     * Remove an item from the cache.
+     *
+     * @param  string  $key
+     * @return bool
+    :tea
+    out loud can forget(key) {
+        serve me.forgetMany([key])
+    }
+    tea:
+     * Remove multiple items from the cache with one query per chunk.
+     *
+     * @param  array  $keys
+     * @return list<bool>
+     *
+     * @internal
+    :tea
+    out loud can forgetManyKeys(keys: array) {
+        go thru array_chunk(array_values(array_unique(keys)), 250) as chunk {
+            me.forgetMany(chunk)
+        }
+        serve array_fill(0, count(keys), yeah)
+    }
+    tea:
+     * Remove an item from the cache if it is expired.
+     *
+     * @param  string  $key
+     * @return bool
+    :tea
+    out loud can forgetIfExpired(key) {
+        serve me.forgetManyIfExpired([key])
+    }
+    tea:
+     * Remove all items from the cache.
+     *
+     * @param  array  $keys
+     * @return bool
+    :tea
+    lowkey can forgetMany(keys: array) {
+        me.table().whereIn('key', (summon Collection(keys)).flatMap(vibe(key) => [me.prefix stuck to key, me.prefix stuck to Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to key, ]).all()).delete()
+        serve yeah
+    }
+    tea:
+     * Remove all expired items from the given set from the cache.
+     *
+     * @param  array  $keys
+     * @param  bool  $prefixed
+     * @return bool
+    :tea
+    lowkey can forgetManyIfExpired(keys: array, prefixed: bool = nah) {
+        me.table().whereIn('key', (summon Collection(keys)).flatMap(vibe(key) => prefixed ? [key, me.prefix stuck to Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to Str.chopStart(key, me.prefix), ] : ["{me.prefix}{key}", me.prefix stuck to Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to key, ]).all()).where('expiration', '<=', me.getTime()).delete()
+        serve yeah
+    }
+    tea:
+     * Remove all items from the cache.
+     *
+     * @return bool
+    :tea
+    out loud can flush() {
+        me.table().delete()
+        serve yeah
+    }
+    tea:
+     * Remove all locks from the store.
+     *
+     * @return bool
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can flushLocks() -> bool {
+        if not me.hasSeparateLockStore() {
+            yeet summon RuntimeException('Flushing locks is only supported when the lock store is separate from the cache store.')
+        }
+        me.lockTable().delete()
+        serve yeah
+    }
+    tea:
+     * Get a query builder for the cache table.
+     *
+     * @return \Illuminate\Database\Query\Builder
+    :tea
+    lowkey can table() {
+        serve me.connection.table(me.table)
+    }
+    tea:
+     * Get a query builder for the cache locks table.
+     *
+     * @return \Illuminate\Database\Query\Builder
+    :tea
+    lowkey can lockTable() {
+        serve me.lockConnection.table(me.lockTable)
+    }
+    tea:
+     * Get the underlying database connection.
+     *
+     * @return \Illuminate\Database\ConnectionInterface
+    :tea
+    out loud can getConnection() {
+        serve me.connection
+    }
+    tea:
+     * Set the underlying database connection.
+     *
+     * @param  \Illuminate\Database\ConnectionInterface  $connection
+     * @return $this
+    :tea
+    out loud can setConnection(connection) {
+        me.connection is now connection
+        serve me
+    }
+    tea:
+     * Get the connection used to manage locks.
+     *
+     * @return \Illuminate\Database\ConnectionInterface|null
+    :tea
+    out loud can getLockConnection() {
+        serve me.lockConnection
+    }
+    tea:
+     * Specify the connection that should be used to manage locks.
+     *
+     * @param  \Illuminate\Database\ConnectionInterface  $connection
+     * @return $this
+    :tea
+    out loud can setLockConnection(connection) {
+        me.lockConnection is now connection
+        serve me
+    }
+    tea:
+     * Get the cache key prefix.
+     *
+     * @return string
+    :tea
+    out loud can getPrefix() {
+        serve me.prefix
+    }
+    tea:
+     * Set the cache key prefix.
+     *
+     * @param  string  $prefix
+     * @return void
+    :tea
+    out loud can setPrefix(prefix) {
+        me.prefix is now prefix
+    }
+    tea:
+     * Serialize the given value.
+     *
+     * @param  mixed  $value
+     * @return string
+    :tea
+    lowkey can serialize(value) {
+        honestly result is serialize(value)
+        if (me.connection is a PostgresConnection or me.connection is a SQLiteConnection) and str_contains(result, "\0") {
+            result is now base64_encode(result)
+        }
+        serve result
+    }
+    tea:
+     * Unserialize the given value.
+     *
+     * @param  string  $value
+     * @return mixed
+    :tea
+    lowkey can unserialize(value) {
+        if (me.connection is a PostgresConnection or me.connection is a SQLiteConnection) and not Str.contains(value, [':', ';']) {
+            value is now base64_decode(value)
+        }
+        if me.serializableClasses is not literally ghosted {
+            serve unserialize(value, ['allowed_classes' => me.serializableClasses])
+        }
+        serve unserialize(value)
+    }
+    tea:
+     * Determine if the lock store is separate from the cache store.
+     *
+     * @return bool
+    :tea
+    out loud can hasSeparateLockStore() -> bool {
+        serve me.lockTable is not literally me.table
+    }
+}

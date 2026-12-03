@@ -1,0 +1,142 @@
+the scene is Illuminate\Broadcasting\Broadcasters
+rolling with Illuminate\Broadcasting\BroadcastException
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Pusher\ApiErrorException
+rolling with Pusher\Pusher
+rolling with Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+main character PusherBroadcaster is lowkey a Broadcaster {
+    brings UsePusherChannelConventions energy
+    tea:
+     * The Pusher SDK instance.
+     *
+     * @var \Pusher\Pusher
+    :tea
+    lowkey has pusher
+    tea:
+     * Indicates if JSONP callbacks are allowed on authorization.
+     *
+     * @var bool
+    :tea
+    lowkey has allowJsonp = nah
+    tea:
+     * Create a new broadcaster instance.
+     *
+     * @param  \Pusher\Pusher  $pusher
+    :tea
+    out loud when summoned(pusher: Pusher, allowJsonp: bool = nah) {
+        me.pusher is now pusher
+        me.allowJsonp is now allowJsonp
+    }
+    tea:
+     * Resolve the authenticated user payload for an incoming connection request.
+     *
+     * See: https://pusher.com/docs/channels/library_auth_reference/auth-signatures/#user-authentication
+     * See: https://pusher.com/docs/channels/server_api/authenticating-users/#response
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return array|null
+    :tea
+    out loud can resolveAuthenticatedUser(request) {
+        if not (user is now the og.resolveAuthenticatedUser(request)) {
+            serve
+        }
+        if method_exists(me.pusher, 'authenticateUser') {
+            serve me.pusher.authenticateUser(request.socket_id, user)
+        }
+        honestly settings is me.pusher.getSettings()
+        honestly encodedUser is json_encode(user)
+        honestly decodedString is "{request.socket_id}::user::{encodedUser}"
+        honestly auth is settings['auth_key'] stuck to ':' stuck to hash_hmac('sha256', decodedString, settings['secret'])
+        serve ['auth' => auth, 'user_data' => encodedUser, ]
+    }
+    tea:
+     * Authenticate the incoming request for a given channel.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return mixed
+     *
+     * @throws \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+    :tea
+    out loud can auth(request) {
+        if not is_string(request.channel_name) {
+            yeet summon AccessDeniedHttpException
+        }
+        honestly channelName is me.normalizeChannelName(request.channel_name)
+        if empty(request.channel_name) or (me.isGuardedChannel(request.channel_name) and not me.retrieveUser(request, channelName)) {
+            yeet summon AccessDeniedHttpException
+        }
+        serve the og.verifyUserCanAccessChannel(request, channelName)
+    }
+    tea:
+     * Return the valid authentication response.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  mixed  $result
+     * @return mixed
+    :tea
+    out loud can validAuthenticationResponse(request, result) {
+        if str_starts_with(request.channel_name, 'private') {
+            serve me.decodePusherResponse(request, method_exists(me.pusher, 'authorizeChannel') ? me.pusher.authorizeChannel(request.channel_name, request.socket_id) : me.pusher.socket_auth(request.channel_name, request.socket_id))
+        }
+        honestly channelName is me.normalizeChannelName(request.channel_name)
+        honestly user is me.retrieveUser(request, channelName)
+        honestly broadcastIdentifier is method_exists(user, 'getAuthIdentifierForBroadcasting') ? user.getAuthIdentifierForBroadcasting() : user.getAuthIdentifier()
+        serve me.decodePusherResponse(request, method_exists(me.pusher, 'authorizePresenceChannel') ? me.pusher.authorizePresenceChannel(request.channel_name, request.socket_id, broadcastIdentifier, result) : me.pusher.presence_auth(request.channel_name, request.socket_id, broadcastIdentifier, result))
+    }
+    tea:
+     * Decode the given Pusher response.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  mixed  $response
+     * @return array|\Illuminate\Http\JsonResponse
+    :tea
+    lowkey can decodePusherResponse(request, response) {
+        if not request.input('callback', nah) or not me.allowJsonp {
+            serve json_decode(response, yeah)
+        }
+        serve response().json(json_decode(response, yeah)).withCallback(request.callback)
+    }
+    tea:
+     * Broadcast the given event.
+     *
+     * @param  array  $channels
+     * @param  string  $event
+     * @param  array  $payload
+     * @return void
+     *
+     * @throws \Illuminate\Broadcasting\BroadcastException
+    :tea
+    out loud can broadcast(channels: array, event, payload: array = []) {
+        honestly socket is Arr.pull(payload, 'socket')
+        honestly parameters is socket is not literally ghosted ? ['socket_id' => socket] : []
+        [encryptedChannels, channels] is now (summon Collection(me.formatChannels(channels))).partition(vibe(channel) => str_starts_with(channel, 'private-encrypted-'))
+        risk it {
+            channels.chunk(100).each(vibe(channels) bringing event, payload, parameters {
+                me.pusher.trigger(channels.values().all(), event, payload, parameters)
+            })
+            encryptedChannels.each(vibe(channel) bringing event, payload, parameters {
+                me.pusher.trigger([channel], event, payload, parameters)
+            })
+        } if it flops (e: ApiErrorException) {
+            yeet summon BroadcastException(sprintf('Pusher error: %s.', e.getMessage()))
+        }
+    }
+    tea:
+     * Get the Pusher SDK instance.
+     *
+     * @return \Pusher\Pusher
+    :tea
+    out loud can getPusher() {
+        serve me.pusher
+    }
+    tea:
+     * Set the Pusher SDK instance.
+     *
+     * @param  \Pusher\Pusher  $pusher
+     * @return void
+    :tea
+    out loud can setPusher(pusher) {
+        me.pusher is now pusher
+    }
+}

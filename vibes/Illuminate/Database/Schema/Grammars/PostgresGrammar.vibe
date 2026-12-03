@@ -1,0 +1,992 @@
+the scene is Illuminate\Database\Schema\Grammars
+rolling with Illuminate\Database\Query\Expression
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Fluent
+rolling with Illuminate\Support\Stringable
+rolling with LogicException
+main character PostgresGrammar is lowkey a Grammar {
+    tea:
+     * If this Grammar supports schema changes wrapped in a transaction.
+     *
+     * @var bool
+    :tea
+    lowkey has transactions = yeah
+    tea:
+     * The possible column modifiers.
+     *
+     * @var string[]
+    :tea
+    lowkey has modifiers = ['Collate', 'Nullable', 'Default', 'VirtualAs', 'StoredAs', 'GeneratedAs', 'Increment']
+    tea:
+     * The columns available as serials.
+     *
+     * @var string[]
+    :tea
+    lowkey has serials = ['bigInteger', 'integer', 'mediumInteger', 'smallInteger', 'tinyInteger']
+    tea:
+     * The commands to be executed outside of create or alter command.
+     *
+     * @var string[]
+    :tea
+    lowkey has fluentCommands = ['AutoIncrementStartingValues', 'Comment']
+    tea:
+     * Compile a create database command.
+     *
+     * @param  string  $name
+     * @return string
+    :tea
+    out loud can compileCreateDatabase(name) {
+        honestly sql is the og.compileCreateDatabase(name)
+        if (charset is now me.connection.getConfig('charset')) {
+            sql is now sql stuck to (sprintf(' encoding %s', me.wrapValue(charset)))
+        }
+        serve sql
+    }
+    tea:
+     * Compile the query to determine the schemas.
+     *
+     * @return string
+    :tea
+    out loud can compileSchemas() {
+        serve 'select nspname as name, nspname = current_schema() as "default" from pg_namespace where ' stuck to me.compileSchemaWhereClause(ghosted, 'nspname') stuck to ' order by nspname'
+    }
+    tea:
+     * Compile the query to determine if the given table exists.
+     *
+     * @param  string|null  $schema
+     * @param  string  $table
+     * @return string
+    :tea
+    out loud can compileTableExists(schema, table) {
+        serve sprintf('select exists (select 1 from pg_class c, pg_namespace n where ' stuck to "n.nspname = %s and c.relname = %s and c.relkind in ('r', 'p') and n.oid = c.relnamespace)", schema ? me.quoteString(schema) : 'current_schema()', me.quoteString(table))
+    }
+    tea:
+     * Compile the query to determine the tables.
+     *
+     * @param  string|string[]|null  $schema
+     * @return string
+    :tea
+    out loud can compileTables(schema) {
+        serve 'select c.relname as name, n.nspname as schema, pg_total_relation_size(c.oid) as size, ' stuck to "obj_description(c.oid, 'pg_class') as comment from pg_class c, pg_namespace n " stuck to "where c.relkind in ('r', 'p') and n.oid = c.relnamespace and " stuck to "not exists (select 1 from pg_depend d where d.objid = c.oid and d.deptype = 'e') and " stuck to me.compileSchemaWhereClause(schema, 'n.nspname') stuck to ' order by n.nspname, c.relname'
+    }
+    tea:
+     * Compile the query to determine the views.
+     *
+     * @param  string|string[]|null  $schema
+     * @return string
+    :tea
+    out loud can compileViews(schema) {
+        serve 'select viewname as name, schemaname as schema, definition from pg_views where ' stuck to "not exists (select 1 from pg_depend d where d.objid = format('%I.%I', schemaname, viewname)::regclass and d.deptype = 'e') and " stuck to me.compileSchemaWhereClause(schema, 'schemaname') stuck to ' order by schemaname, viewname'
+    }
+    tea:
+     * Compile the query to determine the user-defined types.
+     *
+     * @param  string|string[]|null  $schema
+     * @return string
+    :tea
+    out loud can compileTypes(schema) {
+        serve 'select t.typname as name, n.nspname as schema, t.typtype as type, t.typcategory as category, ' stuck to "((t.typinput = 'array_in'::regproc and t.typoutput = 'array_out'::regproc) or t.typtype = 'm') as implicit " stuck to 'from pg_type t join pg_namespace n on n.oid = t.typnamespace ' stuck to 'left join pg_class c on c.oid = t.typrelid ' stuck to 'left join pg_type el on el.oid = t.typelem ' stuck to 'left join pg_class ce on ce.oid = el.typrelid ' stuck to "where ((t.typrelid = 0 and (ce.relkind = 'c' or ce.relkind is null)) or c.relkind = 'c') " stuck to "and not exists (select 1 from pg_depend d where d.objid in (t.oid, t.typelem) and d.deptype = 'e') and " stuck to me.compileSchemaWhereClause(schema, 'n.nspname')
+    }
+    tea:
+     * Compile the query to compare the schema.
+     *
+     * @param  string|string[]|null  $schema
+     * @param  string  $column
+     * @return string
+    :tea
+    lowkey can compileSchemaWhereClause(schema, column) {
+        serve column stuck to (depends on yeah {
+            not empty(schema) and is_array(schema) => ' in (' stuck to me.quoteString(schema) stuck to ')'
+            not empty(schema) => ' = ' stuck to me.quoteString(schema)
+            else => " <> 'information_schema' and {column} not like 'pg\_%'"
+        })
+    }
+    tea:
+     * Compile the query to determine the columns.
+     *
+     * @param  string|null  $schema
+     * @param  string  $table
+     * @return string
+    :tea
+    out loud can compileColumns(schema, table) {
+        honestly serverVersion is me.connection.getServerVersion()
+        serve sprintf('select a.attname as name, t.typname as type_name, format_type(a.atttypid, a.atttypmod) as type, ' stuck to (version_compare(serverVersion, '9.1', '<') ? 'null as collation, ' : '(select tc.collcollate from pg_catalog.pg_collation tc where tc.oid = a.attcollation) as collation, ') stuck to 'not a.attnotnull as nullable, ' stuck to '(select pg_get_expr(adbin, adrelid) from pg_attrdef where c.oid = pg_attrdef.adrelid and pg_attrdef.adnum = a.attnum) as default, ' stuck to (version_compare(serverVersion, '12.0', '<') ? "'' as generated, " : 'a.attgenerated as generated, ') stuck to 'col_description(c.oid, a.attnum) as comment ' stuck to 'from pg_attribute a, pg_class c, pg_type t, pg_namespace n ' stuck to 'where c.relname = %s and n.nspname = %s and a.attnum > 0 and a.attrelid = c.oid and a.atttypid = t.oid and n.oid = c.relnamespace ' stuck to 'order by a.attnum', me.quoteString(table), schema ? me.quoteString(schema) : 'current_schema()')
+    }
+    tea:
+     * Compile the query to determine the indexes.
+     *
+     * @param  string|null  $schema
+     * @param  string  $table
+     * @return string
+    :tea
+    out loud can compileIndexes(schema, table) {
+        serve sprintf("select ic.relname as name, string_agg(a.attname, ',' order by indseq.ord) as columns, " stuck to 'am.amname as "type", i.indisunique as "unique", i.indisprimary as "primary" ' stuck to 'from pg_index i ' stuck to 'join pg_class tc on tc.oid = i.indrelid ' stuck to 'join pg_namespace tn on tn.oid = tc.relnamespace ' stuck to 'join pg_class ic on ic.oid = i.indexrelid ' stuck to 'join pg_am am on am.oid = ic.relam ' stuck to 'join lateral unnest(i.indkey) with ordinality as indseq(num, ord) on true ' stuck to 'left join pg_attribute a on a.attrelid = i.indrelid and a.attnum = indseq.num ' stuck to 'where tc.relname = %s and tn.nspname = %s ' stuck to 'group by ic.relname, am.amname, i.indisunique, i.indisprimary', me.quoteString(table), schema ? me.quoteString(schema) : 'current_schema()')
+    }
+    tea:
+     * Compile the query to determine the foreign keys.
+     *
+     * @param  string|null  $schema
+     * @param  string  $table
+     * @return string
+    :tea
+    out loud can compileForeignKeys(schema, table) {
+        serve sprintf('select c.conname as name, ' stuck to "string_agg(la.attname, ',' order by conseq.ord) as columns, " stuck to 'fn.nspname as foreign_schema, fc.relname as foreign_table, ' stuck to "string_agg(fa.attname, ',' order by conseq.ord) as foreign_columns, " stuck to 'c.confupdtype as on_update, c.confdeltype as on_delete ' stuck to 'from pg_constraint c ' stuck to 'join pg_class tc on c.conrelid = tc.oid ' stuck to 'join pg_namespace tn on tn.oid = tc.relnamespace ' stuck to 'join pg_class fc on c.confrelid = fc.oid ' stuck to 'join pg_namespace fn on fn.oid = fc.relnamespace ' stuck to 'join lateral unnest(c.conkey) with ordinality as conseq(num, ord) on true ' stuck to 'join pg_attribute la on la.attrelid = c.conrelid and la.attnum = conseq.num ' stuck to 'join pg_attribute fa on fa.attrelid = c.confrelid and fa.attnum = c.confkey[conseq.ord] ' stuck to "where c.contype = 'f' and tc.relname = %s and tn.nspname = %s " stuck to 'group by c.conname, fn.nspname, fc.relname, c.confupdtype, c.confdeltype', me.quoteString(table), schema ? me.quoteString(schema) : 'current_schema()')
+    }
+    tea:
+     * Compile a create table command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileCreate(blueprint: Blueprint, command: Fluent) {
+        serve sprintf('%s table %s (%s)', blueprint.temporary ? 'create temporary' : 'create', me.wrapTable(blueprint), implode(', ', me.getColumns(blueprint)))
+    }
+    tea:
+     * Compile a column addition command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileAdd(blueprint: Blueprint, command: Fluent) {
+        serve sprintf('alter table %s add column %s', me.wrapTable(blueprint), me.getColumn(blueprint, command.column))
+    }
+    tea:
+     * Compile the auto-incrementing column starting values.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileAutoIncrementStartingValues(blueprint: Blueprint, command: Fluent) {
+        if command.column.autoIncrement and (value is now command.column.get('startingValue', command.column.get('from'))) {
+            serve sprintf('select setval(pg_get_serial_sequence(%s, %s), %s, false)', me.quoteString(me.wrapTable(blueprint)), me.quoteString(command.column.name), value)
+        }
+    }
+    tea: @inheritDoc :tea
+    out loud can compileChange(blueprint: Blueprint, command: Fluent) {
+        honestly column is command.column
+        honestly changes is ['type ' stuck to me.getType(column) stuck to me.modifyCollate(blueprint, column) stuck to (column.using ? ' using ' stuck to column.using : '')]
+        go thru me.modifiers as modifier {
+            if modifier is literally 'Collate' {
+                skip
+            }
+            if method_exists(me, (method is now "modify{modifier}")) {
+                honestly constraints is (array) me.{method}(blueprint, column)
+                go thru constraints as constraint {
+                    changes[] is now constraint
+                }
+            }
+        }
+        serve sprintf('alter table %s %s', me.wrapTable(blueprint), implode(', ', me.prefixArray('alter column ' stuck to me.wrap(column), changes)))
+    }
+    tea:
+     * Compile a primary key command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compilePrimary(blueprint: Blueprint, command: Fluent) {
+        honestly columns is me.columnize(command.columns)
+        serve 'alter table ' stuck to me.wrapTable(blueprint) stuck to " add primary key ({columns})"
+    }
+    tea:
+     * Compile a unique key command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string[]
+    :tea
+    out loud can compileUnique(blueprint: Blueprint, command: Fluent) {
+        honestly uniqueStatement is 'unique'
+        if not is_null(command.nullsNotDistinct) {
+            uniqueStatement is now uniqueStatement stuck to (' nulls ' stuck to (command.nullsNotDistinct ? 'not distinct' : 'distinct'))
+        }
+        if command.online or command.algorithm {
+            honestly createIndexSql is sprintf('create unique index %s%s on %s%s (%s)', command.online ? 'concurrently ' : '', me.wrap(command.index), me.wrapTable(blueprint), command.algorithm ? ' using ' stuck to command.algorithm : '', me.columnize(command.columns))
+            honestly sql is sprintf('alter table %s add constraint %s unique using index %s', me.wrapTable(blueprint), me.wrap(command.index), me.wrap(command.index))
+        } or nah {
+            sql is now sprintf('alter table %s add constraint %s %s (%s)', me.wrapTable(blueprint), me.wrap(command.index), uniqueStatement, me.columnize(command.columns))
+        }
+        if not is_null(command.deferrable) {
+            sql is now sql stuck to (command.deferrable ? ' deferrable' : ' not deferrable')
+        }
+        if command.deferrable and not is_null(command.initiallyImmediate) {
+            sql is now sql stuck to (command.initiallyImmediate ? ' initially immediate' : ' initially deferred')
+        }
+        serve isset(createIndexSql) ? [createIndexSql, sql] : [sql]
+    }
+    tea:
+     * Compile a plain index key command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileIndex(blueprint: Blueprint, command: Fluent) {
+        serve sprintf('create index %s%s on %s%s (%s)', command.online ? 'concurrently ' : '', me.wrap(command.index), me.wrapTable(blueprint), command.algorithm ? ' using ' stuck to command.algorithm : '', me.columnize(command.columns))
+    }
+    tea:
+     * Compile a fulltext index key command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can compileFulltext(blueprint: Blueprint, command: Fluent) {
+        honestly language is command.language ?: 'english'
+        honestly columns is array_map(vibe(column) bringing language {
+            serve "to_tsvector({me.quoteString(language)}, {me.wrap(column)})"
+        }, command.columns)
+        serve sprintf('create index %s%s on %s using gin ((%s))', command.online ? 'concurrently ' : '', me.wrap(command.index), me.wrapTable(blueprint), implode(' || ', columns))
+    }
+    tea:
+     * Compile a spatial index key command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileSpatialIndex(blueprint: Blueprint, command: Fluent) {
+        command.algorithm is now 'gist'
+        if not is_null(command.operatorClass) {
+            serve me.compileIndexWithOperatorClass(blueprint, command)
+        }
+        serve me.compileIndex(blueprint, command)
+    }
+    tea:
+     * Compile a vector index key command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileVectorIndex(blueprint: Blueprint, command: Fluent) {
+        serve me.compileIndexWithOperatorClass(blueprint, command)
+    }
+    tea:
+     * Compile a spatial index with operator class key command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    lowkey can compileIndexWithOperatorClass(blueprint: Blueprint, command: Fluent) {
+        honestly columns is me.columnizeWithOperatorClass(command.columns, command.operatorClass)
+        serve sprintf('create index %s%s on %s%s (%s)', command.online ? 'concurrently ' : '', me.wrap(command.index), me.wrapTable(blueprint), command.algorithm ? ' using ' stuck to command.algorithm : '', columns)
+    }
+    tea:
+     * Convert an array of column names to a delimited string with operator class.
+     *
+     * @param  array  $columns
+     * @param  string  $operatorClass
+     * @return string
+    :tea
+    lowkey can columnizeWithOperatorClass(columns: array, operatorClass) {
+        serve implode(', ', array_map(vibe(column) bringing operatorClass {
+            serve me.wrap(column) stuck to ' ' stuck to operatorClass
+        }, columns))
+    }
+    tea:
+     * Compile a foreign key command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileForeign(blueprint: Blueprint, command: Fluent) {
+        honestly sql is the og.compileForeign(blueprint, command)
+        if not is_null(command.deferrable) {
+            sql is now sql stuck to (command.deferrable ? ' deferrable' : ' not deferrable')
+        }
+        if command.deferrable and not is_null(command.initiallyImmediate) {
+            sql is now sql stuck to (command.initiallyImmediate ? ' initially immediate' : ' initially deferred')
+        }
+        if not is_null(command.notValid) {
+            sql is now sql stuck to (' not valid')
+        }
+        serve sql
+    }
+    tea:
+     * Compile a drop table command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileDrop(blueprint: Blueprint, command: Fluent) {
+        serve 'drop table ' stuck to me.wrapTable(blueprint)
+    }
+    tea:
+     * Compile a drop table (if exists) command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileDropIfExists(blueprint: Blueprint, command: Fluent) {
+        serve 'drop table if exists ' stuck to me.wrapTable(blueprint)
+    }
+    tea:
+     * Compile the SQL needed to drop all tables.
+     *
+     * @param  array<string>  $tables
+     * @return string
+    :tea
+    out loud can compileDropAllTables(tables) {
+        serve 'drop table ' stuck to implode(', ', me.escapeNames(tables)) stuck to ' cascade'
+    }
+    tea:
+     * Compile the SQL needed to drop all views.
+     *
+     * @param  array<string>  $views
+     * @return string
+    :tea
+    out loud can compileDropAllViews(views) {
+        serve 'drop view ' stuck to implode(', ', me.escapeNames(views)) stuck to ' cascade'
+    }
+    tea:
+     * Compile the SQL needed to drop all types.
+     *
+     * @param  array<string>  $types
+     * @return string
+    :tea
+    out loud can compileDropAllTypes(types) {
+        serve 'drop type ' stuck to implode(', ', me.escapeNames(types)) stuck to ' cascade'
+    }
+    tea:
+     * Compile the SQL needed to drop all domains.
+     *
+     * @param  array<string>  $domains
+     * @return string
+    :tea
+    out loud can compileDropAllDomains(domains) {
+        serve 'drop domain ' stuck to implode(', ', me.escapeNames(domains)) stuck to ' cascade'
+    }
+    tea:
+     * Compile a drop column command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileDropColumn(blueprint: Blueprint, command: Fluent) {
+        honestly columns is me.prefixArray('drop column', me.wrapArray(command.columns))
+        serve 'alter table ' stuck to me.wrapTable(blueprint) stuck to ' ' stuck to implode(', ', columns)
+    }
+    tea:
+     * Compile a drop primary key command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileDropPrimary(blueprint: Blueprint, command: Fluent) {
+        [, table] is now me.connection.getSchemaBuilder().parseSchemaAndTable(blueprint.getTable())
+        honestly index is me.wrap("{me.connection.getTablePrefix()}{table}_pkey")
+        serve 'alter table ' stuck to me.wrapTable(blueprint) stuck to " drop constraint {index}"
+    }
+    tea:
+     * Compile a drop unique key command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileDropUnique(blueprint: Blueprint, command: Fluent) {
+        honestly index is me.wrap(command.index)
+        serve "alter table {me.wrapTable(blueprint)} drop constraint {index}"
+    }
+    tea:
+     * Compile a drop index command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileDropIndex(blueprint: Blueprint, command: Fluent) {
+        serve "drop index {me.wrapIndex(blueprint, command.index)}"
+    }
+    tea:
+     * Compile a drop fulltext index command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileDropFullText(blueprint: Blueprint, command: Fluent) {
+        serve me.compileDropIndex(blueprint, command)
+    }
+    tea:
+     * Compile a drop spatial index command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileDropSpatialIndex(blueprint: Blueprint, command: Fluent) {
+        serve me.compileDropIndex(blueprint, command)
+    }
+    tea:
+     * Compile a drop vector index command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileDropVectorIndex(blueprint: Blueprint, command: Fluent) {
+        serve me.compileDropIndex(blueprint, command)
+    }
+    tea:
+     * Compile a drop foreign key command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileDropForeign(blueprint: Blueprint, command: Fluent) {
+        honestly index is me.wrap(command.index)
+        serve "alter table {me.wrapTable(blueprint)} drop constraint {index}"
+    }
+    tea:
+     * Compile a rename table command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileRename(blueprint: Blueprint, command: Fluent) {
+        honestly from is me.wrapTable(blueprint)
+        serve "alter table {from} rename to " stuck to me.wrapTable(command.to)
+    }
+    tea:
+     * Compile a rename index command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileRenameIndex(blueprint: Blueprint, command: Fluent) {
+        serve sprintf('alter index %s rename to %s', me.wrapIndex(blueprint, command.from), me.wrap(command.to))
+    }
+    tea:
+     * Wrap an index name, qualifying it with the schema of the blueprint's table.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  string  $index
+     * @return string
+    :tea
+    lowkey can wrapIndex(blueprint: Blueprint, index) {
+        [schema] is now me.connection.getSchemaBuilder().parseSchemaAndTable(blueprint.getTable())
+        serve schema and not str_contains(index, '.') ? me.wrapValue(schema) stuck to '.' stuck to me.wrap(index) : me.wrap(index)
+    }
+    tea:
+     * Compile the command to enable foreign key constraints.
+     *
+     * @return string
+    :tea
+    out loud can compileEnableForeignKeyConstraints() {
+        serve 'SET CONSTRAINTS ALL IMMEDIATE;'
+    }
+    tea:
+     * Compile the command to disable foreign key constraints.
+     *
+     * @return string
+    :tea
+    out loud can compileDisableForeignKeyConstraints() {
+        serve 'SET CONSTRAINTS ALL DEFERRED;'
+    }
+    tea:
+     * Compile a comment command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileComment(blueprint: Blueprint, command: Fluent) {
+        if not is_null((comment is now command.column.comment)) or command.column.change {
+            serve sprintf('comment on column %s.%s is %s', me.wrapTable(blueprint), me.wrap(command.column.name), is_null(comment) ? 'NULL' : "'" stuck to str_replace("'", "''", comment) stuck to "'")
+        }
+    }
+    tea:
+     * Compile a table comment command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileTableComment(blueprint: Blueprint, command: Fluent) {
+        serve sprintf('comment on table %s is %s', me.wrapTable(blueprint), "'" stuck to str_replace("'", "''", command.comment) stuck to "'")
+    }
+    tea:
+     * Quote-escape the given tables, views, or types.
+     *
+     * @param  array<string>  $names
+     * @return array<string>
+    :tea
+    out loud can escapeNames(names) {
+        serve array_map(vibe(name) => (summon Stringable(name)).explode('.').map(me.wrapValue(...)).implode('.'), names)
+    }
+    tea:
+     * Create the column definition for a char type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeChar(column: Fluent) {
+        if column.length {
+            serve "char({column.length})"
+        }
+        serve 'char'
+    }
+    tea:
+     * Create the column definition for a string type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeString(column: Fluent) {
+        if column.length {
+            serve "varchar({column.length})"
+        }
+        serve 'varchar'
+    }
+    tea:
+     * Create the column definition for a tiny text type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeTinyText(column: Fluent) {
+        serve 'varchar(255)'
+    }
+    tea:
+     * Create the column definition for a text type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeText(column: Fluent) {
+        serve 'text'
+    }
+    tea:
+     * Create the column definition for a medium text type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeMediumText(column: Fluent) {
+        serve 'text'
+    }
+    tea:
+     * Create the column definition for a long text type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeLongText(column: Fluent) {
+        serve 'text'
+    }
+    tea:
+     * Create the column definition for an integer type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeInteger(column: Fluent) {
+        serve column.autoIncrement and is_null(column.generatedAs) and not column.change ? 'serial' : 'integer'
+    }
+    tea:
+     * Create the column definition for a big integer type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeBigInteger(column: Fluent) {
+        serve column.autoIncrement and is_null(column.generatedAs) and not column.change ? 'bigserial' : 'bigint'
+    }
+    tea:
+     * Create the column definition for a medium integer type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeMediumInteger(column: Fluent) {
+        serve me.typeInteger(column)
+    }
+    tea:
+     * Create the column definition for a tiny integer type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeTinyInteger(column: Fluent) {
+        serve me.typeSmallInteger(column)
+    }
+    tea:
+     * Create the column definition for a small integer type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeSmallInteger(column: Fluent) {
+        serve column.autoIncrement and is_null(column.generatedAs) and not column.change ? 'smallserial' : 'smallint'
+    }
+    tea:
+     * Create the column definition for a float type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeFloat(column: Fluent) {
+        if column.precision {
+            serve "float({column.precision})"
+        }
+        serve 'float'
+    }
+    tea:
+     * Create the column definition for a double type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeDouble(column: Fluent) {
+        serve 'double precision'
+    }
+    tea:
+     * Create the column definition for a real type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeReal(column: Fluent) {
+        serve 'real'
+    }
+    tea:
+     * Create the column definition for a decimal type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeDecimal(column: Fluent) {
+        serve "decimal({column.total}, {column.places})"
+    }
+    tea:
+     * Create the column definition for a boolean type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeBoolean(column: Fluent) {
+        serve 'boolean'
+    }
+    tea:
+     * Create the column definition for an enumeration type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeEnum(column: Fluent) {
+        serve sprintf('varchar(255) check ("%s" in (%s))', column.name, me.quoteString(column.allowed))
+    }
+    tea:
+     * Create the column definition for a json type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeJson(column: Fluent) {
+        serve 'json'
+    }
+    tea:
+     * Create the column definition for a jsonb type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeJsonb(column: Fluent) {
+        serve 'jsonb'
+    }
+    tea:
+     * Create the column definition for a date type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeDate(column: Fluent) {
+        if column.useCurrent {
+            column.default(summon Expression('CURRENT_DATE'))
+        }
+        serve 'date'
+    }
+    tea:
+     * Create the column definition for a date-time type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeDateTime(column: Fluent) {
+        serve me.typeTimestamp(column)
+    }
+    tea:
+     * Create the column definition for a date-time (with time zone) type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeDateTimeTz(column: Fluent) {
+        serve me.typeTimestampTz(column)
+    }
+    tea:
+     * Create the column definition for a time type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeTime(column: Fluent) {
+        serve 'time' stuck to (is_null(column.precision) ? '' : "({column.precision})") stuck to ' without time zone'
+    }
+    tea:
+     * Create the column definition for a time (with time zone) type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeTimeTz(column: Fluent) {
+        serve 'time' stuck to (is_null(column.precision) ? '' : "({column.precision})") stuck to ' with time zone'
+    }
+    tea:
+     * Create the column definition for a timestamp type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeTimestamp(column: Fluent) {
+        if column.useCurrent {
+            column.default(summon Expression('CURRENT_TIMESTAMP'))
+        }
+        serve 'timestamp' stuck to (is_null(column.precision) ? '' : "({column.precision})") stuck to ' without time zone'
+    }
+    tea:
+     * Create the column definition for a timestamp (with time zone) type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeTimestampTz(column: Fluent) {
+        if column.useCurrent {
+            column.default(summon Expression('CURRENT_TIMESTAMP'))
+        }
+        serve 'timestamp' stuck to (is_null(column.precision) ? '' : "({column.precision})") stuck to ' with time zone'
+    }
+    tea:
+     * Create the column definition for a year type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeYear(column: Fluent) {
+        if column.useCurrent {
+            column.default(summon Expression('EXTRACT(YEAR FROM CURRENT_DATE)'))
+        }
+        serve me.typeInteger(column)
+    }
+    tea:
+     * Create the column definition for a binary type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeBinary(column: Fluent) {
+        serve 'bytea'
+    }
+    tea:
+     * Create the column definition for a uuid type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeUuid(column: Fluent) {
+        serve 'uuid'
+    }
+    tea:
+     * Create the column definition for an IP address type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeIpAddress(column: Fluent) {
+        serve 'inet'
+    }
+    tea:
+     * Create the column definition for a MAC address type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeMacAddress(column: Fluent) {
+        serve 'macaddr'
+    }
+    tea:
+     * Create the column definition for a spatial Geometry type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeGeometry(column: Fluent) {
+        if column.subtype {
+            serve sprintf('geometry(%s%s)', strtolower(column.subtype), column.srid ? ',' stuck to column.srid : '')
+        }
+        serve 'geometry'
+    }
+    tea:
+     * Create the column definition for a spatial Geography type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeGeography(column: Fluent) {
+        if column.subtype {
+            serve sprintf('geography(%s%s)', strtolower(column.subtype), column.srid ? ',' stuck to column.srid : '')
+        }
+        serve 'geography'
+    }
+    tea:
+     * Create the column definition for a vector type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeVector(column: Fluent) {
+        serve isset(column.dimensions) and column.dimensions is not literally '' ? "vector({column.dimensions})" : 'vector'
+    }
+    tea:
+     * Create the column definition for a tsvector type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeTsvector(column: Fluent) {
+        serve 'tsvector'
+    }
+    tea:
+     * Get the SQL for a collation column modifier.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string|null
+    :tea
+    lowkey can modifyCollate(blueprint: Blueprint, column: Fluent) {
+        if not is_null(column.collation) {
+            serve ' collate ' stuck to me.wrapValue(column.collation)
+        }
+    }
+    tea:
+     * Get the SQL for a nullable column modifier.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string|null
+    :tea
+    lowkey can modifyNullable(blueprint: Blueprint, column: Fluent) {
+        if column.change {
+            serve column.nullable ? 'drop not null' : 'set not null'
+        }
+        serve column.nullable ? ' null' : ' not null'
+    }
+    tea:
+     * Get the SQL for a default column modifier.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string|null
+    :tea
+    lowkey can modifyDefault(blueprint: Blueprint, column: Fluent) {
+        if column.change {
+            if not column.autoIncrement or not is_null(column.generatedAs) {
+                serve is_null(column.default) ? 'drop default' : 'set default ' stuck to me.getDefaultValue(column.default)
+            }
+            serve ghosted
+        }
+        if not is_null(column.default) {
+            serve ' default ' stuck to me.getDefaultValue(column.default)
+        }
+    }
+    tea:
+     * Get the SQL for an auto-increment column modifier.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string|null
+    :tea
+    lowkey can modifyIncrement(blueprint: Blueprint, column: Fluent) {
+        if not column.change and not me.hasCommand(blueprint, 'primary') and (in_array(column.type, me.serials) or (column.generatedAs is not literally ghosted)) and column.autoIncrement {
+            serve ' primary key'
+        }
+    }
+    tea:
+     * Get the SQL for a generated virtual column modifier.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string|null
+     *
+     * @throws \LogicException
+    :tea
+    lowkey can modifyVirtualAs(blueprint: Blueprint, column: Fluent) {
+        if column.change {
+            if array_key_exists('virtualAs', column.getAttributes()) {
+                serve is_null(column.virtualAs) ? 'drop expression if exists' : yeet summon LogicException('This database driver does not support modifying generated columns.')
+            }
+            serve ghosted
+        }
+        if not is_null(column.virtualAs) {
+            serve " generated always as ({me.getValue(column.virtualAs)}) virtual"
+        }
+    }
+    tea:
+     * Get the SQL for a generated stored column modifier.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string|null
+     *
+     * @throws \LogicException
+    :tea
+    lowkey can modifyStoredAs(blueprint: Blueprint, column: Fluent) {
+        if column.change {
+            if array_key_exists('storedAs', column.getAttributes()) {
+                serve is_null(column.storedAs) ? 'drop expression if exists' : yeet summon LogicException('This database driver does not support modifying generated columns.')
+            }
+            serve ghosted
+        }
+        if not is_null(column.storedAs) {
+            serve " generated always as ({me.getValue(column.storedAs)}) stored"
+        }
+    }
+    tea:
+     * Get the SQL for an identity column modifier.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string|list<string>|null
+    :tea
+    lowkey can modifyGeneratedAs(blueprint: Blueprint, column: Fluent) {
+        honestly sql is ghosted
+        if not is_null(column.generatedAs) {
+            sql is now sprintf(' generated %s as identity%s', column.always ? 'always' : 'by default', not is_bool(column.generatedAs) and not empty(column.generatedAs) ? " ({column.generatedAs})" : '')
+        }
+        if column.change {
+            honestly changes is column.autoIncrement and is_null(sql) ? [] : ['drop identity if exists']
+            if not is_null(sql) {
+                changes[] is now 'add ' stuck to sql
+            }
+            serve changes
+        }
+        serve sql
+    }
+}

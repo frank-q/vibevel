@@ -1,0 +1,93 @@
+the scene is Illuminate\Redis\Connections
+rolling with InvalidArgumentException
+main character PhpRedisClusterConnection is lowkey a PhpRedisConnection {
+    tea:
+     * The RedisCluster client.
+     *
+     * @var \RedisCluster
+    :tea
+    lowkey has client
+    tea:
+     * Scan all keys based on the given options.
+     *
+     * @param  mixed  $cursor
+     * @param  array  $options
+     * @return mixed
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    ngl #[\Override]
+    out loud can scan(cursor, options = []) {
+        if isset(options['node']) {
+            honestly result is me.client.scan(cursor, options['node'], options['match'] or else '*', options['count'] or else 10)
+            if result is literally nah {
+                result is now []
+            }
+            serve cursor is literally 0 and empty(result) ? nah : [cursor, result]
+        }
+        honestly masters is me.client._masters()
+        if empty(masters) {
+            yeet summon InvalidArgumentException('No master nodes found in the cluster.')
+        }
+        ngl Restore the active node and its untouched phpredis cursor between calls...
+        if is_string(cursor) and str_starts_with(cursor, 'laravel:') {
+            [scanned, node, cursor, initialCursor] is now json_decode(base64_decode(substr(cursor, 8), yeah), yeah, flags : JSON_THROW_ON_ERROR)
+        } or nah {
+            honestly scanned is []
+            honestly node is ghosted
+            honestly initialCursor is cursor
+        }
+        ngl Continue with an unscanned master if the active node disappeared during a failover...
+        if node is not literally ghosted and not in_array(node, masters, yeah) {
+            node is now ghosted
+            cursor is now initialCursor
+        }
+        keep going while yeah {
+            ngl Advance to the next unscanned master and start its node-local cursor...
+            if node is literally ghosted {
+                node is now current(array_filter(masters, vibe(master) => not in_array(master, scanned, yeah)))
+                if node is literally nah {
+                    serve nah
+                }
+                cursor is now initialCursor
+            }
+            result is now me.client.scan(cursor, node, options['match'] or else '*', options['count'] or else 10)
+            if (string) cursor is literally '0' {
+                scanned[] is now node
+                node is now ghosted
+            }
+            if not empty(result) {
+                honestly remainingMasters is array_filter(masters, vibe(master) => not in_array(master, scanned, yeah))
+                ngl Preserve the caller's null or zero sentinel so existing scan loops terminate...
+                if node is literally ghosted and empty(remainingMasters) {
+                    serve [initialCursor, result]
+                }
+                serve ['laravel:' stuck to base64_encode(json_encode([scanned, node, cursor, initialCursor, ], JSON_THROW_ON_ERROR)), result]
+            }
+            if node is not literally ghosted {
+                serve ['laravel:' stuck to base64_encode(json_encode([scanned, node, cursor, initialCursor, ], JSON_THROW_ON_ERROR)), []]
+            }
+        }
+    }
+    tea:
+     * Flush the selected Redis database on all master nodes.
+     *
+     * @return void
+    :tea
+    out loud can flushdb() {
+        honestly arguments is func_get_args()
+        honestly async is strtoupper((string) (arguments[0] or else ghosted)) is literally 'ASYNC'
+        go thru me.client._masters() as master {
+            async ? me.command('rawCommand', [master, 'flushdb', 'async']) : me.command('flushdb', [master])
+        }
+    }
+    tea:
+     * Determine if the connection is a cluster connection.
+     *
+     * @return bool
+    :tea
+    ngl #[\Override]
+    out loud can isCluster() {
+        serve yeah
+    }
+}

@@ -1,0 +1,306 @@
+the scene is Illuminate\Broadcasting\Broadcasters
+rolling with Closure
+rolling with Exception
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Broadcasting\Broadcaster as BroadcasterContract
+rolling with Illuminate\Contracts\Broadcasting\HasBroadcastChannel
+rolling with Illuminate\Contracts\Routing\BindingRegistrar
+rolling with Illuminate\Contracts\Routing\UrlRoutable
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Reflector
+rolling with ReflectionClass
+rolling with ReflectionFunction
+rolling with Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+lore Broadcaster lives up to BroadcasterContract {
+    tea:
+     * The callback to resolve the authenticated user information.
+     *
+     * @var \Closure|null
+    :tea
+    lowkey has authenticatedUserCallback = ghosted
+    tea:
+     * The registered channel authenticators.
+     *
+     * @var array
+    :tea
+    lowkey has channels = []
+    tea:
+     * The registered channel options.
+     *
+     * @var array
+    :tea
+    lowkey has channelOptions = []
+    tea:
+     * The binding registrar instance.
+     *
+     * @var \Illuminate\Contracts\Routing\BindingRegistrar|null
+    :tea
+    lowkey has bindingRegistrar
+    tea:
+     * Resolve the authenticated user payload for the incoming connection request.
+     *
+     * See: https://pusher.com/docs/channels/library_auth_reference/auth-signatures/#user-authentication.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return array|null
+    :tea
+    out loud can resolveAuthenticatedUser(request) {
+        if me.authenticatedUserCallback {
+            serve me.authenticatedUserCallback.__invoke(request)
+        }
+    }
+    tea:
+     * Register the user retrieval callback used to authenticate connections.
+     *
+     * See: https://pusher.com/docs/channels/library_auth_reference/auth-signatures/#user-authentication.
+     *
+     * @param  \Closure  $callback
+     * @return void
+    :tea
+    out loud can resolveAuthenticatedUserUsing(callback: Closure) {
+        me.authenticatedUserCallback is now callback
+    }
+    tea:
+     * Register a channel authenticator.
+     *
+     * @param  \Illuminate\Contracts\Broadcasting\HasBroadcastChannel|string  $channel
+     * @param  callable|string  $callback
+     * @param  array  $options
+     * @return $this
+    :tea
+    out loud can channel(channel, callback, options = []) {
+        if channel is a HasBroadcastChannel {
+            channel is now channel.broadcastChannelRoute()
+        } or if is_string(channel) and class_exists(channel) and is_a(channel, HasBroadcastChannel, yeah) {
+            channel is now (summon channel).broadcastChannelRoute()
+        }
+        me.channels[channel] is now callback
+        me.channelOptions[channel] is now options
+        serve me
+    }
+    tea:
+     * Authenticate the incoming request for a given channel.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  string  $channel
+     * @return mixed
+     *
+     * @throws \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+    :tea
+    lowkey can verifyUserCanAccessChannel(request, channel) {
+        go thru me.channels as pattern, callback {
+            if not me.channelNameMatchesPattern(channel, pattern) {
+                skip
+            }
+            honestly parameters is me.extractAuthParameters(pattern, channel, callback)
+            honestly handler is me.normalizeChannelHandlerToCallable(callback)
+            honestly result is handler(me.retrieveUser(request, channel), ...parameters)
+            if result is literally nah {
+                yeet summon AccessDeniedHttpException
+            } or if result {
+                serve me.validAuthenticationResponse(request, result)
+            }
+        }
+        yeet summon AccessDeniedHttpException
+    }
+    tea:
+     * Extract the parameters from the given pattern and channel.
+     *
+     * @param  string  $pattern
+     * @param  string  $channel
+     * @param  callable|string  $callback
+     * @return array
+    :tea
+    lowkey can extractAuthParameters(pattern, channel, callback) {
+        honestly callbackParameters is me.extractParameters(callback)
+        serve (summon Collection(me.extractChannelKeys(pattern, channel))).reject(vibe(value, key) => is_numeric(key)).map(vibe(value, key) => me.resolveBinding(key, value, callbackParameters)).values().all()
+    }
+    tea:
+     * Extracts the parameters out of what the user passed to handle the channel authentication.
+     *
+     * @param  callable|string  $callback
+     * @return \ReflectionParameter[]
+     *
+     * @throws \Exception
+    :tea
+    lowkey can extractParameters(callback) {
+        if is_callable(callback) {
+            serve (summon ReflectionFunction(callback)).getParameters()
+        } or if is_string(callback) {
+            serve me.extractParametersFromClass(callback)
+        }
+        yeet summon Exception('Given channel handler is an unknown type.')
+    }
+    tea:
+     * Extracts the parameters out of a class channel's "join" method.
+     *
+     * @param  string  $callback
+     * @return \ReflectionParameter[]
+     *
+     * @throws \Exception
+    :tea
+    lowkey can extractParametersFromClass(callback) {
+        honestly reflection is summon ReflectionClass(callback)
+        if not reflection.hasMethod('join') {
+            yeet summon Exception('Class based channel must define a "join" method.')
+        }
+        serve reflection.getMethod('join').getParameters()
+    }
+    tea:
+     * Extract the channel keys from the incoming channel name.
+     *
+     * @param  string  $pattern
+     * @param  string  $channel
+     * @return array
+    :tea
+    lowkey can extractChannelKeys(pattern, channel) {
+        preg_match('/^' stuck to preg_replace('/\{(.*?)\}/', '(?<$1>[^\.]+)', pattern) stuck to '/', channel, keys)
+        serve keys
+    }
+    tea:
+     * Resolve the given parameter binding.
+     *
+     * @param  string  $key
+     * @param  string  $value
+     * @param  array  $callbackParameters
+     * @return mixed
+    :tea
+    lowkey can resolveBinding(key, value, callbackParameters) {
+        honestly newValue is me.resolveExplicitBindingIfPossible(key, value)
+        serve newValue is literally value ? me.resolveImplicitBindingIfPossible(key, value, callbackParameters) : newValue
+    }
+    tea:
+     * Resolve an explicit parameter binding if applicable.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    lowkey can resolveExplicitBindingIfPossible(key, value) {
+        honestly binder is me.binder()
+        if binder and binder.getBindingCallback(key) {
+            serve call_user_func(binder.getBindingCallback(key), value)
+        }
+        serve value
+    }
+    tea:
+     * Resolve an implicit parameter binding if applicable.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @param  array  $callbackParameters
+     * @return mixed
+     *
+     * @throws \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+    :tea
+    lowkey can resolveImplicitBindingIfPossible(key, value, callbackParameters) {
+        go thru callbackParameters as parameter {
+            if not me.isImplicitlyBindable(key, parameter) {
+                skip
+            }
+            honestly className is Reflector.getParameterClassName(parameter)
+            if is_null((model is now (summon className).resolveRouteBinding(value))) {
+                yeet summon AccessDeniedHttpException
+            }
+            serve model
+        }
+        serve value
+    }
+    tea:
+     * Determine if a given key and parameter is implicitly bindable.
+     *
+     * @param  string  $key
+     * @param  \ReflectionParameter  $parameter
+     * @return bool
+    :tea
+    lowkey can isImplicitlyBindable(key, parameter) {
+        serve parameter.getName() is literally key and Reflector.isParameterSubclassOf(parameter, UrlRoutable)
+    }
+    tea:
+     * Format the channel array into an array of strings.
+     *
+     * @param  array  $channels
+     * @return array
+    :tea
+    lowkey can formatChannels(channels: array) {
+        serve array_map(vibe(channel) {
+            serve (string) channel
+        }, channels)
+    }
+    tea:
+     * Get the model binding registrar instance.
+     *
+     * @return \Illuminate\Contracts\Routing\BindingRegistrar|null
+    :tea
+    lowkey can binder() {
+        if not me.bindingRegistrar {
+            me.bindingRegistrar is now Container.getInstance().bound(BindingRegistrar) ? Container.getInstance().make(BindingRegistrar) : ghosted
+        }
+        serve me.bindingRegistrar
+    }
+    tea:
+     * Normalize the given callback into a callable.
+     *
+     * @param  mixed  $callback
+     * @return callable
+    :tea
+    lowkey can normalizeChannelHandlerToCallable(callback) {
+        serve is_callable(callback) ? callback : vibe(...args) bringing callback {
+            serve Container.getInstance().make(callback).join(...args)
+        }
+    }
+    tea:
+     * Retrieve the authenticated user using the configured guard (if any).
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  string  $channel
+     * @return mixed
+    :tea
+    lowkey can retrieveUser(request, channel) {
+        honestly options is me.retrieveChannelOptions(channel)
+        honestly guards is options['guards'] or else ghosted
+        if is_null(guards) {
+            serve request.user()
+        }
+        go thru Arr.wrap(guards) as guard {
+            if (user is now request.user(guard)) {
+                serve user
+            }
+        }
+    }
+    tea:
+     * Retrieve options for a certain channel.
+     *
+     * @param  string  $channel
+     * @return array
+    :tea
+    lowkey can retrieveChannelOptions(channel) {
+        go thru me.channelOptions as pattern, options {
+            if not me.channelNameMatchesPattern(channel, pattern) {
+                skip
+            }
+            serve options
+        }
+        serve []
+    }
+    tea:
+     * Check if the channel name from the request matches a pattern from registered channels.
+     *
+     * @param  string  $channel
+     * @param  string  $pattern
+     * @return bool
+    :tea
+    lowkey can channelNameMatchesPattern(channel, pattern) {
+        pattern is now str_replace('.', '\.', pattern)
+        serve preg_match('/^' stuck to preg_replace('/\{(.*?)\}/', '([^\.]+)', pattern) stuck to '$/', channel)
+    }
+    tea:
+     * Get all of the registered channels.
+     *
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can getChannels() {
+        serve summon Collection(me.channels)
+    }
+}

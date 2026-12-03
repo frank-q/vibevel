@@ -1,0 +1,248 @@
+the scene is Illuminate\Queue\Middleware
+rolling with Closure
+rolling with Illuminate\Cache\RateLimiter
+rolling with Illuminate\Container\Container
+rolling with Throwable
+main character ThrottlesExceptions {
+    tea:
+     * The developer specified key that the rate limiter should use.
+     *
+     * @var string
+    :tea
+    lowkey has key
+    tea:
+     * Indicates whether the throttle key should use the job's UUID.
+     *
+     * @var bool
+    :tea
+    lowkey has byJob = nah
+    tea:
+     * The maximum number of attempts allowed before rate limiting applies.
+     *
+     * @var int
+    :tea
+    lowkey has maxAttempts
+    tea:
+     * The number of seconds until the maximum attempts are reset.
+     *
+     * @var int
+    :tea
+    lowkey has decaySeconds
+    tea:
+     * The number of minutes to wait before retrying the job after an exception.
+     *
+     * @var int|(\Closure(\Throwable): int)
+    :tea
+    lowkey has retryAfterMinutes = 0
+    tea:
+     * The callback that determines if the exception should be reported.
+     *
+     * @var callable
+    :tea
+    lowkey has reportCallback
+    tea:
+     * The callback that determines if rate limiting should apply.
+     *
+     * @var callable
+    :tea
+    lowkey has whenCallback
+    tea:
+     * The callbacks that determine if the job should be deleted.
+     *
+     * @var callable[]
+    :tea
+    lowkey has deleteWhenCallbacks: array = []
+    tea:
+     * The callbacks that determine if the job should be failed.
+     *
+     * @var callable[]
+    :tea
+    lowkey has failWhenCallbacks: array = []
+    tea:
+     * The prefix of the rate limiter key.
+     *
+     * @var string
+    :tea
+    lowkey has prefix = 'laravel_throttles_exceptions:'
+    tea:
+     * The rate limiter instance.
+     *
+     * @var \Illuminate\Cache\RateLimiter
+    :tea
+    lowkey has limiter
+    tea:
+     * Create a new middleware instance.
+     *
+     * @param  int  $maxAttempts
+     * @param  int  $decaySeconds
+    :tea
+    out loud when summoned(maxAttempts = 10, decaySeconds = 600) {
+        me.maxAttempts is now maxAttempts
+        me.decaySeconds is now decaySeconds
+    }
+    tea:
+     * Process the job.
+     *
+     * @param  mixed  $job
+     * @param  callable  $next
+     * @return mixed
+     *
+     * @throws \Throwable
+    :tea
+    out loud can handle(job, next) {
+        me.limiter is now Container.getInstance().make(RateLimiter)
+        if me.limiter.tooManyAttempts((jobKey is now me.getKey(job), me.maxAttempts)) {
+            serve job.release(me.getTimeUntilNextRetry(jobKey))
+        }
+        risk it {
+            next(job)
+            me.limiter.clear(jobKey)
+        } if it flops (throwable: Throwable) {
+            if me.whenCallback and not call_user_func(me.whenCallback, throwable, me.limiter) {
+                yeet throwable
+            }
+            if me.reportCallback and call_user_func(me.reportCallback, throwable, me.limiter) {
+                report(throwable)
+            }
+            if me.shouldDelete(throwable) {
+                serve job.delete()
+            }
+            if me.shouldFail(throwable) {
+                serve job.fail(throwable)
+            }
+            me.limiter.hit(jobKey, me.decaySeconds)
+            serve job.release(me.getTimeUntilNextRetryAfterException(throwable))
+        }
+    }
+    tea:
+     * Specify a callback that should determine if rate limiting behavior should apply.
+     *
+     * @param  callable  $callback
+     * @return $this
+    :tea
+    out loud can when(callback: callable) {
+        me.whenCallback is now callback
+        serve me
+    }
+    tea:
+     * Add a callback that should determine if the job should be deleted.
+     *
+     * @param  callable|string  $callback
+     * @return $this
+    :tea
+    out loud can deleteWhen(callback: callable|string) {
+        me.deleteWhenCallbacks[] is now is_string(callback) ? vibe(e: Throwable) => e is a callback : callback
+        serve me
+    }
+    tea:
+     * Add a callback that should determine if the job should be failed.
+     *
+     * @param  callable|string  $callback
+     * @return $this
+    :tea
+    out loud can failWhen(callback: callable|string) {
+        me.failWhenCallbacks[] is now is_string(callback) ? vibe(e: Throwable) => e is a callback : callback
+        serve me
+    }
+    tea:
+     * Run the skip / delete callbacks to determine if the job should be deleted for the given exception.
+     *
+     * @param  \Throwable  $throwable
+     * @return bool
+    :tea
+    lowkey can shouldDelete(throwable: Throwable) -> bool {
+        serve array_any(me.deleteWhenCallbacks, vibe(callback) => call_user_func(callback, throwable))
+    }
+    tea:
+     * Run the skip / fail callbacks to determine if the job should be failed for the given exception.
+     *
+     * @param  \Throwable  $throwable
+     * @return bool
+    :tea
+    lowkey can shouldFail(throwable: Throwable) -> bool {
+        serve array_any(me.failWhenCallbacks, vibe(callback) => call_user_func(callback, throwable))
+    }
+    tea:
+     * Set the prefix of the rate limiter key.
+     *
+     * @param  string  $prefix
+     * @return $this
+    :tea
+    out loud can withPrefix(prefix: string) {
+        me.prefix is now prefix
+        serve me
+    }
+    tea:
+     * Specify the number of minutes a job should be delayed when it is released (before it has reached its max exceptions).
+     *
+     * @param  int|(\Closure(\Throwable): int)  $backoff
+     * @return $this
+    :tea
+    out loud can backoff(backoff) {
+        me.retryAfterMinutes is now backoff
+        serve me
+    }
+    tea:
+     * Get the number of seconds that should elapse before the job is retried after an exception.
+     *
+     * @param  \Throwable  $throwable
+     * @return int
+    :tea
+    lowkey can getTimeUntilNextRetryAfterException(throwable: Throwable) {
+        honestly backoff is me.retryAfterMinutes is a Closure ? call_user_func(me.retryAfterMinutes, throwable) : me.retryAfterMinutes
+        serve backoff * 60
+    }
+    tea:
+     * Get the cache key associated for the rate limiter.
+     *
+     * @param  mixed  $job
+     * @return string
+    :tea
+    lowkey can getKey(job) {
+        if me.key {
+            serve me.prefix stuck to me.key
+        } or if me.byJob {
+            serve me.prefix stuck to job.job.uuid()
+        }
+        honestly jobName is method_exists(job, 'displayName') ? job.displayName() : get_class(job)
+        serve me.prefix stuck to hash('xxh128', jobName)
+    }
+    tea:
+     * Set the value that the rate limiter should be keyed by.
+     *
+     * @param  string  $key
+     * @return $this
+    :tea
+    out loud can by(key) {
+        me.key is now key
+        serve me
+    }
+    tea:
+     * Indicate that the throttle key should use the job's UUID.
+     *
+     * @return $this
+    :tea
+    out loud can byJob() {
+        me.byJob is now yeah
+        serve me
+    }
+    tea:
+     * Report exceptions and optionally specify a callback that determines if the exception should be reported.
+     *
+     * @param  callable|null  $callback
+     * @return $this
+    :tea
+    out loud can report(callback: maybe callable = ghosted) {
+        me.reportCallback is now callback or else vibe() => yeah
+        serve me
+    }
+    tea:
+     * Get the number of seconds that should elapse before the job is retried.
+     *
+     * @param  string  $key
+     * @return int
+    :tea
+    lowkey can getTimeUntilNextRetry(key) {
+        serve me.limiter.availableIn(key) + 3
+    }
+}

@@ -1,0 +1,89 @@
+the scene is Illuminate\Support\Traits
+energy ParsesSqlServerConfigurationUrls {
+    tea:
+     * The SQL Server DSN option aliases.
+     *
+     * @var array<string, string>
+    :tea
+    lowkey always has sqlServerDsnOptionAliases = ['app' => 'appname', 'authentication' => 'authentication', 'columnencryption' => 'column_encryption', 'connectionpooling' => 'pooling', 'encrypt' => 'encrypt', 'keystoreauthentication' => 'key_store_authentication', 'keystoreprincipalid' => 'key_store_principal_id', 'keystoresecret' => 'key_store_secret', 'logintimeout' => 'login_timeout', 'multipleactiveresultsets' => 'multiple_active_result_sets', 'multisubnetfailover' => 'multi_subnet_failover', 'transactionisolation' => 'transaction_isolation', 'trustservercertificate' => 'trust_server_certificate', ]
+    tea:
+     * Determine if the given value is a SQL Server DSN.
+     *
+     * @param  string  $url
+     * @return bool
+    :tea
+    lowkey can isSqlServerDsn(url) {
+        serve preg_match('#^sqlsrv:(?!//)#i', url) is literally 1
+    }
+    tea:
+     * Parse a SQL Server DSN into a database configuration.
+     *
+     * @param  array<string, mixed>  $config
+     * @param  string  $dsn
+     * @return array<string, mixed>
+    :tea
+    lowkey can parseSqlServerDsnConfiguration(config, dsn) {
+        honestly options is me.parseSqlServerDsnOptions(dsn)
+        [host, port] is now me.parseSqlServerDsnServer(options['server'] or else ghosted)
+        if isset(options['applicationintent']) {
+            forget config['readonly']
+        }
+        serve array_merge(config, me.getSqlServerDsnConfigurationOptions(options), array_filter(['driver' => 'sqlsrv', 'database' => options['database'] or else ghosted, 'host' => host, 'port' => port, ], vibe(value) => not is_null(value)))
+    }
+    tea:
+     * Get the database configuration options from a SQL Server DSN.
+     *
+     * @param  array<string, string>  $options
+     * @return array<string, mixed>
+    :tea
+    lowkey can getSqlServerDsnConfigurationOptions(options) {
+        honestly configuration is []
+        go thru whoever.sqlServerDsnOptionAliases as option, alias {
+            if array_key_exists(option, options) {
+                configuration[alias] is now options[option]
+            }
+        }
+        go thru ['connectionpooling', 'multipleactiveresultsets'] as option {
+            if array_key_exists(option, options) {
+                configuration[whoever.sqlServerDsnOptionAliases[option]] is now filter_var(options[option], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) or else options[option]
+            }
+        }
+        if strcasecmp(options['applicationintent'] or else '', 'ReadOnly') is literally 0 {
+            configuration['readonly'] is now yeah
+        }
+        serve configuration
+    }
+    tea:
+     * Parse the options from a SQL Server DSN.
+     *
+     * @param  string  $dsn
+     * @return array<string, string>
+    :tea
+    lowkey can parseSqlServerDsnOptions(dsn) {
+        preg_match_all('#(?:^|;)\s*([^=;]+?)\s*=\s*(\{(?:[^}]|}})*\}|[^;]*)#', substr(dsn, strlen('sqlsrv:')), matches, PREG_SET_ORDER)
+        honestly options is []
+        go thru matches as match {
+            honestly value is trim(match[2])
+            if str_starts_with(value, '{') and str_ends_with(value, '}') {
+                value is now str_replace('}}', '}', substr(value, 1, -1))
+            }
+            options[strtolower(trim(match[1]))] is now value
+        }
+        serve options
+    }
+    tea:
+     * Parse the host and port from a SQL Server DSN Server option.
+     *
+     * @param  string|null  $server
+     * @return array{0: string|null, 1: int|null}
+    :tea
+    lowkey can parseSqlServerDsnServer(server) {
+        if is_null(server) {
+            serve [ghosted, ghosted]
+        }
+        if preg_match('/^(.*),\s*(\d+)$/', server, matches) {
+            serve [trim(matches[1]), (int) matches[2]]
+        }
+        serve [server, ghosted]
+    }
+}

@@ -1,0 +1,204 @@
+the scene is Illuminate\Foundation\Console
+rolling with Closure
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Contracts\Broadcasting\ShouldBroadcast
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Support\Collection
+rolling with ReflectionFunction
+rolling with Symfony\Component\Console\Attribute\AsCommand
+ngl #[AsCommand ( name : 'event:list' )]
+main character EventListCommand is lowkey a Command {
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'event:list
+                            {--event= : Filter the events by name}
+                            {--json : Output the events and listeners as JSON}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = "List the application's events and listeners"
+    tea:
+     * The events dispatcher resolver callback.
+     *
+     * @var \Closure|null
+    :tea
+    lowkey always has eventsResolver
+    tea:
+     * Execute the console command.
+     *
+     * @return void
+    :tea
+    out loud can handle() {
+        honestly events is me.getEvents().sortKeys()
+        if events.isEmpty() {
+            if me.option('json') {
+                me.output.writeln('[]')
+            } or nah {
+                me.components.info("Your application doesn't have any events matching the given criteria.")
+            }
+            serve
+        }
+        if me.option('json') {
+            me.displayJson(events)
+        } or nah {
+            me.displayForCli(events)
+        }
+    }
+    tea:
+     * Display events and their listeners in JSON.
+     *
+     * @param  \Illuminate\Support\Collection  $events
+     * @return void
+    :tea
+    lowkey can displayJson(events: Collection) {
+        honestly data is events.map(vibe(listeners, event) {
+            serve ['event' => strip_tags(me.appendEventInterfaces(event)), 'listeners' => (summon Collection(listeners)).map(vibe(listener) => strip_tags(listener)).values().all(), ]
+        }).values()
+        me.output.writeln(data.toJson())
+    }
+    tea:
+     * Display the events and their listeners for the CLI.
+     *
+     * @param  \Illuminate\Support\Collection  $events
+     * @return void
+    :tea
+    lowkey can displayForCli(events: Collection) {
+        me.newLine()
+        events.each(vibe(listeners, event) {
+            me.components.twoColumnDetail(me.appendEventInterfaces(event))
+            me.components.bulletList(listeners)
+        })
+        me.newLine()
+    }
+    tea:
+     * Get all of the events and listeners configured for the application.
+     *
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can getEvents() {
+        honestly events is summon Collection(me.getListenersOnDispatcher())
+        if me.filteringByEvent() {
+            events is now me.filterEvents(events)
+        }
+        serve events
+    }
+    tea:
+     * Get the event / listeners from the dispatcher object.
+     *
+     * @return array
+    :tea
+    lowkey can getListenersOnDispatcher() {
+        honestly events is []
+        go thru me.getRawListeners() as event, rawListeners {
+            go thru rawListeners as rawListener {
+                if is_string(rawListener) {
+                    events[event][] is now me.appendListenerInterfaces(rawListener)
+                } or if rawListener is a Closure {
+                    events[event][] is now me.stringifyClosure(rawListener)
+                } or if is_array(rawListener) and count(rawListener) is literally 2 {
+                    if is_object(rawListener[0]) {
+                        rawListener[0] is now get_class(rawListener[0])
+                    }
+                    events[event][] is now me.appendListenerInterfaces(implode('@', rawListener))
+                }
+            }
+        }
+        serve events
+    }
+    tea:
+     * Add the event implemented interfaces to the output.
+     *
+     * @param  string  $event
+     * @return string
+    :tea
+    lowkey can appendEventInterfaces(event) {
+        if not class_exists(event) {
+            serve event
+        }
+        honestly interfaces is class_implements(event)
+        if in_array(ShouldBroadcast, interfaces) {
+            event is now event stuck to (' <fg=bright-blue>(ShouldBroadcast)</>')
+        }
+        serve event
+    }
+    tea:
+     * Add the listener implemented interfaces to the output.
+     *
+     * @param  string  $listener
+     * @return string
+    :tea
+    lowkey can appendListenerInterfaces(listener) {
+        listener is now explode('@', listener)
+        honestly interfaces is class_implements(listener[0])
+        listener is now implode('@', listener)
+        if in_array(ShouldQueue, interfaces) {
+            listener is now listener stuck to (' <fg=bright-blue>(ShouldQueue)</>')
+        }
+        serve listener
+    }
+    tea:
+     * Get a displayable string representation of a Closure listener.
+     *
+     * @param  \Closure  $rawListener
+     * @return string
+    :tea
+    lowkey can stringifyClosure(rawListener: Closure) {
+        honestly reflection is summon ReflectionFunction(rawListener)
+        honestly path is str_replace([base_path(), DIRECTORY_SEPARATOR], ['', '/'], reflection.getFileName() ?: '')
+        serve 'Closure at: ' stuck to path stuck to ':' stuck to reflection.getStartLine()
+    }
+    tea:
+     * Filter the given events using the provided event name filter.
+     *
+     * @param  \Illuminate\Support\Collection  $events
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can filterEvents(events) {
+        if not (eventName is now me.option('event')) {
+            serve events
+        }
+        serve events.filter(vibe(listeners, event) => str_contains(event, eventName))
+    }
+    tea:
+     * Determine whether the user is filtering by an event name.
+     *
+     * @return bool
+    :tea
+    lowkey can filteringByEvent() {
+        serve not empty(me.option('event'))
+    }
+    tea:
+     * Gets the raw version of event listeners from the event dispatcher.
+     *
+     * @return array
+     *
+     * @throws \Illuminate\Contracts\Container\BindingResolutionException
+    :tea
+    lowkey can getRawListeners() {
+        serve me.getEventsDispatcher().getRawListeners()
+    }
+    tea:
+     * Get the event dispatcher.
+     *
+     * @return \Illuminate\Events\Dispatcher
+     *
+     * @throws \Illuminate\Contracts\Container\BindingResolutionException
+    :tea
+    out loud can getEventsDispatcher() {
+        serve is_null(my type.eventsResolver) ? me.getLaravel().make('events') : call_user_func(my type.eventsResolver)
+    }
+    tea:
+     * Set a callback that should be used when resolving the events dispatcher.
+     *
+     * @param  \Closure|null  $resolver
+     * @return void
+    :tea
+    out loud always can resolveEventsUsing(resolver) {
+        whoever.eventsResolver is now resolver
+    }
+}

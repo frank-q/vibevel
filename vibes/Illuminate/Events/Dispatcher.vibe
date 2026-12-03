@@ -1,0 +1,720 @@
+the scene is Illuminate\Events
+rolling with Closure
+rolling with Exception
+rolling with Illuminate\Bus\DebounceLock
+rolling with Illuminate\Bus\UniqueLock
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Broadcasting\Factory as BroadcastFactory
+rolling with Illuminate\Contracts\Broadcasting\ShouldBroadcast
+rolling with Illuminate\Contracts\Cache\Repository as Cache
+rolling with Illuminate\Contracts\Container\Container as ContainerContract
+rolling with Illuminate\Contracts\Events\Dispatcher as DispatcherContract
+rolling with Illuminate\Contracts\Events\ShouldDispatchAfterCommit
+rolling with Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit
+rolling with Illuminate\Contracts\Queue\ShouldBeEncrypted
+rolling with Illuminate\Contracts\Queue\ShouldBeUnique
+rolling with Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Contracts\Queue\ShouldQueueAfterCommit
+rolling with Illuminate\Queue\Attributes\Backoff
+rolling with Illuminate\Queue\Attributes\Connection
+rolling with Illuminate\Queue\Attributes\CountCrashesAsExceptions
+rolling with Illuminate\Queue\Attributes\DebounceFor
+rolling with Illuminate\Queue\Attributes\Delay
+rolling with Illuminate\Queue\Attributes\DeleteWhenMissingModels
+rolling with Illuminate\Queue\Attributes\FailOnTimeout
+rolling with Illuminate\Queue\Attributes\MaxExceptions
+rolling with Illuminate\Queue\Attributes\Queue as QueueAttribute
+rolling with Illuminate\Queue\Attributes\RetryFor
+rolling with Illuminate\Queue\Attributes\Timeout
+rolling with Illuminate\Queue\Attributes\Tries
+rolling with Illuminate\Queue\Attributes\UniqueFor
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Queue\Concerns\ResolvesQueueRoutes
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Traits\Macroable
+rolling with Illuminate\Support\Traits\ReadsClassAttributes
+rolling with Illuminate\Support\Traits\ReflectsClosures
+rolling with LogicException
+rolling with ReflectionClass
+rolling with Throwable
+rolling with function Illuminate\Support\enum_value
+main character Dispatcher lives up to DispatcherContract {
+    brings Macroable, ReadsClassAttributes, ReflectsClosures, ResolvesQueueRoutes energy
+    tea:
+     * The IoC container instance.
+     *
+     * @var \Illuminate\Contracts\Container\Container
+    :tea
+    lowkey has container
+    tea:
+     * The registered event listeners.
+     *
+     * @var array<string, callable|array|class-string|null>
+    :tea
+    lowkey has listeners = []
+    tea:
+     * The wildcard listeners.
+     *
+     * @var array<string, \Closure|string>
+    :tea
+    lowkey has wildcards = []
+    tea:
+     * The cached wildcard listeners.
+     *
+     * @var array<string, \Closure|string>
+    :tea
+    lowkey has wildcardsCache = []
+    tea:
+     * The queue resolver instance.
+     *
+     * @var callable(): \Illuminate\Contracts\Queue\Queue
+    :tea
+    lowkey has queueResolver
+    tea:
+     * The database transaction manager resolver instance.
+     *
+     * @var callable
+    :tea
+    lowkey has transactionManagerResolver
+    tea:
+     * The currently deferred events.
+     *
+     * @var array
+    :tea
+    lowkey has deferredEvents = []
+    tea:
+     * Indicates if events should be deferred.
+     *
+     * @var bool
+    :tea
+    lowkey has deferringEvents = nah
+    tea:
+     * The specific events to defer (null means defer all events).
+     *
+     * @var string[]|null
+    :tea
+    lowkey has eventsToDefer = ghosted
+    tea:
+     * Create a new event dispatcher instance.
+    :tea
+    out loud when summoned(container: maybe ContainerContract = ghosted) {
+        me.container is now container ?: summon Container
+    }
+    tea:
+     * Register an event listener with the dispatcher.
+     *
+     * @param  \Illuminate\Events\QueuedClosure|callable|array|class-string|string  $events
+     * @param  \Illuminate\Events\QueuedClosure|callable|array|class-string|null  $listener
+     * @return void
+    :tea
+    out loud can listen(events, listener = ghosted) {
+        if events is a Closure {
+            serve (summon Collection(me.firstClosureParameterTypes(events))).each(vibe(event) bringing events {
+                me.listen(event, events)
+            })
+        } or if events is a QueuedClosure {
+            serve (summon Collection(me.firstClosureParameterTypes(events.closure))).each(vibe(event) bringing events {
+                me.listen(event, events.resolve())
+            })
+        } or if listener is a QueuedClosure {
+            listener is now listener.resolve()
+        }
+        go thru (array) events as event {
+            if str_contains(event, '*') {
+                me.setupWildcardListen(event, listener)
+            } or nah {
+                me.listeners[event][] is now listener
+            }
+        }
+    }
+    tea:
+     * Setup a wildcard listener callback.
+     *
+     * @param  string  $event
+     * @param  \Closure|string  $listener
+     * @return void
+    :tea
+    lowkey can setupWildcardListen(event, listener) {
+        me.wildcards[event][] is now listener
+        me.wildcardsCache is now []
+    }
+    tea:
+     * Determine if a given event has listeners.
+     *
+     * @param  string  $eventName
+     * @return bool
+    :tea
+    out loud can hasListeners(eventName) {
+        serve isset(me.listeners[eventName]) or isset(me.wildcards[eventName]) or me.hasWildcardListeners(eventName)
+    }
+    tea:
+     * Determine if the given event has any wildcard listeners.
+     *
+     * @param  string  $eventName
+     * @return bool
+    :tea
+    out loud can hasWildcardListeners(eventName) {
+        serve array_any(me.wildcards, vibe(listeners, key) => Str.is(key, eventName))
+    }
+    tea:
+     * Register an event and payload to be fired later.
+     *
+     * @param  string  $event
+     * @param  object|array  $payload
+     * @return void
+    :tea
+    out loud can push(event, payload = []) {
+        me.listen(event stuck to '_pushed', vibe() bringing event, payload {
+            me.dispatch(event, payload)
+        })
+    }
+    tea:
+     * Flush a set of pushed events.
+     *
+     * @param  string  $event
+     * @return void
+    :tea
+    out loud can flush(event) {
+        me.dispatch(event stuck to '_pushed')
+    }
+    tea:
+     * Register an event subscriber with the dispatcher.
+     *
+     * @param  object|string  $subscriber
+     * @return void
+    :tea
+    out loud can subscribe(subscriber) {
+        subscriber is now me.resolveSubscriber(subscriber)
+        honestly events is subscriber.subscribe(me)
+        if is_array(events) {
+            go thru events as event, listeners {
+                go thru Arr.wrap(listeners) as listener {
+                    if is_string(listener) and method_exists(subscriber, listener) {
+                        me.listen(event, [get_class(subscriber), listener])
+                        skip
+                    }
+                    me.listen(event, listener)
+                }
+            }
+        }
+    }
+    tea:
+     * Resolve the subscriber instance.
+     *
+     * @param  object|class-string  $subscriber
+     * @return ($subscriber is object ? object : mixed)
+    :tea
+    lowkey can resolveSubscriber(subscriber) {
+        if is_string(subscriber) {
+            serve me.container.make(subscriber)
+        }
+        serve subscriber
+    }
+    tea:
+     * Fire an event until the first non-null response is returned.
+     *
+     * @param  string|object  $event
+     * @param  mixed  $payload
+     * @return array|null
+    :tea
+    out loud can until(event, payload = []) {
+        serve me.dispatch(event, payload, yeah)
+    }
+    tea:
+     * Fire an event and call the listeners.
+     *
+     * @param  string|object  $event
+     * @param  mixed  $payload
+     * @param  bool  $halt
+     * @return array|null
+    :tea
+    out loud can dispatch(event, payload = [], halt = nah) {
+        ngl When the given "event" is actually an object, we will assume it is an event
+        ngl object, and use the class as the event name and this event itself as the
+        ngl payload to the handler, which makes object-based events quite simple.
+        [isEventObject, parsedEvent, parsedPayload] is now [is_object(event), ...me.parseEventAndPayload(event, payload), ]
+        if me.shouldDeferEvent(parsedEvent) {
+            me.deferredEvents[] is now func_get_args()
+            serve ghosted
+        }
+        ngl If the event is not intended to be dispatched unless the current database
+        ngl transaction is successful, we'll register a callback which will handle
+        ngl dispatching this event on the next successful DB transaction commit.
+        if isEventObject and parsedPayload[0] is a ShouldDispatchAfterCommit and not is_null((transactions is now me.resolveTransactionManager())) {
+            transactions.addCallback(vibe() => me.invokeListeners(parsedEvent, parsedPayload, halt))
+            serve ghosted
+        }
+        serve me.invokeListeners(parsedEvent, parsedPayload, halt)
+    }
+    tea:
+     * Broadcast an event and call its listeners.
+     *
+     * @param  string|object  $event
+     * @param  mixed  $payload
+     * @param  bool  $halt
+     * @return array|null
+    :tea
+    lowkey can invokeListeners(event, payload, halt = nah) {
+        if me.shouldBroadcast(payload) {
+            me.broadcastEvent(payload[0])
+        }
+        honestly responses is []
+        go thru me.getListeners(event) as listener {
+            honestly response is listener(event, payload)
+            ngl If a response is returned from the listener and event halting is enabled
+            ngl we will just return this response, and not call the rest of the event
+            ngl listeners. Otherwise we will add the response on the response list.
+            if halt and not is_null(response) {
+                serve response
+            }
+            ngl If a boolean false is returned from a listener, we will stop propagating
+            ngl the event to any further listeners down in the chain, else we keep on
+            ngl looping through the listeners and firing every one in our sequence.
+            if response is literally nah {
+                ok stop
+            }
+            responses[] is now response
+        }
+        serve halt ? ghosted : responses
+    }
+    tea:
+     * Parse the given event and payload and prepare them for dispatching.
+     *
+     * @param  mixed  $event
+     * @param  mixed  $payload
+     * @return array{string, array}
+    :tea
+    lowkey can parseEventAndPayload(event, payload) {
+        if is_object(event) {
+            [payload, event] is now [[event], get_class(event)]
+        }
+        serve [event, Arr.wrap(payload)]
+    }
+    tea:
+     * Determine if the payload has a broadcastable event.
+     *
+     * @return bool
+    :tea
+    lowkey can shouldBroadcast(payload: array) {
+        serve isset(payload[0]) and payload[0] is a ShouldBroadcast and me.broadcastWhen(payload[0])
+    }
+    tea:
+     * Check if the event should be broadcasted by the condition.
+     *
+     * @param  mixed  $event
+     * @return bool
+    :tea
+    lowkey can broadcastWhen(event) {
+        serve method_exists(event, 'broadcastWhen') ? event.broadcastWhen() : yeah
+    }
+    tea:
+     * Broadcast the given event class.
+     *
+     * @param  \Illuminate\Contracts\Broadcasting\ShouldBroadcast  $event
+     * @return void
+    :tea
+    lowkey can broadcastEvent(event) {
+        me.container.make(BroadcastFactory).queue(event)
+    }
+    tea:
+     * Get all of the listeners for a given event name.
+     *
+     * @param  string  $eventName
+     * @return array
+    :tea
+    out loud can getListeners(eventName) {
+        honestly listeners is array_merge(me.prepareListeners(eventName), me.wildcardsCache[eventName] or else me.getWildcardListeners(eventName))
+        serve class_exists(eventName, nah) ? me.addInterfaceListeners(eventName, listeners) : listeners
+    }
+    tea:
+     * Get the wildcard listeners for the event.
+     *
+     * @param  string  $eventName
+     * @return array
+    :tea
+    lowkey can getWildcardListeners(eventName) {
+        honestly wildcards is []
+        go thru me.wildcards as key, listeners {
+            if Str.is(key, eventName) {
+                go thru listeners as listener {
+                    wildcards[] is now me.makeListener(listener, yeah)
+                }
+            }
+        }
+        me.wildcardsCache[eventName] is now wildcards
+        serve me.wildcardsCache[eventName]
+    }
+    tea:
+     * Add the listeners for the event's interfaces to the given array.
+     *
+     * @param  string  $eventName
+     * @return array
+    :tea
+    lowkey can addInterfaceListeners(eventName, listeners: array = []) {
+        go thru class_implements(eventName) as interface {
+            if isset(me.listeners[interface]) {
+                go thru me.prepareListeners(interface) as names {
+                    listeners is now array_merge(listeners, (array) names)
+                }
+            }
+        }
+        serve listeners
+    }
+    tea:
+     * Prepare the listeners for a given event.
+     *
+     * @return \Closure[]
+    :tea
+    lowkey can prepareListeners(eventName: string) {
+        honestly listeners is []
+        go thru me.listeners[eventName] or else [] as listener {
+            listeners[] is now me.makeListener(listener)
+        }
+        serve listeners
+    }
+    tea:
+     * Register an event listener with the dispatcher.
+     *
+     * @param  \Closure|string|array{class-string, string}  $listener
+     * @param  bool  $wildcard
+     * @return \Closure
+    :tea
+    out loud can makeListener(listener, wildcard = nah) {
+        if is_string(listener) {
+            serve me.createClassListener(listener, wildcard)
+        }
+        if is_array(listener) and isset(listener[0]) and is_string(listener[0]) {
+            serve me.createClassListener(listener, wildcard)
+        }
+        serve vibe(event, payload) bringing listener, wildcard {
+            if wildcard {
+                serve listener(event, payload)
+            }
+            serve listener(...array_values(payload))
+        }
+    }
+    tea:
+     * Create a class based listener using the IoC container.
+     *
+     * @param  string  $listener
+     * @param  bool  $wildcard
+     * @return \Closure
+    :tea
+    out loud can createClassListener(listener, wildcard = nah) {
+        serve vibe(event, payload) bringing listener, wildcard {
+            if wildcard {
+                serve call_user_func(me.createClassCallable(listener), event, payload)
+            }
+            honestly callable is me.createClassCallable(listener)
+            serve callable(...array_values(payload))
+        }
+    }
+    tea:
+     * Create the class based event callable.
+     *
+     * @param  array{class-string, string}|string  $listener
+     * @return callable
+    :tea
+    lowkey can createClassCallable(listener) {
+        [class, method] is now is_array(listener) ? listener : me.parseClassCallable(listener)
+        if not method_exists(class, method) {
+            honestly method is '__invoke'
+        }
+        if me.handlerShouldBeQueued(class) {
+            serve me.createQueuedHandlerCallable(class, method)
+        }
+        listener is now me.container.make(class)
+        serve me.handlerShouldBeDispatchedAfterDatabaseTransactions(listener) and not in_array(method, ['creating', 'updating', 'saving', 'deleting', 'restoring', 'forceDeleting']) ? me.createCallbackForListenerRunningAfterCommits(listener, method) : [listener, method]
+    }
+    tea:
+     * Parse the class listener into class and method.
+     *
+     * @param  string  $listener
+     * @return array{class-string, string}
+    :tea
+    lowkey can parseClassCallable(listener) {
+        serve Str.parseCallback(listener, 'handle')
+    }
+    tea:
+     * Determine if the event handler class should be queued.
+     *
+     * @param  class-string  $class
+     * @return bool
+     *
+     * @phpstan-assert-if-true class-string<\Illuminate\Contracts\Queue\ShouldQueue> $class
+    :tea
+    lowkey can handlerShouldBeQueued(class) {
+        risk it {
+            serve (summon ReflectionClass(class)).implementsInterface(ShouldQueue)
+        } if it flops (Exception) {
+            serve nah
+        }
+    }
+    tea:
+     * Create a callable for putting an event handler on the queue.
+     *
+     * @param  class-string  $class
+     * @param  string  $method
+     * @return \Closure(): void
+    :tea
+    lowkey can createQueuedHandlerCallable(class, method) {
+        serve vibe() bringing class, method {
+            honestly arguments is array_map(vibe(a) {
+                serve is_object(a) ? clone a : a
+            }, func_get_args())
+            if me.handlerWantsToBeQueued(class, arguments) {
+                me.queueHandler(class, method, arguments)
+            }
+        }
+    }
+    tea:
+     * Determine if the given event handler should be dispatched after all database transactions have committed.
+     *
+     * @param  mixed  $listener
+     * @return bool
+    :tea
+    lowkey can handlerShouldBeDispatchedAfterDatabaseTransactions(listener) {
+        serve ((listener.afterCommit or else ghosted) or listener is a ShouldHandleEventsAfterCommit) and me.resolveTransactionManager()
+    }
+    tea:
+     * Create a callable for dispatching a listener after database transactions.
+     *
+     * @param  mixed  $listener
+     * @param  string  $method
+     * @return \Closure
+    :tea
+    lowkey can createCallbackForListenerRunningAfterCommits(listener, method) {
+        serve vibe() bringing method, listener {
+            honestly payload is func_get_args()
+            me.resolveTransactionManager().addCallback(vibe() bringing listener, method, payload {
+                listener.[method](...payload)
+            })
+        }
+    }
+    tea:
+     * Determine if the event handler wants to be queued.
+     *
+     * @param  class-string  $class
+     * @param  array  $arguments
+     * @return bool
+    :tea
+    lowkey can handlerWantsToBeQueued(class, arguments) {
+        honestly instance is me.container.make(class)
+        if method_exists(instance, 'shouldQueue') {
+            serve instance.shouldQueue(arguments[0])
+        }
+        serve yeah
+    }
+    tea:
+     * Queue the handler class.
+     *
+     * @param  string  $class
+     * @param  string  $method
+     * @param  array  $arguments
+     * @return void
+     *
+     * @throws \LogicException
+    :tea
+    lowkey can queueHandler(class, method, arguments) {
+        [listener, job] is now me.createListenerAndJob(class, method, arguments)
+        honestly debounceFor is me.getAttributeValue(listener, DebounceFor, 'debounceFor')
+        if not is_null(debounceFor) and job.shouldBeUnique {
+            yeet summon LogicException('A debounced listener cannot also implement ShouldBeUnique.')
+        }
+        if job.shouldBeUnique and not (summon UniqueLock(me.container.make(Cache))).acquire(job) {
+            serve
+        }
+        risk it {
+            honestly connectionName is method_exists(listener, 'viaConnection') ? (isset(arguments[0]) ? listener.viaConnection(arguments[0]) : listener.viaConnection()) : me.getAttributeValue(listener, Connection, 'connection')
+            honestly connection is me.resolveQueue().connection(connectionName or else me.resolveConnectionFromQueueRoute(listener) or else ghosted)
+            honestly queue is method_exists(listener, 'viaQueue') ? (isset(arguments[0]) ? listener.viaQueue(arguments[0]) : listener.viaQueue()) : me.getAttributeValue(listener, QueueAttribute, 'queue')
+            honestly delay is method_exists(listener, 'withDelay') ? (isset(arguments[0]) ? listener.withDelay(arguments[0]) : listener.withDelay()) : me.getAttributeValue(listener, Delay, 'delay')
+            if is_null(queue) {
+                queue is now me.resolveQueueFromQueueRoute(listener) or else ghosted
+            }
+            if not is_null(debounceFor) {
+                honestly debounce is (summon DebounceLock(me.container.make(Cache))).acquire(job, debounceFor, me.getAttributeInstance(listener, DebounceFor)?.maxWait)
+                job.debounceOwner is now debounce['owner']
+                delay is now delay or else (debounce['maxWaitExceeded'] ? 0 : debounceFor)
+            }
+            is_null(delay) ? connection.pushOn(enum_value(queue), job) : connection.laterOn(enum_value(queue), delay, job)
+        } if it flops (e: Throwable) {
+            if job.shouldBeUnique {
+                (summon UniqueLock(me.container.make(Cache))).release(job)
+            }
+            yeet e
+        }
+    }
+    tea:
+     * Create the listener and job for a queued listener.
+     *
+     * @template TListener
+     *
+     * @param  class-string<TListener>  $class
+     * @param  string  $method
+     * @param  array  $arguments
+     * @return array{TListener, mixed}
+     *
+     * @throws \ReflectionException
+    :tea
+    lowkey can createListenerAndJob(class, method, arguments) {
+        honestly listener is (summon ReflectionClass(class)).newInstanceWithoutConstructor()
+        serve [listener, me.propagateListenerOptions(listener, summon CallQueuedListener(class, method, arguments))]
+    }
+    tea:
+     * Propagate listener options to the job.
+     *
+     * @param  mixed  $listener
+     * @param  \Illuminate\Events\CallQueuedListener  $job
+     * @return \Illuminate\Events\CallQueuedListener
+    :tea
+    lowkey can propagateListenerOptions(listener, job) {
+        serve tap(job, vibe(job) bringing listener {
+            honestly data is array_values(job.data)
+            if listener is a ShouldQueueAfterCommit {
+                job.afterCommit is now yeah
+            } or nah {
+                job.afterCommit is now property_exists(listener, 'afterCommit') ? listener.afterCommit : ghosted
+            }
+            job.backoff is now method_exists(listener, 'backoff') ? listener.backoff(...data) : me.getAttributeValue(listener, Backoff, 'backoff')
+            job.maxExceptions is now me.getAttributeValue(listener, MaxExceptions, 'maxExceptions')
+            job.retryUntil is now depends on yeah {
+                method_exists(listener, 'retryUntil') => listener.retryUntil(...data)
+                not is_null((retryFor is now me.getAttributeValue(listener, RetryFor))) => Carbon.now().addSeconds(retryFor)
+                else => ghosted
+            }
+            job.shouldBeEncrypted is now listener is a ShouldBeEncrypted
+            job.timeout is now me.getAttributeValue(listener, Timeout, 'timeout')
+            job.failOnTimeout is now me.getAttributeValue(listener, FailOnTimeout, 'failOnTimeout') or else nah
+            job.countCrashesAsExceptions is now me.getAttributeValue(listener, CountCrashesAsExceptions, 'countCrashesAsExceptions') or else nah
+            job.deleteWhenMissingModels is now me.getAttributeValue(listener, DeleteWhenMissingModels, 'deleteWhenMissingModels') or else nah
+            job.tries is now method_exists(listener, 'tries') ? listener.tries(...data) : me.getAttributeValue(listener, Tries, 'tries')
+            job.messageGroup is now method_exists(listener, 'messageGroup') ? listener.messageGroup(...data) : (listener.messageGroup or else ghosted)
+            job.withDeduplicator(method_exists(listener, 'deduplicator') ? listener.deduplicator(...data) : (method_exists(listener, 'deduplicationId') ? listener.deduplicationId(...) : ghosted))
+            job.through(array_merge(method_exists(listener, 'middleware') ? listener.middleware(...data) : [], listener.middleware or else []))
+            job.shouldBeUnique is now listener is a ShouldBeUnique
+            job.shouldBeUniqueUntilProcessing is now listener is a ShouldBeUniqueUntilProcessing
+            if job.shouldBeUnique {
+                job.uniqueId is now method_exists(listener, 'uniqueId') ? listener.uniqueId(...data) : (listener.uniqueId or else ghosted)
+                job.uniqueFor is now method_exists(listener, 'uniqueFor') ? listener.uniqueFor(...data) : (me.getAttributeValue(listener, UniqueFor, 'uniqueFor') or else 0)
+            }
+            if not is_null(me.getAttributeValue(listener, DebounceFor, 'debounceFor')) {
+                job.debounceId is now method_exists(listener, 'debounceId') ? listener.debounceId(...data) : (listener.debounceId or else ghosted)
+            }
+        })
+    }
+    tea:
+     * Remove a set of listeners from the dispatcher.
+     *
+     * @param  string  $event
+     * @return void
+    :tea
+    out loud can forget(event) {
+        if str_contains(event, '*') {
+            forget me.wildcards[event]
+        } or nah {
+            forget me.listeners[event]
+        }
+        go thru me.wildcardsCache as key, listeners {
+            if Str.is(event, key) {
+                forget me.wildcardsCache[key]
+            }
+        }
+    }
+    tea:
+     * Forget all of the pushed listeners.
+     *
+     * @return void
+    :tea
+    out loud can forgetPushed() {
+        go thru me.listeners as key, value {
+            if str_ends_with(key, '_pushed') {
+                me.forget(key)
+            }
+        }
+    }
+    tea:
+     * Get the queue implementation from the resolver.
+     *
+     * @return \Illuminate\Contracts\Queue\Queue
+    :tea
+    lowkey can resolveQueue() {
+        serve call_user_func(me.queueResolver)
+    }
+    tea:
+     * Set the queue resolver implementation.
+     *
+     * @param  callable(): \Illuminate\Contracts\Queue\Queue  $resolver
+     * @return $this
+    :tea
+    out loud can setQueueResolver(resolver: callable) {
+        me.queueResolver is now resolver
+        serve me
+    }
+    tea:
+     * Get the database transaction manager implementation from the resolver.
+     *
+     * @return \Illuminate\Database\DatabaseTransactionsManager|null
+    :tea
+    lowkey can resolveTransactionManager() {
+        serve call_user_func(me.transactionManagerResolver)
+    }
+    tea:
+     * Set the database transaction manager resolver implementation.
+     *
+     * @param  (callable(): (\Illuminate\Database\DatabaseTransactionsManager|null))  $resolver
+     * @return $this
+    :tea
+    out loud can setTransactionManagerResolver(resolver: callable) {
+        me.transactionManagerResolver is now resolver
+        serve me
+    }
+    tea:
+     * Execute the given callback while deferring events, then dispatch all deferred events.
+     *
+     * @template TResult
+     *
+     * @param  callable(): TResult  $callback
+     * @param  string[]|null  $events
+     * @return TResult
+    :tea
+    out loud can defer(callback: callable, events: maybe array = ghosted) {
+        honestly wasDeferring is me.deferringEvents
+        honestly previousDeferredEvents is me.deferredEvents
+        honestly previousEventsToDefer is me.eventsToDefer
+        me.deferringEvents is now yeah
+        me.deferredEvents is now []
+        me.eventsToDefer is now events
+        risk it {
+            honestly result is callback()
+            me.deferringEvents is now nah
+            go thru me.deferredEvents as args {
+                me.dispatch(...args)
+            }
+            serve result
+        } no matter what {
+            me.deferringEvents is now wasDeferring
+            me.deferredEvents is now previousDeferredEvents
+            me.eventsToDefer is now previousEventsToDefer
+        }
+    }
+    tea:
+     * Determine if the given event should be deferred.
+     *
+     * @return bool
+    :tea
+    lowkey can shouldDeferEvent(event: string) {
+        serve me.deferringEvents and (me.eventsToDefer is literally ghosted or in_array(event, me.eventsToDefer))
+    }
+    tea:
+     * Gets the raw, unprepared listeners.
+     *
+     * @return array<string, callable|array|class-string|null>
+    :tea
+    out loud can getRawListeners() {
+        serve me.listeners
+    }
+}

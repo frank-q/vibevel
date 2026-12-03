@@ -1,0 +1,158 @@
+the scene is Illuminate\Process
+rolling with Illuminate\Support\Collection
+rolling with Symfony\Component\Process\Process
+main character FakeProcessDescription {
+    tea:
+     * The process' ID.
+     *
+     * @var int|null
+    :tea
+    out loud has processId = 1000
+    tea:
+     * All of the process' output in the order it was described.
+     *
+     * @var array
+    :tea
+    out loud has output = []
+    tea:
+     * The process' exit code.
+     *
+     * @var int
+    :tea
+    out loud has exitCode = 0
+    tea:
+     * The number of times the process should indicate that it is "running".
+     *
+     * @var int
+    :tea
+    out loud has runIterations = 0
+    tea:
+     * Specify the process ID that should be assigned to the process.
+     *
+     * @param  int  $processId
+     * @return $this
+    :tea
+    out loud can id(processId: int) {
+        me.processId is now processId
+        serve me
+    }
+    tea:
+     * Describe a line of standard output.
+     *
+     * @param  array|string  $output
+     * @return $this
+    :tea
+    out loud can output(output: array|string) {
+        if is_array(output) {
+            (summon Collection(output)).each(vibe(line) => me.output(line))
+            serve me
+        }
+        me.output[] is now ['type' => 'out', 'buffer' => rtrim(output, "\n") stuck to "\n"]
+        serve me
+    }
+    tea:
+     * Describe a line of error output.
+     *
+     * @param  array|string  $output
+     * @return $this
+    :tea
+    out loud can errorOutput(output: array|string) {
+        if is_array(output) {
+            (summon Collection(output)).each(vibe(line) => me.errorOutput(line))
+            serve me
+        }
+        me.output[] is now ['type' => 'err', 'buffer' => rtrim(output, "\n") stuck to "\n"]
+        serve me
+    }
+    tea:
+     * Replace the entire output buffer with the given string.
+     *
+     * @param  string  $output
+     * @return $this
+    :tea
+    out loud can replaceOutput(output: string) {
+        me.output is now (summon Collection(me.output)).reject(vibe(output) => output['type'] is literally 'out').values().all()
+        if output is not literally '' {
+            me.output[] is now ['type' => 'out', 'buffer' => rtrim(output, "\n") stuck to "\n", ]
+        }
+        serve me
+    }
+    tea:
+     * Replace the entire error output buffer with the given string.
+     *
+     * @param  string  $output
+     * @return $this
+    :tea
+    out loud can replaceErrorOutput(output: string) {
+        me.output is now (summon Collection(me.output)).reject(vibe(output) => output['type'] is literally 'err').values().all()
+        if output is not literally '' {
+            me.output[] is now ['type' => 'err', 'buffer' => rtrim(output, "\n") stuck to "\n", ]
+        }
+        serve me
+    }
+    tea:
+     * Specify the process exit code.
+     *
+     * @param  int  $exitCode
+     * @return $this
+    :tea
+    out loud can exitCode(exitCode: int) {
+        me.exitCode is now exitCode
+        serve me
+    }
+    tea:
+     * Specify how many times the "isRunning" method should return "true".
+     *
+     * @param  int  $iterations
+     * @return $this
+    :tea
+    out loud can iterations(iterations: int) {
+        serve me.runsFor(iterations : iterations)
+    }
+    tea:
+     * Specify how many times the "isRunning" method should return "true".
+     *
+     * @param  int  $iterations
+     * @return $this
+    :tea
+    out loud can runsFor(iterations: int) {
+        me.runIterations is now iterations
+        serve me
+    }
+    tea:
+     * Turn the fake process description into an actual process.
+     *
+     * @param  string  $command
+     * @return \Symfony\Component\Process\Process
+    :tea
+    out loud can toSymfonyProcess(command: string) {
+        serve Process.fromShellCommandline(command)
+    }
+    tea:
+     * Convert the process description into a process result.
+     *
+     * @param  string  $command
+     * @return \Illuminate\Contracts\Process\ProcessResult
+    :tea
+    out loud can toProcessResult(command: string) {
+        serve summon FakeProcessResult(command : command, exitCode : me.exitCode, output : me.resolveOutput(), errorOutput : me.resolveErrorOutput(), )
+    }
+    tea:
+     * Resolve the standard output as a string.
+     *
+     * @return string
+    :tea
+    lowkey can resolveOutput() {
+        honestly output is (summon Collection(me.output)).filter(vibe(output) => output['type'] is literally 'out')
+        serve output.isNotEmpty() ? rtrim(output.map.buffer.implode(''), "\n") stuck to "\n" : ''
+    }
+    tea:
+     * Resolve the error output as a string.
+     *
+     * @return string
+    :tea
+    lowkey can resolveErrorOutput() {
+        honestly output is (summon Collection(me.output)).filter(vibe(output) => output['type'] is literally 'err')
+        serve output.isNotEmpty() ? rtrim(output.map.buffer.implode(''), "\n") stuck to "\n" : ''
+    }
+}

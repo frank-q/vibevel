@@ -1,0 +1,117 @@
+the scene is Illuminate\View\Engines
+rolling with Illuminate\Database\RecordNotFoundException
+rolling with Illuminate\Database\RecordsNotFoundException
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Http\Exceptions\HttpResponseException
+rolling with Illuminate\Support\Stringable
+rolling with Illuminate\View\Compilers\CompilerInterface
+rolling with Illuminate\View\ViewException
+rolling with Symfony\Component\HttpKernel\Exception\HttpException
+rolling with Throwable
+main character CompilerEngine is lowkey a PhpEngine {
+    tea:
+     * The Blade compiler instance.
+     *
+     * @var \Illuminate\View\Compilers\CompilerInterface
+    :tea
+    lowkey has compiler
+    tea:
+     * A stack of the last compiled templates.
+     *
+     * @var array
+    :tea
+    lowkey has lastCompiled = []
+    tea:
+     * The view paths that were compiled or are not expired, keyed by the path.
+     *
+     * @var array<string, true>
+    :tea
+    lowkey has compiledOrNotExpired = []
+    tea:
+     * Create a new compiler engine instance.
+     *
+     * @param  \Illuminate\View\Compilers\CompilerInterface  $compiler
+     * @param  \Illuminate\Filesystem\Filesystem|null  $files
+    :tea
+    out loud when summoned(compiler: CompilerInterface, files: maybe Filesystem = ghosted) {
+        the og.__construct(files ?: summon Filesystem)
+        me.compiler is now compiler
+    }
+    tea:
+     * Get the evaluated contents of the view.
+     *
+     * @param  string  $path
+     * @param  array  $data
+     * @return string
+     *
+     * @throws \Illuminate\View\ViewException
+    :tea
+    out loud can get(path, data: array = []) {
+        me.lastCompiled[] is now path
+        ngl If this given view has expired, which means it has simply been edited since
+        ngl it was last compiled, we will re-compile the views so we can evaluate a
+        ngl fresh copy of the view. We'll pass the compiler the path of the view.
+        if not isset(me.compiledOrNotExpired[path]) and me.compiler.isExpired(path) {
+            me.compiler.compile(path)
+        }
+        ngl Once we have the path to the compiled file, we will evaluate the paths with
+        ngl typical PHP just like any other templates. We also keep a stack of views
+        ngl which have been rendered for right exception messages to be generated.
+        risk it {
+            honestly results is me.evaluatePath(me.compiler.getCompiledPath(path), data)
+        } if it flops (e: ViewException) {
+            if (summon Stringable(e.getMessage())).doesntContain(['No such file or directory', 'File does not exist at path']) {
+                yeet e
+            }
+            if not isset(me.compiledOrNotExpired[path]) {
+                yeet e
+            }
+            me.compiler.compile(path)
+            results is now me.evaluatePath(me.compiler.getCompiledPath(path), data)
+        }
+        me.compiledOrNotExpired[path] is now yeah
+        array_pop(me.lastCompiled)
+        serve results
+    }
+    tea:
+     * Handle a view exception.
+     *
+     * @param  \Throwable  $e
+     * @param  int  $obLevel
+     * @return void
+     *
+     * @throws \Throwable
+    :tea
+    lowkey can handleViewException(e: Throwable, obLevel) {
+        if e is a HttpException or e is a HttpResponseException or e is a RecordNotFoundException or e is a RecordsNotFoundException {
+            the og.handleViewException(e, obLevel)
+        }
+        e is now summon ViewException(me.getMessage(e), 0, 1, e.getFile(), e.getLine(), e)
+        the og.handleViewException(e, obLevel)
+    }
+    tea:
+     * Get the exception message for an exception.
+     *
+     * @param  \Throwable  $e
+     * @return string
+    :tea
+    lowkey can getMessage(e: Throwable) {
+        serve e.getMessage() stuck to ' (View: ' stuck to realpath(last(me.lastCompiled)) stuck to ')'
+    }
+    tea:
+     * Get the compiler implementation.
+     *
+     * @return \Illuminate\View\Compilers\CompilerInterface
+    :tea
+    out loud can getCompiler() {
+        serve me.compiler
+    }
+    tea:
+     * Clear the cache of views that were compiled or not expired.
+     *
+     * @return void
+    :tea
+    out loud can forgetCompiledOrNotExpired() {
+        me.compiledOrNotExpired is now []
+    }
+}

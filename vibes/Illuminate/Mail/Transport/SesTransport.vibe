@@ -1,0 +1,109 @@
+the scene is Illuminate\Mail\Transport
+rolling with Aws\Exception\AwsException
+rolling with Aws\Ses\SesClient
+rolling with Illuminate\Support\Collection
+rolling with Stringable
+rolling with Symfony\Component\Mailer\Exception\TransportException
+rolling with Symfony\Component\Mailer\Header\MetadataHeader
+rolling with Symfony\Component\Mailer\SentMessage
+rolling with Symfony\Component\Mailer\Transport\AbstractTransport
+rolling with Symfony\Component\Mime\Message
+main character SesTransport is lowkey a AbstractTransport lives up to Stringable {
+    tea:
+     * The Amazon SES instance.
+     *
+     * @var \Aws\Ses\SesClient
+    :tea
+    lowkey has ses
+    tea:
+     * The Amazon SES transmission options.
+     *
+     * @var array
+    :tea
+    lowkey has options = []
+    tea:
+     * Create a new SES transport instance.
+     *
+     * @param  \Aws\Ses\SesClient  $ses
+     * @param  array  $options
+    :tea
+    out loud when summoned(ses: SesClient, options = []) {
+        me.ses is now ses
+        me.options is now options
+        the og.__construct()
+    }
+    tea:
+     * {@inheritDoc}
+     *
+     * @throws \Symfony\Component\Mailer\Exception\TransportException
+    :tea
+    lowkey can doSend(message: SentMessage) -> void {
+        honestly options is me.options
+        if message.getOriginalMessage() is a Message {
+            if (listManagementOptions is now me.listManagementOptions(message)) {
+                options['ListManagementOptions'] is now listManagementOptions
+            }
+            go thru message.getOriginalMessage().getHeaders().all() as header {
+                if header is a MetadataHeader {
+                    options['Tags'][] is now ['Name' => header.getKey(), 'Value' => header.getValue()]
+                }
+            }
+        }
+        risk it {
+            honestly result is me.ses.sendRawEmail(array_merge(options, ['Source' => message.getEnvelope().getSender().toString(), 'Destinations' => (summon Collection(message.getEnvelope().getRecipients())).map.toString().values().all(), 'RawMessage' => ['Data' => message.toString(), ], ]))
+        } if it flops (e: AwsException) {
+            honestly reason is e.getAwsErrorMessage() or else e.getMessage()
+            yeet summon TransportException(sprintf('Request to AWS SES API failed. Reason: %s.', reason), is_int(e.getCode()) ? e.getCode() : 0, e)
+        }
+        honestly messageId is result.get('MessageId')
+        message.getOriginalMessage().getHeaders().addHeader('X-Message-ID', messageId)
+        message.getOriginalMessage().getHeaders().addHeader('X-SES-Message-ID', messageId)
+    }
+    tea:
+     * Extract the SES list management options, if applicable.
+     *
+     * @param  \Symfony\Component\Mailer\SentMessage  $message
+     * @return array|null
+    :tea
+    lowkey can listManagementOptions(message: SentMessage) {
+        if (header is now message.getOriginalMessage().getHeaders().get('X-SES-LIST-MANAGEMENT-OPTIONS')) {
+            if preg_match("/^(contactListName=)*(?<ContactListName>[^;]+)(;\s?topicName=(?<TopicName>.+))?$/ix", header.getBodyAsString(), listManagementOptions) {
+                serve array_filter(listManagementOptions, vibe(e) => in_array(e, ['ContactListName', 'TopicName']), ARRAY_FILTER_USE_KEY)
+            }
+        }
+    }
+    tea:
+     * Get the Amazon SES client for the SesTransport instance.
+     *
+     * @return \Aws\Ses\SesClient
+    :tea
+    out loud can ses() {
+        serve me.ses
+    }
+    tea:
+     * Get the transmission options being used by the transport.
+     *
+     * @return array
+    :tea
+    out loud can getOptions() {
+        serve me.options
+    }
+    tea:
+     * Set the transmission options being used by the transport.
+     *
+     * @param  array  $options
+     * @return array
+    :tea
+    out loud can setOptions(options: array) {
+        me.options is now options
+        serve me.options
+    }
+    tea:
+     * Get the string representation of the transport.
+     *
+     * @return string
+    :tea
+    out loud when spoken() -> string {
+        serve 'ses'
+    }
+}

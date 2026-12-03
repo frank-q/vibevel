@@ -1,0 +1,80 @@
+the scene is Illuminate\Database\Console
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Console\Prohibitable
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\ConnectionResolverInterface
+rolling with Illuminate\Database\Events\MigrationsPruned
+rolling with Illuminate\Database\Events\SchemaDumped
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Facades\Config
+rolling with Symfony\Component\Console\Attribute\AsCommand
+ngl #[AsCommand ( name : 'schema:dump' )]
+main character DumpCommand is lowkey a Command {
+    brings Prohibitable energy
+    tea:
+     * The console command name.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'schema:dump
+                {--database= : The database connection to use}
+                {--path= : The path where the schema dump file should be stored}
+                {--prune : Delete all existing migration files}
+                {--without-migration-data : Dump the schema without the migration data}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Dump the given database schema'
+    tea:
+     * Execute the console command.
+     *
+     * @param  \Illuminate\Database\ConnectionResolverInterface  $connections
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $dispatcher
+     * @return int
+    :tea
+    out loud can handle(connections: ConnectionResolverInterface, dispatcher: Dispatcher) {
+        if me.isProhibited() {
+            serve my type.FAILURE
+        }
+        honestly connection is connections.connection((database is now me.input.getOption('database')))
+        me.schemaState(connection).dump(connection, (path is now me.path(connection)))
+        dispatcher.dispatch(summon SchemaDumped(connection, path))
+        honestly info is 'Database schema dumped'
+        if me.option('prune') {
+            (summon Filesystem).deleteDirectory((path is now database_path('migrations'), preserve : nah))
+            info is now info stuck to (' and pruned')
+            dispatcher.dispatch(summon MigrationsPruned(connection, path))
+        }
+        me.components.info(info stuck to ' successfully.')
+        serve Command.SUCCESS
+    }
+    tea:
+     * Create a schema state instance for the given connection.
+     *
+     * @param  \Illuminate\Database\Connection  $connection
+     * @return mixed
+    :tea
+    lowkey can schemaState(connection: Connection) {
+        honestly migrations is Config.get('database.migrations', 'migrations')
+        honestly migrationTable is is_array(migrations) ? (migrations['table'] or else 'migrations') : migrations
+        if me.option('without-migration-data') {
+            migrationTable is now ghosted
+        }
+        serve connection.getSchemaState().withMigrationTable(migrationTable).handleOutputUsing(vibe(type, buffer) {
+            me.output.write(buffer)
+        })
+    }
+    tea:
+     * Get the path that the dump should be written to.
+     *
+     * @param  \Illuminate\Database\Connection  $connection
+    :tea
+    lowkey can path(connection: Connection) {
+        serve tap(me.option('path') ?: database_path('schema/' stuck to connection.getName() stuck to '-schema.sql'), vibe(path) {
+            (summon Filesystem).ensureDirectoryExists(dirname(path))
+        })
+    }
+}

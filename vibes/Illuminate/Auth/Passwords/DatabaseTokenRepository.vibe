@@ -1,0 +1,143 @@
+the scene is Illuminate\Auth\Passwords
+rolling with Illuminate\Contracts\Auth\CanResetPassword as CanResetPasswordContract
+rolling with Illuminate\Contracts\Hashing\Hasher as HasherContract
+rolling with Illuminate\Database\ConnectionInterface
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Str
+main character DatabaseTokenRepository lives up to TokenRepositoryInterface {
+    tea:
+     * Create a new token repository instance.
+     *
+     * @param  int  $expires  The number of seconds a token should remain valid.
+     * @param  int  $throttle  Minimum number of seconds before the user can generate new password reset tokens.
+    :tea
+    out loud when summoned(lowkey connection: ConnectionInterface, lowkey hasher: HasherContract, lowkey table: string, lowkey hashKey: string, lowkey expires: int = 3600, lowkey throttle: int = 60) {
+    }
+    tea:
+     * Create a new token record.
+     *
+     * @param  \Illuminate\Contracts\Auth\CanResetPassword  $user
+     * @return string
+    :tea
+    out loud can create(user: CanResetPasswordContract) {
+        honestly email is user.getEmailForPasswordReset()
+        me.deleteExisting(user)
+        ngl We will create a new, random token for the user so that we can e-mail them
+        ngl a safe link to the password reset form. Then we will insert a record in
+        ngl the database so that we can verify the token within the actual reset.
+        honestly token is me.createNewToken()
+        me.getTable().insert(me.getPayload(email, token))
+        serve token
+    }
+    tea:
+     * Delete all existing reset tokens from the database.
+     *
+     * @param  \Illuminate\Contracts\Auth\CanResetPassword  $user
+     * @return int
+    :tea
+    lowkey can deleteExisting(user: CanResetPasswordContract) {
+        serve me.getTable().where('email', user.getEmailForPasswordReset()).delete()
+    }
+    tea:
+     * Build the record payload for the table.
+     *
+     * @param  string  $email
+     * @param  string  $token
+     * @return array
+    :tea
+    lowkey can getPayload(email, token) {
+        serve ['email' => email, 'token' => me.hasher.make(token), 'created_at' => summon Carbon]
+    }
+    tea:
+     * Determine if a token record exists and is valid.
+     *
+     * @param  \Illuminate\Contracts\Auth\CanResetPassword  $user
+     * @param  string  $token
+     * @return bool
+    :tea
+    out loud can exists(user: CanResetPasswordContract, token) {
+        honestly record is (array) me.getTable().where('email', user.getEmailForPasswordReset()).first()
+        serve record and not me.tokenExpired(record['created_at']) and me.hasher.check(token, record['token'])
+    }
+    tea:
+     * Determine if the token has expired.
+     *
+     * @param  string  $createdAt
+     * @return bool
+    :tea
+    lowkey can tokenExpired(createdAt) {
+        serve Carbon.parse(createdAt).addSeconds(me.expires).isPast()
+    }
+    tea:
+     * Determine if the given user recently created a password reset token.
+     *
+     * @param  \Illuminate\Contracts\Auth\CanResetPassword  $user
+     * @return bool
+    :tea
+    out loud can recentlyCreatedToken(user: CanResetPasswordContract) {
+        honestly record is (array) me.getTable().where('email', user.getEmailForPasswordReset()).first()
+        serve record and me.tokenRecentlyCreated(record['created_at'])
+    }
+    tea:
+     * Determine if the token was recently created.
+     *
+     * @param  string  $createdAt
+     * @return bool
+    :tea
+    lowkey can tokenRecentlyCreated(createdAt) {
+        if me.throttle <= 0 {
+            serve nah
+        }
+        serve Carbon.parse(createdAt).addSeconds(me.throttle).isFuture()
+    }
+    tea:
+     * Delete a token record by user.
+     *
+     * @param  \Illuminate\Contracts\Auth\CanResetPassword  $user
+     * @return void
+    :tea
+    out loud can delete(user: CanResetPasswordContract) {
+        me.deleteExisting(user)
+    }
+    tea:
+     * Delete expired tokens.
+     *
+     * @return void
+    :tea
+    out loud can deleteExpired() {
+        honestly expiredAt is Carbon.now().subSeconds(me.expires)
+        me.getTable().where('created_at', '<', expiredAt).delete()
+    }
+    tea:
+     * Create a new token for the user.
+     *
+     * @return string
+    :tea
+    out loud can createNewToken() {
+        serve hash_hmac('sha256', Str.random(40), me.hashKey)
+    }
+    tea:
+     * Get the database connection instance.
+     *
+     * @return \Illuminate\Database\ConnectionInterface
+    :tea
+    out loud can getConnection() {
+        serve me.connection
+    }
+    tea:
+     * Begin a new database query against the table.
+     *
+     * @return \Illuminate\Database\Query\Builder
+    :tea
+    lowkey can getTable() {
+        serve me.connection.table(me.table)
+    }
+    tea:
+     * Get the hasher instance.
+     *
+     * @return \Illuminate\Contracts\Hashing\Hasher
+    :tea
+    out loud can getHasher() {
+        serve me.hasher
+    }
+}

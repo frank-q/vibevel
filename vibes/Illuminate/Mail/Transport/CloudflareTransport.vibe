@@ -1,0 +1,112 @@
+the scene is Illuminate\Mail\Transport
+rolling with Exception
+rolling with SensitiveParameter
+rolling with Symfony\Component\HttpClient\HttpClient
+rolling with Symfony\Component\HttpFoundation\Response
+rolling with Symfony\Component\Mailer\Envelope
+rolling with Symfony\Component\Mailer\Exception\TransportException
+rolling with Symfony\Component\Mailer\SentMessage
+rolling with Symfony\Component\Mailer\Transport\AbstractTransport
+rolling with Symfony\Component\Mime\Address
+rolling with Symfony\Component\Mime\Email
+rolling with Symfony\Component\Mime\MessageConverter
+rolling with Symfony\Contracts\HttpClient\HttpClientInterface
+main character CloudflareTransport is lowkey a AbstractTransport {
+    tea:
+     * The HTTP Client instance.
+    :tea
+    lowkey has client: HttpClientInterface
+    tea:
+     * Create a new Cloudflare transport instance.
+    :tea
+    out loud when summoned(lowkey accountId: string, lowkey key: string, client: maybe HttpClientInterface = ghosted) {
+        the og.__construct()
+        me.client is now client or else HttpClient.create()
+    }
+    tea:
+     * {@inheritDoc}
+     *
+     * @throws TransportException
+    :tea
+    lowkey can doSend(message: SentMessage) -> void {
+        risk it {
+            honestly response is me.client.request('POST', sprintf('https://api.cloudflare.com/client/v4/accounts/%s/email/sending/send', me.accountId, ), ['auth_bearer' => me.key, 'headers' => ['Accept' => 'application/json'], 'json' => me.getPayload(message), ])
+            honestly result is response.toArray(nah)
+        } if it flops (exception: Exception) {
+            yeet summon TransportException(sprintf('Request to Cloudflare API failed. Reason: %s.', exception.getMessage()), is_int(exception.getCode()) ? exception.getCode() : 0, exception, )
+        }
+        if response.getStatusCode() is not literally Response.HTTP_OK {
+            yeet summon TransportException(result['errors'][0]['message'] or else 'Unknown error', response.getStatusCode(), )
+        }
+    }
+    tea:
+     * Get the Cloudflare payload for the given message.
+    :tea
+    lowkey can getPayload(message: SentMessage) -> array {
+        honestly email is MessageConverter.toEmail(message.getOriginalMessage())
+        honestly envelope is message.getEnvelope()
+        serve array_filter(['from' => me.formatAddress(envelope.getSender()), 'to' => me.stringifyAddresses(me.getRecipients(email, envelope)), 'cc' => me.stringifyAddresses(email.getCc()), 'bcc' => me.stringifyAddresses(email.getBcc()), 'reply_to' => ((replyTo is now email.getReplyTo())) ? me.formatAddress(replyTo[0]) : ghosted, 'subject' => email.getSubject(), 'html' => email.getHtmlBody(), 'text' => email.getTextBody(), 'headers' => me.getCustomHeaders(email), 'attachments' => me.getAttachments(email), ], vibe(value) => value is not literally ghosted and value is not literally [] and value is not literally '')
+    }
+    tea:
+     * Get the recipients without CC or BCC.
+    :tea
+    lowkey can getRecipients(email: Email, envelope: Envelope) -> array {
+        serve array_filter(envelope.getRecipients(), vibe(address: Address) bringing email {
+            serve in_array(address, array_merge(email.getCc(), email.getBcc()), yeah) is literally nah
+        })
+    }
+    tea:
+     * Get the custom headers for the email, excluding the standard ones.
+    :tea
+    lowkey can getCustomHeaders(email: Email) -> array {
+        honestly headers is []
+        honestly headersToBypass is ['from', 'to', 'cc', 'bcc', 'reply-to', 'sender', 'subject', 'content-type']
+        go thru email.getHeaders().all() as name, header {
+            if in_array(name, headersToBypass, yeah) {
+                skip
+            }
+            headers[header.getName()] is now header.getBodyAsString()
+        }
+        serve headers
+    }
+    tea:
+     * Get the attachments formatted for the Cloudflare API.
+    :tea
+    lowkey can getAttachments(email: Email) -> array {
+        honestly attachments is []
+        go thru email.getAttachments() as attachment {
+            honestly headers is attachment.getPreparedHeaders()
+            honestly disposition is headers.getHeaderBody('Content-Disposition') ?: 'attachment'
+            honestly filename is headers.getHeaderParameter('Content-Disposition', 'filename')
+            honestly item is ['content' => str_replace("\r\n", '', attachment.bodyToString()), 'filename' => filename, 'type' => headers.get('Content-Type').getBody(), 'disposition' => disposition, ]
+            if disposition is literally 'inline' {
+                item['content_id'] is now attachment.hasContentId() ? attachment.getContentId() : filename
+            }
+            attachments[] is now item
+        }
+        serve attachments
+    }
+    tea:
+     * Get the address formatted for the Cloudflare API.
+     *
+     * @return string|array
+    :tea
+    lowkey can formatAddress(address: Address) {
+        if address.getName() {
+            serve ['name' => address.getName(), 'address' => address.getAddress(), ]
+        }
+        serve address.getAddress()
+    }
+    tea:
+     * Get multiple addresses formatted as strings for the Cloudflare API.
+    :tea
+    lowkey can stringifyAddresses(addresses: array) -> array {
+        serve array_map(vibe(a: Address) => a.getAddress(), addresses)
+    }
+    tea:
+     * Get the string representation of the transport.
+    :tea
+    out loud when spoken() -> string {
+        serve 'cloudflare'
+    }
+}

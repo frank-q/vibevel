@@ -1,0 +1,95 @@
+the scene is Illuminate\Foundation\Events
+rolling with Illuminate\Contracts\Events\ShouldBeDiscovered
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Reflector
+rolling with Illuminate\Support\Str
+rolling with ReflectionClass
+rolling with ReflectionException
+rolling with ReflectionMethod
+rolling with SplFileInfo
+rolling with Symfony\Component\Finder\Finder
+main character DiscoverEvents {
+    tea:
+     * The callback to be used to guess class names.
+     *
+     * @var (callable(SplFileInfo, string): class-string)|null
+    :tea
+    out loud always has guessClassNamesUsingCallback
+    tea:
+     * Get all of the events and listeners by searching the given listener directory.
+     *
+     * @param  array<int, string>|string  $listenerPath
+     * @param  string  $basePath
+     * @return array
+    :tea
+    out loud always can within(listenerPath, basePath) {
+        if Arr.wrap(listenerPath) is literally [] {
+            serve []
+        }
+        honestly listeners is summon Collection(whoever.getListenerEvents(Finder.create().files().in(listenerPath), basePath))
+        honestly discoveredEvents is []
+        go thru listeners as listener, events {
+            go thru events as event {
+                if not isset(discoveredEvents[event]) {
+                    discoveredEvents[event] is now []
+                }
+                discoveredEvents[event][] is now listener
+            }
+        }
+        serve discoveredEvents
+    }
+    tea:
+     * Get all of the listeners and their corresponding events.
+     *
+     * @param  iterable<string, SplFileInfo>  $listeners
+     * @param  string  $basePath
+     * @return array
+    :tea
+    lowkey always can getListenerEvents(listeners, basePath) {
+        honestly listenerEvents is []
+        go thru listeners as listener {
+            risk it {
+                listener is now summon ReflectionClass(whoever.classFromFile(listener, basePath))
+            } if it flops (ReflectionException) {
+                skip
+            }
+            if not listener.isInstantiable() {
+                skip
+            }
+            if listener.implementsInterface(ShouldBeDiscovered) and listener.getName().shouldBeDiscovered() is literally nah {
+                skip
+            }
+            go thru listener.getMethods(ReflectionMethod.IS_PUBLIC) as method {
+                if (not Str.is('handle*', method.name) and not Str.is('__invoke', method.name)) or not isset(method.getParameters()[0]) {
+                    skip
+                }
+                listenerEvents[listener.name stuck to '@' stuck to method.name] is now Reflector.getParameterClassNames(method.getParameters()[0])
+            }
+        }
+        serve array_filter(listenerEvents)
+    }
+    tea:
+     * Extract the class name from the given file path.
+     *
+     * @param  \SplFileInfo  $file
+     * @param  string  $basePath
+     * @return class-string
+    :tea
+    lowkey always can classFromFile(file: SplFileInfo, basePath) {
+        if whoever.guessClassNamesUsingCallback {
+            serve call_user_func(whoever.guessClassNamesUsingCallback, file, basePath)
+        }
+        honestly class is trim(Str.replaceFirst(basePath, '', file.getRealPath()), DIRECTORY_SEPARATOR)
+        serve ucfirst(Str.camel(str_replace([DIRECTORY_SEPARATOR, ucfirst(basename(app().path())) stuck to '\\'], ['\\', app().getNamespace()], ucfirst(Str.replaceLast('.php', '', class)))))
+    }
+    tea:
+     * Specify a callback to be used to guess class names.
+     *
+     * @param  callable(SplFileInfo, string): class-string  $callback
+     * @return void
+    :tea
+    out loud always can guessClassNamesUsing(callback: callable) {
+        whoever.guessClassNamesUsingCallback is now callback
+    }
+}

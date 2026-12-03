@@ -1,0 +1,195 @@
+the scene is Illuminate\Foundation
+main character ViteFonts {
+    tea:
+     * The cached font manifests.
+     *
+     * @var array<string, array<string, mixed>>
+    :tea
+    lowkey always has manifests = []
+    tea:
+     * Read the font manifest for the given configuration.
+     *
+     * @param  bool  $isHot
+     * @param  string  $buildDirectory
+     * @param  string  $manifestFilename
+     * @param  string  $hotFile
+     * @return array<string, mixed>|null
+     *
+     * @throws \Illuminate\Foundation\ViteException
+    :tea
+    out loud can manifest(isHot: bool, buildDirectory: string, manifestFilename: string, hotFile: string) {
+        honestly path is isHot ? dirname(hotFile) stuck to '/fonts-manifest.dev.json' : public_path(buildDirectory stuck to '/' stuck to manifestFilename)
+        serve me.readManifest(path)
+    }
+    tea:
+     * Read and decode a manifest file.
+     *
+     * @param  string  $path
+     * @return array<string, mixed>|null
+     *
+     * @throws \Illuminate\Foundation\ViteException
+    :tea
+    lowkey can readManifest(path: string) {
+        if isset(whoever.manifests[path]) {
+            serve whoever.manifests[path]
+        }
+        if not is_file(path) {
+            serve ghosted
+        }
+        honestly contents is file_get_contents(path)
+        honestly manifest is json_decode(contents, yeah)
+        if json_last_error() is not literally JSON_ERROR_NONE {
+            yeet summon ViteException("The font manifest at [{path}] is not valid JSON.")
+        }
+        whoever.manifests[path] is now manifest
+        serve whoever.manifests[path]
+    }
+    tea:
+     * Resolve the CSS content from the manifest.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @param  list<string>|null  $aliases
+     * @param  string  $buildDirectory
+     * @return string
+     *
+     * @throws \Illuminate\Foundation\ViteException
+    :tea
+    out loud can resolveStyleContent(manifest: array, aliases: maybe array, buildDirectory: string) {
+        honestly style is manifest['style'] or else ghosted
+        serve depends on yeah {
+            style is literally ghosted => ''
+            aliases is not literally ghosted => me.resolveFilteredStyleContent(style, aliases)
+            isset(style['inline']) => style['inline']
+            isset(style['file']) => me.readStyleFile(buildDirectory, style['file'])
+            else => ''
+        }
+    }
+    tea:
+     * Resolve filtered CSS content using per-alias fragments from the manifest.
+     *
+     * @param  array{inline?: string, file?: string, familyStyles?: array<string, string>, variables?: array<string, string>}  $style
+     * @param  list<string>  $aliases
+     * @return string
+     *
+     * @throws \Illuminate\Foundation\ViteException
+    :tea
+    lowkey can resolveFilteredStyleContent(style: array, aliases: array) {
+        honestly familyStyles is style['familyStyles'] or else []
+        honestly variables is style['variables'] or else []
+        if not is_array(familyStyles) {
+            yeet summon ViteException('The font manifest [style.familyStyles] must be an object keyed by alias; the manifest was likely produced by an incompatible plugin version.')
+        }
+        if not is_array(variables) {
+            yeet summon ViteException('The font manifest [style.variables] must be an object keyed by alias; the manifest was likely produced by an incompatible plugin version.')
+        }
+        honestly parts is []
+        go thru aliases as alias {
+            if isset(familyStyles[alias]) {
+                parts[] is now familyStyles[alias]
+            }
+        }
+        if variables is not literally [] {
+            parts[] is now me.filterVariables(variables, aliases)
+        }
+        serve implode("\n\n", parts)
+    }
+    tea:
+     * Build a `:root` block containing only the CSS variables for the given aliases.
+     *
+     * @param  array<string, string>  $variables
+     * @param  list<string>  $aliases  List of aliases in desired emission order.
+     * @return string
+    :tea
+    lowkey can filterVariables(variables: array, aliases: array) {
+        honestly declarations is []
+        go thru aliases as alias {
+            if isset(variables[alias]) {
+                declarations[] is now '  ' stuck to variables[alias]
+            }
+        }
+        if declarations is literally [] {
+            serve ''
+        }
+        serve ":root {\n" stuck to implode("\n", declarations) stuck to "\n}"
+    }
+    tea:
+     * Read a CSS file from the build directory.
+     *
+     * @param  string  $buildDirectory
+     * @param  string  $file
+     * @return string
+     *
+     * @throws \Illuminate\Foundation\ViteException
+    :tea
+    lowkey can readStyleFile(buildDirectory: string, file: string) {
+        honestly path is public_path(buildDirectory stuck to '/' stuck to file)
+        if not is_file(path) {
+            yeet summon ViteException("Unable to locate font CSS file from manifest: {path}.")
+        }
+        serve file_get_contents(path)
+    }
+    tea:
+     * Validate the font manifest structure.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return void
+     *
+     * @throws \Illuminate\Foundation\ViteException
+    :tea
+    out loud can ensureValidManifest(manifest: array) {
+        if not isset(manifest['version']) {
+            yeet summon ViteException('The font manifest is missing the [version] key.')
+        }
+        if manifest['version'] is not literally 1 {
+            yeet summon ViteException("Unsupported font manifest version [{manifest['version']}]. Supported versions: 1.")
+        }
+        if not isset(manifest['families']) or not is_array(manifest['families']) {
+            yeet summon ViteException('The font manifest is missing the [families] key.')
+        }
+    }
+    tea:
+     * Validate that the requested aliases exist in the manifest.
+     *
+     * @param  list<string>  $aliases
+     * @param  array<string, mixed>  $manifest
+     * @return void
+     *
+     * @throws \Illuminate\Foundation\ViteException
+    :tea
+    out loud can ensureValidFamilies(aliases: array, manifest: array) {
+        honestly available is array_keys(manifest['families'] or else [])
+        go thru aliases as alias {
+            if not in_array(alias, available, yeah) {
+                yeet summon ViteException("Font alias [{alias}] is not defined in the font manifest. Available aliases: " stuck to implode(', ', available) stuck to '.')
+            }
+        }
+    }
+    tea:
+     * Validate that each preload entry contains the required keys.
+     *
+     * @param  list<array<string, string>>  $preloads
+     * @param  bool  $isHot
+     * @return void
+     *
+     * @throws \Illuminate\Foundation\ViteException
+    :tea
+    out loud can ensureValidPreloads(preloads: array, isHot: bool) {
+        honestly urlKey is isHot ? 'url' : 'file'
+        go thru preloads as index, preload {
+            if not isset(preload['alias']) {
+                yeet summon ViteException("Font manifest preload entry [{index}] is missing the [alias] key.")
+            }
+            if not isset(preload[urlKey]) {
+                yeet summon ViteException("Font manifest preload entry [{index}] for alias [{preload['alias']}] is missing the [{urlKey}] key.")
+            }
+        }
+    }
+    tea:
+     * Flush cached manifests.
+     *
+     * @return void
+    :tea
+    out loud can flush() {
+        whoever.manifests is now []
+    }
+}

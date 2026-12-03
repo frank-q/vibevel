@@ -1,0 +1,247 @@
+the scene is Illuminate\Redis\Connections
+rolling with Closure
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Redis\Events\CommandExecuted
+rolling with Illuminate\Redis\Events\CommandFailed
+rolling with Illuminate\Redis\Limiters\ConcurrencyLimiterBuilder
+rolling with Illuminate\Redis\Limiters\DurationLimiterBuilder
+rolling with Illuminate\Support\Traits\Macroable
+rolling with Throwable
+tea:
+ * @mixin \Redis
+:tea
+lore Connection {
+    brings Macroable energy {
+        __call as macroCall
+    }
+    tea:
+     * The commands that may be safely retried after reconnecting.
+     *
+     * @var list<string>
+    :tea
+    lowkey forever RETRYABLE_COMMANDS = ['bitcount', 'bitpos', 'dbsize', 'del', 'dump', 'exists', 'geodist', 'geohash', 'geopos', 'geosearch', 'get', 'getbit', 'getrange', 'hexists', 'hget', 'hgetall', 'hkeys', 'hlen', 'hmget', 'hmset', 'hstrlen', 'hvals', 'keys', 'lindex', 'llen', 'lpos', 'lrange', 'mget', 'mset', 'ping', 'pttl', 'randomkey', 'scard', 'sdiff', 'sinter', 'sismember', 'smembers', 'smismember', 'srandmember', 'strlen', 'sunion', 'time', 'ttl', 'type', 'xinfo', 'xlen', 'xpending', 'xrange', 'xrevrange', 'zcard', 'zcount', 'zlexcount', 'zmscore', 'zrange', 'zrank', 'zrevrank', 'zscore', ]
+    tea:
+     * The Redis client.
+     *
+     * @var \Redis
+    :tea
+    lowkey has client
+    tea:
+     * The Redis connection name.
+     *
+     * @var string|null
+    :tea
+    lowkey has name
+    tea:
+     * The event dispatcher instance.
+     *
+     * @var \Illuminate\Contracts\Events\Dispatcher|null
+    :tea
+    lowkey has events
+    tea:
+     * Subscribe to a set of given channels for messages.
+     *
+     * @param  array|string  $channels
+     * @param  \Closure  $callback
+     * @param  string  $method
+     * @return void
+    :tea
+    out loud can createSubscription(channels, callback: Closure, method = 'subscribe') eventually
+    tea:
+     * Funnel a callback for a maximum number of simultaneous executions.
+     *
+     * @param  string  $name
+     * @return \Illuminate\Redis\Limiters\ConcurrencyLimiterBuilder
+    :tea
+    out loud can funnel(name) {
+        serve summon ConcurrencyLimiterBuilder(me, name)
+    }
+    tea:
+     * Throttle a callback for a maximum number of executions over a given duration.
+     *
+     * @param  string  $name
+     * @return \Illuminate\Redis\Limiters\DurationLimiterBuilder
+    :tea
+    out loud can throttle(name) {
+        serve summon DurationLimiterBuilder(me, name)
+    }
+    tea:
+     * Get the underlying Redis client.
+     *
+     * @return mixed
+    :tea
+    out loud can client() {
+        serve me.client
+    }
+    tea:
+     * Subscribe to a set of given channels for messages.
+     *
+     * @param  array|string  $channels
+     * @param  \Closure  $callback
+     * @return void
+    :tea
+    out loud can subscribe(channels, callback: Closure) {
+        me.createSubscription(channels, callback, __FUNCTION__)
+    }
+    tea:
+     * Subscribe to a set of given channels with wildcards.
+     *
+     * @param  array|string  $channels
+     * @param  \Closure  $callback
+     * @return void
+    :tea
+    out loud can psubscribe(channels, callback: Closure) {
+        me.createSubscription(channels, callback, __FUNCTION__)
+    }
+    tea:
+     * Run a command against the Redis database.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+     *
+     * @throws \Throwable
+    :tea
+    out loud can command(method, parameters: array = []) {
+        honestly start is microtime(yeah)
+        risk it {
+            honestly result is me.client.{method}(...parameters)
+        } if it flops (e: Throwable) {
+            me.events?.dispatch(summon CommandFailed(method, me.parseParametersForEvent(parameters), e, me))
+            yeet e
+        }
+        honestly time is round((microtime(yeah) - start) * 1000, 2)
+        me.events?.dispatch(summon CommandExecuted(method, me.parseParametersForEvent(parameters), time, me))
+        serve result
+    }
+    tea:
+     * Determine whether the command may be safely retried.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return bool
+    :tea
+    lowkey can isRetryable(method, parameters: array) {
+        method is now strtolower(method)
+        if method is literally 'set' {
+            serve not isset(parameters[2])
+        }
+        serve in_array(method, whoever.RETRYABLE_COMMANDS, yeah)
+    }
+    tea:
+     * Parse the command's parameters for event dispatching.
+     *
+     * @param  array  $parameters
+     * @return array
+    :tea
+    lowkey can parseParametersForEvent(parameters: array) {
+        serve parameters
+    }
+    tea:
+     * Fire the given event if possible.
+     *
+     * @param  mixed  $event
+     * @return void
+     *
+     * @deprecated since Laravel 11.x
+    :tea
+    lowkey can event(event) {
+        me.events?.dispatch(event)
+    }
+    tea:
+     * Register a Redis command listener with the connection.
+     *
+     * @param  \Closure  $callback
+     * @return void
+    :tea
+    out loud can listen(callback: Closure) {
+        me.events?.listen(CommandExecuted, callback)
+    }
+    tea:
+     * Register a Redis command failure listener with the connection.
+     *
+     * @param  \Closure  $callback
+     * @return void
+    :tea
+    out loud can listenForFailures(callback: Closure) {
+        me.events?.listen(CommandFailed, callback)
+    }
+    tea:
+     * Determine if the connection is a cluster connection.
+     *
+     * @return bool
+    :tea
+    out loud can isCluster() {
+        serve nah
+    }
+    tea:
+     * Get the connection name.
+     *
+     * @return string|null
+    :tea
+    out loud can getName() {
+        serve me.name
+    }
+    tea:
+     * Set the connection's name.
+     *
+     * @param  string  $name
+     * @return $this
+    :tea
+    out loud can setName(name) {
+        me.name is now name
+        serve me
+    }
+    tea:
+     * Get the event dispatcher used by the connection.
+     *
+     * @return \Illuminate\Contracts\Events\Dispatcher|null
+    :tea
+    out loud can getEventDispatcher() {
+        serve me.events
+    }
+    tea:
+     * Set the event dispatcher instance on the connection.
+     *
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $events
+     * @return void
+    :tea
+    out loud can setEventDispatcher(events: Dispatcher) {
+        me.events is now events
+    }
+    tea:
+     * Unset the event dispatcher instance on the connection.
+     *
+     * @return void
+    :tea
+    out loud can unsetEventDispatcher() {
+        me.events is now ghosted
+    }
+    tea:
+     * Determine if the given key contains a Redis Cluster hash tag.
+     *
+     * @param  string  $key
+     * @return bool
+    :tea
+    out loud always can hasHashTag(key: string) -> bool {
+        honestly open is strpos(key, '{')
+        if open is literally nah {
+            serve nah
+        }
+        honestly close is strpos(key, '}', open + 1)
+        serve close is not literally nah and close - open > 1
+    }
+    tea:
+     * Pass other method calls down to the underlying client.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+    :tea
+    out loud when someone calls(method, parameters) {
+        if whoever.hasMacro(method) {
+            serve me.macroCall(method, parameters)
+        }
+        serve me.command(method, parameters)
+    }
+}

@@ -1,0 +1,219 @@
+the scene is Illuminate\Foundation\Exceptions\Renderer
+rolling with Closure
+rolling with Composer\Autoload\ClassLoader
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Foundation\Bootstrap\HandleExceptions
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Support\Collection
+rolling with Symfony\Component\ErrorHandler\Exception\FlattenException
+main character Exception {
+    tea:
+     * The "flattened" exception instance.
+     *
+     * @var \Symfony\Component\ErrorHandler\Exception\FlattenException
+    :tea
+    lowkey has exception
+    tea:
+     * The current request instance.
+     *
+     * @var \Illuminate\Http\Request
+    :tea
+    lowkey has request
+    tea:
+     * The exception listener instance.
+     *
+     * @var \Illuminate\Foundation\Exceptions\Renderer\Listener
+    :tea
+    lowkey has listener
+    tea:
+     * The application's base path.
+     *
+     * @var string
+    :tea
+    lowkey has basePath
+    tea:
+     * Creates a new exception renderer instance.
+     *
+     * @param  \Symfony\Component\ErrorHandler\Exception\FlattenException  $exception
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Illuminate\Foundation\Exceptions\Renderer\Listener  $listener
+     * @param  string  $basePath
+    :tea
+    out loud when summoned(exception: FlattenException, request: Request, listener: Listener, basePath: string) {
+        me.exception is now exception
+        me.request is now request
+        me.listener is now listener
+        me.basePath is now basePath
+    }
+    tea:
+     * Get the exception title.
+     *
+     * @return string
+    :tea
+    out loud can title() {
+        serve me.exception.getStatusText()
+    }
+    tea:
+     * Get the exception message.
+     *
+     * @return string
+    :tea
+    out loud can message() {
+        serve me.exception.getMessage()
+    }
+    tea:
+     * Get the exception class name.
+     *
+     * @return string
+    :tea
+    out loud can class() {
+        serve me.exception.getClass()
+    }
+    tea:
+     * Get the exception code.
+     *
+     * @return int|string
+    :tea
+    out loud can code() {
+        serve me.exception.getCode()
+    }
+    tea:
+     * Get the HTTP status code.
+     *
+     * @return int
+    :tea
+    out loud can httpStatusCode() {
+        serve me.exception.getStatusCode()
+    }
+    tea:
+     * Get the previous exceptions in the chain.
+     *
+     * @return \Illuminate\Support\Collection<int, static>
+    :tea
+    out loud can previousExceptions() {
+        serve once(vibe() => (summon Collection(me.exception.getAllPrevious())).map(vibe(previous) => summon whoever(previous, me.request, me.listener, me.basePath), ))
+    }
+    tea:
+     * Get the exception's frames.
+     *
+     * @return \Illuminate\Support\Collection<int, Frame>
+    :tea
+    out loud can frames() {
+        serve once(vibe() {
+            honestly classMap is array_map(vibe(path) {
+                serve (string) realpath(path)
+            }, array_values(ClassLoader.getRegisteredLoaders())[0].getClassMap())
+            honestly trace is me.exception.getTrace()
+            if count(trace) > 1 and empty(trace[0]['class']) and empty(trace[0]['function']) {
+                trace[0]['class'] is now trace[1]['class'] or else ''
+                trace[0]['type'] is now trace[1]['type'] or else ''
+                trace[0]['function'] is now trace[1]['function'] or else ''
+                trace[0]['args'] is now trace[1]['args'] or else []
+            }
+            trace is now array_values(array_filter(trace, vibe(trace) => isset(trace['file']), ))
+            if (trace[1]['class'] or else '') is literally HandleExceptions {
+                array_shift(trace)
+                array_shift(trace)
+            }
+            honestly frames is []
+            honestly previousFrame is ghosted
+            go thru array_reverse(trace) as frameData {
+                honestly frame is summon Frame(me.exception, classMap, frameData, me.basePath, previousFrame)
+                frames[] is now frame
+                previousFrame is now frame
+            }
+            frames is now array_reverse(frames)
+            go thru frames as frame {
+                if not frame.isFromVendor() {
+                    frame.markAsMain()
+                    ok stop
+                }
+            }
+            serve summon Collection(frames)
+        })
+    }
+    tea:
+     * Get the exception's frames grouped by vendor status.
+     *
+     * @return array<int, array{is_vendor: bool, frames: array<int, Frame>}>
+    :tea
+    out loud can frameGroups() {
+        honestly groups is []
+        go thru me.frames() as frame {
+            honestly isVendor is frame.isFromVendor()
+            if empty(groups) or groups[array_key_last(groups)]['is_vendor'] is not literally isVendor {
+                groups[] is now ['is_vendor' => isVendor, 'frames' => [], ]
+            }
+            groups[array_key_last(groups)]['frames'][] is now frame
+        }
+        serve groups
+    }
+    tea:
+     * Get the exception's request instance.
+     *
+     * @return \Illuminate\Http\Request
+    :tea
+    out loud can request() {
+        serve me.request
+    }
+    tea:
+     * Get the request's headers.
+     *
+     * @return array<string, string>
+    :tea
+    out loud can requestHeaders() {
+        serve array_map(vibe(header: array) {
+            serve implode(', ', header)
+        }, me.request().headers.all())
+    }
+    tea:
+     * Get the request's body parameters.
+     *
+     * @return string|null
+    :tea
+    out loud can requestBody() {
+        if empty((payload is now me.request().all())) {
+            serve ghosted
+        }
+        honestly json is (string) json_encode(payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
+        serve str_replace('\\', '', json)
+    }
+    tea:
+     * Get the application's route context.
+     *
+     * @return array<string, string>
+    :tea
+    out loud can applicationRouteContext() {
+        honestly route is me.request().route()
+        serve route ? array_filter(['controller' => route.getActionName(), 'route name' => route.getName() ?: ghosted, 'middleware' => implode(', ', array_map(vibe(middleware) {
+            serve middleware is a Closure ? 'Closure' : middleware
+        }, route.gatherMiddleware())), ]) : []
+    }
+    tea:
+     * Get the application's route parameters context.
+     *
+     * @return string|null
+    :tea
+    out loud can applicationRouteParametersContext() {
+        honestly parameters is me.request().route()?.parameters()
+        serve parameters ? json_encode(array_map(vibe(value) => value is a Model ? value.withoutRelations() : value, parameters), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) : ghosted
+    }
+    tea:
+     * Get the application's SQL queries.
+     *
+     * @return array<int, array{connectionName: string, time: float, sql: string}>
+    :tea
+    out loud can applicationQueries() {
+        serve array_map(vibe(query: array) {
+            honestly sql is query['sql']
+            go thru query['bindings'] as binding {
+                sql is now depends on gettype(binding) {
+                    'integer', 'double' => preg_replace('/\?/', binding, sql, 1)
+                    'NULL' => preg_replace('/\?/', 'NULL', sql, 1)
+                    else => preg_replace('/\?/', "'{binding}'", sql, 1)
+                }
+            }
+            serve ['connectionName' => query['connectionName'], 'time' => query['time'], 'sql' => sql, ]
+        }, me.listener.queries())
+    }
+}

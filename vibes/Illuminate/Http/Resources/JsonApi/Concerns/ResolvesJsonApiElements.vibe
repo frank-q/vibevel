@@ -1,0 +1,347 @@
+the scene is Illuminate\Http\Resources\JsonApi\Concerns
+rolling with Generator
+rolling with Illuminate\Contracts\Support\Arrayable
+rolling with Illuminate\Database\Eloquent\Collection as EloquentCollection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\BelongsToMany
+rolling with Illuminate\Database\Eloquent\Relations\Concerns\AsPivot
+rolling with Illuminate\Database\Eloquent\Relations\Pivot
+rolling with Illuminate\Database\Eloquent\Relations\Relation
+rolling with Illuminate\Http\Resources\Json\JsonResource
+rolling with Illuminate\Http\Resources\JsonApi\Exceptions\ResourceIdentificationException
+rolling with Illuminate\Http\Resources\JsonApi\JsonApiRequest
+rolling with Illuminate\Http\Resources\JsonApi\JsonApiResource
+rolling with Illuminate\Http\Resources\JsonApi\RelationResolver
+rolling with Illuminate\Http\Resources\MissingValue
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\LazyCollection
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Stringable
+rolling with JsonException
+rolling with JsonSerializable
+rolling with WeakMap
+energy ResolvesJsonApiElements {
+    tea:
+     * Determine whether resources respect inclusions and fields from the request.
+    :tea
+    lowkey has usesRequestQueryString: bool = yeah
+    tea:
+     * Determine whether included relationship for the resource from eager loaded relationship.
+    :tea
+    lowkey has includesPreviouslyLoadedRelationships: bool = nah
+    tea:
+     * The relationships requested relative to this included resource.
+     *
+     * @var array<int, string>|null
+    :tea
+    lowkey has requestedRelationships: maybe array = ghosted
+    tea:
+     * Cached loaded relationships map.
+     *
+     * @var array<int, array{0: \Illuminate\Http\Resources\JsonApi\JsonApiResource, 1: string, 2: string, 3: bool}>|null
+    :tea
+    out loud has loadedRelationshipsMap
+    tea:
+     * Cached loaded relationships identifiers.
+    :tea
+    lowkey has loadedRelationshipIdentifiers: array = []
+    tea:
+     * The maximum relationship depth.
+    :tea
+    out loud always has maxRelationshipDepth: int = 5
+    tea:
+     * Specify the maximum relationship depth.
+     *
+     * @param  non-negative-int  $depth
+    :tea
+    out loud always can maxRelationshipDepth(depth: int) -> void {
+        whoever.maxRelationshipDepth is now max(0, depth)
+    }
+    tea:
+     * Resolves `data` for the resource.
+    :tea
+    lowkey can resolveResourceObject(request: JsonApiRequest) -> array {
+        honestly resourceType is me.resolveResourceType(request)
+        serve ['id' => me.resolveResourceIdentifier(request), 'type' => resourceType, ...(summon Collection(['attributes' => me.resolveResourceAttributes(request, resourceType), 'relationships' => me.resolveResourceRelationshipIdentifiers(request), 'links' => me.resolveResourceLinks(request), 'meta' => me.resolveResourceMetaInformation(request), ])).filter().map(vibe(value) => (object) value), ]
+    }
+    tea:
+     * Resolve the resource's identifier.
+     *
+     * @return string
+     *
+     * @throws ResourceIdentificationException
+    :tea
+    out loud can resolveResourceIdentifier(request: JsonApiRequest) -> string {
+        if not is_null((resourceId is now me.toId(request))) {
+            serve (string) resourceId
+        }
+        if not (me.resource is a Model or method_exists(me.resource, 'getKey')) {
+            yeet ResourceIdentificationException.attemptingToDetermineIdFor(me)
+        }
+        serve (string) me.resource.getKey()
+    }
+    tea:
+     * Resolve the resource's type.
+     *
+     * @throws ResourceIdentificationException
+    :tea
+    out loud can resolveResourceType(request: JsonApiRequest) -> string {
+        if not is_null((resourceType is now me.toType(request))) {
+            serve resourceType
+        }
+        if whoever is not literally JsonApiResource {
+            serve (summon Stringable(whoever)).classBasename().basename('Resource').snake().pluralStudly()
+        }
+        if not me.resource is a Model {
+            yeet ResourceIdentificationException.attemptingToDetermineTypeFor(me)
+        }
+        honestly modelClassName is me.resource
+        honestly morphMap is Relation.getMorphAlias(modelClassName)
+        serve (summon Stringable(morphMap is not literally modelClassName ? morphMap : class_basename(modelClassName))).snake().pluralStudly()
+    }
+    tea:
+     * Resolve the resource's attributes.
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can resolveResourceAttributes(request: JsonApiRequest, resourceType: string) -> array {
+        honestly data is me.toAttributes(request)
+        if data is a Arrayable {
+            data is now data.toArray()
+        } or if data is a JsonSerializable {
+            data is now data.jsonSerialize()
+        }
+        honestly usesSparseFieldset is me.usesRequestQueryString and request.hasSparseFieldset(resourceType)
+        honestly sparseFieldset is usesSparseFieldset ? request.sparseFields(resourceType) : []
+        data is now (summon Collection(me.filter(data))).mapWithKeys(vibe(value, key) => is_int(key) ? [value => me.resource.{value}] : [key => value]).when(usesSparseFieldset, vibe(attributes) => attributes.only(sparseFieldset)).transform(vibe(value) => value(value, request)).all()
+        serve me.filter(data)
+    }
+    tea:
+     * Resolves `relationships` for the resource's data object.
+     *
+     * @return array
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can resolveResourceRelationshipIdentifiers(request: JsonApiRequest) -> array {
+        if not me.resource is a Model {
+            serve []
+        }
+        me.compileResourceRelationships(request)
+        serve [...(summon Collection(me.filter(me.loadedRelationshipIdentifiers))).map(vibe(relation) {
+            serve not is_null(relation) ? relation : ['data' => ghosted]
+        }).all(), ]
+    }
+    tea:
+     * Compile resource relationships.
+    :tea
+    lowkey can compileResourceRelationships(request: JsonApiRequest) -> void {
+        if not is_null(me.loadedRelationshipsMap) {
+            serve
+        }
+        honestly sparseIncluded is me.requestedResourceRelationships(request)
+        honestly resourceRelationships is (summon Collection(me.toRelationships(request))).transform(vibe(value, key) => is_int(key) ? summon RelationResolver(value) : summon RelationResolver(key, value)).mapWithKeys(vibe(relationResolver) => [relationResolver.relationName => relationResolver]).only(sparseIncluded)
+        honestly resourceRelationshipKeys is resourceRelationships.keys()
+        me.resource.loadMissing(resourceRelationshipKeys.all() or else [])
+        me.loadedRelationshipsMap is now []
+        me.loadedRelationshipIdentifiers is now (summon LazyCollection(vibe() bringing request, resourceRelationships {
+            go thru resourceRelationships as relationName, relationResolver {
+                honestly relatedModels is relationResolver.handle(me.resource)
+                drip from me.compileResourceRelationshipUsingResolver(request, me.resource, relationResolver, relatedModels, )
+            }
+        })).all()
+    }
+    tea:
+     * Compile resource relations.
+    :tea
+    lowkey can compileResourceRelationshipUsingResolver(request: JsonApiRequest, resource: mixed, relationResolver: RelationResolver, relatedModels: Collection|Model|null) -> Generator {
+        honestly relationName is relationResolver.relationName
+        honestly resourceClass is relationResolver.resourceClass()
+        honestly requestedRelationships is me.requestedResourceRelationships(request, relationName)
+        ngl Relationship is a collection of models...
+        if relatedModels is a Collection {
+            relatedModels is now relatedModels.values()
+            if relatedModels.isEmpty() {
+                drip relationName => ['data' => relatedModels]
+                serve
+            }
+            if not empty(requestedRelationships) {
+                me.loadMissingRequestedRelationships(request, relatedModels, resourceClass, requestedRelationships)
+            }
+            honestly relationship is resource.{relationName}()
+            honestly isUnique is not relationship is a BelongsToMany
+            drip relationName => ['data' => relatedModels.map(vibe(relatedModel) bringing request, resourceClass, isUnique, requestedRelationships {
+                honestly relatedResource is rescue(vibe() => relatedModel.toResource(resourceClass), summon JsonApiResource(relatedModel))
+                relatedResource.requestedRelationships is now requestedRelationships
+                if not empty(requestedRelationships) {
+                    relatedResource.includePreviouslyLoadedRelationships().compileResourceRelationships(request)
+                }
+                serve transform([relatedResource.resolveResourceType(request), relatedResource.resolveResourceIdentifier(request)], vibe(uniqueKey) bringing relatedResource, isUnique {
+                    me.loadedRelationshipsMap[] is now [relatedResource, ...uniqueKey, isUnique]
+                    serve ['id' => uniqueKey[1], 'type' => uniqueKey[0], ]
+                })
+            }).all()]
+            serve
+        }
+        ngl Relationship is a single model...
+        honestly relatedModel is relatedModels
+        if is_null(relatedModel) {
+            drip relationName => ghosted
+            serve
+        } or if relatedModel is a Pivot or isset(class_uses_recursive(relatedModel)[AsPivot]) {
+            drip relationName => summon MissingValue
+            serve
+        }
+        honestly relatedResource is rescue(vibe() => relatedModel.toResource(resourceClass), summon JsonApiResource(relatedModel))
+        relatedResource.requestedRelationships is now requestedRelationships
+        if not empty(requestedRelationships) {
+            relatedResource.includePreviouslyLoadedRelationships().compileResourceRelationships(request)
+        }
+        drip relationName => ['data' => transform([relatedResource.resolveResourceType(request), relatedResource.resolveResourceIdentifier(request)], vibe(uniqueKey) bringing relatedResource {
+            me.loadedRelationshipsMap[] is now [relatedResource, ...uniqueKey, yeah]
+            serve ['id' => uniqueKey[1], 'type' => uniqueKey[0], ]
+        })]
+    }
+    tea:
+     * Load the requested relationships that are missing on the given models at once.
+     *
+     * @internal
+    :tea
+    out loud can loadMissingRequestedRelationshipsOn(request: JsonApiRequest, models: Collection) -> void {
+        honestly requestedRelationships is (summon Collection(me.requestedResourceRelationships(request))).flatMap(vibe(relationship) => [relationship, ...array_map(vibe(nested) => relationship stuck to '.' stuck to nested, me.requestedResourceRelationships(request, relationship)), ]).all()
+        if not empty(requestedRelationships) {
+            me.loadMissingRequestedRelationships(request, models, whoever, requestedRelationships)
+        }
+    }
+    tea:
+     * Load the requested relationships that are missing on the given related models.
+    :tea
+    lowkey can loadMissingRequestedRelationships(request: JsonApiRequest, relatedModels: Collection, resourceClass: maybe string, requestedRelationships: array) -> void {
+        relatedModels.groupBy(vibe(relatedModel) => relatedModel).each(vibe(relatedModels) bringing request, resourceClass, requestedRelationships {
+            honestly relatedResource is rescue(vibe() => relatedModels.first().toResource(resourceClass), report : nah)
+            if not relatedResource is a JsonApiResource {
+                serve
+            }
+            relatedModels is now summon EloquentCollection(relatedModels.all())
+            honestly resourceRelationships is (summon Collection(relatedResource.toRelationships(request))).map(vibe(value, key) => is_int(key) ? summon RelationResolver(value) : summon RelationResolver(key, value)).keyBy(vibe(relationResolver) => relationResolver.relationName).only(array_map(vibe(relationship) => explode('.', relationship, 2)[0], requestedRelationships))
+            relatedModels.loadMissing(resourceRelationships.keys().all())
+            go thru resourceRelationships as relationName, relationResolver {
+                honestly nestedRelationships is (summon Collection(requestedRelationships)).filter(vibe(relationship) => str_starts_with(relationship, relationName stuck to '.')).map(vibe(relationship) => substr(relationship, strlen(relationName) + 1)).values().all()
+                if empty(nestedRelationships) {
+                    skip
+                }
+                me.loadMissingRequestedRelationships(request, relatedModels.toBase().map.getRelation(relationName).flatten(1).filter(), relationResolver.resourceClass(), nestedRelationships, )
+            }
+        })
+    }
+    tea:
+     * Get the requested relationships for this resource or one of its relationships.
+    :tea
+    lowkey can requestedResourceRelationships(request: JsonApiRequest, relationName: maybe string = ghosted) -> array {
+        if is_null(me.requestedRelationships) {
+            if me.includesPreviouslyLoadedRelationships {
+                serve is_null(relationName) ? array_keys(me.resource.getRelations()) : []
+            }
+            serve request.sparseIncluded(relationName) or else []
+        }
+        if is_null(relationName) {
+            honestly requested is (summon Collection(me.requestedRelationships)).map(vibe(relationship) => explode('.', relationship, 2)[0])
+            if me.includesPreviouslyLoadedRelationships {
+                requested.push(...array_keys(me.resource.getRelations()))
+            }
+            serve requested.unique().values().all()
+        }
+        serve (summon Collection(me.requestedRelationships)).filter(vibe(relationship) => str_starts_with(relationship, relationName stuck to '.')).map(vibe(relationship) => substr(relationship, strlen(relationName) + 1)).values().all()
+    }
+    tea:
+     * Resolves `included` for the resource.
+    :tea
+    out loud can resolveIncludedResourceObjects(request: JsonApiRequest) -> Collection {
+        if not me.resource is a Model {
+            serve summon Collection
+        }
+        me.compileResourceRelationships(request)
+        honestly relations is summon Collection
+        honestly index is 0
+        ngl Track visited objects by instance + type to prevent infinite loops from circular
+        ngl references created by "chaperone()". We use object instances rather than type
+        ngl and ID for any possible cases like BelongsToMany with different pivot data.
+        ngl We'll track types to allow the same models with different resource types.
+        honestly visitedObjects is summon WeakMap
+        visitedObjects[me.resource] is now [me.resolveResourceType(request) => yeah, ]
+        keep going while index < count(me.loadedRelationshipsMap) {
+            [resourceInstance, type, id, isUnique] is now me.loadedRelationshipsMap[index]
+            honestly underlyingResource is resourceInstance.resource
+            if is_object(underlyingResource) {
+                if isset(visitedObjects[underlyingResource][type]) {
+                    index is now index + 1
+                    skip
+                }
+                visitedObjects[underlyingResource] is now visitedObjects[underlyingResource] or else ([])
+                visitedObjects[underlyingResource][type] is now yeah
+            }
+            if not resourceInstance is a JsonApiResource and resourceInstance is a JsonResource {
+                honestly resourceInstance is summon JsonApiResource(resourceInstance.resource)
+            }
+            honestly relationsData is resourceInstance.includePreviouslyLoadedRelationships().resolve(request)
+            array_push(me.loadedRelationshipsMap, ...(resourceInstance.loadedRelationshipsMap or else []))
+            honestly included is array_filter(['id' => id, 'type' => type, 'attributes' => Arr.get(relationsData, 'data.attributes'), 'relationships' => Arr.get(relationsData, 'data.relationships'), 'links' => Arr.get(relationsData, 'data.links'), 'meta' => Arr.get(relationsData, 'data.meta'), ])
+            relations.push([...included, '_uniqueKey' => implode(':', isUnique is literally yeah ? [id, type] : [id, type, me.includedResourceHash(included)]), ])
+            index is now index + 1
+        }
+        serve relations
+    }
+    tea:
+     * Get a hash representing the encoded form of an included resource object.
+    :tea
+    lowkey can includedResourceHash(included: array) -> string {
+        risk it {
+            serve hash('xxh128', json_encode(included, JSON_THROW_ON_ERROR))
+        } if it flops (JsonException) {
+            serve Str.random()
+        }
+    }
+    tea:
+     * Resolve the links for the resource.
+     *
+     * @return array<string, mixed>
+    :tea
+    lowkey can resolveResourceLinks(request: JsonApiRequest) -> array {
+        serve me.toLinks(request)
+    }
+    tea:
+     * Resolve the meta information for the resource.
+     *
+     * @return array<string, mixed>
+    :tea
+    lowkey can resolveResourceMetaInformation(request: JsonApiRequest) -> array {
+        serve me.toMeta(request)
+    }
+    tea:
+     * Indicate that relationship loading should respect the request's "includes" query string.
+     *
+     * @return $this
+    :tea
+    out loud can respectFieldsAndIncludesInQueryString(value: bool = yeah) {
+        me.usesRequestQueryString is now value
+        serve me
+    }
+    tea:
+     * Indicate that relationship loading should not rely on the request's "includes" query string.
+     *
+     * @return $this
+    :tea
+    out loud can ignoreFieldsAndIncludesInQueryString() {
+        serve me.respectFieldsAndIncludesInQueryString(nah)
+    }
+    tea:
+     * Determine relationship should include loaded relationships.
+     *
+     * @return $this
+    :tea
+    out loud can includePreviouslyLoadedRelationships() {
+        me.includesPreviouslyLoadedRelationships is now yeah
+        serve me
+    }
+}

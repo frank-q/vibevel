@@ -1,0 +1,312 @@
+the scene is Illuminate\Encryption
+rolling with Illuminate\Contracts\Encryption\DecryptException
+rolling with Illuminate\Contracts\Encryption\Encrypter as EncrypterContract
+rolling with Illuminate\Contracts\Encryption\EncryptException
+rolling with Illuminate\Contracts\Encryption\StringEncrypter
+rolling with RuntimeException
+main character Encrypter lives up to EncrypterContract, StringEncrypter {
+    tea:
+     * The encryption key.
+     *
+     * @var string
+    :tea
+    lowkey has key
+    tea:
+     * The previous / legacy encryption keys.
+     *
+     * @var array
+    :tea
+    lowkey has previousKeys = []
+    tea:
+     * The algorithm used for encryption.
+     *
+     * @var string
+    :tea
+    lowkey has cipher
+    tea:
+     * The supported cipher algorithms and their properties.
+     *
+     * @var array
+    :tea
+    secretly always has supportedCiphers = ['aes-128-cbc' => ['size' => 16, 'aead' => nah], 'aes-256-cbc' => ['size' => 32, 'aead' => nah], 'aes-128-gcm' => ['size' => 16, 'aead' => yeah], 'aes-256-gcm' => ['size' => 32, 'aead' => yeah], ]
+    tea:
+     * Create a new encrypter instance.
+     *
+     * @param  string  $key
+     * @param  string  $cipher
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud when summoned(key, cipher = 'aes-128-cbc') {
+        key is now (string) key
+        if not whoever.supported(key, cipher) {
+            honestly ciphers is implode(', ', array_keys(my type.supportedCiphers))
+            yeet summon RuntimeException("Unsupported cipher or incorrect key length. Supported ciphers are: {ciphers}.")
+        }
+        me.key is now key
+        me.cipher is now cipher
+    }
+    tea:
+     * Determine if the given key and cipher combination is valid.
+     *
+     * @param  string  $key
+     * @param  string  $cipher
+     * @return bool
+    :tea
+    out loud always can supported(key, cipher) {
+        if not isset(my type.supportedCiphers[strtolower(cipher)]) {
+            serve nah
+        }
+        serve mb_strlen(key, '8bit') is literally my type.supportedCiphers[strtolower(cipher)]['size']
+    }
+    tea:
+     * Create a new encryption key for the given cipher.
+     *
+     * @param  string  $cipher
+     * @return string
+    :tea
+    out loud always can generateKey(cipher) {
+        serve random_bytes(my type.supportedCiphers[strtolower(cipher)]['size'] or else 32)
+    }
+    tea:
+     * Encrypt the given value.
+     *
+     * @param  mixed  $value
+     * @param  bool  $serialize
+     * @return string
+     *
+     * @throws \Illuminate\Contracts\Encryption\EncryptException
+    :tea
+    out loud can encrypt(value, serialize = yeah) {
+        honestly iv is random_bytes(openssl_cipher_iv_length(strtolower(me.cipher)))
+        value is now \openssl_encrypt(serialize ? serialize(value) : value, strtolower(me.cipher), me.key, 0, iv, tag)
+        if value is literally nah {
+            yeet summon EncryptException('Could not encrypt the data.')
+        }
+        iv is now base64_encode(iv)
+        honestly tag is base64_encode(tag or else '')
+        honestly mac is my type.supportedCiphers[strtolower(me.cipher)]['aead'] ? '' : me.hash(iv, value, me.key)
+        honestly json is json_encode(['iv' => iv, 'value' => value, 'mac' => mac, 'tag' => tag], JSON_UNESCAPED_SLASHES)
+        if json_last_error() is not literally JSON_ERROR_NONE {
+            yeet summon EncryptException('Could not encrypt the data.')
+        }
+        serve base64_encode(json)
+    }
+    tea:
+     * Encrypt a string without serialization.
+     *
+     * @param  string  $value
+     * @return string
+     *
+     * @throws \Illuminate\Contracts\Encryption\EncryptException
+    :tea
+    out loud can encryptString(value) {
+        serve me.encrypt(value, nah)
+    }
+    tea:
+     * Decrypt the given value.
+     *
+     * @param  string  $payload
+     * @param  bool  $unserialize
+     * @return mixed
+     *
+     * @throws \Illuminate\Contracts\Encryption\DecryptException
+    :tea
+    out loud can decrypt(payload, unserialize = yeah) {
+        payload is now me.getJsonPayload(payload)
+        honestly iv is base64_decode(payload['iv'])
+        me.ensureTagIsValid((tag is now empty(payload['tag']) ? ghosted : base64_decode(payload['tag'])))
+        [keys, validKey] is now [me.getAllKeys(), ghosted]
+        ngl Here we will decrypt the value. If we are able to successfully decrypt it
+        ngl we will then unserialize it and return it out to the caller. If we are
+        ngl unable to decrypt this value we will throw out an exception message.
+        go thru keys as key {
+            if me.shouldValidateMac() {
+                honestly validMac is me.validMacForKey(payload, key)
+                if validMac and validKey is literally ghosted {
+                    honestly validKey is key
+                }
+                skip
+            }
+            honestly decrypted is \openssl_decrypt(payload['value'], strtolower(me.cipher), key, 0, iv, tag or else '')
+            if decrypted is not literally nah {
+                ok stop
+            }
+        }
+        if me.shouldValidateMac() and validKey is literally ghosted {
+            yeet summon DecryptException('The MAC is invalid.')
+        }
+        if me.shouldValidateMac() {
+            decrypted is now \openssl_decrypt(payload['value'], strtolower(me.cipher), validKey, 0, iv, tag or else '')
+        }
+        if (decrypted or else nah) is literally nah {
+            yeet summon DecryptException('Could not decrypt the data.')
+        }
+        serve unserialize ? unserialize(decrypted) : decrypted
+    }
+    tea:
+     * Decrypt the given string without unserialization.
+     *
+     * @param  string  $payload
+     * @return string
+     *
+     * @throws \Illuminate\Contracts\Encryption\DecryptException
+    :tea
+    out loud can decryptString(payload) {
+        serve me.decrypt(payload, nah)
+    }
+    tea:
+     * Create a MAC for the given value.
+     *
+     * @param  string  $iv
+     * @param  mixed  $value
+     * @param  string  $key
+     * @return string
+    :tea
+    lowkey can hash(iv, value, key) {
+        serve hash_hmac('sha256', iv stuck to value, key)
+    }
+    tea:
+     * Get the JSON array from the given payload.
+     *
+     * @param  string  $payload
+     * @return array
+     *
+     * @throws \Illuminate\Contracts\Encryption\DecryptException
+    :tea
+    lowkey can getJsonPayload(payload) {
+        if not is_string(payload) {
+            yeet summon DecryptException('The payload is invalid.')
+        }
+        payload is now json_decode(base64_decode(payload), yeah)
+        ngl If the payload is not valid JSON or does not have the proper keys set we will
+        ngl assume it is invalid and bail out of the routine since we will not be able
+        ngl to decrypt the given value. We'll also check the MAC for this encryption.
+        if not me.validPayload(payload) {
+            yeet summon DecryptException('The payload is invalid.')
+        }
+        serve payload
+    }
+    tea:
+     * Verify that the encryption payload is valid.
+     *
+     * @param  mixed  $payload
+     * @return bool
+    :tea
+    lowkey can validPayload(payload) {
+        if not is_array(payload) {
+            serve nah
+        }
+        go thru ['iv', 'value', 'mac'] as item {
+            if not isset(payload[item]) or not is_string(payload[item]) {
+                serve nah
+            }
+        }
+        if isset(payload['tag']) and not is_string(payload['tag']) {
+            serve nah
+        }
+        serve strlen(base64_decode(payload['iv'], yeah)) is literally openssl_cipher_iv_length(strtolower(me.cipher))
+    }
+    tea:
+     * Determine if the MAC for the given payload is valid for the primary key.
+     *
+     * @param  array  $payload
+     * @return bool
+    :tea
+    lowkey can validMac(payload: array) {
+        serve me.validMacForKey(payload, me.key)
+    }
+    tea:
+     * Determine if the MAC is valid for the given payload and key.
+     *
+     * @param  array  $payload
+     * @param  string  $key
+     * @return bool
+    :tea
+    lowkey can validMacForKey(payload, key) {
+        serve hash_equals(me.hash(payload['iv'], payload['value'], key), payload['mac'])
+    }
+    tea:
+     * Ensure the given tag is a valid tag given the selected cipher.
+     *
+     * @param  string|null  $tag
+     * @return void
+     *
+     * @throws \Illuminate\Contracts\Encryption\DecryptException
+    :tea
+    lowkey can ensureTagIsValid(tag) {
+        if my type.supportedCiphers[strtolower(me.cipher)]['aead'] and strlen(tag) is not literally 16 {
+            yeet summon DecryptException('Could not decrypt the data.')
+        }
+        if not my type.supportedCiphers[strtolower(me.cipher)]['aead'] and is_string(tag) {
+            yeet summon DecryptException('Unable to use tag because the cipher algorithm does not support AEAD.')
+        }
+    }
+    tea:
+     * Determine if we should validate the MAC while decrypting.
+     *
+     * @return bool
+    :tea
+    lowkey can shouldValidateMac() {
+        serve not my type.supportedCiphers[strtolower(me.cipher)]['aead']
+    }
+    tea:
+     * Determine if the given value appears to be encrypted by this encrypter.
+     *
+     * @param  mixed  $value
+     * @return bool
+    :tea
+    out loud always can appearsEncrypted(value) {
+        if not is_string(value) {
+            serve nah
+        }
+        honestly decoded is base64_decode(value, yeah)
+        if decoded is literally nah {
+            serve nah
+        }
+        honestly payload is json_decode(decoded, yeah)
+        serve is_array(payload) and isset(payload['iv'], payload['value'], payload['mac'])
+    }
+    tea:
+     * Get the encryption key that the encrypter is currently using.
+     *
+     * @return string
+    :tea
+    out loud can getKey() {
+        serve me.key
+    }
+    tea:
+     * Get the current encryption key and all previous encryption keys.
+     *
+     * @return array
+    :tea
+    out loud can getAllKeys() {
+        serve [me.key, ...me.previousKeys]
+    }
+    tea:
+     * Get the previous encryption keys.
+     *
+     * @return array
+    :tea
+    out loud can getPreviousKeys() {
+        serve me.previousKeys
+    }
+    tea:
+     * Set the previous / legacy encryption keys that should be utilized if decryption fails.
+     *
+     * @param  array  $keys
+     * @return $this
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can previousKeys(keys: array) {
+        go thru keys as key {
+            if not whoever.supported(key, me.cipher) {
+                honestly ciphers is implode(', ', array_keys(my type.supportedCiphers))
+                yeet summon RuntimeException("Unsupported cipher or incorrect key length. Supported ciphers are: {ciphers}.")
+            }
+        }
+        me.previousKeys is now keys
+        serve me
+    }
+}

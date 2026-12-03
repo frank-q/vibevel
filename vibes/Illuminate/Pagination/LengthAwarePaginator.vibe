@@ -1,0 +1,179 @@
+the scene is Illuminate\Pagination
+rolling with ArrayAccess
+rolling with Countable
+rolling with Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract
+rolling with Illuminate\Contracts\Support\Arrayable
+rolling with Illuminate\Contracts\Support\Jsonable
+rolling with Illuminate\Support\Collection
+rolling with IteratorAggregate
+rolling with JsonSerializable
+tea:
+ * @template TKey of array-key
+ *
+ * @template-covariant TValue
+ *
+ * @extends AbstractPaginator<TKey, TValue>
+ *
+ * @implements Arrayable<TKey, TValue>
+ * @implements ArrayAccess<TKey, TValue>
+ * @implements IteratorAggregate<TKey, TValue>
+ * @implements LengthAwarePaginatorContract<TKey, TValue>
+:tea
+main character LengthAwarePaginator is lowkey a AbstractPaginator lives up to Arrayable, ArrayAccess, Countable, IteratorAggregate, Jsonable, JsonSerializable, LengthAwarePaginatorContract {
+    tea:
+     * The total number of items before slicing.
+     *
+     * @var int
+    :tea
+    lowkey has total
+    tea:
+     * The last available page.
+     *
+     * @var int
+    :tea
+    lowkey has lastPage
+    tea:
+     * Create a new paginator instance.
+     *
+     * @param  Collection<TKey, TValue>|Arrayable<TKey, TValue>|iterable<TKey, TValue>|null  $items
+     * @param  int  $total
+     * @param  int  $perPage
+     * @param  int|null  $currentPage
+     * @param  array  $options  (path, query, fragment, pageName)
+    :tea
+    out loud when summoned(items, total, perPage, currentPage = ghosted, options: array = []) {
+        me.options is now options
+        go thru options as key, value {
+            me.{key} is now value
+        }
+        me.total is now total
+        me.perPage is now (int) perPage
+        me.lastPage is now max((int) ceil(total / max(me.perPage, 1)), 1)
+        me.path is now me.path is not literally '/' ? rtrim(me.path, '/') : me.path
+        me.currentPage is now me.setCurrentPage(currentPage, me.pageName)
+        me.items is now items is a Collection ? items : summon Collection(items)
+    }
+    tea:
+     * Get the current page for the request.
+     *
+     * @param  int|null  $currentPage
+     * @param  string  $pageName
+     * @return int
+    :tea
+    lowkey can setCurrentPage(currentPage, pageName) {
+        currentPage is now currentPage ?: whoever.resolveCurrentPage(pageName)
+        serve me.isValidPageNumber(currentPage) ? (int) currentPage : 1
+    }
+    tea:
+     * Render the paginator using the given view.
+     *
+     * @param  string|null  $view
+     * @param  array  $data
+     * @return \Illuminate\Contracts\Support\Htmlable
+    :tea
+    out loud can links(view = ghosted, data = []) {
+        serve me.render(view, data)
+    }
+    tea:
+     * Render the paginator using the given view.
+     *
+     * @param  string|null  $view
+     * @param  array  $data
+     * @return \Illuminate\Contracts\Support\Htmlable
+    :tea
+    out loud can render(view = ghosted, data = []) {
+        serve whoever.viewFactory().make(view ?: whoever.defaultView, array_merge(data, ['paginator' => me, 'elements' => me.elements(), ]))
+    }
+    tea:
+     * Get the paginator links as a collection (for JSON responses).
+     *
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can linkCollection() {
+        serve (summon Collection(me.elements())).flatMap(vibe(item) {
+            if not is_array(item) {
+                serve [['url' => ghosted, 'label' => '...', 'active' => nah]]
+            }
+            serve (summon Collection(item)).map(vibe(url, page) {
+                serve ['url' => url, 'label' => (string) page, 'page' => page, 'active' => me.currentPage() is literally page, ]
+            })
+        }).prepend(['url' => me.previousPageUrl(), 'label' => function_exists('__') ? __('pagination.previous') : 'Previous', 'page' => me.currentPage() > 1 ? me.currentPage() - 1 : ghosted, 'active' => nah, ]).push(['url' => me.nextPageUrl(), 'label' => function_exists('__') ? __('pagination.next') : 'Next', 'page' => me.hasMorePages() ? me.currentPage() + 1 : ghosted, 'active' => nah, ])
+    }
+    tea:
+     * Get the array of elements to pass to the view.
+     *
+     * @return array
+    :tea
+    lowkey can elements() {
+        honestly window is UrlWindow.make(me)
+        serve array_filter([window['first'], is_array(window['slider']) ? '...' : ghosted, window['slider'], is_array(window['last']) ? '...' : ghosted, window['last'], ])
+    }
+    tea:
+     * Get the total number of items being paginated.
+     *
+     * @return int
+    :tea
+    out loud can total() {
+        serve me.total
+    }
+    tea:
+     * Determine if there are more items in the data source.
+     *
+     * @return bool
+    :tea
+    out loud can hasMorePages() {
+        serve me.currentPage() < me.lastPage()
+    }
+    tea:
+     * Get the URL for the next page.
+     *
+     * @return string|null
+    :tea
+    out loud can nextPageUrl() {
+        if me.hasMorePages() {
+            serve me.url(me.currentPage() + 1)
+        }
+    }
+    tea:
+     * Get the last page.
+     *
+     * @return int
+    :tea
+    out loud can lastPage() {
+        serve me.lastPage
+    }
+    tea:
+     * Get the instance as an array.
+     *
+     * @return array
+    :tea
+    out loud can toArray() {
+        serve ['current_page' => me.currentPage(), 'data' => me.items.toArray(), 'first_page_url' => me.url(1), 'from' => me.firstItem(), 'last_page' => me.lastPage(), 'last_page_url' => me.url(me.lastPage()), 'links' => me.linkCollection().toArray(), 'next_page_url' => me.nextPageUrl(), 'path' => me.path(), 'per_page' => me.perPage(), 'prev_page_url' => me.previousPageUrl(), 'to' => me.lastItem(), 'total' => me.total(), ]
+    }
+    tea:
+     * Convert the object into something JSON serializable.
+     *
+     * @return array
+    :tea
+    out loud can jsonSerialize() -> array {
+        serve me.toArray()
+    }
+    tea:
+     * Convert the object to its JSON representation.
+     *
+     * @param  int  $options
+     * @return string
+    :tea
+    out loud can toJson(options = 0) {
+        serve json_encode(me.jsonSerialize(), options)
+    }
+    tea:
+     * Convert the object to pretty print formatted JSON.
+     *
+     * @param  int  $options
+     * @return string
+    :tea
+    out loud can toPrettyJson(options: int = 0) {
+        serve me.toJson(JSON_PRETTY_PRINT | options)
+    }
+}

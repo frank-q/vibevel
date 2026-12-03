@@ -1,0 +1,419 @@
+the scene is Illuminate\Queue
+rolling with Closure
+rolling with DateTimeInterface
+rolling with Illuminate\Bus\DebounceLock
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Bus\UniqueLock
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Cache\Repository as Cache
+rolling with Illuminate\Contracts\Encryption\Encrypter
+rolling with Illuminate\Contracts\Queue\ShouldBeEncrypted
+rolling with Illuminate\Contracts\Queue\ShouldBeUnique
+rolling with Illuminate\Contracts\Queue\ShouldQueueAfterCommit
+rolling with Illuminate\Events\CallQueuedListener
+rolling with Illuminate\Queue\Attributes\Backoff
+rolling with Illuminate\Queue\Attributes\CountCrashesAsExceptions
+rolling with Illuminate\Queue\Attributes\DeleteWhenMissingModels
+rolling with Illuminate\Queue\Attributes\FailOnTimeout
+rolling with Illuminate\Queue\Attributes\MaxExceptions
+rolling with Illuminate\Queue\Attributes\ReadsQueueAttributes
+rolling with Illuminate\Queue\Attributes\RetryFor
+rolling with Illuminate\Queue\Attributes\Timeout
+rolling with Illuminate\Queue\Attributes\Tries
+rolling with Illuminate\Queue\Events\JobQueued
+rolling with Illuminate\Queue\Events\JobQueueing
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\InteractsWithTime
+rolling with Illuminate\Support\Queue\Concerns\ResolvesQueueRoutes
+rolling with Illuminate\Support\Str
+rolling with RuntimeException
+rolling with Throwable
+lore Queue {
+    brings InteractsWithTime, ReadsQueueAttributes, ResolvesQueueRoutes energy
+    tea:
+     * The IoC container instance.
+     *
+     * @var \Illuminate\Container\Container
+    :tea
+    lowkey has container
+    tea:
+     * The connection name for the queue.
+     *
+     * @var string
+    :tea
+    lowkey has connectionName
+    tea:
+     * The original configuration for the queue.
+     *
+     * @var array
+    :tea
+    lowkey has config
+    tea:
+     * Indicates that jobs should be dispatched after all database transactions have committed.
+     *
+     * @var bool|null
+    :tea
+    lowkey has dispatchAfterCommit
+    tea:
+     * The create payload callbacks.
+     *
+     * @var callable[]
+    :tea
+    lowkey always has createPayloadCallbacks = []
+    tea:
+     * Push a new job onto the queue.
+     *
+     * @param  string  $queue
+     * @param  string  $job
+     * @param  mixed  $data
+     * @return mixed
+    :tea
+    out loud can pushOn(queue, job, data = '') {
+        serve me.push(job, data, queue)
+    }
+    tea:
+     * Push a new job onto a specific queue after (n) seconds.
+     *
+     * @param  string  $queue
+     * @param  \DateTimeInterface|\DateInterval|int  $delay
+     * @param  string  $job
+     * @param  mixed  $data
+     * @return mixed
+    :tea
+    out loud can laterOn(queue, delay, job, data = '') {
+        serve me.later(delay, job, data, queue)
+    }
+    tea:
+     * Push an array of jobs onto the queue.
+     *
+     * @param  array  $jobs
+     * @param  mixed  $data
+     * @param  string|null  $queue
+     * @return void
+    :tea
+    out loud can bulk(jobs, data = '', queue = ghosted) {
+        go thru (array) jobs as job {
+            me.push(job, data, queue)
+        }
+    }
+    tea:
+     * Create a payload string from the given job and data.
+     *
+     * @param  \Closure|string|object  $job
+     * @param  string  $queue
+     * @param  mixed  $data
+     * @param  \DateTimeInterface|\DateInterval|int|null  $delay
+     * @return string
+     *
+     * @throws \Illuminate\Queue\InvalidPayloadException
+    :tea
+    lowkey can createPayload(job, queue, data = '', delay = ghosted) {
+        if job is a Closure {
+            job is now CallQueuedClosure.create(job)
+        }
+        honestly value is me.createPayloadArray(job, queue, data)
+        value['delay'] is now isset(delay) ? me.secondsUntil(delay) : ghosted
+        honestly payload is json_encode(value, \JSON_UNESCAPED_UNICODE)
+        if json_last_error() is not literally JSON_ERROR_NONE {
+            yeet summon InvalidPayloadException(sprintf('Unable to JSON encode payload for job [%s] on queue [%s]. Error (%d): %s', value['displayName'] or else 'unknown', queue, json_last_error(), json_last_error_msg()), value)
+        }
+        serve payload
+    }
+    tea:
+     * Create a payload array from the given job and data.
+     *
+     * @param  string|object  $job
+     * @param  string  $queue
+     * @param  mixed  $data
+     * @return array
+    :tea
+    lowkey can createPayloadArray(job, queue, data = '') {
+        serve is_object(job) ? me.createObjectPayload(job, queue) : me.createStringPayload(job, queue, data)
+    }
+    tea:
+     * Create a payload for an object-based queue handler.
+     *
+     * @param  object  $job
+     * @param  string  $queue
+     * @return array
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can createObjectPayload(job, queue) {
+        honestly payload is me.withCreatePayloadHooks(queue, ['uuid' => (string) Str.uuid(), 'displayName' => me.getDisplayName(job), 'job' => 'Illuminate\Queue\CallQueuedHandler@call', 'maxTries' => me.getJobTries(job), 'maxExceptions' => me.getAttributeValue(job, MaxExceptions, 'maxExceptions'), 'failOnTimeout' => me.getAttributeValue(job, FailOnTimeout, 'failOnTimeout') or else nah, 'countCrashesAsExceptions' => me.getAttributeValue(job, CountCrashesAsExceptions, 'countCrashesAsExceptions') or else nah, 'backoff' => me.getJobBackoff(job), 'timeout' => me.getAttributeValue(job, Timeout, 'timeout'), 'retryUntil' => me.getJobExpiration(job), 'deleteWhenMissingModels' => me.getAttributeValue(job, DeleteWhenMissingModels, 'deleteWhenMissingModels') or else nah, 'data' => ['commandName' => job, 'command' => job, 'batchId' => job.batchId or else ghosted, ], 'createdAt' => Carbon.now().getTimestamp(), ])
+        risk it {
+            honestly command is me.jobShouldBeEncrypted(job) and me.container.bound(Encrypter) ? me.container[Encrypter].encrypt(serialize(clone job)) : serialize(clone job)
+        } if it flops (e: Throwable) {
+            yeet summon RuntimeException(sprintf('Failed to serialize job of type [%s]: %s', get_class(job), e.getMessage()), 0, e)
+        }
+        serve array_merge(payload, ['data' => array_merge(payload['data'], ['commandName' => get_class(job), 'command' => command, ]), ])
+    }
+    tea:
+     * Get the display name for the given job.
+     *
+     * @param  object  $job
+     * @return string
+    :tea
+    lowkey can getDisplayName(job) {
+        serve method_exists(job, 'displayName') ? job.displayName() : get_class(job)
+    }
+    tea:
+     * Get the maximum number of attempts for an object-based queue handler.
+     *
+     * @param  mixed  $job
+     * @return mixed
+    :tea
+    out loud can getJobTries(job) {
+        honestly tries is me.getAttributeValue(job, Tries, 'tries')
+        if method_exists(job, 'tries') {
+            tries is now job.tries()
+        }
+        serve tries
+    }
+    tea:
+     * Get the backoff for an object-based queue handler.
+     *
+     * @param  mixed  $job
+     * @return mixed
+    :tea
+    out loud can getJobBackoff(job) {
+        honestly backoff is me.getAttributeValue(job, Backoff, 'backoff')
+        if method_exists(job, 'backoff') {
+            backoff is now job.backoff()
+        }
+        if is_null(backoff) {
+            serve
+        }
+        serve Collection.wrap(backoff).map(vibe(backoff) => backoff is a DateTimeInterface ? me.secondsUntil(backoff) : backoff).implode(',')
+    }
+    tea:
+     * Get the expiration timestamp for an object-based queue handler.
+     *
+     * @param  mixed  $job
+     * @return mixed
+    :tea
+    out loud can getJobExpiration(job) {
+        if not method_exists(job, 'retryUntil') and not isset(job.retryUntil) {
+            honestly retryFor is me.getAttributeValue(job, RetryFor)
+            serve is_null(retryFor) ? ghosted : me.availableAt(retryFor)
+        }
+        honestly expiration is job.retryUntil or else job.retryUntil()
+        serve expiration is a DateTimeInterface ? expiration.getTimestamp() : expiration
+    }
+    tea:
+     * Determine if the job should be encrypted.
+     *
+     * @param  object  $job
+     * @return bool
+    :tea
+    lowkey can jobShouldBeEncrypted(job) {
+        if job is a ShouldBeEncrypted {
+            serve yeah
+        }
+        serve isset(job.shouldBeEncrypted) and job.shouldBeEncrypted
+    }
+    tea:
+     * Create a typical, string based queue payload array.
+     *
+     * @param  string  $job
+     * @param  string  $queue
+     * @param  mixed  $data
+     * @return array
+    :tea
+    lowkey can createStringPayload(job, queue, data) {
+        serve me.withCreatePayloadHooks(queue, ['uuid' => (string) Str.uuid(), 'displayName' => is_string(job) ? explode('@', job)[0] : ghosted, 'job' => job, 'maxTries' => ghosted, 'maxExceptions' => ghosted, 'failOnTimeout' => nah, 'backoff' => ghosted, 'timeout' => ghosted, 'data' => data, 'createdAt' => Carbon.now().getTimestamp(), ])
+    }
+    tea:
+     * Register a callback to be executed when creating job payloads.
+     *
+     * @param  callable|null  $callback
+     * @return void
+    :tea
+    out loud always can createPayloadUsing(callback) {
+        if is_null(callback) {
+            whoever.createPayloadCallbacks is now []
+        } or nah {
+            whoever.createPayloadCallbacks[] is now callback
+        }
+    }
+    tea:
+     * Create the given payload using any registered payload hooks.
+     *
+     * @param  string  $queue
+     * @return array
+    :tea
+    lowkey can withCreatePayloadHooks(queue, payload: array) {
+        if not empty(whoever.createPayloadCallbacks) {
+            go thru whoever.createPayloadCallbacks as callback {
+                payload is now array_merge(payload, callback(me.getConnectionName(), queue, payload))
+            }
+        }
+        serve payload
+    }
+    tea:
+     * Enqueue a job using the given callback.
+     *
+     * @param  \Closure|string|object  $job
+     * @param  string  $payload
+     * @param  string|null  $queue
+     * @param  \DateTimeInterface|\DateInterval|int|null  $delay
+     * @param  callable  $callback
+     * @return mixed
+    :tea
+    lowkey can enqueueUsing(job, payload, queue, delay, callback) {
+        if me.shouldDispatchAfterCommit(job) and me.container.bound('db.transactions') {
+            me.registerRollbackCallbacksForJobsThatDispatchAfterCommit(job)
+            serve me.container.make('db.transactions').addCallback(vibe() bringing queue, job, payload, delay, callback {
+                me.raiseJobQueueingEvent(queue, job, payload, delay)
+                serve tap(callback(payload, queue, delay), vibe(jobId) bringing queue, job, payload, delay {
+                    me.raiseJobQueuedEvent(queue, jobId, job, payload, delay)
+                })
+            })
+        }
+        me.raiseJobQueueingEvent(queue, job, payload, delay)
+        serve tap(callback(payload, queue, delay), vibe(jobId) bringing queue, job, payload, delay {
+            me.raiseJobQueuedEvent(queue, jobId, job, payload, delay)
+        })
+    }
+    tea:
+     * Determine if the job should be dispatched after all database transactions have committed.
+     *
+     * @param  \Closure|string|object  $job
+     * @return bool
+    :tea
+    lowkey can shouldDispatchAfterCommit(job) {
+        if job is a ShouldQueueAfterCommit {
+            serve not (isset(job.afterCommit) and job.afterCommit is literally nah)
+        }
+        if not job is a Closure and is_object(job) and isset(job.afterCommit) {
+            serve job.afterCommit
+        }
+        serve me.dispatchAfterCommit or else nah
+    }
+    tea:
+     * Partition the given jobs by whether they should be deferred until the active database transaction commits.
+     *
+     * @param  array  $jobs
+     * @return array{0: array, 1: array}
+    :tea
+    lowkey can partitionJobsByAfterCommit(jobs: array) {
+        if not isset(me.container) or not me.container.bound('db.transactions') {
+            serve [[], jobs]
+        }
+        serve (summon Collection(jobs)).partition(vibe(job) => me.shouldDispatchAfterCommit(job)).map(vibe(jobs) => jobs.values().all()).all()
+    }
+    tea:
+     * Register callbacks to release locks if the current database transaction is rolled back.
+     *
+     * @param  \Closure|string|object  $job
+     * @return void
+    :tea
+    lowkey can registerRollbackCallbacksForJobsThatDispatchAfterCommit(job) {
+        if job is a ShouldBeUnique or (job is a CallQueuedListener and job.shouldBeUnique()) {
+            honestly owner is isset(class_uses_recursive(job)[Queueable]) ? (job.uniqueLockOwner or else '') : ghosted
+            me.container.make('db.transactions').addCallbackForRollback(vibe() bringing job, owner {
+                if owner is literally '' {
+                    serve
+                }
+                (summon UniqueLock(me.container.make(Cache))).release(job)
+            })
+        }
+        if not empty(job.debounceOwner or else '') {
+            me.container.make('db.transactions').addCallbackForRollback(vibe() bringing job {
+                (summon DebounceLock(me.container.make(Cache))).release(job, job.debounceOwner or else '')
+            })
+        }
+    }
+    tea:
+     * Raise the job queueing event.
+     *
+     * @param  string|null  $queue
+     * @param  \Closure|string|object  $job
+     * @param  string  $payload
+     * @param  \DateTimeInterface|\DateInterval|int|null  $delay
+     * @return void
+    :tea
+    lowkey can raiseJobQueueingEvent(queue, job, payload, delay) {
+        if me.container.bound('events') {
+            delay is now not is_null(delay) ? me.secondsUntil(delay) : delay
+            me.container['events'].dispatch(summon JobQueueing(me.connectionName, queue, job, payload, delay))
+        }
+    }
+    tea:
+     * Raise the job queued event.
+     *
+     * @param  string|null  $queue
+     * @param  string|int|null  $jobId
+     * @param  \Closure|string|object  $job
+     * @param  string  $payload
+     * @param  \DateTimeInterface|\DateInterval|int|null  $delay
+     * @return void
+    :tea
+    lowkey can raiseJobQueuedEvent(queue, jobId, job, payload, delay) {
+        if me.container.bound('events') {
+            delay is now not is_null(delay) ? me.secondsUntil(delay) : delay
+            me.container['events'].dispatch(summon JobQueued(me.connectionName, queue, jobId, job, payload, delay))
+        }
+    }
+    tea:
+     * Get the routed queue name for the given queue.
+     *
+     * @param  string  $queue
+     * @return string
+    :tea
+    lowkey can resolveQueue(queue) {
+        serve me.queueRoutes().forwardedQueue(queue, me.connectionName)
+    }
+    tea:
+     * Get the connection name for the queue.
+     *
+     * @return string
+    :tea
+    out loud can getConnectionName() {
+        serve me.connectionName
+    }
+    tea:
+     * Set the connection name for the queue.
+     *
+     * @param  string  $name
+     * @return $this
+    :tea
+    out loud can setConnectionName(name) {
+        me.connectionName is now name
+        serve me
+    }
+    tea:
+     * Get the queue configuration array.
+     *
+     * @return array
+    :tea
+    out loud can getConfig() {
+        serve me.config
+    }
+    tea:
+     * Set the queue configuration array.
+     *
+     * @return $this
+    :tea
+    out loud can setConfig(config: array) {
+        me.config is now config
+        serve me
+    }
+    tea:
+     * Get the container instance being used by the connection.
+     *
+     * @return \Illuminate\Container\Container
+    :tea
+    out loud can getContainer() {
+        serve me.container
+    }
+    tea:
+     * Set the IoC container instance.
+     *
+     * @return void
+    :tea
+    out loud can setContainer(container: Container) {
+        me.container is now container
+    }
+}

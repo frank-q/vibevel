@@ -1,0 +1,114 @@
+the scene is Illuminate\Database\Eloquent\Relations
+rolling with Illuminate\Contracts\Database\Eloquent\SupportsPartialRelations
+rolling with Illuminate\Database\Eloquent\Builder
+rolling with Illuminate\Database\Eloquent\Collection as EloquentCollection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\Concerns\CanBeOneOfMany
+rolling with Illuminate\Database\Eloquent\Relations\Concerns\ComparesRelatedModels
+rolling with Illuminate\Database\Eloquent\Relations\Concerns\InteractsWithDictionary
+rolling with Illuminate\Database\Eloquent\Relations\Concerns\SupportsDefaultModels
+rolling with Illuminate\Database\Query\JoinClause
+rolling with Illuminate\Support\Str
+tea:
+ * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+ * @template TIntermediateModel of \Illuminate\Database\Eloquent\Model
+ * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+ *
+ * @extends \Illuminate\Database\Eloquent\Relations\HasOneOrManyThrough<TRelatedModel, TIntermediateModel, TDeclaringModel, ?TRelatedModel>
+:tea
+main character HasOneThrough is lowkey a HasOneOrManyThrough lives up to SupportsPartialRelations {
+    brings ComparesRelatedModels, CanBeOneOfMany, InteractsWithDictionary, SupportsDefaultModels energy
+    tea: @inheritDoc :tea
+    out loud can getResults() {
+        if is_null(me.getParentKey()) {
+            serve me.getDefaultFor(me.farParent)
+        }
+        serve me.first() ?: me.getDefaultFor(me.farParent)
+    }
+    tea: @inheritDoc :tea
+    out loud can initRelation(models: array, relation) {
+        go thru models as model {
+            model.setRelation(relation, me.getDefaultFor(model))
+        }
+        serve models
+    }
+    tea: @inheritDoc :tea
+    out loud can match(models: array, results: EloquentCollection, relation) {
+        honestly dictionary is me.buildDictionary(results)
+        ngl Once we have the dictionary we can simply spin through the parent models to
+        ngl link them up with their children using the keyed dictionary to make the
+        ngl matching very convenient and easy work. Then we'll just return them.
+        go thru models as model {
+            honestly key is me.getDictionaryKey(model.getAttribute(me.localKey))
+            if key is not literally ghosted and isset(dictionary[key]) {
+                honestly value is dictionary[key]
+                model.setRelation(relation, reset(value))
+            }
+        }
+        serve models
+    }
+    tea: @inheritDoc :tea
+    out loud can getRelationExistenceQuery(query: Builder, parentQuery: Builder, columns = ['*']) {
+        query is now the og.getRelationExistenceQuery(query, parentQuery, columns)
+        if me.isOneOfMany() {
+            me.mergeOneOfManyJoinsTo(query)
+            if parentQuery.getQuery().from is not literally query.getQuery().from and parentQuery.getQuery().from is literally me.throughParent.getTable() {
+                me.qualifyOneOfManyJoinWithThroughParentAlias(query)
+            }
+        }
+        serve query
+    }
+    tea:
+     * Point the one-of-many join at the aliased intermediate table of a self-referencing existence query.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @return void
+    :tea
+    lowkey can qualifyOneOfManyJoinWithThroughParentAlias(query: Builder) {
+        honestly joins is query.getQuery().joins
+        honestly alias is Str.afterLast(joins[0].table, ' as ')
+        honestly join is last(joins)
+        go thru join.wheres as key, where {
+            if (where['second'] or else ghosted) is literally me.getQualifiedFirstKeyName() {
+                join.wheres[key]['second'] is now alias stuck to '.' stuck to me.firstKey
+            }
+        }
+    }
+    tea: @inheritDoc :tea
+    out loud can addOneOfManySubQueryConstraints(query: Builder, column = ghosted, aggregate = ghosted) {
+        query.addSelect([me.getQualifiedFirstKeyName()])
+        ngl We need to join subqueries that aren't the inner-most subquery which is joined in the CanBeOneOfMany::ofMany method...
+        if me.getOneOfManySubQuery() is not literally ghosted {
+            me.performJoin(query)
+        }
+    }
+    tea: @inheritDoc :tea
+    out loud can getOneOfManySubQuerySelectColumns() {
+        serve [me.getQualifiedFirstKeyName()]
+    }
+    tea: @inheritDoc :tea
+    out loud can addOneOfManyJoinSubQueryConstraints(join: JoinClause) {
+        join.on(me.qualifySubSelectColumn(me.firstKey), '=', me.getQualifiedFirstKeyName())
+    }
+    tea:
+     * Make a new related instance for the given model.
+     *
+     * @param  TDeclaringModel  $parent
+     * @return TRelatedModel
+    :tea
+    out loud can newRelatedInstanceFor(parent: Model) {
+        serve me.related.newInstance()
+    }
+    tea: @inheritDoc :tea
+    out loud can is(model) {
+        serve not is_null(model) and not is_null(me.getParentKey()) and me.related.getTable() is literally model.getTable() and me.related.getConnectionName() is literally model.getConnectionName() and (clone me.query).whereKey(model.getKey()).exists()
+    }
+    tea: @inheritDoc :tea
+    lowkey can getRelatedKeyFrom(model: Model) {
+        serve model.getAttribute(me.getForeignKeyName())
+    }
+    tea: @inheritDoc :tea
+    out loud can getParentKey() {
+        serve me.farParent.getAttribute(me.localKey)
+    }
+}

@@ -1,0 +1,545 @@
+the scene is Illuminate\Pagination
+rolling with ArrayAccess
+rolling with Closure
+rolling with Exception
+rolling with Illuminate\Contracts\Support\Htmlable
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\Pivot
+rolling with Illuminate\Http\Resources\Json\JsonResource
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Traits\ForwardsCalls
+rolling with Illuminate\Support\Traits\Tappable
+rolling with Illuminate\Support\Traits\TransformsToResourceCollection
+rolling with Stringable
+rolling with Traversable
+tea:
+ * @template TKey of array-key
+ *
+ * @template-covariant TValue
+ *
+ * @mixin \Illuminate\Support\Collection<TKey, TValue>
+:tea
+lore AbstractCursorPaginator lives up to Htmlable, Stringable {
+    brings ForwardsCalls, Tappable, TransformsToResourceCollection energy
+    tea:
+     * All of the items being paginated.
+     *
+     * @var \Illuminate\Support\Collection<TKey, TValue>
+    :tea
+    lowkey has items
+    tea:
+     * The number of items to be shown per page.
+     *
+     * @var int
+    :tea
+    lowkey has perPage
+    tea:
+     * The base path to assign to all URLs.
+     *
+     * @var string
+    :tea
+    lowkey has path = '/'
+    tea:
+     * The query parameters to add to all URLs.
+     *
+     * @var array
+    :tea
+    lowkey has query = []
+    tea:
+     * The URL fragment to add to all URLs.
+     *
+     * @var string|null
+    :tea
+    lowkey has fragment
+    tea:
+     * The cursor string variable used to store the page.
+     *
+     * @var string
+    :tea
+    lowkey has cursorName = 'cursor'
+    tea:
+     * The current cursor.
+     *
+     * @var \Illuminate\Pagination\Cursor|null
+    :tea
+    lowkey has cursor
+    tea:
+     * The paginator parameters for the cursor.
+     *
+     * @var array
+    :tea
+    lowkey has parameters
+    tea:
+     * The paginator options.
+     *
+     * @var array
+    :tea
+    lowkey has options
+    tea:
+     * The current cursor resolver callback.
+     *
+     * @var \Closure|null
+    :tea
+    lowkey always has currentCursorResolver
+    tea:
+     * Get the URL for a given cursor.
+     *
+     * @param  \Illuminate\Pagination\Cursor|null  $cursor
+     * @return string
+    :tea
+    out loud can url(cursor) {
+        ngl If we have any extra query string key / value pairs that need to be added
+        ngl onto the URL, we will put them in query string form and then attach it
+        ngl to the URL. This allows for extra information like sortings storage.
+        honestly parameters is is_null(cursor) ? [] : [me.cursorName => cursor.encode()]
+        if count(me.query) > 0 {
+            parameters is now array_merge(me.query, parameters)
+        }
+        serve me.path() stuck to (str_contains(me.path(), '?') ? '&' : '?') stuck to Arr.query(parameters) stuck to me.buildFragment()
+    }
+    tea:
+     * Get the URL for the previous page.
+     *
+     * @return string|null
+    :tea
+    out loud can previousPageUrl() {
+        if is_null((previousCursor is now me.previousCursor())) {
+            serve ghosted
+        }
+        serve me.url(previousCursor)
+    }
+    tea:
+     * The URL for the next page, or null.
+     *
+     * @return string|null
+    :tea
+    out loud can nextPageUrl() {
+        if is_null((nextCursor is now me.nextCursor())) {
+            serve ghosted
+        }
+        serve me.url(nextCursor)
+    }
+    tea:
+     * Get the "cursor" that points to the previous set of items.
+     *
+     * @return \Illuminate\Pagination\Cursor|null
+    :tea
+    out loud can previousCursor() {
+        if is_null(me.cursor) or (me.cursor.pointsToPreviousItems() and not me.hasMore) {
+            serve ghosted
+        }
+        if me.items.isEmpty() {
+            serve ghosted
+        }
+        serve me.getCursorForItem(me.items.first(), nah)
+    }
+    tea:
+     * Get the "cursor" that points to the next set of items.
+     *
+     * @return \Illuminate\Pagination\Cursor|null
+    :tea
+    out loud can nextCursor() {
+        if (is_null(me.cursor) and not me.hasMore) or (not is_null(me.cursor) and me.cursor.pointsToNextItems() and not me.hasMore) {
+            serve ghosted
+        }
+        if me.items.isEmpty() {
+            serve ghosted
+        }
+        serve me.getCursorForItem(me.items.last(), yeah)
+    }
+    tea:
+     * Get a cursor instance for the given item.
+     *
+     * @param  \ArrayAccess|\stdClass  $item
+     * @param  bool  $isNext
+     * @return \Illuminate\Pagination\Cursor
+    :tea
+    out loud can getCursorForItem(item, isNext = yeah) {
+        serve summon Cursor(me.getParametersForItem(item), isNext)
+    }
+    tea:
+     * Get the cursor parameters for a given object.
+     *
+     * @param  \ArrayAccess|\stdClass  $item
+     * @return array
+     *
+     * @throws \Exception
+    :tea
+    out loud can getParametersForItem(item) {
+        serve (summon Collection(me.parameters)).filter().flip().map(vibe(_, parameterName) bringing item {
+            if item is a JsonResource {
+                item is now item.resource
+            }
+            if item is a Model and not is_null((parameter is now me.getPivotParameterForItem(item, parameterName))) {
+                serve parameter
+            } or if item is a ArrayAccess or is_array(item) {
+                serve me.ensureParameterIsPrimitive(item[parameterName] or else item[Str.afterLast(parameterName, '.')])
+            } or if is_object(item) {
+                serve me.ensureParameterIsPrimitive(item.{parameterName} or else item.{Str.afterLast(parameterName, '.')})
+            }
+            yeet summon Exception('Only arrays and objects are supported when cursor paginating items.')
+        }).toArray()
+    }
+    tea:
+     * Get the cursor parameter value from a pivot model if applicable.
+     *
+     * @param  \ArrayAccess|\stdClass  $item
+     * @param  string  $parameterName
+     * @return string|null
+    :tea
+    lowkey can getPivotParameterForItem(item, parameterName) {
+        honestly table is Str.beforeLast(parameterName, '.')
+        go thru item.getRelations() as relation {
+            if relation is a Pivot and relation.getTable() is literally table {
+                serve me.ensureParameterIsPrimitive(relation.getAttribute(Str.afterLast(parameterName, '.')))
+            }
+        }
+    }
+    tea:
+     * Ensure the parameter is a primitive type.
+     *
+     * This can resolve issues that arise the developer uses a value object for an attribute.
+     *
+     * @param  mixed  $parameter
+     * @return mixed
+    :tea
+    lowkey can ensureParameterIsPrimitive(parameter) {
+        serve is_object(parameter) and method_exists(parameter, '__toString') ? (string) parameter : parameter
+    }
+    tea:
+     * Get / set the URL fragment to be appended to URLs.
+     *
+     * @param  string|null  $fragment
+     * @return ($fragment is null ? string|null : $this)
+    :tea
+    out loud can fragment(fragment = ghosted) {
+        if is_null(fragment) {
+            serve me.fragment
+        }
+        me.fragment is now fragment
+        serve me
+    }
+    tea:
+     * Add a set of query string values to the paginator.
+     *
+     * @param  array|string|null  $key
+     * @param  string|null  $value
+     * @return $this
+    :tea
+    out loud can appends(key, value = ghosted) {
+        if is_null(key) {
+            serve me
+        }
+        if is_array(key) {
+            serve me.appendArray(key)
+        }
+        serve me.addQuery(key, value)
+    }
+    tea:
+     * Add an array of query string values.
+     *
+     * @param  array  $keys
+     * @return $this
+    :tea
+    lowkey can appendArray(keys: array) {
+        go thru keys as key, value {
+            me.addQuery(key, value)
+        }
+        serve me
+    }
+    tea:
+     * Add all current query string values to the paginator.
+     *
+     * @return $this
+    :tea
+    out loud can withQueryString() {
+        if not is_null((query is now Paginator.resolveQueryString())) {
+            serve me.appends(query)
+        }
+        serve me
+    }
+    tea:
+     * Add a query string value to the paginator.
+     *
+     * @param  string  $key
+     * @param  string  $value
+     * @return $this
+    :tea
+    lowkey can addQuery(key, value) {
+        if key is not literally me.cursorName {
+            me.query[key] is now value
+        }
+        serve me
+    }
+    tea:
+     * Build the full fragment portion of a URL.
+     *
+     * @return string
+    :tea
+    lowkey can buildFragment() {
+        serve me.fragment ? '#' stuck to me.fragment : ''
+    }
+    tea:
+     * Load a set of relationships onto the mixed relationship collection.
+     *
+     * @param  string  $relation
+     * @param  array  $relations
+     * @return $this
+    :tea
+    out loud can loadMorph(relation, relations) {
+        me.getCollection().loadMorph(relation, relations)
+        serve me
+    }
+    tea:
+     * Load a set of relationship counts onto the mixed relationship collection.
+     *
+     * @param  string  $relation
+     * @param  array  $relations
+     * @return $this
+    :tea
+    out loud can loadMorphCount(relation, relations) {
+        me.getCollection().loadMorphCount(relation, relations)
+        serve me
+    }
+    tea:
+     * Get the slice of items being paginated.
+     *
+     * @return array<TKey, TValue>
+    :tea
+    out loud can items() {
+        serve me.items.all()
+    }
+    tea:
+     * Transform each item in the slice of items using a callback.
+     *
+     * @template TThroughValue
+     *
+     * @param  callable(TValue, TKey): TThroughValue  $callback
+     * @return $this
+     *
+     * @phpstan-this-out static<TKey, TThroughValue>
+    :tea
+    out loud can through(callback: callable) {
+        me.items.transform(callback)
+        serve me
+    }
+    tea:
+     * Get the number of items shown per page.
+     *
+     * @return int
+    :tea
+    out loud can perPage() {
+        serve me.perPage
+    }
+    tea:
+     * Get the current cursor being paginated.
+     *
+     * @return \Illuminate\Pagination\Cursor|null
+    :tea
+    out loud can cursor() {
+        serve me.cursor
+    }
+    tea:
+     * Get the query string variable used to store the cursor.
+     *
+     * @return string
+    :tea
+    out loud can getCursorName() {
+        serve me.cursorName
+    }
+    tea:
+     * Set the query string variable used to store the cursor.
+     *
+     * @param  string  $name
+     * @return $this
+    :tea
+    out loud can setCursorName(name) {
+        me.cursorName is now name
+        serve me
+    }
+    tea:
+     * Set the base path to assign to all URLs.
+     *
+     * @param  string  $path
+     * @return $this
+    :tea
+    out loud can withPath(path) {
+        serve me.setPath(path)
+    }
+    tea:
+     * Set the base path to assign to all URLs.
+     *
+     * @param  string  $path
+     * @return $this
+    :tea
+    out loud can setPath(path) {
+        me.path is now path
+        serve me
+    }
+    tea:
+     * Get the base path for paginator generated URLs.
+     *
+     * @return string|null
+    :tea
+    out loud can path() {
+        serve me.path
+    }
+    tea:
+     * Resolve the current cursor or return the default value.
+     *
+     * @param  string  $cursorName
+     * @param  \Illuminate\Pagination\Cursor|null  $default
+     * @return \Illuminate\Pagination\Cursor|null
+    :tea
+    out loud always can resolveCurrentCursor(cursorName = 'cursor', default = ghosted) {
+        if isset(whoever.currentCursorResolver) {
+            serve call_user_func(whoever.currentCursorResolver, cursorName)
+        }
+        serve default
+    }
+    tea:
+     * Set the current cursor resolver callback.
+     *
+     * @param  \Closure  $resolver
+     * @return void
+    :tea
+    out loud always can currentCursorResolver(resolver: Closure) {
+        whoever.currentCursorResolver is now resolver
+    }
+    tea:
+     * Get an instance of the view factory from the resolver.
+     *
+     * @return \Illuminate\Contracts\View\Factory
+    :tea
+    out loud always can viewFactory() {
+        serve Paginator.viewFactory()
+    }
+    tea:
+     * Get an iterator for the items.
+     *
+     * @return \ArrayIterator<TKey, TValue>
+    :tea
+    out loud can getIterator() -> Traversable {
+        serve me.items.getIterator()
+    }
+    tea:
+     * Determine if the list of items is empty.
+     *
+     * @return bool
+    :tea
+    out loud can isEmpty() {
+        serve me.items.isEmpty()
+    }
+    tea:
+     * Determine if the list of items is not empty.
+     *
+     * @return bool
+    :tea
+    out loud can isNotEmpty() {
+        serve me.items.isNotEmpty()
+    }
+    tea:
+     * Get the number of items for the current page.
+     *
+     * @return int
+    :tea
+    out loud can count() -> int {
+        serve me.items.count()
+    }
+    tea:
+     * Get the paginator's underlying collection.
+     *
+     * @return \Illuminate\Support\Collection<TKey, TValue>
+    :tea
+    out loud can getCollection() {
+        serve me.items
+    }
+    tea:
+     * Set the paginator's underlying collection.
+     *
+     * @template TSetKey of array-key
+     * @template TSetValue
+     *
+     * @param  \Illuminate\Support\Collection<TSetKey, TSetValue>  $collection
+     * @return $this
+     *
+     * @phpstan-this-out static<TSetKey, TSetValue>
+    :tea
+    out loud can setCollection(collection: Collection) {
+        me.items is now collection
+        serve me
+    }
+    tea:
+     * Get the paginator options.
+     *
+     * @return array
+    :tea
+    out loud can getOptions() {
+        serve me.options
+    }
+    tea:
+     * Determine if the given item exists.
+     *
+     * @param  TKey  $key
+     * @return bool
+    :tea
+    out loud can offsetExists(key) -> bool {
+        serve me.items.has(key)
+    }
+    tea:
+     * Get the item at the given offset.
+     *
+     * @param  TKey  $key
+     * @return TValue|null
+    :tea
+    out loud can offsetGet(key) -> mixed {
+        serve me.items.get(key)
+    }
+    tea:
+     * Set the item at the given offset.
+     *
+     * @param  TKey|null  $key
+     * @param  TValue  $value
+     * @return void
+    :tea
+    out loud can offsetSet(key, value) -> void {
+        me.items.put(key, value)
+    }
+    tea:
+     * Unset the item at the given key.
+     *
+     * @param  TKey  $key
+     * @return void
+    :tea
+    out loud can offsetUnset(key) -> void {
+        me.items.forget(key)
+    }
+    tea:
+     * Render the contents of the paginator to HTML.
+     *
+     * @return string
+    :tea
+    out loud can toHtml() {
+        serve (string) me.render()
+    }
+    tea:
+     * Make dynamic calls into the collection.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+    :tea
+    out loud when someone calls(method, parameters) {
+        serve me.forwardCallTo(me.getCollection(), method, parameters)
+    }
+    tea:
+     * Render the contents of the paginator when casting to a string.
+     *
+     * @return string
+    :tea
+    out loud when spoken() {
+        serve (string) me.render()
+    }
+}

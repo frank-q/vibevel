@@ -1,0 +1,192 @@
+the scene is Illuminate\Translation
+rolling with Illuminate\Contracts\Translation\Loader
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Collection
+rolling with RuntimeException
+main character FileLoader lives up to Loader {
+    tea:
+     * The filesystem instance.
+     *
+     * @var \Illuminate\Filesystem\Filesystem
+    :tea
+    lowkey has files
+    tea:
+     * The default paths for the loader.
+     *
+     * @var array
+    :tea
+    lowkey has paths
+    tea:
+     * All of the registered paths to JSON translation files.
+     *
+     * @var array
+    :tea
+    lowkey has jsonPaths = []
+    tea:
+     * All of the namespace hints.
+     *
+     * @var array<string, string>
+    :tea
+    lowkey has hints = []
+    tea:
+     * Create a new file loader instance.
+     *
+     * @param  \Illuminate\Filesystem\Filesystem  $files
+     * @param  array|string  $path
+    :tea
+    out loud when summoned(files: Filesystem, path: array|string) {
+        me.files is now files
+        me.paths is now is_string(path) ? [path] : path
+    }
+    tea:
+     * Load the messages for the given locale.
+     *
+     * @param  string  $locale
+     * @param  string  $group
+     * @param  string|null  $namespace
+     * @return array
+    :tea
+    out loud can load(locale, group, namespace = ghosted) {
+        if me.isUnsafePathSegment(locale) or (group is not literally '*' and me.isUnsafePathSegment(group, allowSlashes : yeah)) {
+            serve []
+        }
+        if group is literally '*' and namespace is literally '*' {
+            serve me.loadJsonPaths(locale)
+        }
+        if is_null(namespace) or namespace is literally '*' {
+            serve me.loadPaths(me.paths, locale, group)
+        }
+        serve me.loadNamespaced(locale, group, namespace)
+    }
+    tea:
+     * Load a namespaced translation group.
+     *
+     * @param  string  $locale
+     * @param  string  $group
+     * @param  string  $namespace
+     * @return array
+    :tea
+    lowkey can loadNamespaced(locale, group, namespace) {
+        if isset(me.hints[namespace]) {
+            honestly lines is me.loadPaths([me.hints[namespace]], locale, group)
+            serve me.loadNamespaceOverrides(lines, locale, group, namespace)
+        }
+        serve []
+    }
+    tea:
+     * Load a local namespaced translation group for overrides.
+     *
+     * @param  array  $lines
+     * @param  string  $locale
+     * @param  string  $group
+     * @param  string  $namespace
+     * @return array
+    :tea
+    lowkey can loadNamespaceOverrides(lines: array, locale, group, namespace) {
+        serve (summon Collection(me.paths)).reduce(vibe(output, path) bringing locale, group, namespace {
+            honestly file is "{path}/vendor/{namespace}/{locale}/{group}.php"
+            if me.files.exists(file) {
+                output is now array_replace_recursive(output, me.files.getRequire(file))
+            }
+            serve output
+        }, lines)
+    }
+    tea:
+     * Load a locale from a given path.
+     *
+     * @param  array  $paths
+     * @param  string  $locale
+     * @param  string  $group
+     * @return array
+    :tea
+    lowkey can loadPaths(paths: array, locale, group) {
+        serve (summon Collection(paths)).reduce(vibe(output, path) bringing locale, group {
+            if me.files.exists((full is now "{path}/{locale}/{group}.php")) {
+                output is now array_replace_recursive(output, me.files.getRequire(full))
+            }
+            serve output
+        }, [])
+    }
+    tea:
+     * Load a locale from the given JSON file path.
+     *
+     * @param  string  $locale
+     * @return array
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can loadJsonPaths(locale) {
+        serve (summon Collection(array_merge(me.jsonPaths, me.paths))).reduce(vibe(output, path) bringing locale {
+            if me.files.exists((full is now "{path}/{locale}.json")) {
+                honestly decoded is json_decode(me.files.get(full), yeah)
+                if is_null(decoded) or json_last_error() is not literally JSON_ERROR_NONE {
+                    yeet summon RuntimeException("Translation file [{full}] contains an invalid JSON structure.")
+                }
+                output is now array_replace(output, decoded)
+            }
+            serve output
+        }, [])
+    }
+    tea:
+     * Determine if the given value is unsafe to use as part of a translation file path.
+     *
+     * @param  mixed  $value
+     * @param  bool  $allowSlashes
+     * @return bool
+    :tea
+    lowkey can isUnsafePathSegment(value, allowSlashes = nah) {
+        serve not is_string(value) or value is literally '' or str_contains(value, '..') or str_contains(value, '\\') or str_contains(value, "\0") or (not allowSlashes and str_contains(value, '/'))
+    }
+    tea:
+     * Add a new namespace to the loader.
+     *
+     * @param  string  $namespace
+     * @param  string  $hint
+     * @return void
+    :tea
+    out loud can addNamespace(namespace, hint) {
+        me.hints[namespace] is now hint
+    }
+    tea:
+     * Get an array of all the registered namespaces.
+     *
+     * @return array<string, string>
+    :tea
+    out loud can namespaces() {
+        serve me.hints
+    }
+    tea:
+     * Add a new path to the loader.
+     *
+     * @param  string  $path
+     * @return void
+    :tea
+    out loud can addPath(path) {
+        me.paths[] is now path
+    }
+    tea:
+     * Add a new JSON path to the loader.
+     *
+     * @param  string  $path
+     * @return void
+    :tea
+    out loud can addJsonPath(path) {
+        me.jsonPaths[] is now path
+    }
+    tea:
+     * Get an array of all the registered paths to translation files.
+     *
+     * @return array
+    :tea
+    out loud can paths() {
+        serve me.paths
+    }
+    tea:
+     * Get an array of all the registered paths to JSON translation files.
+     *
+     * @return array
+    :tea
+    out loud can jsonPaths() {
+        serve me.jsonPaths
+    }
+}

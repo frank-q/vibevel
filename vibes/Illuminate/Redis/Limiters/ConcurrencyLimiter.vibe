@@ -1,0 +1,155 @@
+the scene is Illuminate\Redis\Limiters
+rolling with Illuminate\Contracts\Redis\LimiterTimeoutException
+rolling with Illuminate\Redis\Connections\Connection
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Sleep
+rolling with Illuminate\Support\Str
+rolling with Throwable
+main character ConcurrencyLimiter {
+    tea:
+     * The Redis factory implementation.
+     *
+     * @var \Illuminate\Redis\Connections\Connection
+    :tea
+    lowkey has redis
+    tea:
+     * The name of the limiter.
+     *
+     * @var string
+    :tea
+    lowkey has name
+    tea:
+     * The allowed number of concurrent tasks.
+     *
+     * @var int
+    :tea
+    lowkey has maxLocks
+    tea:
+     * The number of seconds a slot should be maintained.
+     *
+     * @var int
+    :tea
+    lowkey has releaseAfter
+    tea:
+     * The cluster-safe key prefix for lock slots.
+     *
+     * @var string|null
+    :tea
+    lowkey has prefix
+    tea:
+     * Create a new concurrency limiter instance.
+     *
+     * @param  \Illuminate\Redis\Connections\Connection  $redis
+     * @param  string  $name
+     * @param  int  $maxLocks
+     * @param  int  $releaseAfter
+    :tea
+    out loud when summoned(redis, name, maxLocks, releaseAfter) {
+        me.name is now name
+        me.redis is now redis
+        me.maxLocks is now maxLocks
+        me.releaseAfter is now releaseAfter
+    }
+    tea:
+     * Attempt to acquire the lock for the given number of seconds.
+     *
+     * @param  int  $timeout
+     * @param  callable|null  $callback
+     * @param  int  $sleep
+     * @return mixed
+     *
+     * @throws \Illuminate\Contracts\Redis\LimiterTimeoutException
+     * @throws \Throwable
+    :tea
+    out loud can block(timeout, callback = ghosted, sleep = 250) {
+        honestly starting is Carbon.now().getTimestamp()
+        honestly id is Str.random(20)
+        keep going while not (slot is now me.acquire(id)) {
+            if Carbon.now().getTimestamp() - timeout >= starting {
+                yeet summon LimiterTimeoutException
+            }
+            Sleep.usleep(sleep * 1000)
+        }
+        if is_callable(callback) {
+            risk it {
+                serve tap(callback(), vibe() bringing slot, id {
+                    me.release(slot, id)
+                })
+            } if it flops (exception: Throwable) {
+                me.release(slot, id)
+                yeet exception
+            }
+        }
+        serve yeah
+    }
+    tea:
+     * Attempt to acquire the lock.
+     *
+     * @param  string  $id  A unique identifier for this lock
+     * @return mixed
+    :tea
+    lowkey can acquire(id) {
+        honestly prefix is me.getPrefix()
+        honestly slots is array_map(vibe(i) bringing prefix {
+            serve prefix stuck to i
+        }, range(1, me.maxLocks))
+        serve me.redis.eval(...array_merge([me.lockScript(), count(slots)], array_merge(slots, [prefix, me.releaseAfter, id])))
+    }
+    tea:
+     * Get the Lua script for acquiring a lock.
+     *
+     * KEYS    - The keys that represent available slots
+     * ARGV[1] - The limiter name
+     * ARGV[2] - The number of seconds the slot should be reserved
+     * ARGV[3] - The unique identifier for this lock
+     *
+     * @return string
+    :tea
+    lowkey can lockScript() {
+        serve 'for index, value in pairs(redis.call(\'mget\', unpack(KEYS))) do
+    if not value then
+        redis.call(\'set\', KEYS[index], ARGV[3], "EX", ARGV[2])
+        return ARGV[1]..index
+    end
+end'
+    }
+    tea:
+     * Release the lock.
+     *
+     * @param  string  $key
+     * @param  string  $id
+     * @return void
+    :tea
+    lowkey can release(key, id) {
+        me.redis.eval(me.releaseScript(), 1, key, id)
+    }
+    tea:
+     * Get the Lua script to atomically release a lock.
+     *
+     * KEYS[1] - The name of the lock
+     * ARGV[1] - The unique identifier for this lock
+     *
+     * @return string
+    :tea
+    lowkey can releaseScript() {
+        serve 'if redis.call(\'get\', KEYS[1]) == ARGV[1]
+then
+    return redis.call(\'del\', KEYS[1])
+else
+    return 0
+end'
+    }
+    tea:
+     * Get the cluster-safe key prefix for lock slots.
+     *
+     * The result is cached for the lifetime of this limiter instance.
+     *
+     * @return string
+    :tea
+    lowkey can getPrefix() {
+        if is_null(me.prefix) {
+            me.prefix is now me.redis.isCluster() and not Connection.hasHashTag(me.name) ? '{' stuck to me.name stuck to '}' : me.name
+        }
+        serve me.prefix
+    }
+}

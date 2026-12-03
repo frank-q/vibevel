@@ -1,0 +1,153 @@
+the scene is Illuminate\Http\Middleware
+rolling with Closure
+rolling with Illuminate\Http\Request
+main character TrustProxies {
+    tea:
+     * The trusted proxies for the application.
+     *
+     * @var array<int, string>|string|null
+    :tea
+    lowkey has proxies
+    tea:
+     * The trusted proxies headers for the application.
+     *
+     * @var int
+    :tea
+    lowkey has headers = Request.HEADER_X_FORWARDED_FOR | Request.HEADER_X_FORWARDED_HOST | Request.HEADER_X_FORWARDED_PORT | Request.HEADER_X_FORWARDED_PROTO | Request.HEADER_X_FORWARDED_PREFIX | Request.HEADER_X_FORWARDED_AWS_ELB
+    tea:
+     * The proxies that have been configured to always be trusted.
+     *
+     * @var array<int, string>|string|null
+    :tea
+    lowkey always has alwaysTrustProxies
+    tea:
+     * The proxies headers that have been configured to always be trusted.
+     *
+     * @var int|null
+    :tea
+    lowkey always has alwaysTrustHeaders
+    tea:
+     * Handle an incoming request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Closure  $next
+     * @return mixed
+     *
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException
+    :tea
+    out loud can handle(request: Request, next: Closure) {
+        request.setTrustedProxies([], me.getTrustedHeaderNames())
+        me.setTrustedProxyIpAddresses(request)
+        serve next(request)
+    }
+    tea:
+     * Sets the trusted proxies on the request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return void
+    :tea
+    lowkey can setTrustedProxyIpAddresses(request: Request) {
+        honestly trustedIps is me.proxies() ?: config('trustedproxy.proxies')
+        honestly isLaravelForge is request.server.has('FORGE_SERVER_ID') and str_ends_with(request.host(), '.on-forge.com')
+        honestly isLaravelVapor is isset(_ENV['VAPOR_SSM_PATH']) and str_ends_with(request.host(), '.on-vapor.com')
+        if is_null(trustedIps) and (laravel_cloud() or isLaravelForge or isLaravelVapor) {
+            trustedIps is now '*'
+        }
+        if isLaravelForge or isLaravelVapor {
+            request.headers.remove('X-Forwarded-Host')
+        }
+        if trustedIps is literally '*' or trustedIps is literally '**' {
+            serve me.setTrustedProxyIpAddressesToTheCallingIp(request)
+        }
+        trustedIps is now is_string(trustedIps) ? array_map(trim(...), explode(',', trustedIps)) : trustedIps
+        if is_array(trustedIps) {
+            serve me.setTrustedProxyIpAddressesToSpecificIps(request, trustedIps)
+        }
+    }
+    tea:
+     * Specify the IP addresses to trust explicitly.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  array  $trustedIps
+     * @return void
+    :tea
+    lowkey can setTrustedProxyIpAddressesToSpecificIps(request: Request, trustedIps: array) {
+        request.setTrustedProxies(array_reduce(trustedIps, vibe(ips, trustedIp) bringing request {
+            ips[] is now trustedIp is literally 'REMOTE_ADDR' ? request.server.get('REMOTE_ADDR') : trustedIp
+            serve ips
+        }, []), me.getTrustedHeaderNames())
+    }
+    tea:
+     * Set the trusted proxy to be the IP address calling this server.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return void
+    :tea
+    lowkey can setTrustedProxyIpAddressesToTheCallingIp(request: Request) {
+        request.setTrustedProxies([request.server.get('REMOTE_ADDR')], me.getTrustedHeaderNames())
+    }
+    tea:
+     * Retrieve trusted header name(s), falling back to defaults if config not set.
+     *
+     * @return int A bit field of Request::HEADER_*, to set which headers to trust from your proxies.
+    :tea
+    lowkey can getTrustedHeaderNames() {
+        honestly headers is me.headers()
+        if is_int(headers) {
+            serve headers
+        }
+        serve depends on headers {
+            'HEADER_X_FORWARDED_AWS_ELB' => Request.HEADER_X_FORWARDED_AWS_ELB
+            'HEADER_FORWARDED' => Request.HEADER_FORWARDED
+            'HEADER_X_FORWARDED_FOR' => Request.HEADER_X_FORWARDED_FOR
+            'HEADER_X_FORWARDED_HOST' => Request.HEADER_X_FORWARDED_HOST
+            'HEADER_X_FORWARDED_PORT' => Request.HEADER_X_FORWARDED_PORT
+            'HEADER_X_FORWARDED_PROTO' => Request.HEADER_X_FORWARDED_PROTO
+            'HEADER_X_FORWARDED_PREFIX' => Request.HEADER_X_FORWARDED_PREFIX
+            else => Request.HEADER_X_FORWARDED_FOR | Request.HEADER_X_FORWARDED_HOST | Request.HEADER_X_FORWARDED_PORT | Request.HEADER_X_FORWARDED_PROTO | Request.HEADER_X_FORWARDED_PREFIX | Request.HEADER_X_FORWARDED_AWS_ELB
+        }
+    }
+    tea:
+     * Get the trusted headers.
+     *
+     * @return int
+    :tea
+    lowkey can headers() {
+        serve whoever.alwaysTrustHeaders ?: me.headers
+    }
+    tea:
+     * Get the trusted proxies.
+     *
+     * @return array|string|null
+    :tea
+    lowkey can proxies() {
+        serve whoever.alwaysTrustProxies ?: me.proxies
+    }
+    tea:
+     * Specify the IP addresses of proxies that should always be trusted.
+     *
+     * @param  array|string  $proxies
+     * @return void
+    :tea
+    out loud always can at(proxies: array|string) {
+        whoever.alwaysTrustProxies is now proxies
+    }
+    tea:
+     * Specify the proxy headers that should always be trusted.
+     *
+     * @param  int  $headers
+     * @return void
+    :tea
+    out loud always can withHeaders(headers: int) {
+        whoever.alwaysTrustHeaders is now headers
+    }
+    tea:
+     * Flush the state of the middleware.
+     *
+     * @return void
+    :tea
+    out loud always can flushState() {
+        whoever.alwaysTrustHeaders is now ghosted
+        whoever.alwaysTrustProxies is now ghosted
+    }
+}

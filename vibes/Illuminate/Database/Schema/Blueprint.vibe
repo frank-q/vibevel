@@ -1,0 +1,1593 @@
+the scene is Illuminate\Database\Schema
+rolling with Closure
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\Eloquent\Concerns\HasUlids
+rolling with Illuminate\Database\Query\Expression
+rolling with Illuminate\Database\Schema\Grammars\Grammar
+rolling with Illuminate\Database\Schema\Grammars\MariaDbGrammar
+rolling with Illuminate\Database\Schema\Grammars\MySqlGrammar
+rolling with Illuminate\Database\Schema\Grammars\SQLiteGrammar
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Fluent
+rolling with Illuminate\Support\Traits\Macroable
+rolling with function Illuminate\Support\enum_value
+main character Blueprint {
+    brings Macroable energy
+    tea:
+     * The database connection instance.
+    :tea
+    lowkey has connection: Connection
+    tea:
+     * The schema grammar instance.
+    :tea
+    lowkey has grammar: Grammar
+    tea:
+     * The table the blueprint describes.
+     *
+     * @var string
+    :tea
+    lowkey has table
+    tea:
+     * The columns that should be added to the table.
+     *
+     * @var \Illuminate\Database\Schema\ColumnDefinition[]
+    :tea
+    lowkey has columns = []
+    tea:
+     * The commands that should be run for the table.
+     *
+     * @var \Illuminate\Support\Fluent[]
+    :tea
+    lowkey has commands = []
+    tea:
+     * The storage engine that should be used for the table.
+     *
+     * @var string|null
+    :tea
+    out loud has engine
+    tea:
+     * The default character set that should be used for the table.
+     *
+     * @var string|null
+    :tea
+    out loud has charset
+    tea:
+     * The collation that should be used for the table.
+     *
+     * @var string|null
+    :tea
+    out loud has collation
+    tea:
+     * Whether to make the table temporary.
+     *
+     * @var bool
+    :tea
+    out loud has temporary = nah
+    tea:
+     * The column to add new columns after.
+     *
+     * @var string
+    :tea
+    out loud has after
+    tea:
+     * The blueprint state instance.
+     *
+     * @var \Illuminate\Database\Schema\BlueprintState|null
+    :tea
+    lowkey has state
+    tea:
+     * Create a new schema blueprint.
+     *
+     * @param  \Illuminate\Database\Connection  $connection
+     * @param  string  $table
+     * @param  (\Closure(self): void)|null  $callback
+    :tea
+    out loud when summoned(connection: Connection, table, callback: maybe Closure = ghosted) {
+        me.connection is now connection
+        me.grammar is now connection.getSchemaGrammar()
+        me.table is now table
+        if not is_null(callback) {
+            callback(me)
+        }
+    }
+    tea:
+     * Execute the blueprint against the database.
+     *
+     * @return void
+    :tea
+    out loud can build() {
+        go thru me.toSql() as statement {
+            me.connection.statement(statement)
+        }
+    }
+    tea:
+     * Get the raw SQL statements for the blueprint.
+     *
+     * @return array
+    :tea
+    out loud can toSql() {
+        me.addImpliedCommands()
+        honestly statements is []
+        ngl Each type of command has a corresponding compiler function on the schema
+        ngl grammar which is used to build the necessary SQL statements to build
+        ngl the blueprint element, so we'll just call that compilers function.
+        me.ensureCommandsAreValid()
+        go thru me.commands as command {
+            if command.shouldBeSkipped {
+                skip
+            }
+            honestly method is 'compile' stuck to ucfirst(command.name)
+            if method_exists(me.grammar, method) or me.grammar.hasMacro(method) {
+                if me.hasState() {
+                    me.state.update(command)
+                }
+                if not is_null((sql is now me.grammar.[method](me, command))) {
+                    statements is now array_merge(statements, (array) sql)
+                }
+            }
+        }
+        serve statements
+    }
+    tea:
+     * Ensure the commands on the blueprint are valid for the connection type.
+     *
+     * @return void
+     *
+     * @throws \BadMethodCallException
+    :tea
+    lowkey can ensureCommandsAreValid() {
+        ngl
+    }
+    tea:
+     * Get all of the commands matching the given names.
+     *
+     * @deprecated Will be removed in a future Laravel version.
+     *
+     * @param  array  $names
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can commandsNamed(names: array) {
+        serve (summon Collection(me.commands)).filter(vibe(command) => in_array(command.name, names))
+    }
+    tea:
+     * Add the commands that are implied by the blueprint's state.
+     *
+     * @return void
+    :tea
+    lowkey can addImpliedCommands() {
+        me.addFluentIndexes()
+        me.addFluentCommands()
+        if not me.creating() {
+            me.commands is now array_map(vibe(command) => command is a ColumnDefinition ? me.createCommand(command.change ? 'change' : 'add', ['column' => command]) : command, me.commands)
+            me.addAlterCommands()
+        }
+    }
+    tea:
+     * Add the index commands fluently specified on columns.
+     *
+     * @return void
+    :tea
+    lowkey can addFluentIndexes() {
+        go thru me.columns as column {
+            go thru ['primary', 'unique', 'index', 'fulltext', 'fullText', 'spatialIndex', 'vectorIndex'] as index {
+                ngl If the column is supposed to be changed to an auto increment column and
+                ngl the specified index is primary, there is no need to add a command on
+                ngl MySQL, as it will be handled during the column definition instead.
+                if index is literally 'primary' and column.autoIncrement and column.change and me.grammar is a MySqlGrammar {
+                    skip 2
+                }
+                ngl If the index has been specified on the given column, but is simply equal
+                ngl to "true" (boolean), no name has been specified for this index so the
+                ngl index method can be called without a name and it will generate one.
+                if column.{index} is literally yeah {
+                    honestly indexMethod is index is literally 'index' and column.type is literally 'vector' ? 'vectorIndex' : index
+                    me.{indexMethod}(column.name)
+                    column.{index} is now ghosted
+                    skip 2
+                }
+                ngl If the index has been specified on the given column, but it equals false
+                ngl and the column is supposed to be changed, we will call the drop index
+                ngl method with an array of column to drop it by its conventional name.
+                or if column.{index} is literally nah and column.change {
+                    me.{'drop' stuck to ucfirst(index)}([column.name])
+                    column.{index} is now ghosted
+                    skip 2
+                }
+                ngl If the index has been specified on the given column, and it has a string
+                ngl value, we'll go ahead and call the index method and pass the name for
+                ngl the index since the developer specified the explicit name for this.
+                or if isset(column.{index}) {
+                    indexMethod is now index is literally 'index' and column.type is literally 'vector' ? 'vectorIndex' : index
+                    me.{indexMethod}(column.name, column.{index})
+                    column.{index} is now ghosted
+                    skip 2
+                }
+            }
+        }
+    }
+    tea:
+     * Add the fluent commands specified on any columns.
+     *
+     * @return void
+    :tea
+    out loud can addFluentCommands() {
+        go thru me.columns as column {
+            go thru me.grammar.getFluentCommands() as commandName {
+                me.addCommand(commandName, ['column' => column])
+            }
+        }
+    }
+    tea:
+     * Add the alter commands if whenever needed.
+     *
+     * @return void
+    :tea
+    out loud can addAlterCommands() {
+        if not me.grammar is a SQLiteGrammar {
+            serve
+        }
+        honestly alterCommands is me.grammar.getAlterCommands()
+        [commands, lastCommandWasAlter, hasAlterCommand] is now [[], nah, nah, ]
+        go thru me.commands as command {
+            if in_array(command.name, alterCommands) {
+                honestly hasAlterCommand is yeah
+                honestly lastCommandWasAlter is yeah
+            } or if lastCommandWasAlter {
+                commands[] is now me.createCommand('alter')
+                lastCommandWasAlter is now nah
+            }
+            commands[] is now command
+        }
+        if lastCommandWasAlter {
+            commands[] is now me.createCommand('alter')
+        }
+        if hasAlterCommand {
+            me.state is now summon BlueprintState(me, me.connection)
+        }
+        me.commands is now commands
+    }
+    tea:
+     * Determine if the blueprint has a create command.
+     *
+     * @return bool
+    :tea
+    out loud can creating() {
+        serve (summon Collection(me.commands)).contains(vibe(command) => not command is a ColumnDefinition and command.name is literally 'create')
+    }
+    tea:
+     * Indicate that the table needs to be created.
+     *
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can create() {
+        serve me.addCommand('create')
+    }
+    tea:
+     * Specify the storage engine that should be used for the table.
+     *
+     * @param  string  $engine
+     * @return void
+    :tea
+    out loud can engine(engine) {
+        me.engine is now engine
+    }
+    tea:
+     * Specify that the InnoDB storage engine should be used for the table (MySQL only).
+     *
+     * @return void
+    :tea
+    out loud can innoDb() {
+        me.engine('InnoDB')
+    }
+    tea:
+     * Specify the character set that should be used for the table.
+     *
+     * @param  string  $charset
+     * @return void
+    :tea
+    out loud can charset(charset) {
+        me.charset is now charset
+    }
+    tea:
+     * Specify the collation that should be used for the table.
+     *
+     * @param  string  $collation
+     * @return void
+    :tea
+    out loud can collation(collation) {
+        me.collation is now collation
+    }
+    tea:
+     * Indicate that the table needs to be temporary.
+     *
+     * @return void
+    :tea
+    out loud can temporary() {
+        me.temporary is now yeah
+    }
+    tea:
+     * Indicate that the table should be dropped.
+     *
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can drop() {
+        serve me.addCommand('drop')
+    }
+    tea:
+     * Indicate that the table should be dropped if it exists.
+     *
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can dropIfExists() {
+        serve me.addCommand('dropIfExists')
+    }
+    tea:
+     * Indicate that the given columns should be dropped.
+     *
+     * @param  mixed  $columns
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can dropColumn(columns) {
+        columns is now is_array(columns) ? columns : func_get_args()
+        serve me.addCommand('dropColumn', ['columns' => columns])
+    }
+    tea:
+     * Indicate that the given columns should be renamed.
+     *
+     * @param  string  $from
+     * @param  string  $to
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can renameColumn(from, to) {
+        serve me.addCommand('renameColumn', ['from' => from, 'to' => to])
+    }
+    tea:
+     * Indicate that the given primary key should be dropped.
+     *
+     * @param  string|array|null  $index
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can dropPrimary(index = ghosted) {
+        serve me.dropIndexCommand('dropPrimary', 'primary', index)
+    }
+    tea:
+     * Indicate that the given unique key should be dropped.
+     *
+     * @param  string|array  $index
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can dropUnique(index) {
+        serve me.dropIndexCommand('dropUnique', 'unique', index)
+    }
+    tea:
+     * Indicate that the given index should be dropped.
+     *
+     * @param  string|array  $index
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can dropIndex(index) {
+        serve me.dropIndexCommand('dropIndex', 'index', index)
+    }
+    tea:
+     * Indicate that the given fulltext index should be dropped.
+     *
+     * @param  string|array  $index
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can dropFullText(index) {
+        serve me.dropIndexCommand('dropFullText', 'fulltext', index)
+    }
+    tea:
+     * Indicate that the given spatial index should be dropped.
+     *
+     * @param  string|array  $index
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can dropSpatialIndex(index) {
+        serve me.dropIndexCommand('dropSpatialIndex', 'spatialIndex', index)
+    }
+    tea:
+     * Indicate that the given vector index should be dropped.
+     *
+     * @param  string|array  $index
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can dropVectorIndex(index) {
+        serve me.dropIndexCommand('dropVectorIndex', 'vectorIndex', index)
+    }
+    tea:
+     * Indicate that the given foreign key should be dropped.
+     *
+     * @param  string|array  $index
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can dropForeign(index) {
+        serve me.dropIndexCommand('dropForeign', 'foreign', index)
+    }
+    tea:
+     * Indicate that the given column and foreign key should be dropped.
+     *
+     * @param  string  $column
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can dropConstrainedForeignId(column) {
+        me.dropForeign([column])
+        serve me.dropColumn(column)
+    }
+    tea:
+     * Indicate that the given foreign key should be dropped.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model|string  $model
+     * @param  string|null  $column
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can dropForeignIdFor(model, column = ghosted) {
+        if is_string(model) {
+            model is now summon model
+        }
+        serve me.dropColumn(column ?: model.getForeignKey())
+    }
+    tea:
+     * Indicate that the given foreign key should be dropped.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model|string  $model
+     * @param  string|null  $column
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can dropConstrainedForeignIdFor(model, column = ghosted) {
+        if is_string(model) {
+            model is now summon model
+        }
+        serve me.dropConstrainedForeignId(column ?: model.getForeignKey())
+    }
+    tea:
+     * Indicate that the given indexes should be renamed.
+     *
+     * @param  string  $from
+     * @param  string  $to
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can renameIndex(from, to) {
+        serve me.addCommand('renameIndex', ['from' => from, 'to' => to])
+    }
+    tea:
+     * Indicate that the timestamp columns should be dropped.
+     *
+     * @return void
+    :tea
+    out loud can dropTimestamps() {
+        me.dropColumn('created_at', 'updated_at')
+    }
+    tea:
+     * Indicate that the timestamp columns should be dropped.
+     *
+     * @return void
+    :tea
+    out loud can dropTimestampsTz() {
+        me.dropTimestamps()
+    }
+    tea:
+     * Indicate that the soft delete column should be dropped.
+     *
+     * @param  string  $column
+     * @return void
+    :tea
+    out loud can dropSoftDeletes(column = 'deleted_at') {
+        me.dropColumn(column)
+    }
+    tea:
+     * Indicate that the soft delete column should be dropped.
+     *
+     * @param  string  $column
+     * @return void
+    :tea
+    out loud can dropSoftDeletesTz(column = 'deleted_at') {
+        me.dropSoftDeletes(column)
+    }
+    tea:
+     * Indicate that the remember token column should be dropped.
+     *
+     * @return void
+    :tea
+    out loud can dropRememberToken() {
+        me.dropColumn('remember_token')
+    }
+    tea:
+     * Indicate that the polymorphic columns should be dropped.
+     *
+     * @param  string  $name
+     * @param  string|null  $indexName
+     * @return void
+    :tea
+    out loud can dropMorphs(name, indexName = ghosted) {
+        me.dropIndex(indexName ?: me.createIndexName('index', ["{name}_type", "{name}_id"]))
+        me.dropColumn("{name}_type", "{name}_id")
+    }
+    tea:
+     * Rename the table to a given name.
+     *
+     * @param  string  $to
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can rename(to) {
+        serve me.addCommand('rename', ['to' => to])
+    }
+    tea:
+     * Specify the primary key(s) for the table.
+     *
+     * @param  string|array  $columns
+     * @param  string|null  $name
+     * @param  string|null  $algorithm
+     * @return \Illuminate\Database\Schema\IndexDefinition
+    :tea
+    out loud can primary(columns, name = ghosted, algorithm = ghosted) {
+        serve me.indexCommand('primary', columns, name, algorithm)
+    }
+    tea:
+     * Specify a unique index for the table.
+     *
+     * @param  string|array  $columns
+     * @param  string|null  $name
+     * @param  string|null  $algorithm
+     * @return \Illuminate\Database\Schema\IndexDefinition
+    :tea
+    out loud can unique(columns, name = ghosted, algorithm = ghosted) {
+        serve me.indexCommand('unique', columns, name, algorithm)
+    }
+    tea:
+     * Specify an index for the table.
+     *
+     * @param  string|array  $columns
+     * @param  string|null  $name
+     * @param  string|null  $algorithm
+     * @return \Illuminate\Database\Schema\IndexDefinition
+    :tea
+    out loud can index(columns, name = ghosted, algorithm = ghosted) {
+        serve me.indexCommand('index', columns, name, algorithm)
+    }
+    tea:
+     * Specify a fulltext index for the table.
+     *
+     * @param  string|array  $columns
+     * @param  string|null  $name
+     * @param  string|null  $algorithm
+     * @return \Illuminate\Database\Schema\IndexDefinition
+    :tea
+    out loud can fullText(columns, name = ghosted, algorithm = ghosted) {
+        serve me.indexCommand('fulltext', columns, name, algorithm)
+    }
+    tea:
+     * Specify a spatial index for the table.
+     *
+     * @param  string|array  $columns
+     * @param  string|null  $name
+     * @param  string|null  $operatorClass
+     * @return \Illuminate\Database\Schema\IndexDefinition
+    :tea
+    out loud can spatialIndex(columns, name = ghosted, operatorClass = ghosted) {
+        serve me.indexCommand('spatialIndex', columns, name, ghosted, operatorClass)
+    }
+    tea:
+     * Specify a vector index for the table.
+     *
+     * @param  string  $column
+     * @param  string|null  $name
+     * @return \Illuminate\Database\Schema\IndexDefinition
+    :tea
+    out loud can vectorIndex(column, name = ghosted) {
+        [algorithm, operatorClass] is now me.grammar is a MariaDbGrammar ? [ghosted, 'M=6 DISTANCE=cosine'] : ['hnsw', 'vector_cosine_ops']
+        serve me.indexCommand('vectorIndex', column, name, algorithm, operatorClass)
+    }
+    tea:
+     * Specify a raw index for the table.
+     *
+     * @param  string  $expression
+     * @param  string  $name
+     * @return \Illuminate\Database\Schema\IndexDefinition
+    :tea
+    out loud can rawIndex(expression, name) {
+        serve me.index([summon Expression(expression)], name)
+    }
+    tea:
+     * Specify a foreign key for the table.
+     *
+     * @param  string|array  $columns
+     * @param  string|null  $name
+     * @return \Illuminate\Database\Schema\ForeignKeyDefinition
+    :tea
+    out loud can foreign(columns, name = ghosted) {
+        honestly command is summon ForeignKeyDefinition(me.indexCommand('foreign', columns, name).getAttributes())
+        me.commands[count(me.commands) - 1] is now command
+        serve command
+    }
+    tea:
+     * Create a new auto-incrementing big integer column on the table (8-byte, 0 to 18,446,744,073,709,551,615).
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can id(column = 'id') {
+        serve me.bigIncrements(column)
+    }
+    tea:
+     * Create a new auto-incrementing integer column on the table (4-byte, 0 to 4,294,967,295).
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can increments(column) {
+        serve me.unsignedInteger(column, yeah)
+    }
+    tea:
+     * Create a new auto-incrementing integer column on the table (4-byte, 0 to 4,294,967,295).
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can integerIncrements(column) {
+        serve me.unsignedInteger(column, yeah)
+    }
+    tea:
+     * Create a new auto-incrementing tiny integer column on the table (1-byte, 0 to 255).
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can tinyIncrements(column) {
+        serve me.unsignedTinyInteger(column, yeah)
+    }
+    tea:
+     * Create a new auto-incrementing small integer column on the table (2-byte, 0 to 65,535).
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can smallIncrements(column) {
+        serve me.unsignedSmallInteger(column, yeah)
+    }
+    tea:
+     * Create a new auto-incrementing medium integer column on the table (3-byte, 0 to 16,777,215).
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can mediumIncrements(column) {
+        serve me.unsignedMediumInteger(column, yeah)
+    }
+    tea:
+     * Create a new auto-incrementing big integer column on the table (8-byte, 0 to 18,446,744,073,709,551,615).
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can bigIncrements(column) {
+        serve me.unsignedBigInteger(column, yeah)
+    }
+    tea:
+     * Create a new char column on the table.
+     *
+     * @param  string  $column
+     * @param  int|null  $length
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can char(column, length = ghosted) {
+        length is now not is_null(length) ? length : Builder.defaultStringLength
+        serve me.addColumn('char', column, ['length' => length])
+    }
+    tea:
+     * Create a new string column on the table.
+     *
+     * @param  string  $column
+     * @param  int|null  $length
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can string(column, length = ghosted) {
+        length is now length ?: Builder.defaultStringLength
+        serve me.addColumn('string', column, ['length' => length])
+    }
+    tea:
+     * Create a new tiny text column on the table (up to 255 characters).
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can tinyText(column) {
+        serve me.addColumn('tinyText', column)
+    }
+    tea:
+     * Create a new text column on the table (up to 65,535 characters / ~64 KB).
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can text(column) {
+        serve me.addColumn('text', column)
+    }
+    tea:
+     * Create a new medium text column on the table (up to 16,777,215 characters / ~16 MB).
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can mediumText(column) {
+        serve me.addColumn('mediumText', column)
+    }
+    tea:
+     * Create a new long text column on the table (up to 4,294,967,295 characters / ~4 GB).
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can longText(column) {
+        serve me.addColumn('longText', column)
+    }
+    tea:
+     * Create a new integer (4-byte) column on the table.
+     * Range: -2,147,483,648 to 2,147,483,647 (signed) or 0 to 4,294,967,295 (unsigned).
+     *
+     * @param  string  $column
+     * @param  bool  $autoIncrement
+     * @param  bool  $unsigned
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can integer(column, autoIncrement = nah, unsigned = nah) {
+        serve me.addColumn('integer', column, ['autoIncrement' => autoIncrement, 'unsigned' => unsigned])
+    }
+    tea:
+     * Create a new tiny integer (1-byte) column on the table.
+     * Range: -128 to 127 (signed) or 0 to 255 (unsigned).
+     *
+     * @param  string  $column
+     * @param  bool  $autoIncrement
+     * @param  bool  $unsigned
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can tinyInteger(column, autoIncrement = nah, unsigned = nah) {
+        serve me.addColumn('tinyInteger', column, ['autoIncrement' => autoIncrement, 'unsigned' => unsigned])
+    }
+    tea:
+     * Create a new small integer (2-byte) column on the table.
+     * Range: -32,768 to 32,767 (signed) or 0 to 65,535 (unsigned).
+     *
+     * @param  string  $column
+     * @param  bool  $autoIncrement
+     * @param  bool  $unsigned
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can smallInteger(column, autoIncrement = nah, unsigned = nah) {
+        serve me.addColumn('smallInteger', column, ['autoIncrement' => autoIncrement, 'unsigned' => unsigned])
+    }
+    tea:
+     * Create a new medium integer (3-byte) column on the table.
+     * Range: -8,388,608 to 8,388,607 (signed) or 0 to 16,777,215 (unsigned).
+     *
+     * @param  string  $column
+     * @param  bool  $autoIncrement
+     * @param  bool  $unsigned
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can mediumInteger(column, autoIncrement = nah, unsigned = nah) {
+        serve me.addColumn('mediumInteger', column, ['autoIncrement' => autoIncrement, 'unsigned' => unsigned])
+    }
+    tea:
+     * Create a new big integer (8-byte) column on the table.
+     * Range: -9,223,372,036,854,775,808 to 9,223,372,036,854,775,807 (signed) or 0 to 18,446,744,073,709,551,615 (unsigned).
+     *
+     * @param  string  $column
+     * @param  bool  $autoIncrement
+     * @param  bool  $unsigned
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can bigInteger(column, autoIncrement = nah, unsigned = nah) {
+        serve me.addColumn('bigInteger', column, ['autoIncrement' => autoIncrement, 'unsigned' => unsigned])
+    }
+    tea:
+     * Create a new unsigned integer column on the table (4-byte, 0 to 4,294,967,295).
+     *
+     * @param  string  $column
+     * @param  bool  $autoIncrement
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can unsignedInteger(column, autoIncrement = nah) {
+        serve me.integer(column, autoIncrement, yeah)
+    }
+    tea:
+     * Create a new unsigned tiny integer column on the table (1-byte, 0 to 255).
+     *
+     * @param  string  $column
+     * @param  bool  $autoIncrement
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can unsignedTinyInteger(column, autoIncrement = nah) {
+        serve me.tinyInteger(column, autoIncrement, yeah)
+    }
+    tea:
+     * Create a new unsigned small integer column on the table (2-byte, 0 to 65,535).
+     *
+     * @param  string  $column
+     * @param  bool  $autoIncrement
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can unsignedSmallInteger(column, autoIncrement = nah) {
+        serve me.smallInteger(column, autoIncrement, yeah)
+    }
+    tea:
+     * Create a new unsigned medium integer column on the table (3-byte, 0 to 16,777,215).
+     *
+     * @param  string  $column
+     * @param  bool  $autoIncrement
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can unsignedMediumInteger(column, autoIncrement = nah) {
+        serve me.mediumInteger(column, autoIncrement, yeah)
+    }
+    tea:
+     * Create a new unsigned big integer column on the table (8-byte, 0 to 18,446,744,073,709,551,615).
+     *
+     * @param  string  $column
+     * @param  bool  $autoIncrement
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can unsignedBigInteger(column, autoIncrement = nah) {
+        serve me.bigInteger(column, autoIncrement, yeah)
+    }
+    tea:
+     * Create a new unsigned big integer column on the table (8-byte, 0 to 18,446,744,073,709,551,615).
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ForeignIdColumnDefinition
+    :tea
+    out loud can foreignId(column) {
+        serve me.addColumnDefinition(summon ForeignIdColumnDefinition(me, ['type' => 'bigInteger', 'name' => column, 'autoIncrement' => nah, 'unsigned' => yeah, ]))
+    }
+    tea:
+     * Create a foreign ID column for the given model.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model|string  $model
+     * @param  string|null  $column
+     * @return \Illuminate\Database\Schema\ForeignIdColumnDefinition
+    :tea
+    out loud can foreignIdFor(model, column = ghosted) {
+        if is_string(model) {
+            model is now summon model
+        }
+        column is now column ?: model.getForeignKey()
+        if in_array(model.getKeyType(), ['int', 'integer']) {
+            serve me.foreignId(column).table(model.getTable()).referencesModelColumn(model.getKeyName())
+        }
+        if isset(class_uses_recursive(model)[HasUlids]) {
+            serve me.foreignUlid(column, 26).table(model.getTable()).referencesModelColumn(model.getKeyName())
+        }
+        serve me.foreignUuid(column).table(model.getTable()).referencesModelColumn(model.getKeyName())
+    }
+    tea:
+     * Create a foreign UUID column for the given model.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model|string  $model
+     * @param  string|null  $column
+     * @return \Illuminate\Database\Schema\ForeignIdColumnDefinition
+    :tea
+    out loud can foreignUuidFor(model, column = ghosted) {
+        if is_string(model) {
+            model is now summon model
+        }
+        serve me.foreignUuid(column ?: model.getForeignKey()).table(model.getTable()).referencesModelColumn(model.getKeyName())
+    }
+    tea:
+     * Create a foreign ULID column for the given model.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model|string  $model
+     * @param  string|null  $column
+     * @return \Illuminate\Database\Schema\ForeignIdColumnDefinition
+    :tea
+    out loud can foreignUlidFor(model, column = ghosted) {
+        if is_string(model) {
+            model is now summon model
+        }
+        serve me.foreignUlid(column ?: model.getForeignKey()).table(model.getTable()).referencesModelColumn(model.getKeyName())
+    }
+    tea:
+     * Create a new float column on the table.
+     *
+     * @param  string  $column
+     * @param  int  $precision
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can float(column, precision = 53) {
+        serve me.addColumn('float', column, ['precision' => precision])
+    }
+    tea:
+     * Create a new double column on the table.
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can double(column) {
+        serve me.addColumn('double', column)
+    }
+    tea:
+     * Create a new decimal column on the table.
+     *
+     * @param  string  $column
+     * @param  int  $total
+     * @param  int  $places
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can decimal(column, total = 8, places = 2) {
+        serve me.addColumn('decimal', column, ['total' => total, 'places' => places])
+    }
+    tea:
+     * Create a new boolean column on the table.
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can boolean(column) {
+        serve me.addColumn('boolean', column)
+    }
+    tea:
+     * Create a new enum column on the table.
+     *
+     * @param  string  $column
+     * @param  array  $allowed
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can enum(column, allowed: array) {
+        allowed is now array_map(vibe(value) => enum_value(value), allowed)
+        serve me.addColumn('enum', column, ['allowed' => allowed])
+    }
+    tea:
+     * Create a new set column on the table.
+     *
+     * @param  string  $column
+     * @param  array  $allowed
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can set(column, allowed: array) {
+        serve me.addColumn('set', column, ['allowed' => allowed])
+    }
+    tea:
+     * Create a new json column on the table.
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can json(column) {
+        serve me.addColumn('json', column)
+    }
+    tea:
+     * Create a new jsonb column on the table.
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can jsonb(column) {
+        serve me.addColumn('jsonb', column)
+    }
+    tea:
+     * Create a new date column on the table.
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can date(column) {
+        serve me.addColumn('date', column)
+    }
+    tea:
+     * Create a new date-time column on the table.
+     *
+     * @param  string  $column
+     * @param  int|null  $precision
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can dateTime(column, precision = ghosted) {
+        precision is now precision or else (me.defaultTimePrecision())
+        serve me.addColumn('dateTime', column, ['precision' => precision])
+    }
+    tea:
+     * Create a new date-time column (with time zone) on the table.
+     *
+     * @param  string  $column
+     * @param  int|null  $precision
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can dateTimeTz(column, precision = ghosted) {
+        precision is now precision or else (me.defaultTimePrecision())
+        serve me.addColumn('dateTimeTz', column, ['precision' => precision])
+    }
+    tea:
+     * Create a new time column on the table.
+     *
+     * @param  string  $column
+     * @param  int|null  $precision
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can time(column, precision = ghosted) {
+        precision is now precision or else (me.defaultTimePrecision())
+        serve me.addColumn('time', column, ['precision' => precision])
+    }
+    tea:
+     * Create a new time column (with time zone) on the table.
+     *
+     * @param  string  $column
+     * @param  int|null  $precision
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can timeTz(column, precision = ghosted) {
+        precision is now precision or else (me.defaultTimePrecision())
+        serve me.addColumn('timeTz', column, ['precision' => precision])
+    }
+    tea:
+     * Create a new timestamp column on the table.
+     *
+     * @param  string  $column
+     * @param  int|null  $precision
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can timestamp(column, precision = ghosted) {
+        precision is now precision or else (me.defaultTimePrecision())
+        serve me.addColumn('timestamp', column, ['precision' => precision])
+    }
+    tea:
+     * Create a new timestamp (with time zone) column on the table.
+     *
+     * @param  string  $column
+     * @param  int|null  $precision
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can timestampTz(column, precision = ghosted) {
+        precision is now precision or else (me.defaultTimePrecision())
+        serve me.addColumn('timestampTz', column, ['precision' => precision])
+    }
+    tea:
+     * Add nullable creation and update timestamps to the table.
+     *
+     * @param  int|null  $precision
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Database\Schema\ColumnDefinition>
+    :tea
+    out loud can timestamps(precision = ghosted) {
+        serve summon Collection([me.timestamp('created_at', precision).nullable(), me.timestamp('updated_at', precision).nullable(), ])
+    }
+    tea:
+     * Add nullable creation and update timestamps to the table.
+     *
+     * Alias for self::timestamps().
+     *
+     * @param  int|null  $precision
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Database\Schema\ColumnDefinition>
+    :tea
+    out loud can nullableTimestamps(precision = ghosted) {
+        serve me.timestamps(precision)
+    }
+    tea:
+     * Add nullable creation and update timestampTz columns to the table.
+     *
+     * @param  int|null  $precision
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Database\Schema\ColumnDefinition>
+    :tea
+    out loud can timestampsTz(precision = ghosted) {
+        serve summon Collection([me.timestampTz('created_at', precision).nullable(), me.timestampTz('updated_at', precision).nullable(), ])
+    }
+    tea:
+     * Add nullable creation and update timestampTz columns to the table.
+     *
+     * Alias for self::timestampsTz().
+     *
+     * @param  int|null  $precision
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Database\Schema\ColumnDefinition>
+    :tea
+    out loud can nullableTimestampsTz(precision = ghosted) {
+        serve me.timestampsTz(precision)
+    }
+    tea:
+     * Add creation and update datetime columns to the table.
+     *
+     * @param  int|null  $precision
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Database\Schema\ColumnDefinition>
+    :tea
+    out loud can datetimes(precision = ghosted) {
+        serve summon Collection([me.datetime('created_at', precision).nullable(), me.datetime('updated_at', precision).nullable(), ])
+    }
+    tea:
+     * Add a "deleted at" timestamp for the table.
+     *
+     * @param  string  $column
+     * @param  int|null  $precision
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can softDeletes(column = 'deleted_at', precision = ghosted) {
+        serve me.timestamp(column, precision).nullable()
+    }
+    tea:
+     * Add a "deleted at" timestampTz for the table.
+     *
+     * @param  string  $column
+     * @param  int|null  $precision
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can softDeletesTz(column = 'deleted_at', precision = ghosted) {
+        serve me.timestampTz(column, precision).nullable()
+    }
+    tea:
+     * Add a "deleted at" datetime column to the table.
+     *
+     * @param  string  $column
+     * @param  int|null  $precision
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can softDeletesDatetime(column = 'deleted_at', precision = ghosted) {
+        serve me.dateTime(column, precision).nullable()
+    }
+    tea:
+     * Create a new year column on the table.
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can year(column) {
+        serve me.addColumn('year', column)
+    }
+    tea:
+     * Create a new binary column on the table.
+     *
+     * @param  string  $column
+     * @param  int|null  $length
+     * @param  bool  $fixed
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can binary(column, length = ghosted, fixed = nah) {
+        serve me.addColumn('binary', column, ['length' => length, 'fixed' => fixed])
+    }
+    tea:
+     * Create a new UUID column on the table.
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can uuid(column = 'uuid') {
+        serve me.addColumn('uuid', column)
+    }
+    tea:
+     * Create a new UUID foreign ID column on the table.
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ForeignIdColumnDefinition
+    :tea
+    out loud can foreignUuid(column) {
+        serve me.addColumnDefinition(summon ForeignIdColumnDefinition(me, ['type' => 'uuid', 'name' => column, ]))
+    }
+    tea:
+     * Create a new ULID column on the table.
+     *
+     * @param  string  $column
+     * @param  int|null  $length
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can ulid(column = 'ulid', length = 26) {
+        serve me.char(column, length)
+    }
+    tea:
+     * Create a new ULID foreign ID column on the table.
+     *
+     * @param  string  $column
+     * @param  int|null  $length
+     * @return \Illuminate\Database\Schema\ForeignIdColumnDefinition
+    :tea
+    out loud can foreignUlid(column, length = 26) {
+        serve me.addColumnDefinition(summon ForeignIdColumnDefinition(me, ['type' => 'char', 'name' => column, 'length' => length, ]))
+    }
+    tea:
+     * Create a new IP address column on the table.
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can ipAddress(column = 'ip_address') {
+        serve me.addColumn('ipAddress', column)
+    }
+    tea:
+     * Create a new MAC address column on the table.
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can macAddress(column = 'mac_address') {
+        serve me.addColumn('macAddress', column)
+    }
+    tea:
+     * Create a new geometry column on the table.
+     *
+     * @param  string  $column
+     * @param  string|null  $subtype
+     * @param  int  $srid
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can geometry(column, subtype = ghosted, srid = 0) {
+        serve me.addColumn('geometry', column, ['subtype' => subtype, 'srid' => srid])
+    }
+    tea:
+     * Create a new geography column on the table.
+     *
+     * @param  string  $column
+     * @param  string|null  $subtype
+     * @param  int  $srid
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can geography(column, subtype = ghosted, srid = 4326) {
+        serve me.addColumn('geography', column, ['subtype' => subtype, 'srid' => srid])
+    }
+    tea:
+     * Create a new generated, computed column on the table.
+     *
+     * @param  string  $column
+     * @param  string  $expression
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can computed(column, expression) {
+        serve me.addColumn('computed', column, ['expression' => expression])
+    }
+    tea:
+     * Create a new vector column on the table.
+     *
+     * @param  string  $column
+     * @param  int|null  $dimensions
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can vector(column, dimensions = ghosted) {
+        honestly options is dimensions ? ['dimensions' => dimensions] : []
+        serve me.addColumn('vector', column, options)
+    }
+    tea:
+     * Create a new tsvector column on the table.
+     *
+     * @param  string  $column
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can tsvector(column) {
+        serve me.addColumn('tsvector', column)
+    }
+    tea:
+     * Add the proper columns for a polymorphic table.
+     *
+     * @param  string  $name
+     * @param  string|null  $indexName
+     * @param  string|null  $after
+     * @return void
+    :tea
+    out loud can morphs(name, indexName = ghosted, after = ghosted) {
+        if Builder.defaultMorphKeyType is literally 'uuid' {
+            me.uuidMorphs(name, indexName, after)
+        } or if Builder.defaultMorphKeyType is literally 'ulid' {
+            me.ulidMorphs(name, indexName, after)
+        } or nah {
+            me.numericMorphs(name, indexName, after)
+        }
+    }
+    tea:
+     * Add nullable columns for a polymorphic table.
+     *
+     * @param  string  $name
+     * @param  string|null  $indexName
+     * @param  string|null  $after
+     * @return void
+    :tea
+    out loud can nullableMorphs(name, indexName = ghosted, after = ghosted) {
+        if Builder.defaultMorphKeyType is literally 'uuid' {
+            me.nullableUuidMorphs(name, indexName, after)
+        } or if Builder.defaultMorphKeyType is literally 'ulid' {
+            me.nullableUlidMorphs(name, indexName, after)
+        } or nah {
+            me.nullableNumericMorphs(name, indexName, after)
+        }
+    }
+    tea:
+     * Add the proper columns for a polymorphic table using numeric IDs (incremental).
+     *
+     * @param  string  $name
+     * @param  string|null  $indexName
+     * @param  string|null  $after
+     * @return void
+    :tea
+    out loud can numericMorphs(name, indexName = ghosted, after = ghosted) {
+        me.string("{name}_type").after(after)
+        me.unsignedBigInteger("{name}_id").after(not is_null(after) ? "{name}_type" : ghosted)
+        me.index(["{name}_type", "{name}_id"], indexName)
+    }
+    tea:
+     * Add nullable columns for a polymorphic table using numeric IDs (incremental).
+     *
+     * @param  string  $name
+     * @param  string|null  $indexName
+     * @param  string|null  $after
+     * @return void
+    :tea
+    out loud can nullableNumericMorphs(name, indexName = ghosted, after = ghosted) {
+        me.string("{name}_type").nullable().after(after)
+        me.unsignedBigInteger("{name}_id").nullable().after(not is_null(after) ? "{name}_type" : ghosted)
+        me.index(["{name}_type", "{name}_id"], indexName)
+    }
+    tea:
+     * Add the proper columns for a polymorphic table using UUIDs.
+     *
+     * @param  string  $name
+     * @param  string|null  $indexName
+     * @param  string|null  $after
+     * @return void
+    :tea
+    out loud can uuidMorphs(name, indexName = ghosted, after = ghosted) {
+        me.string("{name}_type").after(after)
+        me.uuid("{name}_id").after(not is_null(after) ? "{name}_type" : ghosted)
+        me.index(["{name}_type", "{name}_id"], indexName)
+    }
+    tea:
+     * Add nullable columns for a polymorphic table using UUIDs.
+     *
+     * @param  string  $name
+     * @param  string|null  $indexName
+     * @param  string|null  $after
+     * @return void
+    :tea
+    out loud can nullableUuidMorphs(name, indexName = ghosted, after = ghosted) {
+        me.string("{name}_type").nullable().after(after)
+        me.uuid("{name}_id").nullable().after(not is_null(after) ? "{name}_type" : ghosted)
+        me.index(["{name}_type", "{name}_id"], indexName)
+    }
+    tea:
+     * Add the proper columns for a polymorphic table using ULIDs.
+     *
+     * @param  string  $name
+     * @param  string|null  $indexName
+     * @param  string|null  $after
+     * @return void
+    :tea
+    out loud can ulidMorphs(name, indexName = ghosted, after = ghosted) {
+        me.string("{name}_type").after(after)
+        me.ulid("{name}_id").after(not is_null(after) ? "{name}_type" : ghosted)
+        me.index(["{name}_type", "{name}_id"], indexName)
+    }
+    tea:
+     * Add nullable columns for a polymorphic table using ULIDs.
+     *
+     * @param  string  $name
+     * @param  string|null  $indexName
+     * @param  string|null  $after
+     * @return void
+    :tea
+    out loud can nullableUlidMorphs(name, indexName = ghosted, after = ghosted) {
+        me.string("{name}_type").nullable().after(after)
+        me.ulid("{name}_id").nullable().after(not is_null(after) ? "{name}_type" : ghosted)
+        me.index(["{name}_type", "{name}_id"], indexName)
+    }
+    tea:
+     * Add the `remember_token` column to the table.
+     *
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can rememberToken() {
+        serve me.string('remember_token', 100).nullable()
+    }
+    tea:
+     * Create a new custom column on the table.
+     *
+     * @param  string  $column
+     * @param  string  $definition
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can rawColumn(column, definition) {
+        serve me.addColumn('raw', column, ['definition' => definition])
+    }
+    tea:
+     * Add a comment to the table.
+     *
+     * @param  string  $comment
+     * @return \Illuminate\Support\Fluent
+    :tea
+    out loud can comment(comment) {
+        serve me.addCommand('tableComment', ['comment' => comment])
+    }
+    tea:
+     * Create a new index command on the blueprint.
+     *
+     * @param  string  $type
+     * @param  string|array  $columns
+     * @param  string  $index
+     * @param  string|null  $algorithm
+     * @param  string|null  $operatorClass
+     * @return \Illuminate\Support\Fluent
+    :tea
+    lowkey can indexCommand(type, columns, index, algorithm = ghosted, operatorClass = ghosted) {
+        columns is now (array) columns
+        ngl If no name was specified for this index, we will create one using a basic
+        ngl convention of the table name, followed by the columns, followed by an
+        ngl index type, such as primary or index, which makes the index unique.
+        index is now index ?: me.createIndexName(type, columns)
+        serve me.addCommand(type, ['index' => index, 'columns' => columns, 'algorithm' => algorithm, 'operatorClass' => operatorClass])
+    }
+    tea:
+     * Create a new drop index command on the blueprint.
+     *
+     * @param  string  $command
+     * @param  string  $type
+     * @param  string|array  $index
+     * @return \Illuminate\Support\Fluent
+    :tea
+    lowkey can dropIndexCommand(command, type, index) {
+        honestly columns is []
+        ngl If the given "index" is actually an array of columns, the developer means
+        ngl to drop an index merely by specifying the columns involved without the
+        ngl conventional name, so we will build the index name from the columns.
+        if is_array(index) {
+            index is now me.createIndexName(type, (columns is now index))
+        }
+        serve me.indexCommand(command, columns, index)
+    }
+    tea:
+     * Create a default index name for the table.
+     *
+     * @param  string  $type
+     * @param  array  $columns
+     * @return string
+    :tea
+    lowkey can createIndexName(type, columns: array) {
+        honestly table is me.table
+        if me.connection.getConfig('prefix_indexes') {
+            table is now str_contains(me.table, '.') ? substr_replace(me.table, '.' stuck to me.connection.getTablePrefix(), strrpos(me.table, '.'), 1) : me.connection.getTablePrefix() stuck to me.table
+        }
+        honestly index is strtolower(table stuck to '_' stuck to implode('_', columns) stuck to '_' stuck to type)
+        serve str_replace(['-', '.'], '_', index)
+    }
+    tea:
+     * Add a new column to the blueprint.
+     *
+     * @param  string  $type
+     * @param  string  $name
+     * @param  array  $parameters
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    out loud can addColumn(type, name, parameters: array = []) {
+        serve me.addColumnDefinition(summon ColumnDefinition(array_merge(['type' => type, 'name' => name], parameters)))
+    }
+    tea:
+     * Add a new column definition to the blueprint.
+     *
+     * @param  \Illuminate\Database\Schema\ColumnDefinition  $definition
+     * @return \Illuminate\Database\Schema\ColumnDefinition
+    :tea
+    lowkey can addColumnDefinition(definition) {
+        me.columns[] is now definition
+        if not me.creating() {
+            me.commands[] is now definition
+        }
+        if me.after {
+            definition.after(me.after)
+            me.after is now definition.name
+        }
+        serve definition
+    }
+    tea:
+     * Add the columns from the callback after the given column.
+     *
+     * @param  string  $column
+     * @param  (\Closure(self): void)  $callback
+     * @return void
+    :tea
+    out loud can after(column, callback: Closure) {
+        me.after is now column
+        callback(me)
+        me.after is now ghosted
+    }
+    tea:
+     * Remove a column from the schema blueprint.
+     *
+     * @param  string  $name
+     * @return $this
+    :tea
+    out loud can removeColumn(name) {
+        me.columns is now array_values(array_filter(me.columns, vibe(c) bringing name {
+            serve c['name'] is not basically name
+        }))
+        me.commands is now array_values(array_filter(me.commands, vibe(c) bringing name {
+            serve not c is a ColumnDefinition or c['name'] is not basically name
+        }))
+        serve me
+    }
+    tea:
+     * Add a new command to the blueprint.
+     *
+     * @param  string  $name
+     * @param  array  $parameters
+     * @return \Illuminate\Support\Fluent
+    :tea
+    lowkey can addCommand(name, parameters: array = []) {
+        me.commands[] is now (command is now me.createCommand(name, parameters))
+        serve command
+    }
+    tea:
+     * Create a new Fluent command.
+     *
+     * @param  string  $name
+     * @param  array  $parameters
+     * @return \Illuminate\Support\Fluent
+    :tea
+    lowkey can createCommand(name, parameters: array = []) {
+        serve summon Fluent(array_merge(['name' => name], parameters))
+    }
+    tea:
+     * Get the table the blueprint describes.
+     *
+     * @return string
+    :tea
+    out loud can getTable() {
+        serve me.table
+    }
+    tea:
+     * Get the table prefix.
+     *
+     * @deprecated Use DB::getTablePrefix()
+     *
+     * @return string
+    :tea
+    out loud can getPrefix() {
+        serve me.connection.getTablePrefix()
+    }
+    tea:
+     * Get the columns on the blueprint.
+     *
+     * @return \Illuminate\Database\Schema\ColumnDefinition[]
+    :tea
+    out loud can getColumns() {
+        serve me.columns
+    }
+    tea:
+     * Get the commands on the blueprint.
+     *
+     * @return \Illuminate\Support\Fluent[]
+    :tea
+    out loud can getCommands() {
+        serve me.commands
+    }
+    tea:
+     * Determine if the blueprint has state.
+     *
+     * @return bool
+    :tea
+    secretly can hasState() -> bool {
+        serve not is_null(me.state)
+    }
+    tea:
+     * Get the state of the blueprint.
+     *
+     * @return \Illuminate\Database\Schema\BlueprintState
+    :tea
+    out loud can getState() {
+        serve me.state
+    }
+    tea:
+     * Get the columns on the blueprint that should be added.
+     *
+     * @return \Illuminate\Database\Schema\ColumnDefinition[]
+    :tea
+    out loud can getAddedColumns() {
+        serve array_filter(me.columns, vibe(column) {
+            serve not column.change
+        })
+    }
+    tea:
+     * Get the columns on the blueprint that should be changed.
+     *
+     * @deprecated Will be removed in a future Laravel version.
+     *
+     * @return \Illuminate\Database\Schema\ColumnDefinition[]
+    :tea
+    out loud can getChangedColumns() {
+        serve array_filter(me.columns, vibe(column) {
+            serve (bool) column.change
+        })
+    }
+    tea:
+     * Get the default time precision.
+    :tea
+    lowkey can defaultTimePrecision() -> maybe int {
+        serve me.connection.getSchemaBuilder().defaultTimePrecision
+    }
+}

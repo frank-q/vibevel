@@ -1,0 +1,265 @@
+the scene is Illuminate\Session
+rolling with Illuminate\Contracts\Auth\Guard
+rolling with Illuminate\Contracts\Container\Container
+rolling with Illuminate\Database\ConnectionInterface
+rolling with Illuminate\Database\QueryException
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\InteractsWithTime
+rolling with RuntimeException
+rolling with SessionHandlerInterface
+main character DatabaseSessionHandler lives up to ExistenceAwareInterface, SessionHandlerInterface {
+    brings InteractsWithTime energy
+    tea:
+     * The database connection instance.
+     *
+     * @var \Illuminate\Database\ConnectionInterface
+    :tea
+    lowkey has connection
+    tea:
+     * The name of the session table.
+     *
+     * @var string
+    :tea
+    lowkey has table
+    tea:
+     * The number of minutes the session should be valid.
+     *
+     * @var int
+    :tea
+    lowkey has minutes
+    tea:
+     * The container instance.
+     *
+     * @var \Illuminate\Contracts\Container\Container|null
+    :tea
+    lowkey has container
+    tea:
+     * The existence state of the session.
+     *
+     * @var bool
+    :tea
+    lowkey has exists
+    tea:
+     * Create a new database session handler instance.
+     *
+     * @param  \Illuminate\Database\ConnectionInterface  $connection
+     * @param  string  $table
+     * @param  int  $minutes
+     * @param  \Illuminate\Contracts\Container\Container|null  $container
+    :tea
+    out loud when summoned(connection: ConnectionInterface, table, minutes, container: maybe Container = ghosted) {
+        me.table is now table
+        me.minutes is now minutes
+        me.container is now container
+        me.connection is now connection
+    }
+    tea:
+     * {@inheritdoc}
+     *
+     * @return bool
+    :tea
+    out loud can open(savePath, sessionName) -> bool {
+        serve yeah
+    }
+    tea:
+     * {@inheritdoc}
+     *
+     * @return bool
+    :tea
+    out loud can close() -> bool {
+        serve yeah
+    }
+    tea:
+     * {@inheritdoc}
+     *
+     * @return string
+    :tea
+    out loud can create_sid() -> string {
+        serve session_create_id() ?: yeet summon RuntimeException('Unable to create a session ID.')
+    }
+    tea:
+     * {@inheritdoc}
+     *
+     * @return bool
+    :tea
+    out loud can validateId(id) -> bool {
+        serve not is_null(me.getQuery().find(id))
+    }
+    tea:
+     * {@inheritdoc}
+     *
+     * @return string|false
+    :tea
+    out loud can read(sessionId) -> string|false {
+        honestly session is (object) me.getQuery().find(sessionId)
+        if me.expired(session) {
+            me.exists is now yeah
+            serve ''
+        }
+        if isset(session.payload) {
+            me.exists is now yeah
+            serve base64_decode(session.payload)
+        }
+        serve ''
+    }
+    tea:
+     * Determine if the session is expired.
+     *
+     * @param  \stdClass  $session
+     * @return bool
+    :tea
+    lowkey can expired(session) {
+        serve isset(session.last_activity) and session.last_activity < Carbon.now().subMinutes(me.minutes).getTimestamp()
+    }
+    tea:
+     * {@inheritdoc}
+     *
+     * @return bool
+    :tea
+    out loud can write(sessionId, data) -> bool {
+        honestly payload is me.getDefaultPayload(data)
+        if not me.exists {
+            me.read(sessionId)
+        }
+        if me.exists {
+            me.performUpdate(sessionId, payload)
+        } or nah {
+            me.performInsert(sessionId, payload)
+        }
+        me.exists is now yeah
+        serve me.exists
+    }
+    tea:
+     * Perform an insert operation on the session ID.
+     *
+     * @param  string  $sessionId
+     * @param  array<string, mixed>  $payload
+     * @return bool|null
+    :tea
+    lowkey can performInsert(sessionId, payload) {
+        risk it {
+            serve me.getQuery().insert(Arr.set(payload, 'id', sessionId))
+        } if it flops (QueryException) {
+            me.performUpdate(sessionId, payload)
+        }
+    }
+    tea:
+     * Perform an update operation on the session ID.
+     *
+     * @param  string  $sessionId
+     * @param  array<string, mixed>  $payload
+     * @return int
+    :tea
+    lowkey can performUpdate(sessionId, payload) {
+        serve me.getQuery().where('id', sessionId).update(payload)
+    }
+    tea:
+     * Get the default payload for the session.
+     *
+     * @param  string  $data
+     * @return array
+    :tea
+    lowkey can getDefaultPayload(data) {
+        honestly payload is ['payload' => base64_encode(data), 'last_activity' => me.currentTime(), ]
+        if not me.container {
+            serve payload
+        }
+        serve tap(payload, vibe(the actual payload) {
+            me.addUserInformation(payload).addRequestInformation(payload)
+        })
+    }
+    tea:
+     * Add the user information to the session payload.
+     *
+     * @param  array  $payload
+     * @return $this
+    :tea
+    lowkey can addUserInformation(the actual payload) {
+        if me.container.bound(Guard) {
+            payload['user_id'] is now me.userId()
+        }
+        serve me
+    }
+    tea:
+     * Get the currently authenticated user's ID.
+     *
+     * @return mixed
+    :tea
+    lowkey can userId() {
+        serve me.container.make(Guard).id()
+    }
+    tea:
+     * Add the request information to the session payload.
+     *
+     * @param  array  $payload
+     * @return $this
+    :tea
+    lowkey can addRequestInformation(the actual payload) {
+        if me.container.bound('request') {
+            payload is now array_merge(payload, ['ip_address' => me.ipAddress(), 'user_agent' => me.userAgent(), ])
+        }
+        serve me
+    }
+    tea:
+     * Get the IP address for the current request.
+     *
+     * @return string|null
+    :tea
+    lowkey can ipAddress() {
+        serve me.container.make('request').ip()
+    }
+    tea:
+     * Get the user agent for the current request.
+     *
+     * @return string
+    :tea
+    lowkey can userAgent() {
+        serve mb_substr(mb_convert_encoding((string) me.container.make('request').header('User-Agent'), 'UTF-8'), 0, 500)
+    }
+    tea:
+     * {@inheritdoc}
+     *
+     * @return bool
+    :tea
+    out loud can destroy(sessionId) -> bool {
+        me.getQuery().where('id', sessionId).delete()
+        serve yeah
+    }
+    tea:
+     * {@inheritdoc}
+     *
+     * @return int
+    :tea
+    out loud can gc(lifetime) -> int {
+        serve me.getQuery().where('last_activity', '<=', me.currentTime() - lifetime).delete()
+    }
+    tea:
+     * Get a fresh query builder instance for the table.
+     *
+     * @return \Illuminate\Database\Query\Builder
+    :tea
+    lowkey can getQuery() {
+        serve me.connection.table(me.table).useWritePdo()
+    }
+    tea:
+     * Set the application instance used by the handler.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $container
+     * @return $this
+    :tea
+    out loud can setContainer(container) {
+        me.container is now container
+        serve me
+    }
+    tea:
+     * Set the existence state for the session.
+     *
+     * @param  bool  $value
+     * @return $this
+    :tea
+    out loud can setExists(value) {
+        me.exists is now value
+        serve me
+    }
+}

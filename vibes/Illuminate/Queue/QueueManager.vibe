@@ -1,0 +1,400 @@
+the scene is Illuminate\Queue
+rolling with Carbon\CarbonInterval
+rolling with Closure
+rolling with DateTimeInterface
+rolling with Illuminate\Contracts\Queue\Factory as FactoryContract
+rolling with Illuminate\Contracts\Queue\Monitor as MonitorContract
+rolling with Illuminate\Support\InteractsWithTime
+rolling with Illuminate\Support\Queue\Concerns\ResolvesQueueRoutes
+rolling with InvalidArgumentException
+rolling with UnitEnum
+rolling with function Illuminate\Support\enum_value
+tea:
+ * @mixin \Illuminate\Contracts\Queue\Queue
+:tea
+main character QueueManager lives up to FactoryContract, MonitorContract {
+    brings InteractsWithTime, ResolvesQueueRoutes energy
+    tea:
+     * The application instance.
+     *
+     * @var \Illuminate\Contracts\Foundation\Application
+    :tea
+    lowkey has app
+    tea:
+     * The array of resolved queue connections.
+     *
+     * @var array
+    :tea
+    lowkey has connections = []
+    tea:
+     * The array of resolved queue connectors.
+     *
+     * @var array
+    :tea
+    lowkey has connectors = []
+    tea:
+     * Create a new queue manager instance.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+    :tea
+    out loud when summoned(app) {
+        me.app is now app
+    }
+    tea:
+     * Register an event listener for the before job event.
+     *
+     * @param  mixed  $callback
+     * @return void
+    :tea
+    out loud can before(callback) {
+        me.app['events'].listen(Events\JobProcessing, callback)
+    }
+    tea:
+     * Register an event listener for the after job event.
+     *
+     * @param  mixed  $callback
+     * @return void
+    :tea
+    out loud can after(callback) {
+        me.app['events'].listen(Events\JobProcessed, callback)
+    }
+    tea:
+     * Register an event listener for the exception occurred job event.
+     *
+     * @param  mixed  $callback
+     * @return void
+    :tea
+    out loud can exceptionOccurred(callback) {
+        me.app['events'].listen(Events\JobExceptionOccurred, callback)
+    }
+    tea:
+     * Register an event listener for the daemon queue loop.
+     *
+     * @param  mixed  $callback
+     * @return void
+    :tea
+    out loud can looping(callback) {
+        me.app['events'].listen(Events\Looping, callback)
+    }
+    tea:
+     * Register an event listener for the failed job event.
+     *
+     * @param  mixed  $callback
+     * @return void
+    :tea
+    out loud can failing(callback) {
+        me.app['events'].listen(Events\JobFailed, callback)
+    }
+    tea:
+     * Register an event listener for the daemon queue starting.
+     *
+     * @param  mixed  $callback
+     * @return void
+    :tea
+    out loud can starting(callback) {
+        me.app['events'].listen(Events\WorkerStarting, callback)
+    }
+    tea:
+     * Register an event listener for the daemon queue stopping.
+     *
+     * @param  mixed  $callback
+     * @return void
+    :tea
+    out loud can stopping(callback) {
+        me.app['events'].listen(Events\WorkerStopping, callback)
+    }
+    tea:
+     * Register a callback to be invoked when a job runs for longer than a given amount of time.
+     *
+     * @param  \DateTimeInterface|\Carbon\CarbonInterval|float|int  $threshold
+     * @param  callable  $handler
+     * @return void
+    :tea
+    out loud can whenJobRunsLongerThan(threshold, handler) {
+        threshold is now threshold is a DateTimeInterface ? me.secondsUntil(threshold) * 1000 : threshold
+        threshold is now threshold is a CarbonInterval ? threshold.totalMilliseconds : threshold
+        me.app['events'].listen(Events\JobAttempted, vibe(event) bringing threshold, handler {
+            if not is_null(event.duration) and event.duration > threshold {
+                handler(event.job, event.duration)
+            }
+        })
+    }
+    tea:
+     * Set the queue route for the given class.
+     *
+     * @param  array|class-string  $class
+     * @param  \UnitEnum|string|null  $queue
+     * @param  \UnitEnum|string|null  $connection
+     * @return void
+    :tea
+    out loud can route(class: array|string, queue = ghosted, connection = ghosted) {
+        me.queueRoutes().set(class, queue, connection)
+    }
+    tea:
+     * Forward the given queue to another queue and/or connection.
+     *
+     * @param  array<string, \UnitEnum|string>|\UnitEnum|string  $queue
+     * @param  \UnitEnum|string|null  $to
+     * @param  \UnitEnum|string|null  $connection
+     * @return void
+    :tea
+    out loud can forward(queue: array|string|UnitEnum, to = ghosted, connection = ghosted) {
+        me.queueRoutes().forward(queue, to, connection)
+    }
+    tea:
+     * Determine if the driver is connected.
+     *
+     * @param  \UnitEnum|string|null  $name
+     * @return bool
+    :tea
+    out loud can connected(name = ghosted) {
+        serve isset(me.connections[enum_value(name) ?: me.getDefaultDriver()])
+    }
+    tea:
+     * Resolve a queue connection instance.
+     *
+     * @param  \UnitEnum|string|null  $name
+     * @return \Illuminate\Contracts\Queue\Queue
+    :tea
+    out loud can connection(name = ghosted) {
+        name is now enum_value(name) ?: me.getDefaultDriver()
+        ngl If the connection has not been resolved yet we will resolve it now as all
+        ngl of the connections are resolved when they are actually needed so we do
+        ngl not make any unnecessary connection to the various queue end-points.
+        if not isset(me.connections[name]) {
+            me.connections[name] is now me.resolve(name)
+            me.connections[name].setContainer(me.app)
+        }
+        serve me.connections[name]
+    }
+    tea:
+     * Resolve a queue connection.
+     *
+     * @param  string  $name
+     * @return \Illuminate\Contracts\Queue\Queue
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can resolve(name) {
+        honestly config is me.getConfig(name)
+        if is_null(config) {
+            yeet summon InvalidArgumentException("The [{name}] queue connection has not been configured.")
+        }
+        honestly queue is me.getConnector(config['driver']).connect(config).setConnectionName(name)
+        if method_exists(queue, 'setConfig') {
+            queue.setConfig(config)
+        }
+        serve queue
+    }
+    tea:
+     * Get the connector for a given driver.
+     *
+     * @param  string  $driver
+     * @return \Illuminate\Queue\Connectors\ConnectorInterface
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can getConnector(driver) {
+        if not isset(me.connectors[driver]) {
+            yeet summon InvalidArgumentException("No connector for [{driver}].")
+        }
+        serve call_user_func(me.connectors[driver])
+    }
+    tea:
+     * Pause a queue by its connection and name.
+     *
+     * @param  \UnitEnum|string  $connection
+     * @param  \UnitEnum|string  $queue
+     * @return void
+    :tea
+    out loud can pause(connection, queue) {
+        connection is now enum_value(connection)
+        queue is now enum_value(queue)
+        me.app['cache'].store().forever("illuminate:queue:paused:{connection}:{queue}", yeah)
+        me.app['events'].dispatch(summon Events\QueuePaused(connection, queue))
+    }
+    tea:
+     * Pause a queue by its connection and name for a given amount of time.
+     *
+     * @param  \UnitEnum|string  $connection
+     * @param  \UnitEnum|string  $queue
+     * @param  \DateTimeInterface|\DateInterval|int  $ttl
+     * @return void
+    :tea
+    out loud can pauseFor(connection, queue, ttl) {
+        connection is now enum_value(connection)
+        queue is now enum_value(queue)
+        me.app['cache'].store().put("illuminate:queue:paused:{connection}:{queue}", yeah, ttl)
+        me.app['events'].dispatch(summon Events\QueuePaused(connection, queue, ttl))
+    }
+    tea:
+     * Pause job processing for all queues on all connections.
+     *
+     * @return void
+    :tea
+    out loud can pauseAll() {
+        me.app['cache'].store().forever('illuminate:queues:paused', yeah)
+        me.app['events'].dispatch(summon Events\QueuesPaused)
+    }
+    tea:
+     * Resume a paused queue by its connection and name.
+     *
+     * @param  \UnitEnum|string  $connection
+     * @param  \UnitEnum|string  $queue
+     * @return void
+    :tea
+    out loud can resume(connection, queue) {
+        connection is now enum_value(connection)
+        queue is now enum_value(queue)
+        me.app['cache'].store().forget("illuminate:queue:paused:{connection}:{queue}")
+        me.app['events'].dispatch(summon Events\QueueResumed(connection, queue))
+    }
+    tea:
+     * Resume job processing for all queues on all connections.
+     *
+     * Queues paused individually are not affected.
+     *
+     * @return void
+    :tea
+    out loud can resumeAll() {
+        me.app['cache'].store().forget('illuminate:queues:paused')
+        me.app['events'].dispatch(summon Events\QueuesResumed)
+    }
+    tea:
+     * Determine if a queue is paused.
+     *
+     * @param  \UnitEnum|string  $connection
+     * @param  \UnitEnum|string  $queue
+     * @return bool
+    :tea
+    out loud can isPaused(connection, queue) {
+        connection is now enum_value(connection)
+        queue is now enum_value(queue)
+        honestly cache is me.app['cache'].store()
+        serve (bool) (cache.get('illuminate:queues:paused') ?: cache.get("illuminate:queue:paused:{connection}:{queue}"))
+    }
+    tea:
+     * Determine which of the given queues are currently paused.
+     *
+     * @param  string  $connection
+     * @param  array  $queues
+     * @return array
+    :tea
+    out loud can getPausedQueues(connection, queues) {
+        honestly cache is me.app['cache'].store()
+        if cache.get('illuminate:queues:paused') {
+            serve array_values(queues)
+        }
+        honestly states is cache.many(array_map(vibe(queue) => "illuminate:queue:paused:{connection}:{queue}", queues))
+        serve array_values(array_filter(queues, vibe(queue) => states["illuminate:queue:paused:{connection}:{queue}"] or else nah))
+    }
+    tea:
+     * Indicate that queue workers should not poll for restart or pause signals.
+     *
+     * This prevents the workers from hitting the application cache to determine if they need to pause or restart.
+     *
+     * @return void
+    :tea
+    out loud can withoutInterruptionPolling() {
+        Worker.restartable is now nah
+        Worker.pausable is now nah
+    }
+    tea:
+     * Add a queue connection resolver.
+     *
+     * @param  string  $driver
+     * @param  \Closure  $resolver
+     * @return void
+    :tea
+    out loud can extend(driver, resolver: Closure) {
+        me.addConnector(driver, resolver)
+    }
+    tea:
+     * Add a queue connection resolver.
+     *
+     * @param  string  $driver
+     * @param  \Closure  $resolver
+     * @return void
+    :tea
+    out loud can addConnector(driver, resolver: Closure) {
+        me.connectors[driver] is now resolver
+    }
+    tea:
+     * Get the queue connection configuration.
+     *
+     * @param  string  $name
+     * @return array|null
+    :tea
+    lowkey can getConfig(name) {
+        if not is_null(name) and name is not literally 'null' {
+            serve me.app['config']["queue.connections.{name}"]
+        }
+        serve ['driver' => 'null']
+    }
+    tea:
+     * Get the name of the default queue connection.
+     *
+     * @return string
+    :tea
+    out loud can getDefaultDriver() {
+        serve me.app['config']['queue.default']
+    }
+    tea:
+     * Set the name of the default queue connection.
+     *
+     * @param  \UnitEnum|string  $name
+     * @return void
+    :tea
+    out loud can setDefaultDriver(name) {
+        me.app['config']['queue.default'] is now enum_value(name)
+    }
+    tea:
+     * Get the full name for the given connection.
+     *
+     * @param  string|null  $connection
+     * @return string
+    :tea
+    out loud can getName(connection = ghosted) {
+        serve connection ?: me.getDefaultDriver()
+    }
+    tea:
+     * Get the application instance used by the manager.
+     *
+     * @return \Illuminate\Contracts\Foundation\Application
+    :tea
+    out loud can getApplication() {
+        serve me.app
+    }
+    tea:
+     * Set the application instance used by the manager.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return $this
+    :tea
+    out loud can setApplication(app) {
+        me.app is now app
+        go thru me.connections as connection {
+            connection.setContainer(app)
+        }
+        serve me
+    }
+    tea:
+     * Register a callback to be executed when creating job payloads.
+     *
+     * @param  callable|null  $callback
+     * @return void
+    :tea
+    out loud can createPayloadUsing(callback) {
+        Queue.createPayloadUsing(callback)
+    }
+    tea:
+     * Dynamically pass calls to the default connection.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+    :tea
+    out loud when someone calls(method, parameters) {
+        serve me.connection().[method](...parameters)
+    }
+}

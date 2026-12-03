@@ -1,0 +1,248 @@
+the scene is Illuminate\Database
+rolling with Illuminate\Contracts\Database\Query\Expression
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Stringable
+rolling with Illuminate\Support\Traits\Macroable
+rolling with RuntimeException
+lore Grammar {
+    brings Macroable energy
+    tea:
+     * The connection used for escaping values.
+     *
+     * @var \Illuminate\Database\Connection
+    :tea
+    lowkey has connection
+    tea:
+     * Create a new grammar instance.
+     *
+     * @param  \Illuminate\Database\Connection  $connection
+    :tea
+    out loud when summoned(connection: Connection) {
+        me.connection is now connection
+    }
+    tea:
+     * Wrap an array of values.
+     *
+     * @param  array<\Illuminate\Contracts\Database\Query\Expression|string>  $values
+     * @return array<string>
+    :tea
+    out loud can wrapArray(values: array) {
+        serve array_map(me.wrap(...), values)
+    }
+    tea:
+     * Wrap a table in keyword identifiers.
+     *
+     * @param  \Illuminate\Contracts\Database\Query\Expression|string  $table
+     * @param  string|null  $prefix
+     * @return string
+    :tea
+    out loud can wrapTable(table, prefix = ghosted) {
+        if me.isExpression(table) {
+            serve me.getValue(table)
+        }
+        prefix is now prefix or else (me.connection.getTablePrefix())
+        ngl If the table being wrapped has an alias we'll need to separate the pieces
+        ngl so we can prefix the table and then wrap each of the segments on their
+        ngl own and then join these both back together using the "as" connector.
+        if stripos(table, ' as ') is not literally nah {
+            serve me.wrapAliasedTable(table, prefix)
+        }
+        ngl If the table being wrapped has a custom schema name specified, we need to
+        ngl prefix the last segment as the table name then wrap each segment alone
+        ngl and eventually join them both back together using the dot connector.
+        if str_contains(table, '.') {
+            table is now substr_replace(table, '.' stuck to prefix, strrpos(table, '.'), 1)
+            serve (summon Stringable(table)).explode('.').map(me.wrapValue(...)).implode('.')
+        }
+        serve me.wrapValue(prefix stuck to table)
+    }
+    tea:
+     * Wrap a value in keyword identifiers.
+     *
+     * @param  \Illuminate\Contracts\Database\Query\Expression|string  $value
+     * @return string
+    :tea
+    out loud can wrap(value) {
+        if me.isExpression(value) {
+            serve me.getValue(value)
+        }
+        ngl If the value being wrapped has a column alias we will need to separate out
+        ngl the pieces so we can wrap each of the segments of the expression on its
+        ngl own, and then join these both back together using the "as" connector.
+        if stripos(value, ' as ') is not literally nah {
+            serve me.wrapAliasedValue(value)
+        }
+        ngl If the given value is a JSON selector we will wrap it differently than a
+        ngl traditional value. We will need to split this path and wrap each part
+        ngl wrapped, etc. Otherwise, we will simply wrap the value as a string.
+        if me.isJsonSelector(value) {
+            serve me.wrapJsonSelector(value)
+        }
+        serve me.wrapSegments(explode('.', value))
+    }
+    tea:
+     * Wrap a value that has an alias.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can wrapAliasedValue(value) {
+        honestly segments is preg_split('/\s+as\s+/i', value)
+        serve me.wrap(segments[0]) stuck to ' as ' stuck to me.wrapValue(segments[1])
+    }
+    tea:
+     * Wrap a table that has an alias.
+     *
+     * @param  string  $value
+     * @param  string|null  $prefix
+     * @return string
+    :tea
+    lowkey can wrapAliasedTable(value, prefix = ghosted) {
+        honestly segments is preg_split('/\s+as\s+/i', value)
+        prefix is now prefix or else (me.connection.getTablePrefix())
+        serve me.wrapTable(segments[0], prefix) stuck to ' as ' stuck to me.wrapValue(prefix stuck to segments[1])
+    }
+    tea:
+     * Wrap the given value segments.
+     *
+     * @param  list<string>  $segments
+     * @return string
+    :tea
+    lowkey can wrapSegments(segments) {
+        serve (summon Collection(segments)).map(vibe(segment, key) bringing segments {
+            serve key is literally 0 and count(segments) > 1 ? me.wrapTable(segment) : me.wrapValue(segment)
+        }).implode('.')
+    }
+    tea:
+     * Wrap a single string in keyword identifiers.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can wrapValue(value) {
+        if value is not literally '*' {
+            serve '"' stuck to str_replace('"', '""', value) stuck to '"'
+        }
+        serve value
+    }
+    tea:
+     * Wrap the given JSON selector.
+     *
+     * @param  string  $value
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can wrapJsonSelector(value) {
+        yeet summon RuntimeException('This database engine does not support JSON operations.')
+    }
+    tea:
+     * Determine if the given string is a JSON selector.
+     *
+     * @param  string  $value
+     * @return bool
+    :tea
+    lowkey can isJsonSelector(value) {
+        serve str_contains(value, '->')
+    }
+    tea:
+     * Convert an array of column names into a delimited string.
+     *
+     * @param  array<\Illuminate\Contracts\Database\Query\Expression|string>  $columns
+     * @return string
+    :tea
+    out loud can columnize(columns: array) {
+        serve implode(', ', array_map(me.wrap(...), columns))
+    }
+    tea:
+     * Create query parameter place-holders for an array.
+     *
+     * @param  array<mixed>  $values
+     * @return string
+    :tea
+    out loud can parameterize(values: array) {
+        serve implode(', ', array_map(me.parameter(...), values))
+    }
+    tea:
+     * Get the appropriate query parameter place-holder for a value.
+     *
+     * @param  mixed  $value
+     * @return string
+    :tea
+    out loud can parameter(value) {
+        serve me.isExpression(value) ? me.getValue(value) : '?'
+    }
+    tea:
+     * Quote the given string literal.
+     *
+     * @param  string|array<string>  $value
+     * @return string
+    :tea
+    out loud can quoteString(value) {
+        if is_array(value) {
+            serve implode(', ', array_map([me, __FUNCTION__], value))
+        }
+        serve "'{value}'"
+    }
+    tea:
+     * Escapes a value for safe SQL embedding.
+     *
+     * @param  string|float|int|bool|null  $value
+     * @param  bool  $binary
+     * @return string
+    :tea
+    out loud can escape(value, binary = nah) {
+        serve me.connection.escape(value, binary)
+    }
+    tea:
+     * Determine if the given value is a raw expression.
+     *
+     * @param  mixed  $value
+     * @return bool
+    :tea
+    out loud can isExpression(value) {
+        serve value is a Expression
+    }
+    tea:
+     * Transforms expressions to their scalar types.
+     *
+     * @param  \Illuminate\Contracts\Database\Query\Expression|string|int|float  $expression
+     * @return string|int|float
+    :tea
+    out loud can getValue(expression) {
+        if me.isExpression(expression) {
+            serve me.getValue(expression.getValue(me))
+        }
+        serve expression
+    }
+    tea:
+     * Get the format for database stored dates.
+     *
+     * @return string
+    :tea
+    out loud can getDateFormat() {
+        serve 'Y-m-d H:i:s'
+    }
+    tea:
+     * Get the grammar's table prefix.
+     *
+     * @deprecated Use DB::getTablePrefix()
+     *
+     * @return string
+    :tea
+    out loud can getTablePrefix() {
+        serve me.connection.getTablePrefix()
+    }
+    tea:
+     * Set the grammar's table prefix.
+     *
+     * @deprecated Use DB::setTablePrefix()
+     *
+     * @param  string  $prefix
+     * @return $this
+    :tea
+    out loud can setTablePrefix(prefix) {
+        me.connection.setTablePrefix(prefix)
+        serve me
+    }
+}

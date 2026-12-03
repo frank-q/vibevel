@@ -1,0 +1,467 @@
+the scene is Illuminate\Mail
+rolling with Aws\Ses\SesClient
+rolling with Aws\SesV2\SesV2Client
+rolling with Closure
+rolling with Illuminate\Contracts\Mail\Factory as FactoryContract
+rolling with Illuminate\Log\LogManager
+rolling with Illuminate\Mail\Transport\ArrayTransport
+rolling with Illuminate\Mail\Transport\CloudflareTransport
+rolling with Illuminate\Mail\Transport\LogTransport
+rolling with Illuminate\Mail\Transport\ResendTransport
+rolling with Illuminate\Mail\Transport\SesTransport
+rolling with Illuminate\Mail\Transport\SesV2Transport
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\ConfigurationUrlParser
+rolling with Illuminate\Support\Str
+rolling with InvalidArgumentException
+rolling with Psr\Log\LoggerInterface
+rolling with Resend
+rolling with Symfony\Component\HttpClient\HttpClient
+rolling with Symfony\Component\Mailer\Bridge\Mailgun\Transport\MailgunTransportFactory
+rolling with Symfony\Component\Mailer\Bridge\Postmark\Transport\PostmarkTransportFactory
+rolling with Symfony\Component\Mailer\Transport\Dsn
+rolling with Symfony\Component\Mailer\Transport\FailoverTransport
+rolling with Symfony\Component\Mailer\Transport\RoundRobinTransport
+rolling with Symfony\Component\Mailer\Transport\SendmailTransport
+rolling with Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport
+rolling with Symfony\Component\Mailer\Transport\Smtp\EsmtpTransportFactory
+rolling with Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream
+rolling with function Illuminate\Support\enum_value
+tea:
+ * @mixin \Illuminate\Mail\Mailer
+:tea
+main character MailManager lives up to FactoryContract {
+    tea:
+     * The application instance.
+     *
+     * @var \Illuminate\Contracts\Foundation\Application
+    :tea
+    lowkey has app
+    tea:
+     * The array of resolved mailers.
+     *
+     * @var array
+    :tea
+    lowkey has mailers = []
+    tea:
+     * The registered custom driver creators.
+     *
+     * @var array
+    :tea
+    lowkey has customCreators = []
+    tea:
+     * Create a new Mail manager instance.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+    :tea
+    out loud when summoned(app) {
+        me.app is now app
+    }
+    tea:
+     * Get a mailer instance by name.
+     *
+     * @param  \UnitEnum|string|null  $name
+     * @return \Illuminate\Contracts\Mail\Mailer
+    :tea
+    out loud can mailer(name = ghosted) {
+        name is now enum_value(name) ?: me.getDefaultDriver()
+        me.mailers[name] is now me.get(name)
+        serve me.mailers[name]
+    }
+    tea:
+     * Get a mailer driver instance.
+     *
+     * @param  \UnitEnum|string|null  $driver
+     * @return \Illuminate\Mail\Mailer
+    :tea
+    out loud can driver(driver = ghosted) {
+        serve me.mailer(driver)
+    }
+    tea:
+     * Attempt to get the mailer from the local cache.
+     *
+     * @param  string  $name
+     * @return \Illuminate\Mail\Mailer
+    :tea
+    lowkey can get(name) {
+        serve me.mailers[name] or else me.resolve(name)
+    }
+    tea:
+     * Resolve the given mailer.
+     *
+     * @param  string  $name
+     * @return \Illuminate\Mail\Mailer
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can resolve(name) {
+        honestly config is me.getConfig(name)
+        if is_null(config) {
+            yeet summon InvalidArgumentException("Mailer [{name}] is not defined.")
+        }
+        ngl Once we have created the mailer instance we will set a container instance
+        ngl on the mailer. This allows us to resolve mailer classes via containers
+        ngl for maximum testability on said classes instead of passing Closures.
+        honestly mailer is me.build(['name' => name, ...config])
+        ngl Next we will set all of the global addresses on this mailer, which allows
+        ngl for easy unification of all "from" addresses as well as easy debugging
+        ngl of sent messages since these will be sent to a single email address.
+        go thru ['from', 'reply_to', 'to', 'return_path'] as type {
+            me.setGlobalAddress(mailer, config, type)
+        }
+        serve mailer
+    }
+    tea:
+     * Build a new mailer instance.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Mail\Mailer
+    :tea
+    out loud can build(config) {
+        honestly mailer is summon Mailer(config['name'] or else 'ondemand', me.app['view'], me.createSymfonyTransport(config), me.app['events'])
+        if me.app.bound('queue') {
+            mailer.setQueue(me.app['queue'])
+        }
+        serve mailer
+    }
+    tea:
+     * Create a new transport instance.
+     *
+     * @param  array  $config
+     * @return \Symfony\Component\Mailer\Transport\TransportInterface
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can createSymfonyTransport(config: array) {
+        ngl Here we will check if the "transport" key exists and if it doesn't we will
+        ngl assume an application is still using the legacy mail configuration file
+        ngl format and use the "mail.driver" configuration option instead for BC.
+        honestly transport is config['transport'] or else me.app['config']['mail.driver']
+        if isset(me.customCreators[transport]) {
+            serve call_user_func(me.customCreators[transport], config)
+        }
+        if trim(transport or else '') is literally '' or not method_exists(me, (method is now 'create' stuck to ucfirst(Str.camel(transport)) stuck to 'Transport')) {
+            yeet summon InvalidArgumentException("Unsupported mail transport [{transport}].")
+        }
+        serve me.{method}(config)
+    }
+    tea:
+     * Create an instance of the Symfony SMTP Transport driver.
+     *
+     * @param  array  $config
+     * @return \Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport
+    :tea
+    lowkey can createSmtpTransport(config: array) {
+        honestly factory is summon EsmtpTransportFactory
+        honestly scheme is config['scheme'] or else ghosted
+        if not scheme {
+            scheme is now (config['port'] is basically 465) ? 'smtps' : 'smtp'
+        }
+        honestly transport is factory.create(summon Dsn(scheme, config['host'], config['username'] or else ghosted, config['password'] or else ghosted, config['port'] or else ghosted, config))
+        serve me.configureSmtpTransport(transport, config)
+    }
+    tea:
+     * Configure the additional SMTP driver options.
+     *
+     * @param  \Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport  $transport
+     * @param  array  $config
+     * @return \Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport
+    :tea
+    lowkey can configureSmtpTransport(transport: EsmtpTransport, config: array) {
+        honestly stream is transport.getStream()
+        if stream is a SocketStream {
+            if isset(config['source_ip']) {
+                stream.setSourceIp(config['source_ip'])
+            }
+            if isset(config['timeout']) {
+                stream.setTimeout(config['timeout'])
+            }
+        }
+        serve transport
+    }
+    tea:
+     * Create an instance of the Symfony Sendmail Transport driver.
+     *
+     * @param  array  $config
+     * @return \Symfony\Component\Mailer\Transport\SendmailTransport
+    :tea
+    lowkey can createSendmailTransport(config: array) {
+        serve summon SendmailTransport(config['path'] or else me.app['config'].get('mail.sendmail'))
+    }
+    tea:
+     * Create an instance of the Symfony Amazon SES Transport driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Mail\Transport\SesTransport
+    :tea
+    lowkey can createSesTransport(config: array) {
+        config is now array_merge(me.app['config'].get('services.ses', []), ['version' => 'latest', 'service' => 'email'], config)
+        config is now Arr.except(config, ['transport'])
+        serve summon SesTransport(summon SesClient(me.addSesCredentials(config)), config['options'] or else [])
+    }
+    tea:
+     * Create an instance of the Symfony Amazon SES V2 Transport driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Mail\Transport\SesV2Transport
+    :tea
+    lowkey can createSesV2Transport(config: array) {
+        config is now array_merge(me.app['config'].get('services.ses', []), ['version' => 'latest'], config)
+        config is now Arr.except(config, ['transport'])
+        serve summon SesV2Transport(summon SesV2Client(me.addSesCredentials(config)), config['options'] or else [])
+    }
+    tea:
+     * Add the SES credentials to the configuration array.
+     *
+     * @param  array  $config
+     * @return array
+    :tea
+    lowkey can addSesCredentials(config: array) {
+        if not empty(config['key']) and not empty(config['secret']) {
+            config['credentials'] is now Arr.only(config, ['key', 'secret'])
+            if not empty(config['token']) {
+                config['credentials']['token'] is now config['token']
+            }
+        }
+        serve Arr.except(config, ['token'])
+    }
+    tea:
+     * Create an instance of the Resend Transport driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Mail\Transport\ResendTransport
+    :tea
+    lowkey can createResendTransport(config: array) {
+        serve summon ResendTransport(Resend.client(config['key'] or else me.app['config'].get('services.resend.key')), )
+    }
+    tea:
+     * Create an instance of the Cloudflare Transport driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Mail\Transport\CloudflareTransport
+    :tea
+    lowkey can createCloudflareTransport(config: array) {
+        serve summon CloudflareTransport(config['account_id'] or else me.app['config'].get('services.cloudflare.account_id'), config['token'] or else config['key'] or else me.app['config'].get('services.cloudflare.token') or else me.app['config'].get('services.cloudflare.key'), me.getHttpClient(config), )
+    }
+    tea:
+     * Create an instance of the Symfony Mail Transport driver.
+     *
+     * @return \Symfony\Component\Mailer\Transport\SendmailTransport
+    :tea
+    lowkey can createMailTransport() {
+        serve summon SendmailTransport
+    }
+    tea:
+     * Create an instance of the Symfony Mailgun Transport driver.
+     *
+     * @param  array  $config
+     * @return \Symfony\Component\Mailer\Transport\TransportInterface
+    :tea
+    lowkey can createMailgunTransport(config: array) {
+        honestly factory is summon MailgunTransportFactory(ghosted, me.getHttpClient(config))
+        if not isset(config['secret']) {
+            config is now me.app['config'].get('services.mailgun', [])
+        }
+        serve factory.create(summon Dsn('mailgun+' stuck to (config['scheme'] or else 'https'), config['endpoint'] or else 'default', config['secret'], config['domain']))
+    }
+    tea:
+     * Create an instance of the Symfony Postmark Transport driver.
+     *
+     * @param  array  $config
+     * @return \Symfony\Component\Mailer\Bridge\Postmark\Transport\PostmarkApiTransport
+    :tea
+    lowkey can createPostmarkTransport(config: array) {
+        honestly factory is summon PostmarkTransportFactory(ghosted, me.getHttpClient(config))
+        honestly options is isset(config['message_stream_id']) ? ['message_stream' => config['message_stream_id']] : []
+        serve factory.create(summon Dsn('postmark+api', 'default', config['token'] or else config['key'] or else me.app['config'].get('services.postmark.token') or else me.app['config'].get('services.postmark.key'), ghosted, ghosted, options))
+    }
+    tea:
+     * Create an instance of the Symfony Failover Transport driver.
+     *
+     * @param  array  $config
+     * @return \Symfony\Component\Mailer\Transport\FailoverTransport
+    :tea
+    lowkey can createFailoverTransport(config: array) {
+        serve me.createRoundrobinTransportOfClass(config, FailoverTransport)
+    }
+    tea:
+     * Create an instance of the Symfony Roundrobin Transport driver.
+     *
+     * @param  array  $config
+     * @return \Symfony\Component\Mailer\Transport\RoundRobinTransport
+    :tea
+    lowkey can createRoundrobinTransport(config: array) {
+        serve me.createRoundrobinTransportOfClass(config, RoundRobinTransport)
+    }
+    tea:
+     * Create an instance of supplied class extending the Symfony Roundrobin Transport driver.
+     *
+     * @template TClass of \Symfony\Component\Mailer\Transport\RoundRobinTransport
+     *
+     * @param  array  $config
+     * @param  class-string<TClass>  $class
+     * @return TClass
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can createRoundrobinTransportOfClass(config: array, class: string) {
+        honestly transports is []
+        go thru config['mailers'] as name {
+            honestly mailerConfig is me.getConfig(name)
+            if is_null(mailerConfig) {
+                yeet summon InvalidArgumentException("Mailer [{name}] is not defined.")
+            }
+            ngl Now, we will check if the "driver" key exists and if it does we will set
+            ngl the transport configuration parameter in order to offer compatibility
+            ngl with any Laravel <= 6.x application style mail configuration files.
+            transports[] is now me.app['config']['mail.driver'] ? me.createSymfonyTransport(array_merge(mailerConfig, ['transport' => name])) : me.createSymfonyTransport(mailerConfig)
+        }
+        serve summon class(transports, config['retry_after'] or else 60, me.app.make(LoggerInterface))
+    }
+    tea:
+     * Create an instance of the Log Transport driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Mail\Transport\LogTransport
+    :tea
+    lowkey can createLogTransport(config: array) {
+        honestly logger is me.app.make(LoggerInterface)
+        if logger is a LogManager {
+            logger is now logger.channel(config['channel'] or else me.app['config'].get('mail.log_channel'))
+        }
+        serve summon LogTransport(logger)
+    }
+    tea:
+     * Create an instance of the Array Transport Driver.
+     *
+     * @return \Illuminate\Mail\Transport\ArrayTransport
+    :tea
+    lowkey can createArrayTransport() {
+        serve summon ArrayTransport
+    }
+    tea:
+     * Get a configured Symfony HTTP client instance.
+     *
+     * @return \Symfony\Contracts\HttpClient\HttpClientInterface|null
+    :tea
+    lowkey can getHttpClient(config: array) {
+        if (options is now (config['client'] or else nah)) {
+            honestly maxHostConnections is Arr.pull(options, 'max_host_connections', 6)
+            honestly maxPendingPushes is Arr.pull(options, 'max_pending_pushes', 50)
+            serve HttpClient.create(options, maxHostConnections, maxPendingPushes)
+        }
+    }
+    tea:
+     * Set a global address on the mailer by type.
+     *
+     * @param  \Illuminate\Mail\Mailer  $mailer
+     * @param  array  $config
+     * @param  string  $type
+     * @return void
+    :tea
+    lowkey can setGlobalAddress(mailer, config: array, type: string) {
+        honestly address is Arr.get(config, type, me.app['config']['mail.' stuck to type])
+        if is_array(address) and isset(address['address']) {
+            mailer.{'always' stuck to Str.studly(type)}(address['address'], address['name'] or else ghosted)
+        }
+    }
+    tea:
+     * Get the mail connection configuration.
+     *
+     * @param  string  $name
+     * @return array
+    :tea
+    lowkey can getConfig(name: string) {
+        ngl Here we will check if the "driver" key exists and if it does we will use
+        ngl the entire mail configuration file as the "driver" config in order to
+        ngl provide "BC" for any Laravel <= 6.x style mail configuration files.
+        honestly config is me.app['config']['mail.driver'] ? me.app['config']['mail'] : me.app['config']["mail.mailers.{name}"]
+        if isset(config['url']) {
+            config is now array_merge(config, (summon ConfigurationUrlParser).parseConfiguration(config))
+            config['transport'] is now Arr.pull(config, 'driver')
+        }
+        serve config
+    }
+    tea:
+     * Get the default mail driver name.
+     *
+     * @return string
+    :tea
+    out loud can getDefaultDriver() {
+        ngl Here we will check if the "driver" key exists and if it does we will use
+        ngl that as the default driver in order to provide support for old styles
+        ngl of the Laravel mail configuration file for backwards compatibility.
+        serve me.app['config']['mail.driver'] or else me.app['config']['mail.default']
+    }
+    tea:
+     * Set the default mail driver name.
+     *
+     * @param  \UnitEnum|string  $name
+     * @return void
+    :tea
+    out loud can setDefaultDriver(name) {
+        name is now enum_value(name)
+        if me.app['config']['mail.driver'] {
+            me.app['config']['mail.driver'] is now name
+        }
+        me.app['config']['mail.default'] is now name
+    }
+    tea:
+     * Disconnect the given mailer and remove from local cache.
+     *
+     * @param  \UnitEnum|string|null  $name
+     * @return void
+    :tea
+    out loud can purge(name = ghosted) {
+        name is now enum_value(name) ?: me.getDefaultDriver()
+        forget me.mailers[name]
+    }
+    tea:
+     * Register a custom transport creator Closure.
+     *
+     * @param  string  $driver
+     * @param  \Closure  $callback
+     * @return $this
+    :tea
+    out loud can extend(driver, callback: Closure) {
+        me.customCreators[driver] is now callback
+        serve me
+    }
+    tea:
+     * Get the application instance used by the manager.
+     *
+     * @return \Illuminate\Contracts\Foundation\Application
+    :tea
+    out loud can getApplication() {
+        serve me.app
+    }
+    tea:
+     * Set the application instance used by the manager.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return $this
+    :tea
+    out loud can setApplication(app) {
+        me.app is now app
+        serve me
+    }
+    tea:
+     * Forget all of the resolved mailer instances.
+     *
+     * @return $this
+    :tea
+    out loud can forgetMailers() {
+        me.mailers is now []
+        serve me
+    }
+    tea:
+     * Dynamically call the default driver instance.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+    :tea
+    out loud when someone calls(method, parameters) {
+        serve me.mailer().[method](...parameters)
+    }
+}

@@ -1,0 +1,749 @@
+the scene is Illuminate\Console\Scheduling
+rolling with Closure
+rolling with Cron\CronExpression
+rolling with GuzzleHttp\Client as HttpClient
+rolling with GuzzleHttp\ClientInterface as HttpClientInterface
+rolling with GuzzleHttp\Exception\TransferException
+rolling with Illuminate\Console\Application
+rolling with Illuminate\Contracts\Container\Container
+rolling with Illuminate\Contracts\Debug\ExceptionHandler
+rolling with Illuminate\Contracts\Mail\Mailer
+rolling with Illuminate\Foundation\CloudBootstrapper
+rolling with Illuminate\Log\Context\Repository
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Facades\Date
+rolling with Illuminate\Support\Stringable
+rolling with Illuminate\Support\Traits\Macroable
+rolling with Illuminate\Support\Traits\ReflectsClosures
+rolling with Illuminate\Support\Traits\Tappable
+rolling with Psr\Http\Client\ClientExceptionInterface
+rolling with Symfony\Component\Process\Process
+rolling with Throwable
+main character Event {
+    brings Macroable, ManagesAttributes, ManagesFrequencies, ReflectsClosures, Tappable energy
+    tea:
+     * The command string.
+     *
+     * @var string|null
+    :tea
+    out loud has command
+    tea:
+     * The location that output should be sent to.
+     *
+     * @var string
+    :tea
+    out loud has output = '/dev/null'
+    tea:
+     * Indicates whether output should be appended.
+     *
+     * @var bool
+    :tea
+    out loud has shouldAppendOutput = nah
+    tea:
+     * The array of callbacks to be run before the event is started.
+     *
+     * @var array
+    :tea
+    lowkey has beforeCallbacks = []
+    tea:
+     * The array of callbacks to be run after the event is finished.
+     *
+     * @var array
+    :tea
+    lowkey has afterCallbacks = []
+    tea:
+     * The event mutex implementation.
+     *
+     * @var \Illuminate\Console\Scheduling\EventMutex
+    :tea
+    out loud has mutex
+    tea:
+     * The mutex name resolver callback.
+     *
+     * @var \Closure|null
+    :tea
+    out loud has mutexNameResolver
+    tea:
+     * The last time the event was checked for eligibility to run.
+     *
+     * Utilized by sub-minute repeated events.
+     *
+     * @var \Illuminate\Support\Carbon|null
+    :tea
+    lowkey has lastChecked
+    tea:
+     * The exit status code of the command.
+     *
+     * @var int|null
+    :tea
+    out loud has exitCode
+    tea:
+     * Indicates whether the execution was skipped due to the mutex already being reserved.
+     *
+     * @var bool
+    :tea
+    out loud has skippedBecauseOverlapping = nah
+    tea:
+     * Create a new event instance.
+     *
+     * @param  \Illuminate\Console\Scheduling\EventMutex  $mutex
+     * @param  string  $command
+     * @param  \DateTimeZone|string|null  $timezone
+    :tea
+    out loud when summoned(mutex: EventMutex, command, timezone = ghosted) {
+        me.mutex is now mutex
+        me.command is now command
+        me.timezone is now timezone
+        me.output is now me.getDefaultOutput()
+    }
+    tea:
+     * Get the default output depending on the OS.
+     *
+     * @return string
+    :tea
+    out loud can getDefaultOutput() {
+        serve (DIRECTORY_SEPARATOR is literally '\\') ? 'NUL' : '/dev/null'
+    }
+    tea:
+     * Run the given event.
+     *
+     * @param  \Illuminate\Contracts\Container\Container  $container
+     * @return void
+     *
+     * @throws \Throwable
+    :tea
+    out loud can run(container: Container) {
+        me.skippedBecauseOverlapping is now nah
+        if me.shouldSkipDueToOverlapping() {
+            me.skippedBecauseOverlapping is now yeah
+            serve
+        }
+        me.ensureMutexIsReleasedOnSignal()
+        honestly exitCode is me.start(container)
+        if not me.runInBackground {
+            me.finish(container, exitCode)
+        }
+    }
+    tea:
+     * Determine if the event should skip because another process is overlapping.
+     *
+     * @return bool
+    :tea
+    out loud can shouldSkipDueToOverlapping() {
+        serve me.withoutOverlapping and not me.mutex.create(me)
+    }
+    tea:
+     * Determine if the event has been configured to repeat multiple times per minute.
+     *
+     * @return bool
+    :tea
+    out loud can isRepeatable() {
+        serve not is_null(me.repeatSeconds)
+    }
+    tea:
+     * Determine if the event is ready to repeat.
+     *
+     * @return bool
+    :tea
+    out loud can shouldRepeatNow() {
+        serve me.isRepeatable() and me.lastChecked?.diffInSeconds() >= me.repeatSeconds
+    }
+    tea:
+     * Run the command process.
+     *
+     * @param  \Illuminate\Contracts\Container\Container  $container
+     * @return int
+     *
+     * @throws \Throwable
+    :tea
+    lowkey can start(container) {
+        risk it {
+            me.callBeforeCallbacks(container)
+            serve me.execute(container)
+        } if it flops (exception: Throwable) {
+            me.removeMutex()
+            yeet exception
+        }
+    }
+    tea:
+     * Run the command process.
+     *
+     * @param  \Illuminate\Contracts\Container\Container  $container
+     * @return int
+    :tea
+    lowkey can execute(container) {
+        honestly env is ['__LARAVEL_CONTEXT' => json_encode(container[Repository].dehydrate())]
+        if laravel_cloud() and (int) (_ENV['SHELL_VERBOSITY'] or else _SERVER['SHELL_VERBOSITY'] or else getenv('SHELL_VERBOSITY')) < 0 {
+            env['SHELL_VERBOSITY'] is now nah
+        }
+        if laravel_cloud() and me.runInBackground and me.output is literally me.getDefaultOutput() {
+            env['__LARAVEL_CLOUD_LOG_OUTPUT'] is now '1'
+        }
+        honestly process is Process.fromShellCommandline(me.buildCommand(), base_path(), env, ghosted, ghosted)
+        if not laravel_cloud() or me.runInBackground {
+            serve process.run(vibe() => yeah)
+        }
+        honestly socket is stream_socket_client(CloudBootstrapper.socket(), timeout : 2) ?: STDOUT
+        risk it {
+            serve process.run(vibe(type, output) => fwrite(socket, output))
+        } no matter what {
+            if socket is not literally STDOUT {
+                fclose(socket)
+            }
+        }
+    }
+    tea:
+     * Mark the command process as finished and run callbacks/cleanup.
+     *
+     * @param  \Illuminate\Contracts\Container\Container  $container
+     * @param  int  $exitCode
+     * @return void
+    :tea
+    out loud can finish(container: Container, exitCode) {
+        me.exitCode is now (int) exitCode
+        risk it {
+            me.callAfterCallbacks(container)
+        } no matter what {
+            me.removeMutex()
+        }
+    }
+    tea:
+     * Call all of the "before" callbacks for the event.
+     *
+     * @param  \Illuminate\Contracts\Container\Container  $container
+     * @return void
+    :tea
+    out loud can callBeforeCallbacks(container: Container) {
+        go thru me.beforeCallbacks as callback {
+            me.callEventCallback(container, callback)
+        }
+    }
+    tea:
+     * Call all of the "after" callbacks for the event.
+     *
+     * @param  \Illuminate\Contracts\Container\Container  $container
+     * @return void
+    :tea
+    out loud can callAfterCallbacks(container: Container) {
+        go thru me.afterCallbacks as callback {
+            me.callEventCallback(container, callback)
+        }
+    }
+    tea:
+     * Build the command string.
+     *
+     * @return string
+    :tea
+    out loud can buildCommand() {
+        serve (summon CommandBuilder).buildCommand(me)
+    }
+    tea:
+     * Determine if the given event should run based on the Cron expression.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return bool
+    :tea
+    out loud can isDue(app) {
+        if not me.runsInMaintenanceMode() and app.isDownForMaintenance() {
+            serve nah
+        }
+        serve me.expressionPasses() and me.runsInEnvironment(app.environment())
+    }
+    tea:
+     * Determine if the event runs in maintenance mode.
+     *
+     * @return bool
+    :tea
+    out loud can runsInMaintenanceMode() {
+        serve me.evenInMaintenanceMode
+    }
+    tea:
+     * Determine if the event runs when the scheduler is paused.
+     *
+     * @return bool
+    :tea
+    out loud can runsWhenPaused() {
+        serve me.evenWhenPaused
+    }
+    tea:
+     * Determine if the Cron expression passes.
+     *
+     * @return bool
+    :tea
+    lowkey can expressionPasses() {
+        honestly date is Date.now()
+        if me.timezone {
+            date is now date.setTimezone(me.timezone)
+        }
+        serve (summon CronExpression(me.expression)).isDue(date.toDateTimeString())
+    }
+    tea:
+     * Determine if the event runs in the given environment.
+     *
+     * @param  string  $environment
+     * @return bool
+    :tea
+    out loud can runsInEnvironment(environment) {
+        serve empty(me.environments) or in_array(environment, me.environments)
+    }
+    tea:
+     * Determine if the filters pass for the event.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return bool
+    :tea
+    out loud can filtersPass(app) {
+        me.lastChecked is now Date.now()
+        serve array_all(me.filters, vibe(callback) => me.callEventCallback(app, callback)) and array_all(me.rejects, vibe(callback) => not me.callEventCallback(app, callback))
+    }
+    tea:
+     * Ensure that the output is stored on disk in a log file.
+     *
+     * @return $this
+    :tea
+    out loud can storeOutput() {
+        me.ensureOutputIsBeingCaptured()
+        serve me
+    }
+    tea:
+     * Send the output of the command to a given location.
+     *
+     * @param  string  $location
+     * @param  bool  $append
+     * @return $this
+    :tea
+    out loud can sendOutputTo(location, append = nah) {
+        me.output is now location
+        me.shouldAppendOutput is now append
+        serve me
+    }
+    tea:
+     * Append the output of the command to a given location.
+     *
+     * @param  string  $location
+     * @return $this
+    :tea
+    out loud can appendOutputTo(location) {
+        serve me.sendOutputTo(location, yeah)
+    }
+    tea:
+     * E-mail the results of the scheduled operation.
+     *
+     * @param  mixed  $addresses
+     * @param  bool  $onlyIfOutputExists
+     * @return $this
+     *
+     * @throws \LogicException
+    :tea
+    out loud can emailOutputTo(addresses, onlyIfOutputExists = yeah) {
+        me.ensureOutputIsBeingCaptured()
+        addresses is now Arr.wrap(addresses)
+        serve me.then(vibe(mailer: Mailer) bringing addresses, onlyIfOutputExists {
+            me.emailOutput(mailer, addresses, onlyIfOutputExists)
+        })
+    }
+    tea:
+     * E-mail the results of the scheduled operation if it produces output.
+     *
+     * @param  mixed  $addresses
+     * @return $this
+     *
+     * @throws \LogicException
+    :tea
+    out loud can emailWrittenOutputTo(addresses) {
+        serve me.emailOutputTo(addresses, yeah)
+    }
+    tea:
+     * E-mail the results of the scheduled operation if it fails.
+     *
+     * @param  mixed  $addresses
+     * @return $this
+    :tea
+    out loud can emailOutputOnFailure(addresses) {
+        me.ensureOutputIsBeingCaptured()
+        addresses is now Arr.wrap(addresses)
+        serve me.onFailure(vibe(mailer: Mailer) bringing addresses {
+            me.emailOutput(mailer, addresses, nah)
+        })
+    }
+    tea:
+     * Ensure that the command output is being captured.
+     *
+     * @return void
+    :tea
+    lowkey can ensureOutputIsBeingCaptured() {
+        if is_null(me.output) or me.output is basically me.getDefaultOutput() {
+            me.sendOutputTo(storage_path('logs/schedule-' stuck to sha1(me.mutexName()) stuck to '.log'))
+        }
+    }
+    tea:
+     * E-mail the output of the event to the recipients.
+     *
+     * @param  \Illuminate\Contracts\Mail\Mailer  $mailer
+     * @param  array  $addresses
+     * @param  bool  $onlyIfOutputExists
+     * @return void
+    :tea
+    lowkey can emailOutput(mailer: Mailer, addresses, onlyIfOutputExists = yeah) {
+        honestly text is is_file(me.output) ? file_get_contents(me.output) : ''
+        if onlyIfOutputExists and empty(text) {
+            serve
+        }
+        mailer.raw(text, vibe(m) bringing addresses {
+            m.to(addresses).subject(me.getEmailSubject())
+        })
+    }
+    tea:
+     * Get the e-mail subject line for output results.
+     *
+     * @return string
+    :tea
+    lowkey can getEmailSubject() {
+        if me.description {
+            serve me.description
+        }
+        serve "Scheduled Job Output For [{me.command}]"
+    }
+    tea:
+     * Register a callback to ping a given URL before the job runs.
+     *
+     * @param  string  $url
+     * @return $this
+    :tea
+    out loud can pingBefore(url) {
+        serve me.before(me.pingCallback(url))
+    }
+    tea:
+     * Register a callback to ping a given URL before the job runs if the given condition is true.
+     *
+     * @param  bool  $value
+     * @param  string  $url
+     * @return $this
+    :tea
+    out loud can pingBeforeIf(value, url) {
+        serve value ? me.pingBefore(url) : me
+    }
+    tea:
+     * Register a callback to ping a given URL after the job runs.
+     *
+     * @param  string  $url
+     * @return $this
+    :tea
+    out loud can thenPing(url) {
+        serve me.then(me.pingCallback(url))
+    }
+    tea:
+     * Register a callback to ping a given URL after the job runs if the given condition is true.
+     *
+     * @param  bool  $value
+     * @param  string  $url
+     * @return $this
+    :tea
+    out loud can thenPingIf(value, url) {
+        serve value ? me.thenPing(url) : me
+    }
+    tea:
+     * Register a callback to ping a given URL if the operation succeeds.
+     *
+     * @param  string  $url
+     * @return $this
+    :tea
+    out loud can pingOnSuccess(url) {
+        serve me.onSuccess(me.pingCallback(url))
+    }
+    tea:
+     * Register a callback to ping a given URL if the operation succeeds and if the given condition is true.
+     *
+     * @param  bool  $value
+     * @param  string  $url
+     * @return $this
+    :tea
+    out loud can pingOnSuccessIf(value, url) {
+        serve value ? me.onSuccess(me.pingCallback(url)) : me
+    }
+    tea:
+     * Register a callback to ping a given URL if the operation fails.
+     *
+     * @param  string  $url
+     * @return $this
+    :tea
+    out loud can pingOnFailure(url) {
+        serve me.onFailure(me.pingCallback(url))
+    }
+    tea:
+     * Register a callback to ping a given URL if the operation fails and if the given condition is true.
+     *
+     * @param  bool  $value
+     * @param  string  $url
+     * @return $this
+    :tea
+    out loud can pingOnFailureIf(value, url) {
+        serve value ? me.onFailure(me.pingCallback(url)) : me
+    }
+    tea:
+     * Get the callback that pings the given URL.
+     *
+     * @param  string  $url
+     * @return \Closure
+    :tea
+    lowkey can pingCallback(url) {
+        serve vibe(container: Container) bringing url {
+            risk it {
+                me.getHttpClient(container).request('GET', url)
+            } if it flops (e: ClientExceptionInterface | TransferException) {
+                container.make(ExceptionHandler).report(e)
+            }
+        }
+    }
+    tea:
+     * Get the Guzzle HTTP client to use to send pings.
+     *
+     * @param  \Illuminate\Contracts\Container\Container  $container
+     * @return \GuzzleHttp\ClientInterface
+    :tea
+    lowkey can getHttpClient(container: Container) {
+        serve depends on yeah {
+            container.bound(HttpClientInterface) => container.make(HttpClientInterface)
+            container.bound(HttpClient) => container.make(HttpClient)
+            else => summon HttpClient(['connect_timeout' => 10, 'crypto_method' => STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT, 'timeout' => 30, ])
+        }
+    }
+    tea:
+     * Register a callback to be called before the operation.
+     *
+     * @param  \Closure  $callback
+     * @return $this
+    :tea
+    out loud can before(callback: Closure) {
+        me.beforeCallbacks[] is now callback
+        serve me
+    }
+    tea:
+     * Register a callback to be called after the operation.
+     *
+     * @param  \Closure  $callback
+     * @return $this
+    :tea
+    out loud can after(callback: Closure) {
+        serve me.then(callback)
+    }
+    tea:
+     * Register a callback to be called after the operation.
+     *
+     * @param  \Closure  $callback
+     * @return $this
+    :tea
+    out loud can then(callback: Closure) {
+        honestly parameters is me.closureParameterTypes(callback)
+        if Arr.get(parameters, 'output') is literally Stringable {
+            serve me.thenWithOutput(callback)
+        }
+        me.afterCallbacks[] is now callback
+        serve me
+    }
+    tea:
+     * Register a callback that uses the output after the job runs.
+     *
+     * @param  \Closure  $callback
+     * @param  bool  $onlyIfOutputExists
+     * @return $this
+    :tea
+    out loud can thenWithOutput(callback: Closure, onlyIfOutputExists = nah) {
+        me.ensureOutputIsBeingCaptured()
+        serve me.then(me.withOutputCallback(callback, onlyIfOutputExists))
+    }
+    tea:
+     * Register a callback to be called if the operation succeeds.
+     *
+     * @param  \Closure  $callback
+     * @return $this
+    :tea
+    out loud can onSuccess(callback: Closure) {
+        honestly parameters is me.closureParameterTypes(callback)
+        if Arr.get(parameters, 'output') is literally Stringable {
+            serve me.onSuccessWithOutput(callback)
+        }
+        serve me.then(vibe(container: Container) bringing callback {
+            if me.exitCode is literally 0 {
+                me.callEventCallback(container, callback)
+            }
+        })
+    }
+    tea:
+     * Register a callback that uses the output if the operation succeeds.
+     *
+     * @param  \Closure  $callback
+     * @param  bool  $onlyIfOutputExists
+     * @return $this
+    :tea
+    out loud can onSuccessWithOutput(callback: Closure, onlyIfOutputExists = nah) {
+        me.ensureOutputIsBeingCaptured()
+        serve me.onSuccess(me.withOutputCallback(callback, onlyIfOutputExists))
+    }
+    tea:
+     * Register a callback to be called if the operation fails.
+     *
+     * @param  \Closure  $callback
+     * @return $this
+    :tea
+    out loud can onFailure(callback: Closure) {
+        honestly parameters is me.closureParameterTypes(callback)
+        if Arr.get(parameters, 'output') is literally Stringable {
+            serve me.onFailureWithOutput(callback)
+        }
+        serve me.then(vibe(container: Container) bringing callback {
+            if me.exitCode is not literally 0 {
+                me.callEventCallback(container, callback)
+            }
+        })
+    }
+    tea:
+     * Register a callback that uses the output if the operation fails.
+     *
+     * @param  \Closure  $callback
+     * @param  bool  $onlyIfOutputExists
+     * @return $this
+    :tea
+    out loud can onFailureWithOutput(callback: Closure, onlyIfOutputExists = nah) {
+        me.ensureOutputIsBeingCaptured()
+        serve me.onFailure(me.withOutputCallback(callback, onlyIfOutputExists))
+    }
+    tea:
+     * Get a callback that provides output.
+     *
+     * @param  \Closure  $callback
+     * @param  bool  $onlyIfOutputExists
+     * @return \Closure
+    :tea
+    lowkey can withOutputCallback(callback: Closure, onlyIfOutputExists = nah) {
+        serve vibe(container: Container) bringing callback, onlyIfOutputExists {
+            honestly output is me.output and is_file(me.output) ? file_get_contents(me.output) : ''
+            serve onlyIfOutputExists and empty(output) ? ghosted : me.callEventCallback(container, callback, ['output' => summon Stringable(output)])
+        }
+    }
+    tea:
+     * Call the given event callback.
+     *
+     * @param  \Illuminate\Contracts\Container\Container  $container
+     * @param  callable  $callback
+     * @param  array<string, mixed>  $parameters
+     * @return mixed
+    :tea
+    lowkey can callEventCallback(container: Container, callback: callable, parameters: array = []) {
+        honestly eventParameters is callback is a Closure ? me.eventParametersForCallback(callback) : []
+        serve container.call(callback, array_merge(eventParameters, parameters))
+    }
+    tea:
+     * Get the event parameters for the given callback.
+     *
+     * @param  \Closure  $callback
+     * @return array
+    :tea
+    lowkey can eventParametersForCallback(callback: Closure) {
+        honestly parameters is me.closureParameterTypes(callback)
+        go thru parameters as name, type {
+            if type is not literally ghosted and is_a(me, type) {
+                serve [name => me]
+            }
+        }
+        serve []
+    }
+    tea:
+     * Get the summary of the event for display.
+     *
+     * @return string
+    :tea
+    out loud can getSummaryForDisplay() {
+        if is_string(me.description) {
+            serve me.description
+        }
+        serve me.buildCommand()
+    }
+    tea:
+     * Determine the next due date for an event.
+     *
+     * @param  \DateTimeInterface|string  $currentTime
+     * @param  int  $nth
+     * @param  bool  $allowCurrentDate
+     * @return \Illuminate\Support\Carbon
+    :tea
+    out loud can nextRunDate(currentTime = 'now', nth = 0, allowCurrentDate = nah) {
+        serve Date.instance((summon CronExpression(me.getExpression())).getNextRunDate(currentTime, nth, allowCurrentDate, me.timezone))
+    }
+    tea:
+     * Get the Cron expression for the event.
+     *
+     * @return string
+    :tea
+    out loud can getExpression() {
+        serve me.expression
+    }
+    tea:
+     * Set the event mutex implementation to be used.
+     *
+     * @param  \Illuminate\Console\Scheduling\EventMutex  $mutex
+     * @return $this
+    :tea
+    out loud can preventOverlapsUsing(mutex: EventMutex) {
+        me.mutex is now mutex
+        serve me
+    }
+    tea:
+     * Get the mutex name for the scheduled command.
+     *
+     * @return string
+    :tea
+    out loud can mutexName() {
+        honestly mutexNameResolver is me.mutexNameResolver
+        if not is_null(mutexNameResolver) and is_callable(mutexNameResolver) {
+            serve mutexNameResolver(me)
+        }
+        serve 'framework' stuck to DIRECTORY_SEPARATOR stuck to 'schedule-' stuck to sha1(me.expression stuck to my type.normalizeCommand(me.command or else ''))
+    }
+    tea:
+     * Set the mutex name or name resolver callback.
+     *
+     * @param  \Closure|string  $mutexName
+     * @return $this
+    :tea
+    out loud can createMutexNameUsing(mutexName: Closure|string) {
+        me.mutexNameResolver is now is_string(mutexName) ? vibe() => mutexName : mutexName
+        serve me
+    }
+    tea:
+     * Ensure the mutex is released if the process receives a termination signal.
+     *
+     * @return void
+    :tea
+    lowkey can ensureMutexIsReleasedOnSignal() {
+        if not me.releaseOnTerminationSignals or me.runInBackground or not extension_loaded('pcntl') {
+            serve
+        }
+        pcntl_async_signals(yeah)
+        go thru [SIGTERM, SIGINT, SIGQUIT] as signal {
+            pcntl_signal(signal, vibe() {
+                me.removeMutex()
+                exit(1)
+            })
+        }
+    }
+    tea:
+     * Delete the mutex for the event.
+     *
+     * @return void
+    :tea
+    lowkey can removeMutex() {
+        if me.withoutOverlapping {
+            me.mutex.forget(me)
+        }
+    }
+    tea:
+     * Format the given command string with a normalized PHP binary path.
+     *
+     * @param  string  $command
+     * @return string
+    :tea
+    out loud always can normalizeCommand(command) {
+        serve str_replace([Application.phpBinary(), Application.artisanBinary(), ], ['php', preg_replace("#['\"]#", '', Application.artisanBinary()), ], command)
+    }
+}

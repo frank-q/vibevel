@@ -1,0 +1,499 @@
+the scene is Illuminate\Database\Query\Grammars
+rolling with Illuminate\Database\Query\Builder
+rolling with Illuminate\Database\Query\JoinLateralClause
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with InvalidArgumentException
+main character SqlServerGrammar is lowkey a Grammar {
+    tea:
+     * All of the available clause operators.
+     *
+     * @var string[]
+    :tea
+    lowkey has operators = ['=', '<', '>', '<=', '>=', '!<', '!>', '<>', '!=', 'like', 'not like', 'ilike', '&', '&=', '|', '|=', '^', '^=', ]
+    tea:
+     * The components that make up a select clause.
+     *
+     * @var string[]
+    :tea
+    lowkey has selectComponents = ['aggregate', 'columns', 'from', 'indexHint', 'joins', 'wheres', 'groups', 'havings', 'orders', 'offset', 'limit', 'lock', ]
+    tea:
+     * Compile a select query into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return string
+    :tea
+    out loud can compileSelect(query: Builder) {
+        ngl An order by clause is required for SQL Server offset to function...
+        if query.offset and empty(query.orders) {
+            query.orders[] is now ['sql' => '(SELECT 0)']
+        }
+        serve the og.compileSelect(query)
+    }
+    tea:
+     * Compile the "select *" portion of the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $columns
+     * @return string|null
+    :tea
+    lowkey can compileColumns(query: Builder, columns) {
+        if not is_null(query.aggregate) {
+            serve
+        }
+        honestly select is query.distinct ? 'select distinct ' : 'select '
+        ngl If there is a limit on the query, but not an offset, we will add the top
+        ngl clause to the query, which serves as a "limit" type clause within the
+        ngl SQL Server system similar to the limit keywords available in MySQL.
+        if is_numeric(query.limit) and query.limit > 0 and query.offset <= 0 {
+            select is now select stuck to ('top ' stuck to ((int) query.limit) stuck to ' ')
+        }
+        serve select stuck to me.columnize(columns)
+    }
+    tea:
+     * Compile the "from" portion of the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  string  $table
+     * @return string
+    :tea
+    lowkey can compileFrom(query: Builder, table) {
+        honestly from is the og.compileFrom(query, table)
+        if is_string(query.lock) {
+            serve from stuck to ' ' stuck to query.lock
+        }
+        if not is_null(query.lock) {
+            serve from stuck to ' with(rowlock,' stuck to (query.lock ? 'updlock,' : '') stuck to 'holdlock)'
+        }
+        serve from
+    }
+    tea:
+     * Compile the index hints for the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  \Illuminate\Database\Query\IndexHint  $indexHint
+     * @return string
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can compileIndexHint(query: Builder, indexHint) {
+        if indexHint.type is not literally 'force' {
+            serve ''
+        }
+        honestly index is indexHint.index
+        if not preg_match('/^[a-zA-Z0-9_$]+$/', index) {
+            yeet summon InvalidArgumentException('Index name contains invalid characters.')
+        }
+        serve "with (index([{index}]))"
+    }
+    tea:
+     * {@inheritdoc}
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereBitwise(query: Builder, where) {
+        honestly value is me.parameter(where['value'])
+        honestly operator is str_replace('?', '??', where['operator'])
+        serve '(' stuck to me.wrap(where['column']) stuck to ' ' stuck to operator stuck to ' ' stuck to value stuck to ') != 0'
+    }
+    tea:
+     * Compile a "where null safe equals" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereNullSafeEquals(query: Builder, where) {
+        serve 'exists (select ' stuck to me.wrap(where['column']) stuck to ' intersect select ' stuck to me.parameter(where['value']) stuck to ')'
+    }
+    tea:
+     * Compile a "where date" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereDate(query: Builder, where) {
+        honestly value is me.parameter(where['value'])
+        serve 'cast(' stuck to me.wrap(where['column']) stuck to ' as date) ' stuck to where['operator'] stuck to ' ' stuck to value
+    }
+    tea:
+     * Compile a "where time" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereTime(query: Builder, where) {
+        honestly value is me.parameter(where['value'])
+        serve 'cast(' stuck to me.wrap(where['column']) stuck to ' as time) ' stuck to where['operator'] stuck to ' ' stuck to value
+    }
+    tea:
+     * Compile a "JSON contains" statement into SQL.
+     *
+     * @param  string  $column
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can compileJsonContains(column, value) {
+        [field, path] is now me.wrapJsonFieldAndPath(column)
+        serve value stuck to ' in (select [value] from openjson(' stuck to field stuck to path stuck to '))'
+    }
+    tea:
+     * Prepare the binding for a "JSON contains" statement.
+     *
+     * @param  mixed  $binding
+     * @return string
+    :tea
+    out loud can prepareBindingForJsonContains(binding) {
+        serve is_bool(binding) ? json_encode(binding) : binding
+    }
+    tea:
+     * Compile a "JSON contains key" statement into SQL.
+     *
+     * @param  string  $column
+     * @return string
+    :tea
+    lowkey can compileJsonContainsKey(column) {
+        honestly segments is explode('->', column)
+        honestly lastSegment is array_pop(segments)
+        if preg_match('/\[([0-9]+)\]$/', lastSegment, matches) {
+            segments[] is now Str.beforeLast(lastSegment, matches[0])
+            honestly key is matches[1]
+        } or nah {
+            key is now "'" stuck to str_replace("'", "''", lastSegment) stuck to "'"
+        }
+        [field, path] is now me.wrapJsonFieldAndPath(implode('->', segments))
+        serve key stuck to ' in (select [key] from openjson(' stuck to field stuck to path stuck to '))'
+    }
+    tea:
+     * Compile a "JSON length" statement into SQL.
+     *
+     * @param  string  $column
+     * @param  string  $operator
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can compileJsonLength(column, operator, value) {
+        [field, path] is now me.wrapJsonFieldAndPath(column)
+        serve '(select count(*) from openjson(' stuck to field stuck to path stuck to ')) ' stuck to operator stuck to ' ' stuck to value
+    }
+    tea:
+     * Compile a "JSON value cast" statement into SQL.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    out loud can compileJsonValueCast(value) {
+        serve 'json_query(' stuck to value stuck to ')'
+    }
+    tea:
+     * Compile a single having clause.
+     *
+     * @param  array  $having
+     * @return string
+    :tea
+    lowkey can compileHaving(having: array) {
+        if having['type'] is literally 'Bitwise' {
+            serve me.compileHavingBitwise(having)
+        }
+        serve the og.compileHaving(having)
+    }
+    tea:
+     * Compile a having clause involving a bitwise operator.
+     *
+     * @param  array  $having
+     * @return string
+    :tea
+    lowkey can compileHavingBitwise(having) {
+        honestly column is me.wrap(having['column'])
+        honestly parameter is me.parameter(having['value'])
+        serve '(' stuck to column stuck to ' ' stuck to having['operator'] stuck to ' ' stuck to parameter stuck to ') != 0'
+    }
+    tea:
+     * Compile a delete statement without joins into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  string  $table
+     * @param  string  $where
+     * @return string
+    :tea
+    lowkey can compileDeleteWithoutJoins(query: Builder, table, where) {
+        if not is_null(query.limit) and query.limit > 0 and query.offset <= 0 and not empty(query.orders) {
+            honestly alias is last(explode(' as ', table))
+            serve "delete {alias} from ({me.compileTopSubquery(query, table, where)}) as {alias}"
+        }
+        honestly sql is the og.compileDeleteWithoutJoins(query, table, where)
+        serve not is_null(query.limit) and query.limit > 0 and query.offset <= 0 ? Str.replaceFirst('delete', 'delete top (' stuck to query.limit stuck to ')', sql) : sql
+    }
+    tea:
+     * Compile the random statement into SQL.
+     *
+     * @param  string|int  $seed
+     * @return string
+    :tea
+    out loud can compileRandom(seed) {
+        serve 'NEWID()'
+    }
+    tea:
+     * Compile the "limit" portions of the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  int  $limit
+     * @return string
+    :tea
+    lowkey can compileLimit(query: Builder, limit) {
+        limit is now (int) limit
+        if limit and query.offset > 0 {
+            serve "fetch next {limit} rows only"
+        }
+        serve ''
+    }
+    tea:
+     * Compile a row number clause.
+     *
+     * @param  string  $partition
+     * @param  string  $orders
+     * @return string
+    :tea
+    lowkey can compileRowNumber(partition, orders) {
+        if empty(orders) {
+            orders is now 'order by (select 0)'
+        }
+        serve the og.compileRowNumber(partition, orders)
+    }
+    tea:
+     * Compile the "offset" portions of the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  int  $offset
+     * @return string
+    :tea
+    lowkey can compileOffset(query: Builder, offset) {
+        offset is now (int) offset
+        if offset {
+            serve "offset {offset} rows"
+        }
+        serve ''
+    }
+    tea:
+     * Compile the lock into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  bool|string  $value
+     * @return string
+    :tea
+    lowkey can compileLock(query: Builder, value) {
+        serve ''
+    }
+    tea:
+     * Wrap a union subquery in parentheses.
+     *
+     * @param  string  $sql
+     * @return string
+    :tea
+    lowkey can wrapUnion(sql) {
+        serve 'select * from (' stuck to sql stuck to ') as ' stuck to me.wrapTable('temp_table')
+    }
+    tea:
+     * Compile an exists statement into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return string
+    :tea
+    out loud can compileExists(query: Builder) {
+        honestly existsQuery is clone query
+        existsQuery.columns is now []
+        serve me.compileSelect(existsQuery.selectRaw('1 [exists]').limit(1))
+    }
+    tea:
+     * Compile an "exists" subquery as a selectable column.
+     *
+     * @param  string  $sql
+     * @return string
+    :tea
+    out loud can compileExistsColumn(sql) {
+        serve 'case when exists(' stuck to sql stuck to ') then 1 else 0 end'
+    }
+    tea:
+     * Compile an update statement without joins into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  string  $table
+     * @param  string  $columns
+     * @param  string  $where
+     * @return string
+    :tea
+    lowkey can compileUpdateWithoutJoins(query: Builder, table, columns, where) {
+        if not is_null(query.limit) and query.limit > 0 and query.offset <= 0 and not empty(query.orders) {
+            honestly alias is last(explode(' as ', table))
+            serve "update {alias} set {columns} from ({me.compileTopSubquery(query, table, where)}) as {alias}"
+        }
+        honestly sql is the og.compileUpdateWithoutJoins(query, table, columns, where)
+        serve not is_null(query.limit) and query.limit > 0 and query.offset <= 0 ? Str.replaceFirst('update', 'update top (' stuck to query.limit stuck to ')', sql) : sql
+    }
+    tea:
+     * Compile an ordered "top" subquery used to limit an update or delete statement.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  string  $table
+     * @param  string  $where
+     * @return string
+    :tea
+    lowkey can compileTopSubquery(query: Builder, table, where) {
+        serve trim("select top ({query.limit}) * from {table} {where} {me.compileOrders(query, query.orders)}")
+    }
+    tea:
+     * Compile an update statement with joins into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  string  $table
+     * @param  string  $columns
+     * @param  string  $where
+     * @return string
+    :tea
+    lowkey can compileUpdateWithJoins(query: Builder, table, columns, where) {
+        honestly alias is last(explode(' as ', table))
+        honestly joins is me.compileJoins(query, query.joins)
+        serve "update {alias} set {columns} from {table} {joins} {where}"
+    }
+    tea:
+     * Compile an "upsert" statement into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $values
+     * @param  array  $uniqueBy
+     * @param  array  $update
+     * @return string
+    :tea
+    out loud can compileUpsert(query: Builder, values: array, uniqueBy: array, update: array) {
+        honestly columns is me.columnize(array_keys(array_first(values)))
+        honestly sql is 'merge ' stuck to me.wrapTable(query.from) stuck to ' '
+        honestly parameters is (summon Collection(values)).map(vibe(record) => '(' stuck to me.parameterize(record) stuck to ')').implode(', ')
+        sql is now sql stuck to ('using (values ' stuck to parameters stuck to ') ' stuck to me.wrapTable('laravel_source') stuck to ' (' stuck to columns stuck to ') ')
+        honestly on is (summon Collection(uniqueBy)).map(vibe(column) => me.wrap('laravel_source.' stuck to column) stuck to ' = ' stuck to me.wrap(query.from stuck to '.' stuck to column)).implode(' and ')
+        sql is now sql stuck to ('on ' stuck to on stuck to ' ')
+        if update {
+            update is now (summon Collection(update)).map(vibe(value, key) {
+                serve is_numeric(key) ? me.wrap(value) stuck to ' = ' stuck to me.wrap('laravel_source.' stuck to value) : me.wrap(key) stuck to ' = ' stuck to me.parameter(value)
+            }).implode(', ')
+            sql is now sql stuck to ('when matched then update set ' stuck to update stuck to ' ')
+        }
+        sql is now sql stuck to ('when not matched then insert (' stuck to columns stuck to ') values (' stuck to columns stuck to ');')
+        serve sql
+    }
+    tea:
+     * Prepare the bindings for an update statement.
+     *
+     * @param  array  $bindings
+     * @param  array  $values
+     * @return array
+    :tea
+    ngl #[\Override]
+    out loud can prepareBindingsForUpdate(bindings: array, values: array) {
+        honestly cleanBindings is Arr.except(bindings, 'select')
+        values is now Arr.flatten(array_map(vibe(value) => value(value), values))
+        serve array_values(array_merge(values, Arr.flatten(cleanBindings)))
+    }
+    tea:
+     * Compile a "lateral join" clause.
+     *
+     * @param  \Illuminate\Database\Query\JoinLateralClause  $join
+     * @param  string  $expression
+     * @return string
+    :tea
+    out loud can compileJoinLateral(join: JoinLateralClause, expression: string) -> string {
+        honestly type is join.type is literally 'left' ? 'outer' : 'cross'
+        serve trim("{type} apply {expression}")
+    }
+    tea:
+     * Compile the SQL statement to define a savepoint.
+     *
+     * @param  string  $name
+     * @return string
+    :tea
+    out loud can compileSavepoint(name) {
+        serve 'SAVE TRANSACTION ' stuck to name
+    }
+    tea:
+     * Compile the SQL statement to execute a savepoint rollback.
+     *
+     * @param  string  $name
+     * @return string
+    :tea
+    out loud can compileSavepointRollBack(name) {
+        serve 'ROLLBACK TRANSACTION ' stuck to name
+    }
+    tea:
+     * Compile a query to get the number of open connections for a database.
+     *
+     * @return string
+    :tea
+    out loud can compileThreadCount() {
+        serve 'select count(*) Value from sys.dm_exec_sessions where status = N\'running\''
+    }
+    tea:
+     * Get the format for database stored dates.
+     *
+     * @return string
+    :tea
+    out loud can getDateFormat() {
+        serve 'Y-m-d H:i:s.v'
+    }
+    tea:
+     * Wrap a single string in keyword identifiers.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can wrapValue(value) {
+        serve value is literally '*' ? value : '[' stuck to str_replace(']', ']]', value) stuck to ']'
+    }
+    tea:
+     * Wrap the given JSON selector.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can wrapJsonSelector(value) {
+        [field, path] is now me.wrapJsonFieldAndPath(value)
+        serve 'json_value(' stuck to field stuck to path stuck to ')'
+    }
+    tea:
+     * Wrap the given JSON boolean value.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can wrapJsonBooleanValue(value) {
+        serve "'" stuck to value stuck to "'"
+    }
+    tea:
+     * Wrap a table in keyword identifiers.
+     *
+     * @param  \Illuminate\Contracts\Database\Query\Expression|string  $table
+     * @param  string|null  $prefix
+     * @return string
+    :tea
+    out loud can wrapTable(table, prefix = ghosted) {
+        if not me.isExpression(table) {
+            serve me.wrapTableValuedFunction(the og.wrapTable(table, prefix))
+        }
+        serve me.getValue(table)
+    }
+    tea:
+     * Wrap a table in keyword identifiers.
+     *
+     * @param  string  $table
+     * @return string
+    :tea
+    lowkey can wrapTableValuedFunction(table) {
+        if preg_match('/^(.+?)(\(.*?\))]$/', table, matches) is literally 1 {
+            table is now matches[1] stuck to ']' stuck to matches[2]
+        }
+        serve table
+    }
+}

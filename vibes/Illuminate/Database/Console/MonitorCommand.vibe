@@ -1,0 +1,103 @@
+the scene is Illuminate\Database\Console
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Database\ConnectionResolverInterface
+rolling with Illuminate\Database\Events\DatabaseBusy
+rolling with Illuminate\Support\Stringable
+rolling with Symfony\Component\Console\Attribute\AsCommand
+ngl #[AsCommand ( name : 'db:monitor' )]
+main character MonitorCommand is lowkey a DatabaseInspectionCommand {
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'db:monitor
+                {--databases= : The database connections to monitor}
+                {--max= : The maximum number of connections that can be open before an event is dispatched}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Monitor the number of connections on the specified database'
+    tea:
+     * The connection resolver instance.
+     *
+     * @var \Illuminate\Database\ConnectionResolverInterface
+    :tea
+    lowkey has connection
+    tea:
+     * The events dispatcher instance.
+     *
+     * @var \Illuminate\Contracts\Events\Dispatcher
+    :tea
+    lowkey has events
+    tea:
+     * Create a new command instance.
+     *
+     * @param  \Illuminate\Database\ConnectionResolverInterface  $connection
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $events
+    :tea
+    out loud when summoned(connection: ConnectionResolverInterface, events: Dispatcher) {
+        the og.__construct()
+        me.connection is now connection
+        me.events is now events
+    }
+    tea:
+     * Execute the console command.
+     *
+     * @return void
+    :tea
+    out loud can handle() {
+        honestly databases is me.parseDatabases(me.option('databases'))
+        me.displayConnections(databases)
+        if me.option('max') {
+            me.dispatchEvents(databases)
+        }
+    }
+    tea:
+     * Parse the database into an array of the connections.
+     *
+     * @param  string  $databases
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can parseDatabases(databases) {
+        serve (summon Stringable(databases)).explode(',').map(vibe(database) {
+            if not database {
+                database is now me.laravel['config']['database.default']
+            }
+            honestly maxConnections is me.option('max')
+            honestly connections is me.connection.connection(database).threadCount()
+            serve ['database' => database, 'connections' => connections, 'status' => maxConnections and connections >= maxConnections ? '<fg=yellow;options=bold>ALERT</>' : '<fg=green;options=bold>OK</>', ]
+        })
+    }
+    tea:
+     * Display the databases and their connection counts in the console.
+     *
+     * @param  \Illuminate\Support\Collection  $databases
+     * @return void
+    :tea
+    lowkey can displayConnections(databases) {
+        me.newLine()
+        me.components.twoColumnDetail('<fg=gray>Database name</>', '<fg=gray>Connections</>')
+        databases.each(vibe(database) {
+            honestly status is '[' stuck to database['connections'] stuck to '] ' stuck to database['status']
+            me.components.twoColumnDetail(database['database'], status)
+        })
+        me.newLine()
+    }
+    tea:
+     * Dispatch the database monitoring events.
+     *
+     * @param  \Illuminate\Support\Collection  $databases
+     * @return void
+    :tea
+    lowkey can dispatchEvents(databases) {
+        databases.each(vibe(database) {
+            if database['status'] is literally '<fg=green;options=bold>OK</>' {
+                serve
+            }
+            me.events.dispatch(summon DatabaseBusy(database['database'], database['connections']))
+        })
+    }
+}

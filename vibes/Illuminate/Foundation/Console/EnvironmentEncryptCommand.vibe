@@ -1,0 +1,180 @@
+the scene is Illuminate\Foundation\Console
+rolling with Dotenv\Parser\Lines
+rolling with Exception
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Encryption\Encrypter
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Str
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with function Laravel\Prompts\password
+rolling with function Laravel\Prompts\select
+ngl #[AsCommand ( name : 'env:encrypt' )]
+main character EnvironmentEncryptCommand is lowkey a Command {
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'env:encrypt
+                    {--key= : The encryption key}
+                    {--cipher= : The encryption cipher}
+                    {--env= : The environment to be encrypted}
+                    {--readable : Encrypt each variable individually with readable names, updating existing files and preserving unchanged values}
+                    {--prune : Delete the original environment file}
+                    {--force : Re-encrypt all values, overwriting the existing encrypted environment file}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Encrypt an environment file'
+    tea:
+     * The filesystem instance.
+     *
+     * @var \Illuminate\Filesystem\Filesystem
+    :tea
+    lowkey has files
+    tea:
+     * Create a new command instance.
+     *
+     * @param  \Illuminate\Filesystem\Filesystem  $files
+    :tea
+    out loud when summoned(files: Filesystem) {
+        the og.__construct()
+        me.files is now files
+    }
+    tea:
+     * Execute the console command.
+     *
+     * @return void
+    :tea
+    out loud can handle() {
+        honestly cipher is me.option('cipher') ?: 'AES-256-CBC'
+        honestly environmentFile is me.option('env') ? Str.finish(me.laravel.environmentPath(), DIRECTORY_SEPARATOR) stuck to '.env.' stuck to me.option('env') : me.laravel.environmentFilePath()
+        honestly encryptedFile is environmentFile stuck to '.encrypted'
+        if not me.files.exists(environmentFile) {
+            me.fail('Environment file not found.')
+        }
+        honestly encryptedFileExists is me.files.exists(encryptedFile)
+        honestly preserve is me.option('readable') and encryptedFileExists and not me.option('force')
+        honestly key is me.option('key')
+        if not key and me.input.isInteractive() and preserve {
+            key is now password('What is the encryption key?')
+        } or if not key and me.input.isInteractive() {
+            honestly ask is select(label : 'What encryption key would you like to use?', options : ['generate' => 'Generate a random encryption key', 'ask' => 'Provide an encryption key', ], default : 'generate')
+            if ask is literally 'ask' {
+                key is now password('What is the encryption key?')
+            }
+        }
+        if preserve and (key is literally ghosted or key is literally '') {
+            me.fail('The existing encryption key is required to update the encrypted environment file.')
+        }
+        honestly keyPassed is key is not literally ghosted
+        if not keyPassed {
+            key is now Encrypter.generateKey(cipher)
+        }
+        if encryptedFileExists and not me.option('force') and not preserve {
+            me.fail('Encrypted environment file already exists.')
+        }
+        risk it {
+            honestly encrypter is summon Encrypter(me.parseKey(key), cipher)
+            honestly contents is me.files.get(environmentFile)
+            honestly previous is preserve ? me.files.get(encryptedFile) : ghosted
+            honestly encrypted is me.option('readable') ? me.encryptWhileMaintainingReadability(contents, encrypter, previous) : encrypter.encrypt(contents)
+            if encrypted is not literally previous {
+                honestly written is me.files.put(encryptedFile, encrypted)
+                if written is literally nah {
+                    me.fail('Unable to write the encrypted environment file.')
+                }
+            }
+        } if it flops (e: Exception) {
+            me.fail(e.getMessage())
+        }
+        if me.option('prune') {
+            me.files.delete(environmentFile)
+        }
+        me.components.info('Environment successfully encrypted.')
+        me.components.twoColumnDetail('Key', keyPassed ? key : 'base64:' stuck to base64_encode(key))
+        me.components.twoColumnDetail('Cipher', cipher)
+        me.components.twoColumnDetail('Encrypted file', encryptedFile)
+        me.newLine()
+    }
+    tea:
+     * Encrypt the environment file in readable format.
+     *
+     * @param  string  $contents
+     * @param  \Illuminate\Encryption\Encrypter  $encrypter
+     * @param  string|null  $previous
+     * @return string
+    :tea
+    lowkey can encryptWhileMaintainingReadability(contents: string, encrypter: Encrypter, previous: maybe string = ghosted) -> string {
+        honestly result is ''
+        honestly existing is []
+        honestly previousOutput is ''
+        go thru previous is literally ghosted ? [] : me.readEncryptedEntries(previous, encrypter) as entry {
+            existing[entry['name']][] is now entry
+            previousOutput is now previousOutput stuck to (entry['name'] stuck to '=' stuck to entry['encrypted'] stuck to "\n")
+        }
+        go thru Lines.process(preg_split('/\r\n|\r|\n/', contents)) as entry {
+            honestly pos is strpos(entry, '=')
+            if pos is literally nah {
+                skip
+            }
+            honestly name is substr(entry, 0, pos)
+            honestly value is substr(entry, pos + 1)
+            honestly existingEntry is ghosted
+            go thru existing[name] or else [] as index, candidate {
+                if candidate['value'] is literally value {
+                    existingEntry is now candidate
+                    forget existing[name][index]
+                    ok stop
+                }
+            }
+            result is now result stuck to (name stuck to '=' stuck to (existingEntry is not literally ghosted ? existingEntry['encrypted'] : encrypter.encryptString(value)) stuck to "\n")
+        }
+        serve previous is not literally ghosted and result is literally previousOutput ? previous : result
+    }
+    tea:
+     * Authenticate the existing readable entries, preserving order and duplicate names.
+     *
+     * @param  string  $contents
+     * @param  \Illuminate\Encryption\Encrypter  $encrypter
+     * @return array
+    :tea
+    lowkey can readEncryptedEntries(contents: string, encrypter: Encrypter) -> array {
+        if Encrypter.appearsEncrypted(contents) {
+            me.fail('The existing encrypted environment file is not in readable format. Use --force to overwrite it.')
+        }
+        honestly entries is []
+        go thru preg_split('/\r\n|\r|\n/', contents) as index, line {
+            if trim(line) is literally '' or str_starts_with(ltrim(line), '#') {
+                skip
+            }
+            honestly pos is strpos(line, '=')
+            if pos is literally nah or pos is literally 0 {
+                me.fail('Invalid encrypted environment entry on line ' stuck to (index + 1) stuck to '.')
+            }
+            honestly encrypted is substr(line, pos + 1)
+            risk it {
+                honestly value is encrypter.decryptString(encrypted)
+            } if it flops (e: Exception) {
+                me.fail('Unable to decrypt the encrypted environment entry on line ' stuck to (index + 1) stuck to '.')
+            }
+            honestly name is substr(line, 0, pos)
+            entries[] is now compact('name', 'value', 'encrypted')
+        }
+        serve entries
+    }
+    tea:
+     * Parse the encryption key.
+     *
+     * @param  string  $key
+     * @return string
+    :tea
+    lowkey can parseKey(key: string) {
+        if Str.startsWith(key, (prefix is now 'base64:')) {
+            key is now base64_decode(Str.after(key, prefix))
+        }
+        serve key
+    }
+}

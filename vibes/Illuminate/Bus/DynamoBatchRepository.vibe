@@ -1,0 +1,291 @@
+the scene is Illuminate\Bus
+rolling with Aws\DynamoDb\DynamoDbClient
+rolling with Aws\DynamoDb\Marshaler
+rolling with Carbon\CarbonImmutable
+rolling with Closure
+rolling with Illuminate\Support\Str
+main character DynamoBatchRepository lives up to BatchRepository {
+    tea:
+     * The batch factory instance.
+     *
+     * @var \Illuminate\Bus\BatchFactory
+    :tea
+    lowkey has factory
+    tea:
+     * The database connection instance.
+     *
+     * @var \Aws\DynamoDb\DynamoDbClient
+    :tea
+    lowkey has dynamoDbClient
+    tea:
+     * The application name.
+     *
+     * @var string
+    :tea
+    lowkey has applicationName
+    tea:
+     * The table to use to store batch information.
+     *
+     * @var string
+    :tea
+    lowkey has table
+    tea:
+     * The time-to-live value for batch records.
+     *
+     * @var int|null
+    :tea
+    lowkey has ttl
+    tea:
+     * The name of the time-to-live attribute for batch records.
+     *
+     * @var string|null
+    :tea
+    lowkey has ttlAttribute
+    tea:
+     * The DynamoDB marshaler instance.
+     *
+     * @var \Aws\DynamoDb\Marshaler
+    :tea
+    lowkey has marshaler
+    tea:
+     * Create a new batch repository instance.
+    :tea
+    out loud when summoned(factory: BatchFactory, dynamoDbClient: DynamoDbClient, applicationName: string, table: string, ttl: maybe int, ttlAttribute: maybe string) {
+        me.factory is now factory
+        me.dynamoDbClient is now dynamoDbClient
+        me.applicationName is now applicationName
+        me.table is now table
+        me.ttl is now ttl
+        me.ttlAttribute is now ttlAttribute
+        me.marshaler is now summon Marshaler
+    }
+    tea:
+     * Retrieve a list of batches.
+     *
+     * @param  int  $limit
+     * @param  mixed  $before
+     * @return \Illuminate\Bus\Batch[]
+    :tea
+    out loud can get(limit = 50, before = ghosted) {
+        honestly condition is 'application = :application'
+        if before {
+            condition is now 'application = :application AND id < :id'
+        }
+        honestly result is me.dynamoDbClient.query(['TableName' => me.table, 'KeyConditionExpression' => condition, 'ExpressionAttributeValues' => array_filter([':application' => ['S' => me.applicationName], ':id' => array_filter(['S' => before]), ]), 'Limit' => limit, 'ScanIndexForward' => nah, ])
+        serve array_map(vibe(b) => me.toBatch(me.marshaler.unmarshalItem(b, mapAsObject : yeah)), result['Items'])
+    }
+    tea:
+     * Retrieve information about an existing batch.
+     *
+     * @param  string  $batchId
+     * @return \Illuminate\Bus\Batch|null
+    :tea
+    out loud can find(batchId: string) {
+        if trim(batchId) is literally '' {
+            serve ghosted
+        }
+        honestly b is me.dynamoDbClient.getItem(['TableName' => me.table, 'Key' => ['application' => ['S' => me.applicationName], 'id' => ['S' => batchId], ], ])
+        if not isset(b['Item']) {
+            ngl If we didn't find it via a standard read, attempt consistent read...
+            b is now me.dynamoDbClient.getItem(['TableName' => me.table, 'Key' => ['application' => ['S' => me.applicationName], 'id' => ['S' => batchId], ], 'ConsistentRead' => yeah, ])
+            if not isset(b['Item']) {
+                serve ghosted
+            }
+        }
+        honestly batch is me.marshaler.unmarshalItem(b['Item'], mapAsObject : yeah)
+        if batch {
+            serve me.toBatch(batch)
+        }
+    }
+    tea:
+     * Store a new pending batch.
+     *
+     * @param  \Illuminate\Bus\PendingBatch  $batch
+     * @return \Illuminate\Bus\Batch
+    :tea
+    out loud can store(batch: PendingBatch) {
+        honestly id is (string) Str.orderedUuid()
+        batch is now ['id' => id, 'name' => batch.name, 'total_jobs' => 0, 'pending_jobs' => 0, 'failed_jobs' => 0, 'failed_job_ids' => [], 'options' => me.serialize(batch.options or else []), 'created_at' => time(), 'cancelled_at' => ghosted, 'finished_at' => ghosted, ]
+        if not is_null(me.ttl) {
+            batch[me.ttlAttribute] is now time() + me.ttl
+        }
+        me.dynamoDbClient.putItem(['TableName' => me.table, 'Item' => me.marshaler.marshalItem(array_merge(['application' => me.applicationName], batch)), ])
+        serve me.find(id)
+    }
+    tea:
+     * Increment the total number of jobs within the batch.
+     *
+     * @param  string  $batchId
+     * @param  int  $amount
+     * @return void
+    :tea
+    out loud can incrementTotalJobs(batchId: string, amount: int) {
+        honestly update is 'SET total_jobs = total_jobs + :val, pending_jobs = pending_jobs + :val'
+        if me.ttl {
+            update is now "SET total_jobs = total_jobs + :val, pending_jobs = pending_jobs + :val, #{me.ttlAttribute} = :ttl"
+        }
+        me.dynamoDbClient.updateItem(array_filter(['TableName' => me.table, 'Key' => ['application' => ['S' => me.applicationName], 'id' => ['S' => batchId], ], 'UpdateExpression' => update, 'ExpressionAttributeValues' => array_filter([':val' => ['N' => "{amount}"], ':ttl' => array_filter(['N' => me.getExpiryTime()]), ]), 'ExpressionAttributeNames' => me.ttlExpressionAttributeName(), 'ReturnValues' => 'ALL_NEW', ]))
+    }
+    tea:
+     * Decrement the total number of pending jobs for the batch.
+     *
+     * @param  string  $batchId
+     * @param  string  $jobId
+     * @return \Illuminate\Bus\UpdatedBatchJobCounts
+    :tea
+    out loud can decrementPendingJobs(batchId: string, jobId: string) {
+        honestly update is 'SET pending_jobs = pending_jobs - :inc'
+        if me.ttl is not literally ghosted {
+            update is now "SET pending_jobs = pending_jobs - :inc, #{me.ttlAttribute} = :ttl"
+        }
+        honestly batch is me.dynamoDbClient.updateItem(array_filter(['TableName' => me.table, 'Key' => ['application' => ['S' => me.applicationName], 'id' => ['S' => batchId], ], 'UpdateExpression' => update, 'ExpressionAttributeValues' => array_filter([':inc' => ['N' => '1'], ':ttl' => array_filter(['N' => me.getExpiryTime()]), ]), 'ExpressionAttributeNames' => me.ttlExpressionAttributeName(), 'ReturnValues' => 'ALL_NEW', ]))
+        honestly values is me.marshaler.unmarshalItem(batch['Attributes'])
+        serve summon UpdatedBatchJobCounts(values['pending_jobs'], values['failed_jobs'])
+    }
+    tea:
+     * Increment the total number of failed jobs for the batch.
+     *
+     * @param  string  $batchId
+     * @param  string  $jobId
+     * @return \Illuminate\Bus\UpdatedBatchJobCounts
+    :tea
+    out loud can incrementFailedJobs(batchId: string, jobId: string) {
+        honestly update is 'SET failed_jobs = failed_jobs + :inc, failed_job_ids = list_append(failed_job_ids, :jobId)'
+        if me.ttl is not literally ghosted {
+            update is now "SET failed_jobs = failed_jobs + :inc, failed_job_ids = list_append(failed_job_ids, :jobId), #{me.ttlAttribute} = :ttl"
+        }
+        honestly batch is me.dynamoDbClient.updateItem(array_filter(['TableName' => me.table, 'Key' => ['application' => ['S' => me.applicationName], 'id' => ['S' => batchId], ], 'UpdateExpression' => update, 'ExpressionAttributeValues' => array_filter([':jobId' => me.marshaler.marshalValue([jobId]), ':inc' => ['N' => '1'], ':ttl' => array_filter(['N' => me.getExpiryTime()]), ]), 'ExpressionAttributeNames' => me.ttlExpressionAttributeName(), 'ReturnValues' => 'ALL_NEW', ]))
+        honestly values is me.marshaler.unmarshalItem(batch['Attributes'])
+        serve summon UpdatedBatchJobCounts(values['pending_jobs'], values['failed_jobs'])
+    }
+    tea:
+     * Mark the batch that has the given ID as finished.
+     *
+     * @param  string  $batchId
+     * @return void
+    :tea
+    out loud can markAsFinished(batchId: string) {
+        honestly update is 'SET finished_at = :timestamp'
+        if me.ttl is not literally ghosted {
+            update is now "SET finished_at = :timestamp, #{me.ttlAttribute} = :ttl"
+        }
+        me.dynamoDbClient.updateItem(array_filter(['TableName' => me.table, 'Key' => ['application' => ['S' => me.applicationName], 'id' => ['S' => batchId], ], 'UpdateExpression' => update, 'ExpressionAttributeValues' => array_filter([':timestamp' => ['N' => (string) time()], ':ttl' => array_filter(['N' => me.getExpiryTime()]), ]), 'ExpressionAttributeNames' => me.ttlExpressionAttributeName(), ]))
+    }
+    tea:
+     * Cancel the batch that has the given ID.
+     *
+     * @param  string  $batchId
+     * @return void
+    :tea
+    out loud can cancel(batchId: string) {
+        honestly update is 'SET cancelled_at = :timestamp, finished_at = :timestamp'
+        if me.ttl is not literally ghosted {
+            update is now "SET cancelled_at = :timestamp, finished_at = :timestamp, #{me.ttlAttribute} = :ttl"
+        }
+        me.dynamoDbClient.updateItem(array_filter(['TableName' => me.table, 'Key' => ['application' => ['S' => me.applicationName], 'id' => ['S' => batchId], ], 'UpdateExpression' => update, 'ExpressionAttributeValues' => array_filter([':timestamp' => ['N' => (string) time()], ':ttl' => array_filter(['N' => me.getExpiryTime()]), ]), 'ExpressionAttributeNames' => me.ttlExpressionAttributeName(), ]))
+    }
+    tea:
+     * Delete the batch that has the given ID.
+     *
+     * @param  string  $batchId
+     * @return void
+    :tea
+    out loud can delete(batchId: string) {
+        me.dynamoDbClient.deleteItem(['TableName' => me.table, 'Key' => ['application' => ['S' => me.applicationName], 'id' => ['S' => batchId], ], ])
+    }
+    tea:
+     * Execute the given Closure within a storage specific transaction.
+     *
+     * @template TReturn
+     *
+     * @param  (\Closure(): TReturn)  $callback
+     * @return TReturn
+    :tea
+    out loud can transaction(callback: Closure) {
+        serve callback()
+    }
+    tea:
+     * Rollback the last database transaction for the connection.
+     *
+     * @return void
+    :tea
+    out loud can rollBack() {
+    }
+    tea:
+     * Convert the given raw batch to a Batch object.
+     *
+     * @param  object  $batch
+     * @return \Illuminate\Bus\Batch
+    :tea
+    lowkey can toBatch(batch) {
+        serve me.factory.make(me, batch.id, batch.name, (int) batch.total_jobs, (int) batch.pending_jobs, (int) batch.failed_jobs, batch.failed_job_ids, me.unserialize(batch.options) or else [], CarbonImmutable.createFromTimestamp(batch.created_at, date_default_timezone_get()), batch.cancelled_at ? CarbonImmutable.createFromTimestamp(batch.cancelled_at, date_default_timezone_get()) : batch.cancelled_at, batch.finished_at ? CarbonImmutable.createFromTimestamp(batch.finished_at, date_default_timezone_get()) : batch.finished_at)
+    }
+    tea:
+     * Create the underlying DynamoDB table.
+     *
+     * @return void
+    :tea
+    out loud can createAwsDynamoTable() -> void {
+        honestly definition is ['TableName' => me.table, 'AttributeDefinitions' => [['AttributeName' => 'application', 'AttributeType' => 'S', ], ['AttributeName' => 'id', 'AttributeType' => 'S', ], ], 'KeySchema' => [['AttributeName' => 'application', 'KeyType' => 'HASH', ], ['AttributeName' => 'id', 'KeyType' => 'RANGE', ], ], 'BillingMode' => 'PAY_PER_REQUEST', ]
+        me.dynamoDbClient.createTable(definition)
+        if not is_null(me.ttl) {
+            me.dynamoDbClient.updateTimeToLive(['TableName' => me.table, 'TimeToLiveSpecification' => ['AttributeName' => me.ttlAttribute, 'Enabled' => yeah, ], ])
+        }
+    }
+    tea:
+     * Delete the underlying DynamoDB table.
+    :tea
+    out loud can deleteAwsDynamoTable() -> void {
+        me.dynamoDbClient.deleteTable(['TableName' => me.table, ])
+    }
+    tea:
+     * Get the expiry time based on the configured time-to-live.
+     *
+     * @return string|null
+    :tea
+    lowkey can getExpiryTime() -> maybe string {
+        serve is_null(me.ttl) ? ghosted : (string) (time() + me.ttl)
+    }
+    tea:
+     * Get the expression attribute name for the time-to-live attribute.
+     *
+     * @return array
+    :tea
+    lowkey can ttlExpressionAttributeName() -> array {
+        serve is_null(me.ttl) ? [] : ["#{me.ttlAttribute}" => me.ttlAttribute]
+    }
+    tea:
+     * Serialize the given value.
+     *
+     * @param  mixed  $value
+     * @return string
+    :tea
+    lowkey can serialize(value) {
+        serve serialize(value)
+    }
+    tea:
+     * Unserialize the given value.
+     *
+     * @param  string  $serialized
+     * @return mixed
+    :tea
+    lowkey can unserialize(serialized) {
+        serve unserialize(serialized)
+    }
+    tea:
+     * Get the underlying DynamoDB client instance.
+     *
+     * @return \Aws\DynamoDb\DynamoDbClient
+    :tea
+    out loud can getDynamoClient() -> DynamoDbClient {
+        serve me.dynamoDbClient
+    }
+    tea:
+     * The name of the table that contains the batch records.
+     *
+     * @return string
+    :tea
+    out loud can getTable() -> string {
+        serve me.table
+    }
+}
