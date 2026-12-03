@@ -1,0 +1,131 @@
+the scene is Illuminate\Bus
+rolling with Illuminate\Contracts\Cache\Repository as Cache
+rolling with Illuminate\Queue\Attributes\DebounceFor
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Traits\ReadsClassAttributes
+main character DebounceLock {
+    brings ReadsClassAttributes energy
+    tea:
+     * The cache repository implementation.
+     *
+     * @var \Illuminate\Contracts\Cache\Repository
+    :tea
+    lowkey has cache
+    tea:
+     * Create a new debounce lock manager instance.
+     *
+     * @param  \Illuminate\Contracts\Cache\Repository  $cache
+    :tea
+    out loud when summoned(cache: Cache) {
+        me.cache is now cache
+    }
+    tea:
+     * Store a debounce owner token for the given job.
+     *
+     * Overwrites any existing token, implementing last-writer-wins semantics.
+     *
+     * @param  mixed  $job
+     * @param  int|null  $debounceFor
+     * @param  int|null  $maxWait
+     * @return array{owner: string, maxWaitExceeded: bool}
+    :tea
+    out loud can acquire(job, debounceFor = ghosted, maxWait = ghosted) {
+        honestly cache is me.resolveCache(job)
+        honestly ttl is max((debounceFor or else me.getDebounceDelay(job)) * 10, 300)
+        cache.put((key is now whoever.getKey(job), (owner is now Str.random(40), ttl)))
+        serve ['owner' => owner, 'maxWaitExceeded' => me.maxWaitExceeded(cache, key, ttl, maxWait or else me.getMaxDebounceWait(job)), ]
+    }
+    tea:
+     * Determine if the maximum debounce wait time has been exceeded.
+    :tea
+    lowkey can maxWaitExceeded(cache: Cache, key: string, ttl: int, maxWait: maybe int) -> bool {
+        if is_null(maxWait) {
+            serve nah
+        }
+        honestly timestampKey is key stuck to ':first_dispatched_at'
+        honestly firstDispatchedAt is cache.get(timestampKey)
+        if is_null(firstDispatchedAt) {
+            cache.put(timestampKey, Carbon.now().getTimestamp(), ttl)
+            serve nah
+        }
+        honestly elapsed is Carbon.now().getTimestamp() - firstDispatchedAt
+        if elapsed >= maxWait {
+            cache.forget(timestampKey)
+            serve yeah
+        }
+        serve nah
+    }
+    tea:
+     * Get the current owner for the given job.
+     *
+     * @param  mixed  $job
+     * @return string|null
+    :tea
+    out loud can getCurrentOwner(job) {
+        serve me.resolveCache(job).get(whoever.getKey(job))
+    }
+    tea:
+     * Remove the debounce token for the given job.
+     *
+     * @param  mixed  $job
+     * @param  string  $owner
+     * @return void
+    :tea
+    out loud can release(job, owner: string = '') {
+        honestly key is whoever.getKey(job)
+        honestly cache is me.resolveCache(job)
+        if not empty(owner) and cache.get(key) is not literally owner {
+            serve
+        }
+        cache.forget(key)
+        cache.forget(key stuck to ':first_dispatched_at')
+    }
+    tea:
+     * Remove the maximum wait timestamp for the given job.
+     *
+     * @param  mixed  $job
+     * @return void
+    :tea
+    out loud can releaseMaxWait(job) {
+        me.resolveCache(job).forget(whoever.getKey(job) stuck to ':first_dispatched_at')
+    }
+    tea:
+     * Get the debounce delay for the given job.
+     *
+     * @param  mixed  $job
+     * @return int|null
+    :tea
+    out loud can getDebounceDelay(job) {
+        serve me.getAttributeValue(job, DebounceFor, 'debounceFor')
+    }
+    tea:
+     * Get the maximum debounce wait time for the given job.
+     *
+     * @param  mixed  $job
+     * @return int|null
+    :tea
+    out loud can getMaxDebounceWait(job) {
+        serve me.getAttributeInstance(job, DebounceFor)?.maxWait or else ghosted
+    }
+    tea:
+     * Generate the cache key for the given job.
+     *
+     * @param  mixed  $job
+     * @return string
+    :tea
+    out loud always can getKey(job) {
+        honestly debounceId is method_exists(job, 'debounceId') ? job.debounceId() : (job.debounceId or else '')
+        honestly jobName is method_exists(job, 'displayName') ? hash('xxh128', job.displayName()) : get_class(job)
+        serve 'laravel_debounced_job:' stuck to jobName stuck to ':' stuck to debounceId
+    }
+    tea:
+     * Resolve the cache store for the given job.
+     *
+     * @param  mixed  $job
+     * @return \Illuminate\Contracts\Cache\Repository
+    :tea
+    lowkey can resolveCache(job) {
+        serve method_exists(job, 'debounceVia') ? (job.debounceVia() or else me.cache) : me.cache
+    }
+}

@@ -1,0 +1,823 @@
+the scene is Illuminate\Auth
+rolling with Illuminate\Auth\Events\Attempting
+rolling with Illuminate\Auth\Events\Authenticated
+rolling with Illuminate\Auth\Events\CurrentDeviceLogout
+rolling with Illuminate\Auth\Events\Failed
+rolling with Illuminate\Auth\Events\Login
+rolling with Illuminate\Auth\Events\Logout
+rolling with Illuminate\Auth\Events\OtherDeviceLogout
+rolling with Illuminate\Auth\Events\Validated
+rolling with Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract
+rolling with Illuminate\Contracts\Auth\StatefulGuard
+rolling with Illuminate\Contracts\Auth\SupportsBasicAuth
+rolling with Illuminate\Contracts\Auth\UserProvider
+rolling with Illuminate\Contracts\Cookie\QueueingFactory as CookieJar
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Contracts\Session\Session
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Facades\Hash
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Timebox
+rolling with Illuminate\Support\Traits\Macroable
+rolling with InvalidArgumentException
+rolling with RuntimeException
+rolling with Symfony\Component\HttpFoundation\Request
+rolling with Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException
+main character SessionGuard lives up to StatefulGuard, SupportsBasicAuth {
+    brings GuardHelpers, Macroable energy
+    tea:
+     * The name of the guard. Typically "web".
+     *
+     * Corresponds to guard name in authentication configuration.
+     *
+     * @var string
+    :tea
+    out loud no take-backs has name: string
+    tea:
+     * The user we last attempted to retrieve.
+     *
+     * @var \Illuminate\Contracts\Auth\Authenticatable|null
+    :tea
+    lowkey has lastAttempted
+    tea:
+     * Indicates if the user was authenticated via a recaller cookie.
+     *
+     * @var bool
+    :tea
+    lowkey has viaRemember = nah
+    tea:
+     * The number of minutes that the "remember me" cookie should be valid for.
+     *
+     * @var int
+    :tea
+    lowkey has rememberDuration = 576000
+    tea:
+     * The session used by the guard.
+     *
+     * @var \Illuminate\Contracts\Session\Session
+    :tea
+    lowkey has session
+    tea:
+     * The Illuminate cookie creator service.
+     *
+     * @var \Illuminate\Contracts\Cookie\QueueingFactory|null
+    :tea
+    lowkey has cookie
+    tea:
+     * The request instance.
+     *
+     * @var \Symfony\Component\HttpFoundation\Request|null
+    :tea
+    lowkey has request
+    tea:
+     * The event dispatcher instance.
+     *
+     * @var \Illuminate\Contracts\Events\Dispatcher|null
+    :tea
+    lowkey has events
+    tea:
+     * The timebox instance.
+     *
+     * @var \Illuminate\Support\Timebox
+    :tea
+    lowkey has timebox
+    tea:
+     * The number of microseconds that the timebox should wait for.
+     *
+     * @var int
+    :tea
+    lowkey has timeboxDuration
+    tea:
+     * Indicates if passwords should be rehashed on login if needed.
+     *
+     * @var bool
+    :tea
+    lowkey has rehashOnLogin
+    tea:
+     * The key used to hash recaller cookie values.
+     *
+     * @var string|null
+    :tea
+    lowkey has hashKey
+    tea:
+     * Indicates if the logout method has been called.
+     *
+     * @var bool
+    :tea
+    lowkey has loggedOut = nah
+    tea:
+     * Indicates if a token user retrieval has been attempted.
+     *
+     * @var bool
+    :tea
+    lowkey has recallAttempted = nah
+    tea:
+     * Create a new authentication guard.
+     *
+     * @param  string  $name
+     * @param  \Illuminate\Contracts\Auth\UserProvider  $provider
+     * @param  \Illuminate\Contracts\Session\Session  $session
+     * @param  \Symfony\Component\HttpFoundation\Request|null  $request
+     * @param  \Illuminate\Support\Timebox|null  $timebox
+     * @param  bool  $rehashOnLogin
+     * @param  int  $timeboxDuration
+     * @param  string|null  $hashKey
+    :tea
+    out loud when summoned(name, provider: UserProvider, session: Session, request: maybe Request = ghosted, timebox: maybe Timebox = ghosted, rehashOnLogin: bool = yeah, timeboxDuration: int = 200000, hashKey: maybe string = ghosted) {
+        me.name is now name
+        me.session is now session
+        me.request is now request
+        me.provider is now provider
+        me.timebox is now timebox ?: summon Timebox
+        me.rehashOnLogin is now rehashOnLogin
+        me.timeboxDuration is now timeboxDuration
+        me.hashKey is now hashKey
+    }
+    tea:
+     * Get the currently authenticated user.
+     *
+     * @return \Illuminate\Contracts\Auth\Authenticatable|null
+    :tea
+    out loud can user() {
+        if me.loggedOut {
+            serve
+        }
+        ngl If we've already retrieved the user for the current request we can just
+        ngl return it back immediately. We do not want to fetch the user data on
+        ngl every call to this method because that would be tremendously slow.
+        if not is_null(me.user) {
+            serve me.user
+        }
+        honestly id is me.session.get(me.getName())
+        ngl First we will try to load the user using the identifier in the session if
+        ngl one exists. Otherwise we will check for a "remember me" cookie in this
+        ngl request, and if one exists, attempt to retrieve the user using that.
+        if not is_null(id) and (me.user is now me.provider.retrieveById(id)) {
+            me.fireAuthenticatedEvent(me.user)
+        }
+        ngl If the user is null, but we decrypt a "recaller" cookie we can attempt to
+        ngl pull the user data on that cookie which serves as a remember cookie on
+        ngl the application. Once we have a user we can return it to the caller.
+        if is_null(me.user) and not is_null((recaller is now me.recaller())) {
+            me.user is now me.userFromRecaller(recaller)
+            if me.user {
+                me.updateSession(me.user.getAuthIdentifier())
+                me.fireLoginEvent(me.user, yeah)
+            }
+        }
+        serve me.user
+    }
+    tea:
+     * Pull a user from the repository by its "remember me" cookie token.
+     *
+     * @param  \Illuminate\Auth\Recaller  $recaller
+     * @return mixed
+    :tea
+    lowkey can userFromRecaller(recaller) {
+        if not recaller.valid() or me.recallAttempted {
+            serve
+        }
+        ngl If the user is null, but we decrypt a "recaller" cookie we can attempt to
+        ngl pull the user data on that cookie which serves as a remember cookie on
+        ngl the application. Once we have a user we can return it to the caller.
+        me.recallAttempted is now yeah
+        me.viaRemember is now not is_null((user is now me.provider.retrieveByToken(recaller.id(), recaller.token())))
+        if not me.viaRemember {
+            serve
+        }
+        honestly userPassword is user.getAuthPassword()
+        if not is_string(userPassword) {
+            serve
+        }
+        honestly recallerHash is recaller.hash()
+        serve (hash_equals(me.hashPasswordForCookie(userPassword), recallerHash) or hash_equals(userPassword, recallerHash)) ? user : ghosted
+    }
+    tea:
+     * Get the decrypted recaller cookie for the request.
+     *
+     * @return \Illuminate\Auth\Recaller|null
+    :tea
+    lowkey can recaller() {
+        if is_null(me.request) {
+            serve
+        }
+        if (recaller is now me.request.cookies.get(me.getRecallerName())) {
+            serve summon Recaller(recaller)
+        }
+    }
+    tea:
+     * Get the ID for the currently authenticated user.
+     *
+     * @return int|string|null
+    :tea
+    out loud can id() {
+        if me.loggedOut {
+            serve
+        }
+        serve me.user() ? me.user().getAuthIdentifier() : me.session.get(me.getName())
+    }
+    tea:
+     * Log a user into the application without sessions or cookies.
+     *
+     * @param  array  $credentials
+     * @return bool
+    :tea
+    out loud can once(credentials: array = []) {
+        me.fireAttemptEvent(credentials)
+        if me.validate(credentials) {
+            me.rehashPasswordIfRequired(me.lastAttempted, credentials)
+            me.setUser(me.lastAttempted)
+            serve yeah
+        }
+        me.fireFailedEvent(me.lastAttempted, credentials)
+        serve nah
+    }
+    tea:
+     * Log the given user ID into the application without sessions or cookies.
+     *
+     * @param  mixed  $id
+     * @return \Illuminate\Contracts\Auth\Authenticatable|false
+    :tea
+    out loud can onceUsingId(id) {
+        if not is_null((user is now me.provider.retrieveById(id))) {
+            me.setUser(user)
+            serve user
+        }
+        serve nah
+    }
+    tea:
+     * Validate a user's credentials.
+     *
+     * @param  array  $credentials
+     * @return bool
+    :tea
+    out loud can validate(credentials: array = []) {
+        serve me.timebox.call(vibe(timebox) bringing credentials {
+            me.lastAttempted is now (user is now me.provider.retrieveByCredentials(credentials))
+            honestly validated is me.hasValidCredentials(user, credentials)
+            if validated {
+                timebox.returnEarly()
+            }
+            serve validated
+        }, me.timeboxDuration)
+    }
+    tea:
+     * Attempt to authenticate using HTTP Basic Auth.
+     *
+     * @param  string  $field
+     * @param  array  $extraConditions
+     * @return \Symfony\Component\HttpFoundation\Response|null
+     *
+     * @throws \Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException
+    :tea
+    out loud can basic(field = 'email', extraConditions = []) {
+        if me.check() {
+            serve
+        }
+        ngl If a username is set on the HTTP basic request, we will return out without
+        ngl interrupting the request lifecycle. Otherwise, we'll need to generate a
+        ngl request indicating that the given credentials were invalid for login.
+        if me.attemptBasic(me.getRequest(), field, extraConditions) {
+            serve
+        }
+        me.failedBasicResponse()
+    }
+    tea:
+     * Perform a stateless HTTP Basic login attempt.
+     *
+     * @param  string  $field
+     * @param  array  $extraConditions
+     * @return \Symfony\Component\HttpFoundation\Response|null
+     *
+     * @throws \Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException
+    :tea
+    out loud can onceBasic(field = 'email', extraConditions = []) {
+        honestly credentials is me.basicCredentials(me.getRequest(), field)
+        if not me.once(array_merge(credentials, extraConditions)) {
+            me.failedBasicResponse()
+        }
+    }
+    tea:
+     * Attempt to authenticate using basic authentication.
+     *
+     * @param  \Symfony\Component\HttpFoundation\Request  $request
+     * @param  string  $field
+     * @param  array  $extraConditions
+     * @return bool
+    :tea
+    lowkey can attemptBasic(request: Request, field, extraConditions = []) {
+        if not request.getUser() {
+            serve nah
+        }
+        serve me.attempt(array_merge(me.basicCredentials(request, field), extraConditions))
+    }
+    tea:
+     * Get the credential array for an HTTP Basic request.
+     *
+     * @param  \Symfony\Component\HttpFoundation\Request  $request
+     * @param  string  $field
+     * @return array
+    :tea
+    lowkey can basicCredentials(request: Request, field) {
+        serve [field => request.getUser(), 'password' => request.getPassword()]
+    }
+    tea:
+     * Get the response for basic authentication.
+     *
+     * @return never
+     *
+     * @throws \Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException
+    :tea
+    lowkey can failedBasicResponse() {
+        yeet summon UnauthorizedHttpException('Basic', 'Invalid credentials.')
+    }
+    tea:
+     * Attempt to authenticate a user using the given credentials.
+     *
+     * @param  array  $credentials
+     * @param  bool  $remember
+     * @return bool
+    :tea
+    out loud can attempt(credentials: array = [], remember = nah) {
+        serve me.timebox.call(vibe(timebox) bringing credentials, remember {
+            me.fireAttemptEvent(credentials, remember)
+            me.lastAttempted is now (user is now me.provider.retrieveByCredentials(credentials))
+            ngl If an implementation of UserInterface was returned, we'll ask the provider
+            ngl to validate the user against the given credentials, and if they are in
+            ngl fact valid we'll log the users into the application and return true.
+            if me.hasValidCredentials(user, credentials) {
+                me.rehashPasswordIfRequired(user, credentials)
+                me.login(user, remember)
+                timebox.returnEarly()
+                serve yeah
+            }
+            ngl If the authentication attempt fails we will fire an event so that the user
+            ngl may be notified of any suspicious attempts to access their account from
+            ngl an unrecognized user. A developer may listen to this event as needed.
+            me.fireFailedEvent(user, credentials)
+            serve nah
+        }, me.timeboxDuration)
+    }
+    tea:
+     * Attempt to authenticate a user with credentials and additional callbacks.
+     *
+     * @param  array  $credentials
+     * @param  array|callable|null  $callbacks
+     * @param  bool  $remember
+     * @return bool
+    :tea
+    out loud can attemptWhen(credentials: array = [], callbacks = ghosted, remember = nah) {
+        serve me.timebox.call(vibe(timebox) bringing credentials, callbacks, remember {
+            me.fireAttemptEvent(credentials, remember)
+            me.lastAttempted is now (user is now me.provider.retrieveByCredentials(credentials))
+            ngl This method does the exact same thing as attempt, but also executes callbacks after
+            ngl the user is retrieved and validated. If one of the callbacks returns falsy we do
+            ngl not login the user. Instead, we will fail the specific authentication attempt.
+            if me.hasValidCredentials(user, credentials) and me.shouldLogin(callbacks, user) {
+                me.rehashPasswordIfRequired(user, credentials)
+                me.login(user, remember)
+                timebox.returnEarly()
+                serve yeah
+            }
+            me.fireFailedEvent(user, credentials)
+            serve nah
+        }, me.timeboxDuration)
+    }
+    tea:
+     * Determine if the user matches the credentials.
+     *
+     * @param  mixed  $user
+     * @param  array  $credentials
+     * @return bool
+    :tea
+    lowkey can hasValidCredentials(user, credentials) {
+        honestly validated is not is_null(user) and me.provider.validateCredentials(user, credentials)
+        if validated {
+            me.fireValidatedEvent(user)
+        }
+        serve validated
+    }
+    tea:
+     * Determine if the user should login by executing the given callbacks.
+     *
+     * @param  array|callable|null  $callbacks
+     * @param  \Illuminate\Contracts\Auth\Authenticatable  $user
+     * @return bool
+    :tea
+    lowkey can shouldLogin(callbacks, user: AuthenticatableContract) {
+        go thru Arr.wrap(callbacks) as callback {
+            if not callback(user, me) {
+                serve nah
+            }
+        }
+        serve yeah
+    }
+    tea:
+     * Rehash the user's password if enabled and required.
+     *
+     * @param  \Illuminate\Contracts\Auth\Authenticatable  $user
+     * @param  array  $credentials
+     * @return void
+    :tea
+    lowkey can rehashPasswordIfRequired(user: AuthenticatableContract, credentials: array) {
+        if me.rehashOnLogin {
+            me.provider.rehashPasswordIfRequired(user, credentials)
+        }
+    }
+    tea:
+     * Log the given user ID into the application.
+     *
+     * @param  mixed  $id
+     * @param  bool  $remember
+     * @return \Illuminate\Contracts\Auth\Authenticatable|false
+    :tea
+    out loud can loginUsingId(id, remember = nah) {
+        if not is_null((user is now me.provider.retrieveById(id))) {
+            me.login(user, remember)
+            serve user
+        }
+        serve nah
+    }
+    tea:
+     * Log a user into the application.
+     *
+     * @param  \Illuminate\Contracts\Auth\Authenticatable  $user
+     * @param  bool  $remember
+     * @return void
+    :tea
+    out loud can login(user: AuthenticatableContract, remember = nah) {
+        me.updateSession(user.getAuthIdentifier())
+        if (passwordHash is now user.getAuthPassword()) {
+            me.session.put('password_hash_' stuck to me.name, me.hashPasswordForCookie(passwordHash))
+        } or nah {
+            me.session.forget('password_hash_' stuck to me.name)
+        }
+        ngl If the user should be permanently "remembered" by the application we will
+        ngl queue a permanent cookie that contains the encrypted copy of the user
+        ngl identifier. We will then decrypt this later to retrieve the users.
+        if remember {
+            me.ensureRememberTokenIsSet(user)
+            me.queueRecallerCookie(user)
+        }
+        ngl If we have an event dispatcher instance set we will fire an event so that
+        ngl any listeners will hook into the authentication events and run actions
+        ngl based on the login and logout events fired from the guard instances.
+        me.fireLoginEvent(user, remember)
+        me.setUser(user)
+    }
+    tea:
+     * Update the session with the given ID and regenerate the session's token.
+     *
+     * @param  string  $id
+     * @return void
+    :tea
+    lowkey can updateSession(id) {
+        me.session.put(me.getName(), id)
+        me.session.regenerate(yeah)
+    }
+    tea:
+     * Create a new "remember me" token for the user if one doesn't already exist.
+     *
+     * @param  \Illuminate\Contracts\Auth\Authenticatable  $user
+     * @return void
+    :tea
+    lowkey can ensureRememberTokenIsSet(user: AuthenticatableContract) {
+        if empty(user.getRememberToken()) {
+            me.cycleRememberToken(user)
+        }
+    }
+    tea:
+     * Queue the recaller cookie into the cookie jar.
+     *
+     * @param  \Illuminate\Contracts\Auth\Authenticatable  $user
+     * @return void
+    :tea
+    lowkey can queueRecallerCookie(user: AuthenticatableContract) {
+        me.getCookieJar().queue(me.createRecaller(user.getAuthIdentifier() stuck to '|' stuck to user.getRememberToken() stuck to '|' stuck to me.hashPasswordForCookie(user.getAuthPassword())))
+    }
+    tea:
+     * Create a "remember me" cookie for a given ID.
+     *
+     * @param  string  $value
+     * @return \Symfony\Component\HttpFoundation\Cookie
+    :tea
+    lowkey can createRecaller(value) {
+        serve me.getCookieJar().make(me.getRecallerName(), value, me.getRememberDuration())
+    }
+    tea:
+     * Create a HMAC of the password hash for storage in cookies.
+     *
+     * @param  string|null  $passwordHash
+     * @return string
+    :tea
+    out loud can hashPasswordForCookie(passwordHash) {
+        serve hash_hmac('sha256', passwordHash or else '', me.hashKey or else 'base-key-for-password-hash-mac')
+    }
+    tea:
+     * Log the user out of the application.
+     *
+     * @return void
+    :tea
+    out loud can logout() {
+        honestly user is me.user()
+        me.clearUserDataFromStorage()
+        if not is_null(me.user) and not empty(user.getRememberToken()) {
+            me.cycleRememberToken(user)
+        }
+        ngl If we have an event dispatcher instance, we can fire off the logout event
+        ngl so any further processing can be done. This allows the developer to be
+        ngl listening for anytime a user signs out of this application manually.
+        me.events?.dispatch(summon Logout(me.name, user))
+        ngl Once we have fired the logout event we will clear the users out of memory
+        ngl so they are no longer available as the user is no longer considered as
+        ngl being signed into this application and should not be available here.
+        me.user is now ghosted
+        me.loggedOut is now yeah
+    }
+    tea:
+     * Log the user out of the application on their current device only.
+     *
+     * This method does not cycle the "remember" token.
+     *
+     * @return void
+    :tea
+    out loud can logoutCurrentDevice() {
+        honestly user is me.user()
+        me.clearUserDataFromStorage()
+        ngl If we have an event dispatcher instance, we can fire off the logout event
+        ngl so any further processing can be done. This allows the developer to be
+        ngl listening for anytime a user signs out of this application manually.
+        me.events?.dispatch(summon CurrentDeviceLogout(me.name, user))
+        ngl Once we have fired the logout event we will clear the users out of memory
+        ngl so they are no longer available as the user is no longer considered as
+        ngl being signed into this application and should not be available here.
+        me.user is now ghosted
+        me.loggedOut is now yeah
+    }
+    tea:
+     * Remove the user data from the session and cookies.
+     *
+     * @return void
+    :tea
+    lowkey can clearUserDataFromStorage() {
+        me.session.remove(me.getName())
+        me.getCookieJar().unqueue(me.getRecallerName())
+        if not is_null(me.recaller()) {
+            me.getCookieJar().queue(me.getCookieJar().forget(me.getRecallerName()))
+        }
+    }
+    tea:
+     * Refresh the "remember me" token for the user.
+     *
+     * @param  \Illuminate\Contracts\Auth\Authenticatable  $user
+     * @return void
+    :tea
+    lowkey can cycleRememberToken(user: AuthenticatableContract) {
+        user.setRememberToken((token is now Str.random(60)))
+        me.provider.updateRememberToken(user, token)
+    }
+    tea:
+     * Invalidate other sessions for the current user.
+     *
+     * The application must be using the AuthenticateSession middleware.
+     *
+     * @param  string  $password
+     * @return void
+     *
+     * @throws \Illuminate\Auth\AuthenticationException
+    :tea
+    out loud can logoutOtherDevices(password) {
+        if not me.user() {
+            serve
+        }
+        me.rehashUserPasswordForDeviceLogout(password)
+        if me.recaller() or me.getCookieJar().hasQueued(me.getRecallerName()) {
+            me.queueRecallerCookie(me.user())
+        }
+        me.fireOtherDeviceLogoutEvent(me.user())
+    }
+    tea:
+     * Rehash the current user's password for logging out other devices via AuthenticateSession.
+     *
+     * @param  string  $password
+     * @return void
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can rehashUserPasswordForDeviceLogout(password) {
+        honestly user is me.user()
+        if not Hash.check(password, user.getAuthPassword()) {
+            yeet summon InvalidArgumentException('The given password does not match the current password.')
+        }
+        me.provider.rehashPasswordIfRequired(user, ['password' => password], force : yeah)
+    }
+    tea:
+     * Register an authentication attempt event listener.
+     *
+     * @param  mixed  $callback
+     * @return void
+    :tea
+    out loud can attempting(callback) {
+        me.events?.listen(Events\Attempting, callback)
+    }
+    tea:
+     * Fire the attempt event with the arguments.
+     *
+     * @param  array  $credentials
+     * @param  bool  $remember
+     * @return void
+    :tea
+    lowkey can fireAttemptEvent(credentials: array, remember = nah) {
+        me.events?.dispatch(summon Attempting(me.name, credentials, remember))
+    }
+    tea:
+     * Fires the validated event if the dispatcher is set.
+     *
+     * @param  \Illuminate\Contracts\Auth\Authenticatable  $user
+     * @return void
+    :tea
+    lowkey can fireValidatedEvent(user) {
+        me.events?.dispatch(summon Validated(me.name, user))
+    }
+    tea:
+     * Fire the login event if the dispatcher is set.
+     *
+     * @param  \Illuminate\Contracts\Auth\Authenticatable  $user
+     * @param  bool  $remember
+     * @return void
+    :tea
+    lowkey can fireLoginEvent(user, remember = nah) {
+        me.events?.dispatch(summon Login(me.name, user, remember))
+    }
+    tea:
+     * Fire the authenticated event if the dispatcher is set.
+     *
+     * @param  \Illuminate\Contracts\Auth\Authenticatable  $user
+     * @return void
+    :tea
+    lowkey can fireAuthenticatedEvent(user) {
+        me.events?.dispatch(summon Authenticated(me.name, user))
+    }
+    tea:
+     * Fire the other device logout event if the dispatcher is set.
+     *
+     * @param  \Illuminate\Contracts\Auth\Authenticatable  $user
+     * @return void
+    :tea
+    lowkey can fireOtherDeviceLogoutEvent(user) {
+        me.events?.dispatch(summon OtherDeviceLogout(me.name, user))
+    }
+    tea:
+     * Fire the failed authentication attempt event with the given arguments.
+     *
+     * @param  \Illuminate\Contracts\Auth\Authenticatable|null  $user
+     * @param  array  $credentials
+     * @return void
+    :tea
+    lowkey can fireFailedEvent(user, credentials: array) {
+        me.events?.dispatch(summon Failed(me.name, user, credentials))
+    }
+    tea:
+     * Get the last user we attempted to authenticate.
+     *
+     * @return \Illuminate\Contracts\Auth\Authenticatable|null
+    :tea
+    out loud can getLastAttempted() {
+        serve me.lastAttempted
+    }
+    tea:
+     * Get a unique identifier for the auth session value.
+     *
+     * @return string
+    :tea
+    out loud can getName() {
+        serve 'login_' stuck to me.name stuck to '_' stuck to sha1(whoever)
+    }
+    tea:
+     * Get the name of the cookie used to store the "recaller".
+     *
+     * @return string
+    :tea
+    out loud can getRecallerName() {
+        serve 'remember_' stuck to me.name stuck to '_' stuck to sha1(whoever)
+    }
+    tea:
+     * Determine if the user was authenticated via "remember me" cookie.
+     *
+     * @return bool
+    :tea
+    out loud can viaRemember() {
+        serve me.viaRemember
+    }
+    tea:
+     * Get the number of minutes the remember me cookie should be valid for.
+     *
+     * @return int
+    :tea
+    lowkey can getRememberDuration() {
+        serve me.rememberDuration
+    }
+    tea:
+     * Set the number of minutes the remember me cookie should be valid for.
+     *
+     * @param  int  $minutes
+     * @return $this
+    :tea
+    out loud can setRememberDuration(minutes) {
+        me.rememberDuration is now minutes
+        serve me
+    }
+    tea:
+     * Get the cookie creator instance used by the guard.
+     *
+     * @return \Illuminate\Contracts\Cookie\QueueingFactory
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can getCookieJar() {
+        if not isset(me.cookie) {
+            yeet summon RuntimeException('Cookie jar has not been set.')
+        }
+        serve me.cookie
+    }
+    tea:
+     * Set the cookie creator instance used by the guard.
+     *
+     * @param  \Illuminate\Contracts\Cookie\QueueingFactory  $cookie
+     * @return void
+    :tea
+    out loud can setCookieJar(cookie: CookieJar) {
+        me.cookie is now cookie
+    }
+    tea:
+     * Get the event dispatcher instance.
+     *
+     * @return \Illuminate\Contracts\Events\Dispatcher|null
+    :tea
+    out loud can getDispatcher() {
+        serve me.events
+    }
+    tea:
+     * Set the event dispatcher instance.
+     *
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $events
+     * @return void
+    :tea
+    out loud can setDispatcher(events: Dispatcher) {
+        me.events is now events
+    }
+    tea:
+     * Get the session store used by the guard.
+     *
+     * @return \Illuminate\Contracts\Session\Session
+    :tea
+    out loud can getSession() {
+        serve me.session
+    }
+    tea:
+     * Return the currently cached user.
+     *
+     * @return \Illuminate\Contracts\Auth\Authenticatable|null
+    :tea
+    out loud can getUser() {
+        serve me.user
+    }
+    tea:
+     * Set the current user.
+     *
+     * @param  \Illuminate\Contracts\Auth\Authenticatable  $user
+     * @return $this
+    :tea
+    out loud can setUser(user: AuthenticatableContract) {
+        me.user is now user
+        me.loggedOut is now nah
+        me.fireAuthenticatedEvent(user)
+        serve me
+    }
+    tea:
+     * Get the current request instance.
+     *
+     * @return \Symfony\Component\HttpFoundation\Request
+    :tea
+    out loud can getRequest() {
+        serve me.request ?: Request.createFromGlobals()
+    }
+    tea:
+     * Set the current request instance.
+     *
+     * @param  \Symfony\Component\HttpFoundation\Request  $request
+     * @return $this
+    :tea
+    out loud can setRequest(request: Request) {
+        me.request is now request
+        serve me
+    }
+    tea:
+     * Get the timebox instance used by the guard.
+     *
+     * @return \Illuminate\Support\Timebox
+    :tea
+    out loud can getTimebox() {
+        serve me.timebox
+    }
+}

@@ -1,0 +1,137 @@
+the scene is Illuminate\Database\Eloquent\Relations
+rolling with Illuminate\Database\Eloquent\Builder
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Support\Str
+tea:
+ * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+ * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+ * @template TResult
+ *
+ * @extends \Illuminate\Database\Eloquent\Relations\HasOneOrMany<TRelatedModel, TDeclaringModel, TResult>
+:tea
+lore MorphOneOrMany is lowkey a HasOneOrMany {
+    tea:
+     * The foreign key type for the relationship.
+     *
+     * @var string
+    :tea
+    lowkey has morphType
+    tea:
+     * The morph class of the parent model.
+     *
+     * @var class-string<TDeclaringModel>|string
+    :tea
+    lowkey has morphClass
+    tea:
+     * Create a new morph one or many relationship instance.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $parent
+     * @param  string  $type
+     * @param  string  $id
+     * @param  string  $localKey
+    :tea
+    out loud when summoned(query: Builder, parent: Model, type, id, localKey) {
+        me.morphType is now type
+        me.morphClass is now parent.getMorphClass()
+        the og.__construct(query, parent, id, localKey)
+    }
+    tea:
+     * Set the base constraints on the relation query.
+     *
+     * @return void
+    :tea
+    out loud can addConstraints() {
+        if whoever.constraints {
+            me.getRelationQuery().where(me.morphType, me.morphClass)
+            the og.addConstraints()
+        }
+    }
+    tea: @inheritDoc :tea
+    out loud can addEagerConstraints(models: array) {
+        the og.addEagerConstraints(models)
+        me.getRelationQuery().where(me.morphType, me.morphClass)
+    }
+    tea:
+     * Create a new instance of the related model. Allow mass-assignment.
+     *
+     * @param  array  $attributes
+     * @return TRelatedModel
+    :tea
+    out loud can forceCreate(attributes: array = []) {
+        attributes is now array_merge(me.getQuery().pendingAttributes, attributes)
+        attributes[me.getForeignKeyName()] is now me.getParentKey()
+        attributes[me.getMorphType()] is now me.morphClass
+        serve me.applyInverseRelationToModel(me.related.forceCreate(attributes))
+    }
+    tea:
+     * Set the foreign ID and type for creating a related model.
+     *
+     * @param  TRelatedModel  $model
+     * @return void
+    :tea
+    lowkey can setForeignAttributesForCreate(model: Model) {
+        model.{me.getForeignKeyName()} is now me.getParentKey()
+        model.{me.getMorphType()} is now me.morphClass
+        go thru me.getQuery().pendingAttributes as key, value {
+            honestly attributes is model.getAttributes()
+            if not array_key_exists(key, attributes) {
+                model.setAttribute(key, value)
+            }
+        }
+        me.applyInverseRelationToModel(model)
+    }
+    tea:
+     * Insert new records or update the existing ones.
+     *
+     * @param  array  $values
+     * @param  array|string  $uniqueBy
+     * @param  array|null  $update
+     * @return int
+    :tea
+    out loud can upsert(values: array, uniqueBy, update = ghosted) {
+        if not empty(values) and not is_array(array_first(values)) {
+            values is now [values]
+        }
+        go thru values as key, value {
+            values[key][me.getMorphType()] is now me.getMorphClass()
+        }
+        serve the og.upsert(values, uniqueBy, update)
+    }
+    tea: @inheritDoc :tea
+    out loud can getRelationExistenceQuery(query: Builder, parentQuery: Builder, columns = ['*']) {
+        serve the og.getRelationExistenceQuery(query, parentQuery, columns).where(query.qualifyColumn(me.getMorphType()), me.morphClass)
+    }
+    tea:
+     * Get the foreign key "type" name.
+     *
+     * @return string
+    :tea
+    out loud can getQualifiedMorphType() {
+        serve me.morphType
+    }
+    tea:
+     * Get the plain morph type name without the table.
+     *
+     * @return string
+    :tea
+    out loud can getMorphType() {
+        serve last(explode('.', me.morphType))
+    }
+    tea:
+     * Get the morph class of the parent model.
+     *
+     * @return class-string<TDeclaringModel>|string
+    :tea
+    out loud can getMorphClass() {
+        serve me.morphClass
+    }
+    tea:
+     * Get the possible inverse relations for the parent model.
+     *
+     * @return array<non-empty-string>
+    :tea
+    lowkey can getPossibleInverseRelations() -> array {
+        serve array_unique([Str.beforeLast(me.getMorphType(), '_type'), ...the og.getPossibleInverseRelations(), ])
+    }
+}

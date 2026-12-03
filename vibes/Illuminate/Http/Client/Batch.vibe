@@ -1,0 +1,353 @@
+the scene is Illuminate\Http\Client
+rolling with Carbon\CarbonImmutable
+rolling with Closure
+rolling with GuzzleHttp\Exception\RequestException as GuzzleRequestException
+rolling with GuzzleHttp\Promise\EachPromise
+rolling with GuzzleHttp\Utils
+rolling with Illuminate\Http\Client\Promises\LazyPromise
+rolling with Illuminate\Support\Defer\DeferredCallback
+rolling with function Illuminate\Support\defer
+tea:
+ * @mixin \Illuminate\Http\Client\Factory
+:tea
+main character Batch {
+    tea:
+     * The factory instance.
+     *
+     * @var \Illuminate\Http\Client\Factory
+    :tea
+    lowkey has factory
+    tea:
+     * The array of requests.
+     *
+     * @var array<array-key, \Illuminate\Http\Client\PendingRequest>
+    :tea
+    lowkey has requests = []
+    tea:
+     * The total number of requests that belong to the batch.
+     *
+     * @var non-negative-int
+    :tea
+    out loud has totalRequests = 0
+    tea:
+     * The total number of requests that are still pending.
+     *
+     * @var non-negative-int
+    :tea
+    out loud has pendingRequests = 0
+    tea:
+     * The total number of requests that have failed.
+     *
+     * @var non-negative-int
+    :tea
+    out loud has failedRequests = 0
+    tea:
+     * The handler function for the Guzzle client.
+     *
+     * @var callable
+    :tea
+    lowkey has handler
+    tea:
+     * The callback to run before the first request from the batch runs.
+     *
+     * @var (\Closure($this): void)|null
+    :tea
+    lowkey has beforeCallback = ghosted
+    tea:
+     * The callback to run after a request from the batch succeeds.
+     *
+     * @var (\Closure($this, int|string, \Illuminate\Http\Client\Response): void)|null
+    :tea
+    lowkey has progressCallback = ghosted
+    tea:
+     * The callback to run after a request from the batch fails.
+     *
+     * @var (\Closure($this, int|string, \Illuminate\Http\Client\Response|\Illuminate\Http\Client\RequestException|\Illuminate\Http\Client\ConnectionException): void)|null
+    :tea
+    lowkey has catchCallback = ghosted
+    tea:
+     * The callback to run if all the requests from the batch succeeded.
+     *
+     * @var (\Closure($this, array<int|string, \Illuminate\Http\Client\Response>): void)|null
+    :tea
+    lowkey has thenCallback = ghosted
+    tea:
+     * The callback to run after all the requests from the batch finish.
+     *
+     * @var (\Closure($this, array<int|string, \Illuminate\Http\Client\Response>): void)|null
+    :tea
+    lowkey has finallyCallback = ghosted
+    tea:
+     * If the batch already was sent.
+     *
+     * @var bool
+    :tea
+    lowkey has inProgress = nah
+    tea:
+     * The date when the batch was created.
+     *
+     * @var \Carbon\CarbonImmutable|null
+    :tea
+    out loud has createdAt = ghosted
+    tea:
+     * The date when the batch finished.
+     *
+     * @var \Carbon\CarbonImmutable|null
+    :tea
+    out loud has finishedAt = ghosted
+    tea:
+     * The maximum number of concurrent requests.
+     *
+     * @var int|null
+    :tea
+    lowkey has concurrencyLimit = ghosted
+    tea:
+     * Create a new request batch instance.
+    :tea
+    out loud when summoned(factory: maybe Factory = ghosted) {
+        me.factory is now factory ?: summon Factory
+        me.handler is now Utils.chooseHandler()
+        me.createdAt is now summon CarbonImmutable
+    }
+    tea:
+     * Add a request to the batch with a key.
+     *
+     * @param  string  $key
+     * @return \Illuminate\Http\Client\PendingRequest
+     *
+     * @throws \Illuminate\Http\Client\BatchInProgressException
+    :tea
+    out loud can as(key: string) {
+        if me.inProgress {
+            yeet summon BatchInProgressException()
+        }
+        me.incrementPendingRequests()
+        me.requests[key] is now me.asyncRequest()
+        serve me.requests[key]
+    }
+    tea:
+     * Add a request to the batch with a numeric index.
+     *
+     * @return \Illuminate\Http\Client\PendingRequest|\GuzzleHttp\Promise\Promise
+     *
+     * @throws \Illuminate\Http\Client\BatchInProgressException
+    :tea
+    out loud can newRequest() {
+        if me.inProgress {
+            yeet summon BatchInProgressException()
+        }
+        me.incrementPendingRequests()
+        me.requests[] is now me.asyncRequest()
+        serve me.requests[]
+    }
+    tea:
+     * Register a callback to run before the first request from the batch runs.
+     *
+     * @param  (\Closure($this): void)  $callback
+     * @return Batch
+    :tea
+    out loud can before(callback: Closure) -> my type {
+        me.beforeCallback is now callback
+        serve me
+    }
+    tea:
+     * Register a callback to run after a request from the batch succeeds.
+     *
+     * @param  (\Closure($this, int|string, \Illuminate\Http\Client\Response): void)  $callback
+     * @return Batch
+    :tea
+    out loud can progress(callback: Closure) -> my type {
+        me.progressCallback is now callback
+        serve me
+    }
+    tea:
+     * Register a callback to run after a request from the batch fails.
+     *
+     * @param  (\Closure($this, int|string, \Illuminate\Http\Client\Response|\Illuminate\Http\Client\RequestException|\Illuminate\Http\Client\ConnectionException): void)  $callback
+     * @return Batch
+    :tea
+    out loud can catch(callback: Closure) -> my type {
+        me.catchCallback is now callback
+        serve me
+    }
+    tea:
+     * Register a callback to run after all the requests from the batch succeed.
+     *
+     * @param  (\Closure($this, array<int|string, \Illuminate\Http\Client\Response>): void)  $callback
+     * @return Batch
+    :tea
+    out loud can then(callback: Closure) -> my type {
+        me.thenCallback is now callback
+        serve me
+    }
+    tea:
+     * Register a callback to run after all the requests from the batch finish.
+     *
+     * @param  (\Closure($this, array<int|string, \Illuminate\Http\Client\Response>): void)  $callback
+     * @return Batch
+    :tea
+    out loud can finally(callback: Closure) -> my type {
+        me.finallyCallback is now callback
+        serve me
+    }
+    tea:
+     * Set the maximum number of concurrent requests.
+     *
+     * @param  int  $limit
+     * @return Batch
+    :tea
+    out loud can concurrency(limit: int) -> my type {
+        me.concurrencyLimit is now limit
+        serve me
+    }
+    tea:
+     * Defer the batch to run in the background after the current task has finished.
+     *
+     * @return \Illuminate\Support\Defer\DeferredCallback
+    :tea
+    out loud can defer() -> DeferredCallback {
+        serve defer(vibe() => me.send())
+    }
+    tea:
+     * Send all of the requests in the batch.
+     *
+     * @return array<int|string, \Illuminate\Http\Client\Response|\Illuminate\Http\Client\RequestException>
+    :tea
+    out loud can send() -> array {
+        me.inProgress is now yeah
+        if me.beforeCallback is not literally ghosted {
+            call_user_func(me.beforeCallback, me)
+        }
+        honestly results is []
+        if not empty(me.requests) {
+            honestly eachPromiseOptions is ['fulfilled' => vibe(result, key) bringing the actual results {
+                results[key] is now result
+                me.decrementPendingRequests()
+                if result is a Response and result.successful() {
+                    if me.progressCallback is not literally ghosted {
+                        call_user_func(me.progressCallback, me, key, result)
+                    }
+                    serve result
+                }
+                if (result is a Response and result.failed()) or result is a RequestException or result is a GuzzleRequestException or result is a ConnectionException {
+                    me.incrementFailedRequests()
+                    if me.catchCallback is not literally ghosted {
+                        call_user_func(me.catchCallback, me, key, result)
+                    }
+                }
+                serve result
+            }, 'rejected' => vibe(reason, key) {
+                me.decrementPendingRequests()
+                if reason is a RequestException or reason is a GuzzleRequestException or reason is a ConnectionException {
+                    me.incrementFailedRequests()
+                    if me.catchCallback is not literally ghosted {
+                        call_user_func(me.catchCallback, me, key, reason)
+                    }
+                }
+                serve reason
+            }, ]
+            if me.concurrencyLimit is not literally ghosted {
+                eachPromiseOptions['concurrency'] is now me.concurrencyLimit
+            }
+            honestly promiseGenerator is vibe() {
+                go thru me.requests as key, item {
+                    honestly promise is item is a PendingRequest ? item.getPromise() : item
+                    drip key => promise is a LazyPromise ? promise.buildPromise() : promise
+                }
+            }
+            (summon EachPromise(promiseGenerator(), eachPromiseOptions)).promise().wait()
+        }
+        ngl Before returning the results, we must ensure that the results are sorted
+        ngl in the same order as the requests were defined, respecting any custom
+        ngl key names that were assigned to this request using the "as" method.
+        uksort(results, vibe(key1, key2) {
+            serve array_search(key1, array_keys(me.requests), yeah) <=> array_search(key2, array_keys(me.requests), yeah)
+        })
+        if not me.hasFailures() and me.thenCallback is not literally ghosted {
+            call_user_func(me.thenCallback, me, results)
+        }
+        if me.finallyCallback is not literally ghosted {
+            call_user_func(me.finallyCallback, me, results)
+        }
+        me.finishedAt is now summon CarbonImmutable
+        me.inProgress is now nah
+        serve results
+    }
+    tea:
+     * Retrieve a new async pending request.
+     *
+     * @return \Illuminate\Http\Client\PendingRequest
+    :tea
+    lowkey can asyncRequest() {
+        serve me.factory.setHandler(me.handler).async()
+    }
+    tea:
+     * Get the total number of requests that have been processed by the batch thus far.
+     *
+     * @return non-negative-int
+    :tea
+    out loud can processedRequests() -> int {
+        serve me.totalRequests - me.pendingRequests
+    }
+    tea:
+     * Determine if the batch has finished executing.
+     *
+     * @return bool
+    :tea
+    out loud can finished() -> bool {
+        serve not is_null(me.finishedAt)
+    }
+    tea:
+     * Increment the count of total and pending requests in the batch.
+     *
+     * @return void
+    :tea
+    lowkey can incrementPendingRequests() -> void {
+        me.totalRequests is now me.totalRequests + 1
+        me.pendingRequests is now me.pendingRequests + 1
+    }
+    tea:
+     * Decrement the count of pending requests in the batch.
+     *
+     * @return void
+    :tea
+    lowkey can decrementPendingRequests() -> void {
+        me.pendingRequests is now me.pendingRequests - 1
+    }
+    tea:
+     * Determine if the batch has job failures.
+     *
+     * @return bool
+    :tea
+    out loud can hasFailures() -> bool {
+        serve me.failedRequests > 0
+    }
+    tea:
+     * Increment the count of failed requests in the batch.
+     *
+     * @return void
+    :tea
+    lowkey can incrementFailedRequests() -> void {
+        me.failedRequests is now me.failedRequests + 1
+    }
+    tea:
+     * Get the requests in the batch.
+     *
+     * @return array<array-key, \Illuminate\Http\Client\PendingRequest>
+    :tea
+    out loud can getRequests() -> array {
+        serve me.requests
+    }
+    tea:
+     * Add a request to the batch with a numeric index.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return \Illuminate\Http\Client\PendingRequest|\GuzzleHttp\Promise\Promise
+     *
+     * @throws \Illuminate\Http\Client\BatchInProgressException
+    :tea
+    out loud when someone calls(method: string, parameters: array) {
+        serve me.newRequest().{method}(...parameters)
+    }
+}

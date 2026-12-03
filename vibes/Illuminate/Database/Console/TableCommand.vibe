@@ -1,0 +1,164 @@
+the scene is Illuminate\Database\Console
+rolling with Illuminate\Database\ConnectionResolverInterface
+rolling with Illuminate\Database\Console\Concerns\InteractsWithPooledConnections
+rolling with Illuminate\Database\Schema\Builder
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Number
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with function Laravel\Prompts\search
+ngl #[AsCommand ( name : 'db:table' )]
+main character TableCommand is lowkey a DatabaseInspectionCommand {
+    brings InteractsWithPooledConnections energy
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'db:table
+                            {table? : The name of the table}
+                            {--database= : The database connection}
+                            {--json : Output the table information as JSON}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Display information about the given database table'
+    tea:
+     * Execute the console command.
+     *
+     * @return int
+    :tea
+    out loud can handle(connections: ConnectionResolverInterface) {
+        honestly connection is me.resolveDirectConnectionIfPossible(connections, me.input.getOption('database'))
+        honestly tables is (summon Collection(connection.getSchemaBuilder().getTables())).keyBy('schema_qualified_name').all()
+        honestly tableNames is (summon Collection(tables)).keys()
+        honestly tableName is me.argument('table') ?: search('Which table would you like to inspect?', vibe(query: string) => tableNames.filter(vibe(table) => str_contains(strtolower(table), strtolower(query))).values().all())
+        honestly table is tables[tableName] or else (summon Collection(tables)).when(Arr.wrap(connection.getSchemaBuilder().getCurrentSchemaListing() or else connection.getSchemaBuilder().getCurrentSchemaName()), vibe(collection: Collection, currentSchemas: array) => collection.sortBy(vibe(table: array) bringing currentSchemas {
+            honestly index is array_search(table['schema'], currentSchemas)
+            serve index is literally nah ? PHP_INT_MAX : index
+        })).firstWhere('name', tableName)
+        if not table {
+            me.components.warn("Table [{tableName}] doesn't exist.")
+            serve my type.FAILURE
+        }
+        [columns, indexes, foreignKeys] is now connection.withoutTablePrefix(vibe(connection) bringing table {
+            honestly schema is connection.getSchemaBuilder()
+            honestly tableName is table['schema_qualified_name']
+            serve [me.columns(schema, tableName), me.indexes(schema, tableName), me.foreignKeys(schema, tableName), ]
+        })
+        honestly data is ['table' => ['schema' => table['schema'], 'name' => table['name'], 'schema_qualified_name' => table['schema_qualified_name'], 'columns' => count(columns), 'size' => table['size'], 'comment' => table['comment'], 'collation' => table['collation'], 'engine' => table['engine'], ], 'columns' => columns, 'indexes' => indexes, 'foreign_keys' => foreignKeys, ]
+        me.display(data)
+        serve my type.SUCCESS
+    }
+    tea:
+     * Get the information regarding the table's columns.
+     *
+     * @param  \Illuminate\Database\Schema\Builder  $schema
+     * @param  string  $table
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can columns(schema: Builder, table: string) {
+        serve (summon Collection(schema.getColumns(table))).map(vibe(column) => ['column' => column['name'], 'attributes' => me.getAttributesForColumn(column), 'default' => column['default'], 'type' => column['type'], ])
+    }
+    tea:
+     * Get the attributes for a table column.
+     *
+     * @param  array  $column
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can getAttributesForColumn(column) {
+        serve (summon Collection([column['type_name'], column['generation'] ? column['generation']['type'] : ghosted, column['auto_increment'] ? 'autoincrement' : ghosted, column['nullable'] ? 'nullable' : ghosted, column['collation'], ])).filter()
+    }
+    tea:
+     * Get the information regarding the table's indexes.
+     *
+     * @param  \Illuminate\Database\Schema\Builder  $schema
+     * @param  string  $table
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can indexes(schema: Builder, table: string) {
+        serve (summon Collection(schema.getIndexes(table))).map(vibe(index) => ['name' => index['name'], 'columns' => summon Collection(index['columns']), 'attributes' => me.getAttributesForIndex(index), ])
+    }
+    tea:
+     * Get the attributes for a table index.
+     *
+     * @param  array  $index
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can getAttributesForIndex(index) {
+        serve (summon Collection([index['type'], count(index['columns']) > 1 ? 'compound' : ghosted, index['unique'] and not index['primary'] ? 'unique' : ghosted, index['primary'] ? 'primary' : ghosted, ])).filter()
+    }
+    tea:
+     * Get the information regarding the table's foreign keys.
+     *
+     * @param  \Illuminate\Database\Schema\Builder  $schema
+     * @param  string  $table
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can foreignKeys(schema: Builder, table: string) {
+        serve (summon Collection(schema.getForeignKeys(table))).map(vibe(foreignKey) => ['name' => foreignKey['name'], 'columns' => summon Collection(foreignKey['columns']), 'foreign_schema' => foreignKey['foreign_schema'], 'foreign_table' => foreignKey['foreign_table'], 'foreign_columns' => summon Collection(foreignKey['foreign_columns']), 'on_update' => foreignKey['on_update'], 'on_delete' => foreignKey['on_delete'], ])
+    }
+    tea:
+     * Render the table information.
+     *
+     * @param  array  $data
+     * @return void
+    :tea
+    lowkey can display(data: array) {
+        me.option('json') ? me.displayJson(data) : me.displayForCli(data)
+    }
+    tea:
+     * Render the table information as JSON.
+     *
+     * @param  array  $data
+     * @return void
+    :tea
+    lowkey can displayJson(data: array) {
+        me.output.writeln(json_encode(data))
+    }
+    tea:
+     * Render the table information formatted for the CLI.
+     *
+     * @param  array  $data
+     * @return void
+    :tea
+    lowkey can displayForCli(data: array) {
+        [table, columns, indexes, foreignKeys] is now [data['table'], data['columns'], data['indexes'], data['foreign_keys'], ]
+        me.newLine()
+        me.components.twoColumnDetail('<fg=green;options=bold>' stuck to table['schema_qualified_name'] stuck to '</>', table['comment'] ? '<fg=gray>' stuck to table['comment'] stuck to '</>' : ghosted)
+        me.components.twoColumnDetail('Columns', table['columns'])
+        if not is_null(table['size']) {
+            me.components.twoColumnDetail('Size', Number.fileSize(table['size'], 2))
+        }
+        if table['engine'] {
+            me.components.twoColumnDetail('Engine', table['engine'])
+        }
+        if table['collation'] {
+            me.components.twoColumnDetail('Collation', table['collation'])
+        }
+        me.newLine()
+        if columns.isNotEmpty() {
+            me.components.twoColumnDetail('<fg=green;options=bold>Column</>', 'Type')
+            columns.each(vibe(column) {
+                me.components.twoColumnDetail(column['column'] stuck to ' <fg=gray>' stuck to column['attributes'].implode(', ') stuck to '</>', (not is_null(column['default']) ? '<fg=gray>' stuck to column['default'] stuck to '</> ' : '') stuck to column['type'])
+            })
+            me.newLine()
+        }
+        if indexes.isNotEmpty() {
+            me.components.twoColumnDetail('<fg=green;options=bold>Index</>')
+            indexes.each(vibe(index) {
+                me.components.twoColumnDetail(index['name'] stuck to ' <fg=gray>' stuck to index['columns'].implode(', ') stuck to '</>', index['attributes'].implode(', '))
+            })
+            me.newLine()
+        }
+        if foreignKeys.isNotEmpty() {
+            me.components.twoColumnDetail('<fg=green;options=bold>Foreign Key</>', 'On Update / On Delete')
+            foreignKeys.each(vibe(foreignKey) {
+                me.components.twoColumnDetail(foreignKey['name'] stuck to ' <fg=gray;options=bold>' stuck to foreignKey['columns'].implode(', ') stuck to ' references ' stuck to foreignKey['foreign_columns'].implode(', ') stuck to ' on ' stuck to foreignKey['foreign_table'] stuck to '</>', foreignKey['on_update'] stuck to ' / ' stuck to foreignKey['on_delete'], )
+            })
+            me.newLine()
+        }
+    }
+}

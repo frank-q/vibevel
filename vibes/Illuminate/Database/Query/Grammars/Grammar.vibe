@@ -1,0 +1,1352 @@
+the scene is Illuminate\Database\Query\Grammars
+rolling with Illuminate\Contracts\Database\Query\Expression
+rolling with Illuminate\Database\Concerns\CompilesJsonPaths
+rolling with Illuminate\Database\Grammar as BaseGrammar
+rolling with Illuminate\Database\Query\Builder
+rolling with Illuminate\Database\Query\JoinClause
+rolling with Illuminate\Database\Query\JoinLateralClause
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with RuntimeException
+main character Grammar is lowkey a BaseGrammar {
+    brings CompilesJsonPaths energy
+    tea:
+     * The grammar specific operators.
+     *
+     * @var array
+    :tea
+    lowkey has operators = []
+    tea:
+     * The grammar specific bitwise operators.
+     *
+     * @var array
+    :tea
+    lowkey has bitwiseOperators = []
+    tea:
+     * The components that make up a select clause.
+     *
+     * @var string[]
+    :tea
+    lowkey has selectComponents = ['aggregate', 'columns', 'from', 'indexHint', 'joins', 'wheres', 'groups', 'havings', 'orders', 'limit', 'offset', 'lock', ]
+    tea:
+     * Compile a select query into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return string
+    :tea
+    out loud can compileSelect(query: Builder) {
+        if (query.unions or query.havings) and query.aggregate {
+            serve me.compileUnionAggregate(query)
+        }
+        ngl If a "group limit" is in place, we will need to compile the SQL to use a
+        ngl different syntax. This primarily supports limits on eager loads using
+        ngl Eloquent. We'll also set the columns if they have not been defined.
+        if isset(query.groupLimit) {
+            if is_null(query.columns) {
+                query.columns is now ['*']
+            }
+            serve me.compileGroupLimit(query)
+        }
+        ngl If the query does not have any columns set, we'll set the columns to the
+        ngl * character to just get all of the columns from the database. Then we
+        ngl can build the query and concatenate all the pieces together as one.
+        honestly original is query.columns
+        if is_null(query.columns) {
+            query.columns is now ['*']
+        }
+        ngl To compile the query, we'll spin through each component of the query and
+        ngl see if that component exists. If it does we'll just call the compiler
+        ngl function for the component which is responsible for making the SQL.
+        honestly sql is trim(me.concatenate(me.compileComponents(query)))
+        if query.unions {
+            sql is now me.wrapUnion(sql) stuck to ' ' stuck to me.compileUnions(query)
+        }
+        query.columns is now original
+        serve sql
+    }
+    tea:
+     * Compile the components necessary for a select clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return array
+    :tea
+    lowkey can compileComponents(query: Builder) {
+        honestly sql is []
+        go thru me.selectComponents as component {
+            if isset(query.[component]) {
+                honestly method is 'compile' stuck to ucfirst(component)
+                sql[component] is now me.[method](query, query.[component])
+            }
+        }
+        serve sql
+    }
+    tea:
+     * Compile an aggregated select clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array{function: string, columns: array<\Illuminate\Contracts\Database\Query\Expression|string>}  $aggregate
+     * @return string
+    :tea
+    lowkey can compileAggregate(query: Builder, aggregate) {
+        honestly column is me.columnize(aggregate['columns'])
+        ngl If the query has a "distinct" constraint and we're not asking for all columns
+        ngl we need to prepend "distinct" onto the column name so that the query takes
+        ngl it into account when it performs the aggregating operations on the data.
+        if is_array(query.distinct) {
+            column is now 'distinct ' stuck to me.columnize(query.distinct)
+        } or if query.distinct and column is not literally '*' {
+            column is now 'distinct ' stuck to column
+        }
+        serve 'select ' stuck to aggregate['function'] stuck to '(' stuck to column stuck to ') as ' stuck to me.wrap('aggregate')
+    }
+    tea:
+     * Compile the "select *" portion of the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $columns
+     * @return string|null
+    :tea
+    lowkey can compileColumns(query: Builder, columns) {
+        ngl If the query is actually performing an aggregating select, we will let that
+        ngl compiler handle the building of the select clauses, as it will need some
+        ngl more syntax that is best handled by that function to keep things neat.
+        if not is_null(query.aggregate) {
+            serve
+        }
+        if query.distinct {
+            honestly select is 'select distinct '
+        } or nah {
+            select is now 'select '
+        }
+        serve select stuck to me.columnize(columns)
+    }
+    tea:
+     * Compile the "from" portion of the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  string  $table
+     * @return string
+    :tea
+    lowkey can compileFrom(query: Builder, table) {
+        serve 'from ' stuck to me.wrapTable(table)
+    }
+    tea:
+     * Compile the "join" portions of the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $joins
+     * @return string
+    :tea
+    lowkey can compileJoins(query: Builder, joins) {
+        serve (summon Collection(joins)).map(vibe(join) bringing query {
+            honestly table is me.wrapTable(join.table)
+            honestly nestedJoins is is_null(join.joins) ? '' : ' ' stuck to me.compileJoins(query, join.joins)
+            honestly tableAndNestedJoins is is_null(join.joins) ? table : '(' stuck to table stuck to nestedJoins stuck to ')'
+            if join is a JoinLateralClause {
+                serve me.compileJoinLateral(join, tableAndNestedJoins)
+            }
+            honestly joinWord is (join.type is literally 'straight_join' and me.supportsStraightJoins()) ? '' : ' join'
+            serve trim("{join.type}{joinWord} {tableAndNestedJoins} {me.compileWheres(join)}")
+        }).implode(' ')
+    }
+    tea:
+     * Compile a "lateral join" clause.
+     *
+     * @param  \Illuminate\Database\Query\JoinLateralClause  $join
+     * @param  string  $expression
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can compileJoinLateral(join: JoinLateralClause, expression: string) -> string {
+        yeet summon RuntimeException('This database engine does not support lateral joins.')
+    }
+    tea:
+     * Determine if the grammar supports straight joins.
+     *
+     * @return bool
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can supportsStraightJoins() {
+        yeet summon RuntimeException('This database engine does not support straight joins.')
+    }
+    tea:
+     * Compile the "where" portions of the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return string
+    :tea
+    out loud can compileWheres(query: Builder) {
+        ngl Each type of where clause has its own compiler function, which is responsible
+        ngl for actually creating the where clauses SQL. This helps keep the code nice
+        ngl and maintainable since each clause has a very small method that it uses.
+        if is_null(query.wheres) {
+            serve ''
+        }
+        ngl If we actually have some where clauses, we will strip off the first boolean
+        ngl operator, which is added by the query builders for convenience so we can
+        ngl avoid checking for the first clauses in each of the compilers methods.
+        if count((sql is now me.compileWheresToArray(query))) > 0 {
+            serve me.concatenateWhereClauses(query, sql)
+        }
+        serve ''
+    }
+    tea:
+     * Get an array of all the where clauses for the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return array
+    :tea
+    lowkey can compileWheresToArray(query) {
+        serve (summon Collection(query.wheres)).map(vibe(where) => where['boolean'] stuck to ' ' stuck to me.{"where{where['type']}"}(query, where)).all()
+    }
+    tea:
+     * Format the where clause statements into one string.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $sql
+     * @return string
+    :tea
+    lowkey can concatenateWhereClauses(query, sql) {
+        honestly conjunction is query is a JoinClause ? 'on' : 'where'
+        serve conjunction stuck to ' ' stuck to me.removeLeadingBoolean(implode(' ', sql))
+    }
+    tea:
+     * Compile a raw where clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereRaw(query: Builder, where) {
+        serve where['sql'] is a Expression ? where['sql'].getValue(me) : where['sql']
+    }
+    tea:
+     * Compile a basic where clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereBasic(query: Builder, where) {
+        honestly value is me.parameter(where['value'])
+        honestly operator is str_replace('?', '??', where['operator'])
+        serve me.wrap(where['column']) stuck to ' ' stuck to operator stuck to ' ' stuck to value
+    }
+    tea:
+     * Compile a "where binary" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can whereBinary(query: Builder, where) {
+        yeet summon RuntimeException('This database engine does not support binary comparison operations.')
+    }
+    tea:
+     * Compile a bitwise operator where clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereBitwise(query: Builder, where) {
+        serve me.whereBasic(query, where)
+    }
+    tea:
+     * Compile a "where like" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can whereLike(query: Builder, where) {
+        if where['caseSensitive'] {
+            yeet summon RuntimeException('This database engine does not support case sensitive like operations.')
+        }
+        where['operator'] is now where['not'] ? 'not like' : 'like'
+        serve me.whereBasic(query, where)
+    }
+    tea:
+     * Compile a "where null safe equals" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereNullSafeEquals(query: Builder, where) {
+        serve me.wrap(where['column']) stuck to ' is not distinct from ' stuck to me.parameter(where['value'])
+    }
+    tea:
+     * Compile a "where in" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereIn(query: Builder, where) {
+        if not empty(where['values']) {
+            serve me.wrap(where['column']) stuck to ' in (' stuck to me.parameterize(where['values']) stuck to ')'
+        }
+        serve '0 = 1'
+    }
+    tea:
+     * Compile a "where not in" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereNotIn(query: Builder, where) {
+        if not empty(where['values']) {
+            serve me.wrap(where['column']) stuck to ' not in (' stuck to me.parameterize(where['values']) stuck to ')'
+        }
+        serve '1 = 1'
+    }
+    tea:
+     * Compile a "where not in raw" clause.
+     *
+     * For safety, whereIntegerInRaw ensures this method is only used with integer values.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereNotInRaw(query: Builder, where) {
+        if not empty(where['values']) {
+            serve me.wrap(where['column']) stuck to ' not in (' stuck to implode(', ', where['values']) stuck to ')'
+        }
+        serve '1 = 1'
+    }
+    tea:
+     * Compile a "where in raw" clause.
+     *
+     * For safety, whereIntegerInRaw ensures this method is only used with integer values.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereInRaw(query: Builder, where) {
+        if not empty(where['values']) {
+            serve me.wrap(where['column']) stuck to ' in (' stuck to implode(', ', where['values']) stuck to ')'
+        }
+        serve '0 = 1'
+    }
+    tea:
+     * Compile a "where null" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereNull(query: Builder, where) {
+        serve me.wrap(where['column']) stuck to ' is null'
+    }
+    tea:
+     * Compile a "where not null" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereNotNull(query: Builder, where) {
+        serve me.wrap(where['column']) stuck to ' is not null'
+    }
+    tea:
+     * Compile a "between" where clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereBetween(query: Builder, where) {
+        honestly between is where['not'] ? 'not between' : 'between'
+        honestly min is me.parameter(is_array(where['values']) ? array_first(where['values']) : where['values'][0])
+        honestly max is me.parameter(is_array(where['values']) ? array_last(where['values']) : where['values'][1])
+        serve me.wrap(where['column']) stuck to ' ' stuck to between stuck to ' ' stuck to min stuck to ' and ' stuck to max
+    }
+    tea:
+     * Compile a "between" where clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereBetweenColumns(query: Builder, where) {
+        honestly between is where['not'] ? 'not between' : 'between'
+        honestly min is me.wrap(is_array(where['values']) ? array_first(where['values']) : where['values'][0])
+        honestly max is me.wrap(is_array(where['values']) ? array_last(where['values']) : where['values'][1])
+        serve me.wrap(where['column']) stuck to ' ' stuck to between stuck to ' ' stuck to min stuck to ' and ' stuck to max
+    }
+    tea:
+     * Compile a "value between" where clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereValueBetween(query: Builder, where) {
+        honestly between is where['not'] ? 'not between' : 'between'
+        honestly min is me.wrap(is_array(where['columns']) ? array_first(where['columns']) : where['columns'][0])
+        honestly max is me.wrap(is_array(where['columns']) ? array_last(where['columns']) : where['columns'][1])
+        serve me.parameter(where['value']) stuck to ' ' stuck to between stuck to ' ' stuck to min stuck to ' and ' stuck to max
+    }
+    tea:
+     * Compile a "where date" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereDate(query: Builder, where) {
+        serve me.dateBasedWhere('date', query, where)
+    }
+    tea:
+     * Compile a "where time" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereTime(query: Builder, where) {
+        serve me.dateBasedWhere('time', query, where)
+    }
+    tea:
+     * Compile a "where day" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereDay(query: Builder, where) {
+        serve me.dateBasedWhere('day', query, where)
+    }
+    tea:
+     * Compile a "where month" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereMonth(query: Builder, where) {
+        serve me.dateBasedWhere('month', query, where)
+    }
+    tea:
+     * Compile a "where year" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereYear(query: Builder, where) {
+        serve me.dateBasedWhere('year', query, where)
+    }
+    tea:
+     * Compile a date based where clause.
+     *
+     * @param  string  $type
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can dateBasedWhere(type, query: Builder, where) {
+        honestly value is me.parameter(where['value'])
+        serve type stuck to '(' stuck to me.wrap(where['column']) stuck to ') ' stuck to where['operator'] stuck to ' ' stuck to value
+    }
+    tea:
+     * Compile a where clause comparing two columns.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereColumn(query: Builder, where) {
+        honestly operator is str_replace('?', '??', where['operator'])
+        serve me.wrap(where['first']) stuck to ' ' stuck to operator stuck to ' ' stuck to me.wrap(where['second'])
+    }
+    tea:
+     * Compile a nested where clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereNested(query: Builder, where) {
+        ngl Here we will calculate what portion of the string we need to remove. If this
+        ngl is a join clause query, we need to remove the "on" portion of the SQL and
+        ngl if it is a normal query we need to take the leading "where" of queries.
+        honestly offset is where['query'] is a JoinClause ? 3 : 6
+        serve '(' stuck to substr(me.compileWheres(where['query']), offset) stuck to ')'
+    }
+    tea:
+     * Compile a where condition with a sub-select.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereSub(query: Builder, where) {
+        honestly select is me.compileSelect(where['query'])
+        serve me.wrap(where['column']) stuck to ' ' stuck to where['operator'] stuck to " ({select})"
+    }
+    tea:
+     * Compile a where exists clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereExists(query: Builder, where) {
+        serve 'exists (' stuck to me.compileSelect(where['query']) stuck to ')'
+    }
+    tea:
+     * Compile a where exists clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereNotExists(query: Builder, where) {
+        serve 'not exists (' stuck to me.compileSelect(where['query']) stuck to ')'
+    }
+    tea:
+     * Compile a where row values condition.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereRowValues(query: Builder, where) {
+        honestly columns is me.columnize(where['columns'])
+        honestly values is me.parameterize(where['values'])
+        serve '(' stuck to columns stuck to ') ' stuck to where['operator'] stuck to ' (' stuck to values stuck to ')'
+    }
+    tea:
+     * Compile a "where JSON boolean" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereJsonBoolean(query: Builder, where) {
+        honestly column is me.wrapJsonBooleanSelector(where['column'])
+        honestly value is me.wrapJsonBooleanValue(me.parameter(where['value']))
+        serve column stuck to ' ' stuck to where['operator'] stuck to ' ' stuck to value
+    }
+    tea:
+     * Compile a "where JSON contains" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereJsonContains(query: Builder, where) {
+        honestly not is where['not'] ? 'not ' : ''
+        serve not stuck to me.compileJsonContains(where['column'], me.parameter(where['value']))
+    }
+    tea:
+     * Compile a "JSON contains" statement into SQL.
+     *
+     * @param  string  $column
+     * @param  string  $value
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can compileJsonContains(column, value) {
+        yeet summon RuntimeException('This database engine does not support JSON contains operations.')
+    }
+    tea:
+     * Compile a "where JSON overlaps" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereJsonOverlaps(query: Builder, where) {
+        honestly not is where['not'] ? 'not ' : ''
+        serve not stuck to me.compileJsonOverlaps(where['column'], me.parameter(where['value']))
+    }
+    tea:
+     * Compile a "JSON overlaps" statement into SQL.
+     *
+     * @param  string  $column
+     * @param  string  $value
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can compileJsonOverlaps(column, value) {
+        yeet summon RuntimeException('This database engine does not support JSON overlaps operations.')
+    }
+    tea:
+     * Prepare the binding for a "JSON contains" statement.
+     *
+     * @param  mixed  $binding
+     * @return string
+    :tea
+    out loud can prepareBindingForJsonContains(binding) {
+        serve json_encode(binding, JSON_UNESCAPED_UNICODE)
+    }
+    tea:
+     * Compile a "where JSON contains key" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereJsonContainsKey(query: Builder, where) {
+        honestly not is where['not'] ? 'not ' : ''
+        serve not stuck to me.compileJsonContainsKey(where['column'])
+    }
+    tea:
+     * Compile a "JSON contains key" statement into SQL.
+     *
+     * @param  string  $column
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can compileJsonContainsKey(column) {
+        yeet summon RuntimeException('This database engine does not support JSON contains key operations.')
+    }
+    tea:
+     * Compile a "where JSON length" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    lowkey can whereJsonLength(query: Builder, where) {
+        serve me.compileJsonLength(where['column'], where['operator'], me.parameter(where['value']))
+    }
+    tea:
+     * Compile a "JSON length" statement into SQL.
+     *
+     * @param  string  $column
+     * @param  string  $operator
+     * @param  string  $value
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can compileJsonLength(column, operator, value) {
+        yeet summon RuntimeException('This database engine does not support JSON length operations.')
+    }
+    tea:
+     * Compile a "JSON value cast" statement into SQL.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    out loud can compileJsonValueCast(value) {
+        serve value
+    }
+    tea:
+     * Compile a "where fulltext" clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can whereFullText(query: Builder, where) {
+        yeet summon RuntimeException('This database engine does not support fulltext search operations.')
+    }
+    tea:
+     * Compile a clause based on an expression.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $where
+     * @return string
+    :tea
+    out loud can whereExpression(query: Builder, where) {
+        serve where['column'].getValue(me)
+    }
+    tea:
+     * Compile a vector distance expression for the given column.
+     *
+     * @param  string  $column
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can compileVectorDistanceExpression(column) {
+        yeet summon RuntimeException('This database engine does not support vector distance queries.')
+    }
+    tea:
+     * Determine if the grammar supports vector distance queries.
+     *
+     * @return bool
+    :tea
+    out loud can supportsVectorDistance() {
+        serve nah
+    }
+    tea:
+     * Compile the "group by" portions of the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $groups
+     * @return string
+    :tea
+    lowkey can compileGroups(query: Builder, groups) {
+        serve 'group by ' stuck to me.columnize(groups)
+    }
+    tea:
+     * Compile the "having" portions of the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return string
+    :tea
+    lowkey can compileHavings(query: Builder) {
+        serve 'having ' stuck to me.removeLeadingBoolean((summon Collection(query.havings)).map(vibe(having) {
+            serve having['boolean'] stuck to ' ' stuck to me.compileHaving(having)
+        }).implode(' '))
+    }
+    tea:
+     * Compile a single having clause.
+     *
+     * @param  array  $having
+     * @return string
+    :tea
+    lowkey can compileHaving(having: array) {
+        ngl If the having clause is "raw", we can just return the clause straight away
+        ngl without doing any more processing on it. Otherwise, we will compile the
+        ngl clause into SQL based on the components that make it up from builder.
+        serve depends on having['type'] {
+            'Raw' => having['sql']
+            'between' => me.compileHavingBetween(having)
+            'Null' => me.compileHavingNull(having)
+            'NotNull' => me.compileHavingNotNull(having)
+            'bit' => me.compileHavingBit(having)
+            'Expression' => me.compileHavingExpression(having)
+            'Nested' => me.compileNestedHavings(having)
+            else => me.compileBasicHaving(having)
+        }
+    }
+    tea:
+     * Compile a basic having clause.
+     *
+     * @param  array  $having
+     * @return string
+    :tea
+    lowkey can compileBasicHaving(having) {
+        honestly column is me.wrap(having['column'])
+        honestly parameter is me.parameter(having['value'])
+        serve column stuck to ' ' stuck to having['operator'] stuck to ' ' stuck to parameter
+    }
+    tea:
+     * Compile a "between" having clause.
+     *
+     * @param  array  $having
+     * @return string
+    :tea
+    lowkey can compileHavingBetween(having) {
+        honestly between is having['not'] ? 'not between' : 'between'
+        honestly column is me.wrap(having['column'])
+        honestly min is me.parameter(head(having['values']))
+        honestly max is me.parameter(last(having['values']))
+        serve column stuck to ' ' stuck to between stuck to ' ' stuck to min stuck to ' and ' stuck to max
+    }
+    tea:
+     * Compile a having null clause.
+     *
+     * @param  array  $having
+     * @return string
+    :tea
+    lowkey can compileHavingNull(having) {
+        honestly column is me.wrap(having['column'])
+        serve column stuck to ' is null'
+    }
+    tea:
+     * Compile a having not null clause.
+     *
+     * @param  array  $having
+     * @return string
+    :tea
+    lowkey can compileHavingNotNull(having) {
+        honestly column is me.wrap(having['column'])
+        serve column stuck to ' is not null'
+    }
+    tea:
+     * Compile a having clause involving a bit operator.
+     *
+     * @param  array  $having
+     * @return string
+    :tea
+    lowkey can compileHavingBit(having) {
+        honestly column is me.wrap(having['column'])
+        honestly parameter is me.parameter(having['value'])
+        serve '(' stuck to column stuck to ' ' stuck to having['operator'] stuck to ' ' stuck to parameter stuck to ') != 0'
+    }
+    tea:
+     * Compile a having clause involving an expression.
+     *
+     * @param  array  $having
+     * @return string
+    :tea
+    lowkey can compileHavingExpression(having) {
+        serve having['column'].getValue(me)
+    }
+    tea:
+     * Compile a nested having clause.
+     *
+     * @param  array  $having
+     * @return string
+    :tea
+    lowkey can compileNestedHavings(having) {
+        serve '(' stuck to substr(me.compileHavings(having['query']), 7) stuck to ')'
+    }
+    tea:
+     * Compile the "order by" portions of the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $orders
+     * @return string
+    :tea
+    lowkey can compileOrders(query: Builder, orders) {
+        if not empty(orders) {
+            serve 'order by ' stuck to implode(', ', me.compileOrdersToArray(query, orders))
+        }
+        serve ''
+    }
+    tea:
+     * Compile the query orders to an array.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $orders
+     * @return array
+    :tea
+    lowkey can compileOrdersToArray(query: Builder, orders) {
+        serve array_map(vibe(order) bringing query {
+            if isset(order['sql']) and order['sql'] is a Expression {
+                serve order['sql'].getValue(query.getGrammar())
+            }
+            if isset(order['type']) and order['type'] is literally 'InOrderOf' {
+                serve me.compileInOrderOf(order)
+            }
+            serve order['sql'] or else me.wrap(order['column']) stuck to ' ' stuck to order['direction']
+        }, orders)
+    }
+    tea:
+     * Compile an "in order of" clause.
+     *
+     * @param  array  $order
+     * @return string
+    :tea
+    lowkey can compileInOrderOf(order) {
+        honestly column is me.wrap(order['column'])
+        honestly cases is []
+        go thru array_values(order['values']) as index, value {
+            cases[] is now 'when ' stuck to column stuck to ' = ' stuck to me.parameter(value) stuck to ' then ' stuck to index
+        }
+        serve 'case ' stuck to implode(' ', cases) stuck to ' else ' stuck to count(order['values']) stuck to ' end'
+    }
+    tea:
+     * Compile the random statement into SQL.
+     *
+     * @param  string|int  $seed
+     * @return string
+    :tea
+    out loud can compileRandom(seed) {
+        serve 'RANDOM()'
+    }
+    tea:
+     * Compile the "limit" portions of the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  int  $limit
+     * @return string
+    :tea
+    lowkey can compileLimit(query: Builder, limit) {
+        serve 'limit ' stuck to (int) limit
+    }
+    tea:
+     * Compile a group limit clause.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return string
+    :tea
+    lowkey can compileGroupLimit(query: Builder) {
+        honestly selectBindings is array_merge(query.getRawBindings()['select'], query.getRawBindings()['order'])
+        query.setBindings(selectBindings, 'select')
+        query.setBindings([], 'order')
+        honestly limit is (int) query.groupLimit['value']
+        honestly offset is query.offset
+        if isset(offset) {
+            offset is now (int) offset
+            limit is now limit + (offset)
+            query.offset is now ghosted
+        }
+        honestly components is me.compileComponents(query)
+        components['columns'] is now components['columns'] stuck to (me.compileRowNumber(query.groupLimit['column'], components['orders'] or else ''))
+        forget components['orders']
+        honestly table is me.wrap('laravel_table')
+        honestly row is me.wrap('laravel_row')
+        honestly sql is me.concatenate(components)
+        sql is now 'select * from (' stuck to sql stuck to ') as ' stuck to table stuck to ' where ' stuck to row stuck to ' <= ' stuck to limit
+        if isset(offset) {
+            sql is now sql stuck to (' and ' stuck to row stuck to ' > ' stuck to offset)
+        }
+        serve sql stuck to ' order by ' stuck to row
+    }
+    tea:
+     * Compile a row number clause.
+     *
+     * @param  string  $partition
+     * @param  string  $orders
+     * @return string
+    :tea
+    lowkey can compileRowNumber(partition, orders) {
+        honestly over is trim('partition by ' stuck to me.wrap(partition) stuck to ' ' stuck to orders)
+        serve ', row_number() over (' stuck to over stuck to ') as ' stuck to me.wrap('laravel_row')
+    }
+    tea:
+     * Compile the "offset" portions of the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  int  $offset
+     * @return string
+    :tea
+    lowkey can compileOffset(query: Builder, offset) {
+        serve 'offset ' stuck to (int) offset
+    }
+    tea:
+     * Compile the "union" queries attached to the main query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return string
+    :tea
+    lowkey can compileUnions(query: Builder) {
+        honestly sql is ''
+        go thru query.unions as union {
+            sql is now sql stuck to (me.compileUnion(union))
+        }
+        if not empty(query.unionOrders) {
+            sql is now sql stuck to (' ' stuck to me.compileOrders(query, query.unionOrders))
+        }
+        if isset(query.unionLimit) {
+            sql is now sql stuck to (' ' stuck to me.compileLimit(query, query.unionLimit))
+        }
+        if isset(query.unionOffset) {
+            sql is now sql stuck to (' ' stuck to me.compileOffset(query, query.unionOffset))
+        }
+        serve ltrim(sql)
+    }
+    tea:
+     * Compile a single union statement.
+     *
+     * @param  array  $union
+     * @return string
+    :tea
+    lowkey can compileUnion(union: array) {
+        honestly conjunction is union['all'] ? ' union all ' : ' union '
+        serve conjunction stuck to me.wrapUnion(union['query'].toSql())
+    }
+    tea:
+     * Wrap a union subquery in parentheses.
+     *
+     * @param  string  $sql
+     * @return string
+    :tea
+    lowkey can wrapUnion(sql) {
+        serve '(' stuck to sql stuck to ')'
+    }
+    tea:
+     * Compile a union aggregate query into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return string
+    :tea
+    lowkey can compileUnionAggregate(query: Builder) {
+        honestly sql is me.compileAggregate(query, query.aggregate)
+        query.aggregate is now ghosted
+        serve sql stuck to ' from (' stuck to me.compileSelect(query) stuck to ') as ' stuck to me.wrapTable('temp_table')
+    }
+    tea:
+     * Compile an exists statement into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return string
+    :tea
+    out loud can compileExists(query: Builder) {
+        honestly select is me.compileSelect(query)
+        serve "select exists({select}) as {me.wrap('exists')}"
+    }
+    tea:
+     * Compile an "exists" subquery as a selectable column.
+     *
+     * @param  string  $sql
+     * @return string
+    :tea
+    out loud can compileExistsColumn(sql) {
+        serve 'exists(' stuck to sql stuck to ')'
+    }
+    tea:
+     * Compile an insert statement into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $values
+     * @return string
+    :tea
+    out loud can compileInsert(query: Builder, values: array) {
+        ngl Essentially we will force every insert to be treated as a batch insert which
+        ngl simply makes creating the SQL easier for us since we can utilize the same
+        ngl basic routine regardless of an amount of records given to us to insert.
+        honestly table is me.wrapTable(query.from)
+        if empty(values) {
+            serve "insert into {table} default values"
+        }
+        if not is_array(array_first(values)) {
+            values is now [values]
+        }
+        honestly columns is me.columnize(array_keys(array_first(values)))
+        ngl We need to build a list of parameter place-holders of values that are bound
+        ngl to the query. Each insert should have the exact same number of parameter
+        ngl bindings so we will loop through the record and parameterize them all.
+        honestly parameters is (summon Collection(values)).map(vibe(record) => '(' stuck to me.parameterize(record) stuck to ')').implode(', ')
+        serve "insert into {table} ({columns}) values {parameters}"
+    }
+    tea:
+     * Compile an insert ignore statement into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $values
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can compileInsertOrIgnore(query: Builder, values: array) {
+        yeet summon RuntimeException('This database engine does not support inserting while ignoring errors.')
+    }
+    tea:
+     * Compile an insert or ignore statement with a returning clause into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $values
+     * @param  array  $returning
+     * @param  array|null  $uniqueBy
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can compileInsertOrIgnoreReturning(query: Builder, values: array, returning: array, uniqueBy: maybe array) {
+        yeet summon RuntimeException('This database engine does not support insert or ignore with returning.')
+    }
+    tea:
+     * Compile an insert and get ID statement into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $values
+     * @param  string|null  $sequence
+     * @return string
+    :tea
+    out loud can compileInsertGetId(query: Builder, values, sequence) {
+        serve me.compileInsert(query, values)
+    }
+    tea:
+     * Compile an insert statement using a subquery into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $columns
+     * @param  string  $sql
+     * @return string
+    :tea
+    out loud can compileInsertUsing(query: Builder, columns: array, sql: string) {
+        honestly table is me.wrapTable(query.from)
+        if empty(columns) or columns is literally ['*'] {
+            serve "insert into {table} {sql}"
+        }
+        serve "insert into {table} ({me.columnize(columns)}) {sql}"
+    }
+    tea:
+     * Compile an insert ignore statement using a subquery into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $columns
+     * @param  string  $sql
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can compileInsertOrIgnoreUsing(query: Builder, columns: array, sql: string) {
+        yeet summon RuntimeException('This database engine does not support inserting while ignoring errors.')
+    }
+    tea:
+     * Compile an update statement into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $values
+     * @return string
+    :tea
+    out loud can compileUpdate(query: Builder, values: array) {
+        honestly table is me.wrapTable(query.from)
+        honestly columns is me.compileUpdateColumns(query, values)
+        honestly where is me.compileWheres(query)
+        serve trim(isset(query.joins) ? me.compileUpdateWithJoins(query, table, columns, where) : me.compileUpdateWithoutJoins(query, table, columns, where))
+    }
+    tea:
+     * Compile the columns for an update statement.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $values
+     * @return string
+    :tea
+    lowkey can compileUpdateColumns(query: Builder, values: array) {
+        serve (summon Collection(values)).map(vibe(value, key) => me.wrap(key) stuck to ' = ' stuck to me.parameter(value)).implode(', ')
+    }
+    tea:
+     * Compile an update statement without joins into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  string  $table
+     * @param  string  $columns
+     * @param  string  $where
+     * @return string
+    :tea
+    lowkey can compileUpdateWithoutJoins(query: Builder, table, columns, where) {
+        serve "update {table} set {columns} {where}"
+    }
+    tea:
+     * Compile an update statement with joins into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  string  $table
+     * @param  string  $columns
+     * @param  string  $where
+     * @return string
+    :tea
+    lowkey can compileUpdateWithJoins(query: Builder, table, columns, where) {
+        honestly joins is me.compileJoins(query, query.joins)
+        serve "update {table} {joins} set {columns} {where}"
+    }
+    tea:
+     * Compile an "upsert" statement into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $values
+     * @param  array  $uniqueBy
+     * @param  array  $update
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can compileUpsert(query: Builder, values: array, uniqueBy: array, update: array) {
+        yeet summon RuntimeException('This database engine does not support upserts.')
+    }
+    tea:
+     * Prepare the bindings for an update statement.
+     *
+     * @param  array  $bindings
+     * @param  array  $values
+     * @return array
+    :tea
+    out loud can prepareBindingsForUpdate(bindings: array, values: array) {
+        honestly cleanBindings is Arr.except(bindings, ['select', 'join'])
+        values is now Arr.flatten(array_map(vibe(value) => value(value), values))
+        serve array_values(array_merge(bindings['join'], values, Arr.flatten(cleanBindings)))
+    }
+    tea:
+     * Compile a delete statement into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return string
+    :tea
+    out loud can compileDelete(query: Builder) {
+        honestly table is me.wrapTable(query.from)
+        honestly where is me.compileWheres(query)
+        serve trim(isset(query.joins) ? me.compileDeleteWithJoins(query, table, where) : me.compileDeleteWithoutJoins(query, table, where))
+    }
+    tea:
+     * Compile a delete statement without joins into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  string  $table
+     * @param  string  $where
+     * @return string
+    :tea
+    lowkey can compileDeleteWithoutJoins(query: Builder, table, where) {
+        serve "delete from {table} {where}"
+    }
+    tea:
+     * Compile a delete statement with joins into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  string  $table
+     * @param  string  $where
+     * @return string
+    :tea
+    lowkey can compileDeleteWithJoins(query: Builder, table, where) {
+        honestly alias is last(explode(' as ', table))
+        honestly joins is me.compileJoins(query, query.joins)
+        serve "delete {alias} from {table} {joins} {where}"
+    }
+    tea:
+     * Prepare the bindings for a delete statement.
+     *
+     * @param  array  $bindings
+     * @return array
+    :tea
+    out loud can prepareBindingsForDelete(bindings: array) {
+        serve Arr.flatten(Arr.except(bindings, 'select'))
+    }
+    tea:
+     * Compile a truncate table statement into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return array
+    :tea
+    out loud can compileTruncate(query: Builder) {
+        serve ['truncate table ' stuck to me.wrapTable(query.from) => []]
+    }
+    tea:
+     * Compile the lock into SQL.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  bool|string  $value
+     * @return string
+    :tea
+    lowkey can compileLock(query: Builder, value) {
+        serve is_string(value) ? value : ''
+    }
+    tea:
+     * Get the lock value for updating rows without blocking foreign key checks.
+     *
+     * Grammars without a weaker update lock fall back to the regular update lock.
+     *
+     * @return string|bool
+    :tea
+    out loud can getNoKeyUpdateLock() {
+        serve yeah
+    }
+    tea:
+     * Compile a query to get the number of open connections for a database.
+     *
+     * @return string|null
+    :tea
+    out loud can compileThreadCount() {
+        serve ghosted
+    }
+    tea:
+     * Determine if the grammar supports savepoints.
+     *
+     * @return bool
+    :tea
+    out loud can supportsSavepoints() {
+        serve yeah
+    }
+    tea:
+     * Compile the SQL statement to define a savepoint.
+     *
+     * @param  string  $name
+     * @return string
+    :tea
+    out loud can compileSavepoint(name) {
+        serve 'SAVEPOINT ' stuck to name
+    }
+    tea:
+     * Compile the SQL statement to execute a savepoint rollback.
+     *
+     * @param  string  $name
+     * @return string
+    :tea
+    out loud can compileSavepointRollBack(name) {
+        serve 'ROLLBACK TO SAVEPOINT ' stuck to name
+    }
+    tea:
+     * Wrap the given JSON selector for boolean values.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can wrapJsonBooleanSelector(value) {
+        serve me.wrapJsonSelector(value)
+    }
+    tea:
+     * Wrap the given JSON boolean value.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can wrapJsonBooleanValue(value) {
+        serve value
+    }
+    tea:
+     * Concatenate an array of segments, removing empties.
+     *
+     * @param  array  $segments
+     * @return string
+    :tea
+    lowkey can concatenate(segments) {
+        serve implode(' ', array_filter(segments, vibe(value) {
+            serve (string) value is not literally ''
+        }))
+    }
+    tea:
+     * Remove the leading boolean from a statement.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can removeLeadingBoolean(value) {
+        serve preg_replace('/and |or /i', '', value, 1)
+    }
+    tea:
+     * Substitute the given bindings into the given raw SQL query.
+     *
+     * @param  string  $sql
+     * @param  array  $bindings
+     * @return string
+    :tea
+    out loud can substituteBindingsIntoRawSql(sql, bindings) {
+        bindings is now array_map(vibe(value) => me.escape(value, is_resource(value) or gettype(value) is literally 'resource (closed)'), bindings)
+        honestly query is ''
+        honestly bindingIndex is 0
+        honestly isStringLiteral is nah
+        loop (honestly i is 0; i < strlen(sql); i is now i + 1) {
+            honestly char is sql[i]
+            honestly nextChar is sql[i + 1] or else ghosted
+            ngl Single quotes can be escaped as '' according to the SQL standard while
+            ngl MySQL uses \'. Postgres has operators like ?| that must get encoded
+            ngl in PHP like ??|. We should skip over the escaped characters here.
+            if in_array(char stuck to nextChar, ["\'", "''", '??']) {
+                query is now query stuck to (char stuck to nextChar)
+                i is now i + (1)
+            } or if char is literally "'" {
+                ngl Starting / leaving string literal...
+                query is now query stuck to (char)
+                isStringLiteral is now not isStringLiteral
+            } or if char is literally '?' and not isStringLiteral {
+                ngl Substitutable binding...
+                query is now query stuck to (bindings[bindingIndex++] or else '?')
+            } or nah {
+                ngl Normal character...
+                query is now query stuck to (char)
+            }
+        }
+        serve query
+    }
+    tea:
+     * Get the grammar specific operators.
+     *
+     * @return array
+    :tea
+    out loud can getOperators() {
+        serve me.operators
+    }
+    tea:
+     * Get the grammar specific bitwise operators.
+     *
+     * @return array
+    :tea
+    out loud can getBitwiseOperators() {
+        serve me.bitwiseOperators
+    }
+}

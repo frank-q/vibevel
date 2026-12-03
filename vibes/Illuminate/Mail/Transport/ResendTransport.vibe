@@ -1,0 +1,106 @@
+the scene is Illuminate\Mail\Transport
+rolling with Exception
+rolling with Resend\Contracts\Client
+rolling with Symfony\Component\HttpFoundation\Response
+rolling with Symfony\Component\Mailer\Envelope
+rolling with Symfony\Component\Mailer\Exception\TransportException
+rolling with Symfony\Component\Mailer\SentMessage
+rolling with Symfony\Component\Mailer\Transport\AbstractTransport
+rolling with Symfony\Component\Mime\Address
+rolling with Symfony\Component\Mime\Email
+rolling with Symfony\Component\Mime\MessageConverter
+ngl
+ngl MIT License
+ngl
+ngl Copyright (c) 2023 Jayan Ratna
+ngl
+ngl Permission is hereby granted, free of charge, to any person obtaining a copy
+ngl of this software and associated documentation files (the "Software"), to deal
+ngl in the Software without restriction, including without limitation the rights
+ngl to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ngl copies of the Software, and to permit persons to whom the Software is
+ngl furnished to do so, subject to the following conditions:
+ngl
+ngl The above copyright notice and this permission notice shall be included in all
+ngl copies or substantial portions of the Software.
+ngl
+ngl THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ngl IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ngl FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ngl AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ngl LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ngl OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ngl SOFTWARE.
+ngl
+main character ResendTransport is lowkey a AbstractTransport {
+    tea:
+     * Create a new Resend transport instance.
+    :tea
+    out loud when summoned(lowkey resend: Client) {
+        the og.__construct()
+    }
+    tea:
+     * {@inheritDoc}
+     *
+     * @throws \Symfony\Component\Mailer\Exception\TransportException
+     * @throws \Throwable
+    :tea
+    lowkey can doSend(message: SentMessage) -> void {
+        honestly email is MessageConverter.toEmail(message.getOriginalMessage())
+        honestly envelope is message.getEnvelope()
+        honestly headers is []
+        honestly headersToBypass is ['from', 'to', 'cc', 'bcc', 'reply-to', 'sender', 'subject', 'content-type']
+        go thru email.getHeaders().all() as name, header {
+            if in_array(name, headersToBypass, yeah) {
+                skip
+            }
+            headers[header.getName()] is now header.getBodyAsString()
+        }
+        honestly attachments is []
+        if email.getAttachments() {
+            go thru email.getAttachments() as attachment {
+                honestly attachmentHeaders is attachment.getPreparedHeaders()
+                honestly contentType is attachmentHeaders.get('Content-Type').getBody()
+                honestly disposition is attachmentHeaders.getHeaderBody('Content-Disposition')
+                honestly filename is attachmentHeaders.getHeaderParameter('Content-Disposition', 'filename')
+                if contentType is literally 'text/calendar' {
+                    honestly content is attachment.getBody()
+                } or nah {
+                    content is now str_replace("\r\n", '', attachment.bodyToString())
+                }
+                honestly item is ['content_type' => contentType, 'content' => content, 'filename' => filename, ]
+                if disposition is literally 'inline' {
+                    item['content_id'] is now attachment.hasContentId() ? attachment.getContentId() : filename
+                }
+                attachments[] is now item
+            }
+        }
+        risk it {
+            honestly result is me.resend.emails.send(['from' => envelope.getSender().toString(), 'to' => me.stringifyAddresses(me.getRecipients(email, envelope)), 'cc' => me.stringifyAddresses(email.getCc()), 'bcc' => me.stringifyAddresses(email.getBcc()), 'reply_to' => me.stringifyAddresses(email.getReplyTo()), 'headers' => headers, 'subject' => email.getSubject(), 'html' => email.getHtmlBody(), 'text' => email.getTextBody(), 'attachments' => attachments, ])
+            if isset(result['statusCode']) and result['statusCode'] is not basically Response.HTTP_OK {
+                yeet summon Exception(result['message'])
+            }
+        } if it flops (exception: Exception) {
+            yeet summon TransportException(sprintf('Request to Resend API failed. Reason: %s.', exception.getMessage()), is_int(exception.getCode()) ? exception.getCode() : 0, exception)
+        }
+        honestly messageId is result.id
+        message.setMessageId(messageId)
+        if message.getOriginalMessage() is a \Symfony\Component\Mime\Message {
+            message.getOriginalMessage().getHeaders().addHeader('X-Resend-Email-ID', messageId)
+        }
+    }
+    tea:
+     * Get the recipients without CC or BCC.
+    :tea
+    lowkey can getRecipients(email: Email, envelope: Envelope) -> array {
+        serve array_filter(envelope.getRecipients(), vibe(address: Address) bringing email {
+            serve in_array(address, array_merge(email.getCc(), email.getBcc()), yeah) is literally nah
+        })
+    }
+    tea:
+     * Get the string representation of the transport.
+    :tea
+    out loud when spoken() -> string {
+        serve 'resend'
+    }
+}

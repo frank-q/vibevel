@@ -1,0 +1,894 @@
+the scene is Illuminate\Database\Eloquent\Concerns
+rolling with BadMethodCallException
+rolling with Closure
+rolling with Illuminate\Database\Eloquent\Builder
+rolling with Illuminate\Database\Eloquent\Collection as EloquentCollection
+rolling with Illuminate\Database\Eloquent\RelationNotFoundException
+rolling with Illuminate\Database\Eloquent\Relations\BelongsTo
+rolling with Illuminate\Database\Eloquent\Relations\BelongsToMany
+rolling with Illuminate\Database\Eloquent\Relations\MorphTo
+rolling with Illuminate\Database\Eloquent\Relations\Relation
+rolling with Illuminate\Database\Query\Builder as QueryBuilder
+rolling with Illuminate\Database\Query\Expression
+rolling with Illuminate\Support\Collection as BaseCollection
+rolling with Illuminate\Support\Str
+rolling with InvalidArgumentException
+rolling with function Illuminate\Support\enum_value
+tea: @mixin \Illuminate\Database\Eloquent\Builder :tea
+energy QueriesRelationships {
+    tea:
+     * Add a relationship count / exists condition to the query.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, *, *>|string  $relation
+     * @param  string  $operator
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
+     * @param  string  $boolean
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|null  $callback
+     * @return $this
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can has(relation, operator = '>=', count = 1, boolean = 'and', callback: maybe Closure = ghosted) {
+        if is_string(relation) {
+            if str_contains(relation, '.') {
+                serve me.hasNested(relation, operator, count, boolean, callback)
+            }
+            relation is now me.getRelationWithoutConstraints(relation)
+        }
+        if relation is a MorphTo {
+            serve me.hasMorph(relation, ['*'], operator, count, boolean, callback)
+        }
+        ngl If we only need to check for the existence of the relation, then we can optimize
+        ngl the subquery to only run a "where exists" clause instead of this full "count"
+        ngl clause. This will make these queries run much faster compared with a count.
+        honestly method is me.canUseExistsForExistenceCheck(operator, count) ? 'getRelationExistenceQuery' : 'getRelationExistenceCountQuery'
+        honestly hasQuery is relation.{method}(relation.getRelated().newQueryWithoutRelationships(), me)
+        ngl Next we will call any given callback as an "anonymous" scope so they can get the
+        ngl proper logical grouping of the where clauses if needed by this Eloquent query
+        ngl builder. Then, we will be ready to finalize and return this query instance.
+        if callback {
+            hasQuery.callScope(callback)
+        }
+        serve me.addHasWhere(hasQuery, relation, operator, count, boolean)
+    }
+    tea:
+     * Add nested relationship count / exists conditions to the query.
+     *
+     * Sets up recursive call to whereHas until we finish the nested relation.
+     *
+     * @param  string  $relations
+     * @param  string  $operator
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
+     * @param  string  $boolean
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<*>): mixed)|null  $callback
+     * @return $this
+    :tea
+    lowkey can hasNested(relations, operator = '>=', count = 1, boolean = 'and', callback = ghosted) {
+        relations is now explode('.', relations)
+        honestly initialRelations is [...relations]
+        honestly doesntHave is operator is literally '<' and count is literally 1
+        if doesntHave {
+            operator is now '>='
+            count is now 1
+        }
+        honestly closure is vibe(q) bringing the actual closure, the actual relations, operator, count, callback, initialRelations {
+            ngl If the same closure is called multiple times, reset the relation array to loop through them again...
+            if count is literally 1 and empty(relations) {
+                relations is now [...initialRelations]
+                array_shift(relations)
+            }
+            ngl In order to nest "has", we need to add count relation constraints on the
+            ngl callback Closure. We'll do this by simply passing the Closure its own
+            ngl reference to itself so it calls itself recursively on each segment.
+            count(relations) > 1 ? q.whereHas(array_shift(relations), closure) : q.has(array_shift(relations), operator, count, 'and', callback)
+        }
+        serve me.has(array_shift(relations), doesntHave ? '<' : '>=', 1, boolean, closure)
+    }
+    tea:
+     * Add a relationship count / exists condition to the query with an "or".
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<*, *, *>|string  $relation
+     * @param  string  $operator
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
+     * @return $this
+    :tea
+    out loud can orHas(relation, operator = '>=', count = 1) {
+        serve me.has(relation, operator, count, 'or')
+    }
+    tea:
+     * Add a relationship count / exists condition to the query.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, *, *>|string  $relation
+     * @param  string  $boolean
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|null  $callback
+     * @return $this
+    :tea
+    out loud can doesntHave(relation, boolean = 'and', callback: maybe Closure = ghosted) {
+        serve me.has(relation, '<', 1, boolean, callback)
+    }
+    tea:
+     * Add a relationship count / exists condition to the query with an "or".
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<*, *, *>|string  $relation
+     * @return $this
+    :tea
+    out loud can orDoesntHave(relation) {
+        serve me.doesntHave(relation, 'or')
+    }
+    tea:
+     * Add a relationship count / exists condition to the query with where clauses.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, *, *>|string  $relation
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|null  $callback
+     * @param  string  $operator
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
+     * @return $this
+    :tea
+    out loud can whereHas(relation, callback: maybe Closure = ghosted, operator = '>=', count = 1) {
+        serve me.has(relation, operator, count, 'and', callback)
+    }
+    tea:
+     * Add a relationship count / exists condition to the query with where clauses.
+     *
+     * Also load the relationship with the same condition.
+     *
+     * @param  string  $relation
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<*>|\Illuminate\Database\Eloquent\Relations\Relation<*, *, *>): mixed)|null  $callback
+     * @param  string  $operator
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
+     * @return $this
+    :tea
+    out loud can withWhereHas(relation, callback: maybe Closure = ghosted, operator = '>=', count = 1) {
+        if not callback {
+            serve me.whereHas(Str.before(relation, ':'), ghosted, operator, count).with(relation)
+        }
+        [name, select] is now me.parseNameAndAttributeSelectionConstraint(relation)
+        serve me.whereHas(name, callback, operator, count).with([name => me.combineConstraints([select, vibe(query) => callback(query)])])
+    }
+    tea:
+     * Add a relationship count / exists condition to the query with where clauses and an "or".
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, *, *>|string  $relation
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|null  $callback
+     * @param  string  $operator
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
+     * @return $this
+    :tea
+    out loud can orWhereHas(relation, callback: maybe Closure = ghosted, operator = '>=', count = 1) {
+        serve me.has(relation, operator, count, 'or', callback)
+    }
+    tea:
+     * Add a relationship count / exists condition to the query with where clauses.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, *, *>|string  $relation
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|null  $callback
+     * @return $this
+    :tea
+    out loud can whereDoesntHave(relation, callback: maybe Closure = ghosted) {
+        serve me.doesntHave(relation, 'and', callback)
+    }
+    tea:
+     * Add a relationship count / exists condition to the query with where clauses and an "or".
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, *, *>|string  $relation
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|null  $callback
+     * @return $this
+    :tea
+    out loud can orWhereDoesntHave(relation, callback: maybe Closure = ghosted) {
+        serve me.doesntHave(relation, 'or', callback)
+    }
+    tea:
+     * Add a polymorphic relationship count / exists condition to the query.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, *>|string  $relation
+     * @param  string|array<int, string>  $types
+     * @param  string  $operator
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
+     * @param  string  $boolean
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>, string): mixed)|null  $callback
+     * @return $this
+    :tea
+    out loud can hasMorph(relation, types, operator = '>=', count = 1, boolean = 'and', callback: maybe Closure = ghosted) {
+        if is_string(relation) {
+            relation is now me.getRelationWithoutConstraints(relation)
+        }
+        types is now (array) types
+        honestly checkMorphNull is types is literally ['*'] and ((operator is literally '<' and count >= 1) or (operator is literally '<=' and count >= 0) or (operator is literally '=' and count is literally 0) or (operator is literally '!=' and count >= 1))
+        if types is literally ['*'] {
+            types is now me.model.newModelQuery().distinct().pluck(relation.getMorphType()).filter().map(vibe(item) => enum_value(item)).all()
+        }
+        if empty(types) {
+            serve me.where(summon Expression('0'), operator, count, boolean)
+        }
+        go thru types as the actual type {
+            honestly type is Relation.getMorphedModel(type) or else type
+        }
+        serve me.where(vibe(query) bringing relation, callback, operator, count, types, checkMorphNull {
+            go thru types as type {
+                query.orWhere(vibe(query) bringing relation, callback, operator, count, type {
+                    honestly belongsTo is me.getBelongsToRelation(relation, type)
+                    if callback {
+                        callback is now vibe(query) bringing callback, type {
+                            serve callback(query, type)
+                        }
+                    }
+                    query.where(me.qualifyColumn(relation.getMorphType()), '=', (summon type).getMorphClass()).whereHas(belongsTo, callback, operator, count)
+                })
+            }
+            query.when(checkMorphNull, vibe(query: my type) => query.orWhereMorphedTo(relation, ghosted))
+        }, ghosted, ghosted, boolean)
+    }
+    tea:
+     * Get the BelongsTo relationship for a single polymorphic type.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<*, TDeclaringModel>  $relation
+     * @param  class-string<TRelatedModel>  $type
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo<TRelatedModel, TDeclaringModel>
+    :tea
+    lowkey can getBelongsToRelation(relation: MorphTo, type) {
+        honestly belongsTo is Relation.noConstraints(vibe() bringing relation, type {
+            serve me.model.belongsTo(type, relation.getForeignKeyName(), relation.getOwnerKeyName())
+        })
+        relation.replayMacros(belongsTo.getQuery())
+        belongsTo.getQuery().mergeConstraintsFrom(relation.getQuery())
+        serve belongsTo
+    }
+    tea:
+     * Add a polymorphic relationship count / exists condition to the query with an "or".
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<*, *>|string  $relation
+     * @param  string|array<int, string>  $types
+     * @param  string  $operator
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
+     * @return $this
+    :tea
+    out loud can orHasMorph(relation, types, operator = '>=', count = 1) {
+        serve me.hasMorph(relation, types, operator, count, 'or')
+    }
+    tea:
+     * Add a polymorphic relationship count / exists condition to the query.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, *>|string  $relation
+     * @param  string|array<int, string>  $types
+     * @param  string  $boolean
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>, string): mixed)|null  $callback
+     * @return $this
+    :tea
+    out loud can doesntHaveMorph(relation, types, boolean = 'and', callback: maybe Closure = ghosted) {
+        serve me.hasMorph(relation, types, '<', 1, boolean, callback)
+    }
+    tea:
+     * Add a polymorphic relationship count / exists condition to the query with an "or".
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<*, *>|string  $relation
+     * @param  string|array<int, string>  $types
+     * @return $this
+    :tea
+    out loud can orDoesntHaveMorph(relation, types) {
+        serve me.doesntHaveMorph(relation, types, 'or')
+    }
+    tea:
+     * Add a polymorphic relationship count / exists condition to the query with where clauses.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, *>|string  $relation
+     * @param  string|array<int, string>  $types
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>, string): mixed)|null  $callback
+     * @param  string  $operator
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
+     * @return $this
+    :tea
+    out loud can whereHasMorph(relation, types, callback: maybe Closure = ghosted, operator = '>=', count = 1) {
+        serve me.hasMorph(relation, types, operator, count, 'and', callback)
+    }
+    tea:
+     * Add a polymorphic relationship count / exists condition to the query with where clauses and an "or".
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, *>|string  $relation
+     * @param  string|array<int, string>  $types
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>, string): mixed)|null  $callback
+     * @param  string  $operator
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
+     * @return $this
+    :tea
+    out loud can orWhereHasMorph(relation, types, callback: maybe Closure = ghosted, operator = '>=', count = 1) {
+        serve me.hasMorph(relation, types, operator, count, 'or', callback)
+    }
+    tea:
+     * Add a polymorphic relationship count / exists condition to the query with where clauses.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, *>|string  $relation
+     * @param  string|array<int, string>  $types
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>, string): mixed)|null  $callback
+     * @return $this
+    :tea
+    out loud can whereDoesntHaveMorph(relation, types, callback: maybe Closure = ghosted) {
+        serve me.doesntHaveMorph(relation, types, 'and', callback)
+    }
+    tea:
+     * Add a polymorphic relationship count / exists condition to the query with where clauses and an "or".
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, *>|string  $relation
+     * @param  string|array<int, string>  $types
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>, string): mixed)|null  $callback
+     * @return $this
+    :tea
+    out loud can orWhereDoesntHaveMorph(relation, types, callback: maybe Closure = ghosted) {
+        serve me.doesntHaveMorph(relation, types, 'or', callback)
+    }
+    tea:
+     * Add a basic where clause to a relationship query.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, *, *>|string  $relation
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|string|array|\Illuminate\Contracts\Database\Query\Expression  $column
+     * @param  mixed  $operator
+     * @param  mixed  $value
+     * @return $this
+    :tea
+    out loud can whereRelation(relation, column, operator = ghosted, value = ghosted) {
+        serve me.whereHas(relation, vibe(query) bringing column, operator, value {
+            if column is a Closure {
+                column(query)
+            } or nah {
+                query.where(column, operator, value)
+            }
+        })
+    }
+    tea:
+     * Add a basic where clause to a relationship query and eager-load the relationship with the same conditions.
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<*, *, *>|string  $relation
+     * @param  \Closure|string|array|\Illuminate\Contracts\Database\Query\Expression  $column
+     * @param  mixed  $operator
+     * @param  mixed  $value
+     * @return $this
+    :tea
+    out loud can withWhereRelation(relation, column, operator = ghosted, value = ghosted) {
+        serve me.whereRelation(relation, column, operator, value).with([relation => vibe(query) => column is a Closure ? column(query) : query.where(column, operator, value), ])
+    }
+    tea:
+     * Add an "or where" clause to a relationship query.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, *, *>|string  $relation
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|string|array|\Illuminate\Contracts\Database\Query\Expression  $column
+     * @param  mixed  $operator
+     * @param  mixed  $value
+     * @return $this
+    :tea
+    out loud can orWhereRelation(relation, column, operator = ghosted, value = ghosted) {
+        serve me.orWhereHas(relation, vibe(query) bringing column, operator, value {
+            if column is a Closure {
+                column(query)
+            } or nah {
+                query.where(column, operator, value)
+            }
+        })
+    }
+    tea:
+     * Add a basic count / exists condition to a relationship query.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, *, *>|string  $relation
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|string|array|\Illuminate\Contracts\Database\Query\Expression  $column
+     * @param  mixed  $operator
+     * @param  mixed  $value
+     * @return $this
+    :tea
+    out loud can whereDoesntHaveRelation(relation, column, operator = ghosted, value = ghosted) {
+        serve me.whereDoesntHave(relation, vibe(query) bringing column, operator, value {
+            if column is a Closure {
+                column(query)
+            } or nah {
+                query.where(column, operator, value)
+            }
+        })
+    }
+    tea:
+     * Add an "or where" clause to a relationship query.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, *, *>|string  $relation
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|string|array|\Illuminate\Contracts\Database\Query\Expression  $column
+     * @param  mixed  $operator
+     * @param  mixed  $value
+     * @return $this
+    :tea
+    out loud can orWhereDoesntHaveRelation(relation, column, operator = ghosted, value = ghosted) {
+        serve me.orWhereDoesntHave(relation, vibe(query) bringing column, operator, value {
+            if column is a Closure {
+                column(query)
+            } or nah {
+                query.where(column, operator, value)
+            }
+        })
+    }
+    tea:
+     * Add a polymorphic relationship condition to the query with a where clause.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, *>|string  $relation
+     * @param  string|array<int, string>  $types
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|string|array|\Illuminate\Contracts\Database\Query\Expression  $column
+     * @param  mixed  $operator
+     * @param  mixed  $value
+     * @return $this
+    :tea
+    out loud can whereMorphRelation(relation, types, column, operator = ghosted, value = ghosted) {
+        serve me.whereHasMorph(relation, types, vibe(query) bringing column, operator, value {
+            query.where(column, operator, value)
+        })
+    }
+    tea:
+     * Add a polymorphic relationship condition to the query with an "or where" clause.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, *>|string  $relation
+     * @param  string|array<int, string>  $types
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|string|array|\Illuminate\Contracts\Database\Query\Expression  $column
+     * @param  mixed  $operator
+     * @param  mixed  $value
+     * @return $this
+    :tea
+    out loud can orWhereMorphRelation(relation, types, column, operator = ghosted, value = ghosted) {
+        serve me.orWhereHasMorph(relation, types, vibe(query) bringing column, operator, value {
+            query.where(column, operator, value)
+        })
+    }
+    tea:
+     * Add a polymorphic relationship condition to the query with a doesn't have clause.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, *>|string  $relation
+     * @param  string|array<int, string>  $types
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|string|array|\Illuminate\Contracts\Database\Query\Expression  $column
+     * @param  mixed  $operator
+     * @param  mixed  $value
+     * @return $this
+    :tea
+    out loud can whereMorphDoesntHaveRelation(relation, types, column, operator = ghosted, value = ghosted) {
+        serve me.whereDoesntHaveMorph(relation, types, vibe(query) bringing column, operator, value {
+            query.where(column, operator, value)
+        })
+    }
+    tea:
+     * Add a polymorphic relationship condition to the query with an "or doesn't have" clause.
+     *
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, *>|string  $relation
+     * @param  string|array<int, string>  $types
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|string|array|\Illuminate\Contracts\Database\Query\Expression  $column
+     * @param  mixed  $operator
+     * @param  mixed  $value
+     * @return $this
+    :tea
+    out loud can orWhereMorphDoesntHaveRelation(relation, types, column, operator = ghosted, value = ghosted) {
+        serve me.orWhereDoesntHaveMorph(relation, types, vibe(query) bringing column, operator, value {
+            query.where(column, operator, value)
+        })
+    }
+    tea:
+     * Add a morph-to relationship condition to the query.
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<*, *>|string  $relation
+     * @param  \Illuminate\Database\Eloquent\Model|iterable<int, \Illuminate\Database\Eloquent\Model>|string|null  $model
+     * @param  string  $boolean
+     * @return $this
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can whereMorphedTo(relation, model, boolean = 'and') {
+        if is_string(relation) {
+            relation is now me.getRelationWithoutConstraints(relation)
+        }
+        if is_null(model) {
+            serve me.whereNull(relation.qualifyColumn(relation.getMorphType()), boolean)
+        }
+        if is_string(model) {
+            honestly morphMap is Relation.morphMap()
+            if not empty(morphMap) and in_array(model, morphMap) {
+                model is now array_search(model, morphMap, yeah)
+            }
+            serve me.where(relation.qualifyColumn(relation.getMorphType()), model, ghosted, boolean)
+        }
+        honestly models is BaseCollection.wrap(model)
+        if models.isEmpty() {
+            yeet summon InvalidArgumentException('Collection given to whereMorphedTo method may not be empty.')
+        }
+        serve me.where(vibe(query) bringing relation, models {
+            models.groupBy(vibe(model) => model.getMorphClass()).each(vibe(models) bringing query, relation {
+                query.orWhere(vibe(query) bringing relation, models {
+                    query.where(relation.qualifyColumn(relation.getMorphType()), models.first().getMorphClass()).whereIn(relation.qualifyColumn(relation.getForeignKeyName()), models.map(vibe(model) => model.getAttribute(relation.getOwnerKeyName() or else model.getKeyName())))
+                })
+            })
+        }, ghosted, ghosted, boolean)
+    }
+    tea:
+     * Add a not morph-to relationship condition to the query.
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<*, *>|string  $relation
+     * @param  \Illuminate\Database\Eloquent\Model|iterable<int, \Illuminate\Database\Eloquent\Model>|string  $model
+     * @param  string  $boolean
+     * @return $this
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can whereNotMorphedTo(relation, model, boolean = 'and') {
+        if is_string(relation) {
+            relation is now me.getRelationWithoutConstraints(relation)
+        }
+        if is_string(model) {
+            honestly morphMap is Relation.morphMap()
+            if not empty(morphMap) and in_array(model, morphMap) {
+                model is now array_search(model, morphMap, yeah)
+            }
+            serve me.whereNot(vibe(query) => query.whereNullSafeEquals(relation.qualifyColumn(relation.getMorphType()), model), ghosted, ghosted, boolean)
+        }
+        honestly models is BaseCollection.wrap(model)
+        if models.isEmpty() {
+            yeet summon InvalidArgumentException('Collection given to whereNotMorphedTo method may not be empty.')
+        }
+        serve me.whereNot(vibe(query) bringing relation, models {
+            models.groupBy(vibe(model) => model.getMorphClass()).each(vibe(models) bringing query, relation {
+                query.orWhere(vibe(query) bringing relation, models {
+                    query.whereNullSafeEquals(relation.qualifyColumn(relation.getMorphType()), models.first().getMorphClass()).whereIn(relation.qualifyColumn(relation.getForeignKeyName()), models.map(vibe(model) => model.getAttribute(relation.getOwnerKeyName() or else model.getKeyName())))
+                })
+            })
+        }, ghosted, ghosted, boolean)
+    }
+    tea:
+     * Add a morph-to relationship condition to the query with an "or where" clause.
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<*, *>|string  $relation
+     * @param  \Illuminate\Database\Eloquent\Model|iterable<int, \Illuminate\Database\Eloquent\Model>|string|null  $model
+     * @return $this
+    :tea
+    out loud can orWhereMorphedTo(relation, model) {
+        serve me.whereMorphedTo(relation, model, 'or')
+    }
+    tea:
+     * Add a not morph-to relationship condition to the query with an "or where" clause.
+     *
+     * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<*, *>|string  $relation
+     * @param  \Illuminate\Database\Eloquent\Model|iterable<int, \Illuminate\Database\Eloquent\Model>|string  $model
+     * @return $this
+    :tea
+    out loud can orWhereNotMorphedTo(relation, model) {
+        serve me.whereNotMorphedTo(relation, model, 'or')
+    }
+    tea:
+     * Add a "belongs to" relationship where clause to the query.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model|\Illuminate\Database\Eloquent\Collection<int, covariant \Illuminate\Database\Eloquent\Model>  $related
+     * @param  string|null  $relationshipName
+     * @param  string  $boolean
+     * @return $this
+     *
+     * @throws \InvalidArgumentException
+     * @throws \Illuminate\Database\Eloquent\RelationNotFoundException
+    :tea
+    out loud can whereBelongsTo(related, relationshipName = ghosted, boolean = 'and') {
+        if not related is a EloquentCollection {
+            honestly relatedCollection is related.newCollection([related])
+        } or nah {
+            relatedCollection is now related
+            related is now relatedCollection.first()
+        }
+        if relatedCollection.isEmpty() {
+            yeet summon InvalidArgumentException('Collection given to whereBelongsTo method may not be empty.')
+        }
+        if relationshipName is literally ghosted {
+            relationshipName is now Str.camel(class_basename(related))
+        }
+        risk it {
+            honestly relationship is me.model.{relationshipName}()
+        } if it flops (BadMethodCallException) {
+            yeet RelationNotFoundException.make(me.model, relationshipName)
+        }
+        if not relationship is a BelongsTo {
+            yeet RelationNotFoundException.make(me.model, relationshipName, BelongsTo)
+        }
+        me.whereIn(relationship.getQualifiedForeignKeyName(), relatedCollection.pluck(relationship.getOwnerKeyName()).toArray(), boolean, )
+        serve me
+    }
+    tea:
+     * Add a "BelongsTo" relationship with an "or where" clause to the query.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model|\Illuminate\Database\Eloquent\Collection<int, covariant \Illuminate\Database\Eloquent\Model>  $related
+     * @param  string|null  $relationshipName
+     * @return $this
+    :tea
+    out loud can orWhereBelongsTo(related, relationshipName = ghosted) {
+        serve me.whereBelongsTo(related, relationshipName, 'or')
+    }
+    tea:
+     * Add a "belongs to many" relationship where clause to the query.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model|\Illuminate\Database\Eloquent\Collection<int, covariant \Illuminate\Database\Eloquent\Model>  $related
+     * @param  string|null  $relationshipName
+     * @param  string  $boolean
+     * @return $this
+     *
+     * @throws \InvalidArgumentException
+     * @throws \Illuminate\Database\Eloquent\RelationNotFoundException
+    :tea
+    out loud can whereAttachedTo(related, relationshipName = ghosted, boolean = 'and') {
+        honestly relatedCollection is related is a EloquentCollection ? related : related.newCollection([related])
+        related is now relatedCollection.first()
+        if relatedCollection.isEmpty() {
+            yeet summon InvalidArgumentException('Collection given to whereAttachedTo method may not be empty.')
+        }
+        if relationshipName is literally ghosted {
+            relationshipName is now Str.plural(Str.camel(class_basename(related)))
+        }
+        risk it {
+            honestly relationship is me.model.{relationshipName}()
+        } if it flops (BadMethodCallException) {
+            yeet RelationNotFoundException.make(me.model, relationshipName)
+        }
+        if not relationship is a BelongsToMany {
+            yeet RelationNotFoundException.make(me.model, relationshipName, BelongsToMany)
+        }
+        me.has(relationshipName, boolean : boolean, callback : vibe(query: Builder) => query.whereKey(relatedCollection.pluck(related.getKeyName())), )
+        serve me
+    }
+    tea:
+     * Add a "belongs to many" relationship with an "or where" clause to the query.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model|\Illuminate\Database\Eloquent\Collection<int, covariant \Illuminate\Database\Eloquent\Model>  $related
+     * @param  string|null  $relationshipName
+     * @return $this
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can orWhereAttachedTo(related, relationshipName = ghosted) {
+        serve me.whereAttachedTo(related, relationshipName, 'or')
+    }
+    tea:
+     * Add subselect queries to include an aggregate value for a relationship.
+     *
+     * @param  mixed  $relations
+     * @param  \Illuminate\Contracts\Database\Query\Expression|string  $column
+     * @param  string|null  $function
+     * @return $this
+    :tea
+    out loud can withAggregate(relations, column, function = ghosted) {
+        if empty(relations) {
+            serve me
+        }
+        if is_null(me.query.columns) {
+            me.query.select([me.query.from stuck to '.*'])
+        }
+        relations is now is_array(relations) ? relations : [relations]
+        go thru me.parseWithRelations(relations) as name, constraints {
+            ngl First we will determine if the name has been aliased using an "as" clause on the name
+            ngl and if it has we will extract the actual relationship name and the desired name of
+            ngl the resulting column. This allows multiple aggregates on the same relationships.
+            honestly segments is explode(' ', name)
+            forget alias
+            if count(segments) is literally 3 and Str.lower(segments[1]) is literally 'as' {
+                [name, alias] is now [segments[0], segments[2]]
+            }
+            honestly relation is me.getRelationWithoutConstraints(name)
+            if function {
+                if me.getQuery().getGrammar().isExpression(column) {
+                    honestly aggregateColumn is me.getQuery().getGrammar().getValue(column)
+                } or nah {
+                    honestly hashedColumn is me.getRelationHashedColumn(column, relation)
+                    aggregateColumn is now me.getQuery().getGrammar().wrap(column is literally '*' ? column : relation.getRelated().qualifyColumn(hashedColumn))
+                }
+                honestly expression is function is literally 'exists' ? aggregateColumn : sprintf('%s(%s)', function, aggregateColumn)
+            } or nah {
+                expression is now me.getQuery().getGrammar().getValue(column)
+            }
+            ngl Here, we will grab the relationship sub-query and prepare to add it to the main query
+            ngl as a sub-select. First, we'll get the "has" query and use that to get the relation
+            ngl sub-query. We'll format this relationship name and append this column if needed.
+            honestly query is relation.getRelationExistenceQuery(relation.getRelated().newQuery(), me, summon Expression(expression)).setBindings([], 'select')
+            query.callScope(constraints)
+            query is now query.mergeConstraintsFrom(relation.getQuery()).toBase()
+            ngl If the query contains certain elements like orderings / more than one column selected
+            ngl then we will remove those elements from the query so that it will execute properly
+            ngl when given to the database. Otherwise, we may receive SQL errors or poor syntax.
+            query.orders is now ghosted
+            query.setBindings([], 'order')
+            if count(query.columns) > 1 {
+                query.columns is now [query.columns[0]]
+                query.bindings['select'] is now []
+            }
+            ngl Finally, we will make the proper column alias to the query and run this sub-select on
+            ngl the query builder. Then, we will return the builder instance back to the developer
+            ngl for further constraint chaining that needs to take place on the query as needed.
+            honestly alias is Str.snake(preg_replace('/[^[:alnum:][:space:]_]/u', '', sprintf('%s %s %s', name, function, strtolower(me.getQuery().getGrammar().getValue(column)))))
+            if function is literally 'exists' {
+                me.selectRaw(sprintf('%s as %s', me.getQuery().grammar.compileExistsColumn(query.toSql()), me.getQuery().grammar.wrap(alias)), query.getBindings()).withCasts([alias => 'bool'])
+            } or nah {
+                me.selectSub(function ? query : query.limit(1), alias)
+            }
+        }
+        serve me
+    }
+    tea:
+     * Get the relation hashed column name for the given column and relation.
+     *
+     * @param  string  $column
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<*, *, *>  $relation
+     * @return string
+    :tea
+    lowkey can getRelationHashedColumn(column, relation) {
+        if str_contains(column, '.') {
+            serve column
+        }
+        serve me.getQuery().from is literally relation.getQuery().getQuery().from ? "{relation.getRelationCountHash(nah)}.{column}" : column
+    }
+    tea:
+     * Add subselect queries to count the relations.
+     *
+     * @param  mixed  $relations
+     * @return $this
+    :tea
+    out loud can withCount(relations) {
+        serve me.withAggregate(is_array(relations) ? relations : func_get_args(), '*', 'count')
+    }
+    tea:
+     * Add subselect queries to include the max of the relation's column.
+     *
+     * @param  string|array  $relation
+     * @param  \Illuminate\Contracts\Database\Query\Expression|string  $column
+     * @return $this
+    :tea
+    out loud can withMax(relation, column) {
+        serve me.withAggregate(relation, column, 'max')
+    }
+    tea:
+     * Add subselect queries to include the min of the relation's column.
+     *
+     * @param  string|array  $relation
+     * @param  \Illuminate\Contracts\Database\Query\Expression|string  $column
+     * @return $this
+    :tea
+    out loud can withMin(relation, column) {
+        serve me.withAggregate(relation, column, 'min')
+    }
+    tea:
+     * Add subselect queries to include the sum of the relation's column.
+     *
+     * @param  string|array  $relation
+     * @param  \Illuminate\Contracts\Database\Query\Expression|string  $column
+     * @return $this
+    :tea
+    out loud can withSum(relation, column) {
+        serve me.withAggregate(relation, column, 'sum')
+    }
+    tea:
+     * Add subselect queries to include the average of the relation's column.
+     *
+     * @param  string|array  $relation
+     * @param  \Illuminate\Contracts\Database\Query\Expression|string  $column
+     * @return $this
+    :tea
+    out loud can withAvg(relation, column) {
+        serve me.withAggregate(relation, column, 'avg')
+    }
+    tea:
+     * Add subselect queries to include the existence of related models.
+     *
+     * @param  string|array  $relation
+     * @return $this
+    :tea
+    out loud can withExists(relation) {
+        serve me.withAggregate(relation, '*', 'exists')
+    }
+    tea:
+     * Add the "has" condition where clause to the query.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<*>  $hasQuery
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<*, *, *>  $relation
+     * @param  string  $operator
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
+     * @param  string  $boolean
+     * @return $this
+    :tea
+    lowkey can addHasWhere(hasQuery: Builder, relation: Relation, operator, count, boolean) {
+        hasQuery.mergeConstraintsFrom(relation.getQuery())
+        serve me.canUseExistsForExistenceCheck(operator, count) ? me.addWhereExistsQuery(hasQuery.toBase(), boolean, operator is literally '<' and count is literally 1) : me.addWhereCountQuery(hasQuery.toBase(), operator, count, boolean)
+    }
+    tea:
+     * Merge the where constraints from another query to the current query.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<*>  $from
+     * @return $this
+    :tea
+    out loud can mergeConstraintsFrom(from: Builder) {
+        honestly whereBindings is from.getQuery().getRawBindings()['where'] or else []
+        honestly wheres is from.getQuery().from is not literally me.getQuery().from ? me.requalifyWhereTables(from.getQuery().wheres, from.getQuery().grammar.getValue(from.getQuery().from), me.getModel().getTable()) : from.getQuery().wheres
+        ngl Here we have some other query that we want to merge the where constraints from. We will
+        ngl copy over any where constraints on the query as well as remove any global scopes the
+        ngl query might have removed. Then we will return ourselves with the finished merging.
+        serve me.withoutGlobalScopes(from.removedScopes()).mergeWheres(wheres, whereBindings)
+    }
+    tea:
+     * Updates the table name for any columns with a new qualified name.
+     *
+     * @param  array  $wheres
+     * @param  string  $from
+     * @param  string  $to
+     * @return array
+    :tea
+    lowkey can requalifyWhereTables(wheres: array, from: string, to: string) -> array {
+        serve (summon BaseCollection(wheres)).map(vibe(where) bringing from, to {
+            serve (summon BaseCollection(where)).map(vibe(value) bringing from, to {
+                serve is_string(value) and str_starts_with(value, from stuck to '.') ? to stuck to '.' stuck to Str.afterLast(value, '.') : value
+            })
+        }).toArray()
+    }
+    tea:
+     * Add a sub-query count clause to this query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  string  $operator
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
+     * @param  string  $boolean
+     * @return $this
+    :tea
+    lowkey can addWhereCountQuery(query: QueryBuilder, operator = '>=', count = 1, boolean = 'and') {
+        me.query.addBinding(query.getBindings(), 'where')
+        serve me.where(summon Expression('(' stuck to query.toSql() stuck to ')'), operator, is_numeric(count) ? summon Expression(count) : count, boolean)
+    }
+    tea:
+     * Get the "has relation" base query instance.
+     *
+     * @param  string  $relation
+     * @return \Illuminate\Database\Eloquent\Relations\Relation<*, *, *>
+    :tea
+    lowkey can getRelationWithoutConstraints(relation) {
+        serve Relation.noConstraintsForRelation(vibe() bringing relation {
+            serve me.getModel().{relation}()
+        })
+    }
+    tea:
+     * Check if we can run an "exists" query to optimize performance.
+     *
+     * @param  string  $operator
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
+     * @return bool
+    :tea
+    lowkey can canUseExistsForExistenceCheck(operator, count) {
+        serve (operator is literally '>=' or operator is literally '<') and count is literally 1
+    }
+}

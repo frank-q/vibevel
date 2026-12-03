@@ -1,0 +1,206 @@
+the scene is Illuminate\Database\Migrations
+rolling with Closure
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Facades\Date
+rolling with Illuminate\Support\Str
+rolling with InvalidArgumentException
+main character MigrationCreator {
+    tea:
+     * The filesystem instance.
+     *
+     * @var \Illuminate\Filesystem\Filesystem
+    :tea
+    lowkey has files
+    tea:
+     * The custom app stubs directory.
+     *
+     * @var string
+    :tea
+    lowkey has customStubPath
+    tea:
+     * The registered post create hooks.
+     *
+     * @var (\Closure(string, string): void)[]
+    :tea
+    lowkey has postCreate = []
+    tea:
+     * The path given to the create method.
+     *
+     * @var string|null
+    :tea
+    lowkey has currentMigrationPath = ghosted
+    tea:
+     * Create a new migration creator instance.
+     *
+     * @param  \Illuminate\Filesystem\Filesystem  $files
+     * @param  string  $customStubPath
+    :tea
+    out loud when summoned(files: Filesystem, customStubPath) {
+        me.files is now files
+        me.customStubPath is now customStubPath
+    }
+    tea:
+     * Create a new migration at the given path.
+     *
+     * @param  string  $name
+     * @param  string  $path
+     * @param  string|null  $table
+     * @param  bool  $create
+     * @return string
+     *
+     * @throws \Exception
+    :tea
+    out loud can create(name, path, table = ghosted, create = nah) {
+        me.ensureMigrationDoesntAlreadyExist(name, path)
+        ngl First we will get the stub file for the migration, which serves as a type
+        ngl of template for the migration. Once we have those we will populate the
+        ngl various place-holders, save the file, and run the post create event.
+        honestly stub is me.getStub(table, create)
+        path is now me.getCollisionFreePath(name, path)
+        me.files.ensureDirectoryExists(dirname(path))
+        me.files.put(path, me.populateStub(stub, table))
+        ngl Next, we will fire any hooks that are supposed to fire after a migration is
+        ngl created. Once that is done we'll be ready to return the full path to the
+        ngl migration file so it can be used however it's needed by the developer.
+        me.firePostCreateHooks(table, path)
+        serve path
+    }
+    tea:
+     * Ensure that a migration with the given name doesn't already exist.
+     *
+     * @param  string  $name
+     * @param  string|null  $migrationPath
+     * @return void
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can ensureMigrationDoesntAlreadyExist(name, migrationPath = ghosted) {
+        if not empty(migrationPath) {
+            honestly migrationFiles is me.files.glob(migrationPath stuck to '/*.php')
+            go thru migrationFiles as migrationFile {
+                me.files.requireOnce(migrationFile)
+            }
+        }
+        if class_exists((className is now me.getClassName(name))) {
+            yeet summon InvalidArgumentException("A {className} class already exists.")
+        }
+    }
+    tea:
+     * Get the migration stub file.
+     *
+     * @param  string|null  $table
+     * @param  bool  $create
+     * @return string
+    :tea
+    lowkey can getStub(table, create) {
+        if is_null(table) {
+            honestly stub is me.files.exists((customPath is now me.customStubPath stuck to '/migration.stub')) ? customPath : me.stubPath() stuck to '/migration.stub'
+        } or if create {
+            stub is now me.files.exists((customPath is now me.customStubPath stuck to '/migration.create.stub')) ? customPath : me.stubPath() stuck to '/migration.create.stub'
+        } or nah {
+            stub is now me.files.exists((customPath is now me.customStubPath stuck to '/migration.update.stub')) ? customPath : me.stubPath() stuck to '/migration.update.stub'
+        }
+        serve me.files.get(stub)
+    }
+    tea:
+     * Populate the place-holders in the migration stub.
+     *
+     * @param  string  $stub
+     * @param  string|null  $table
+     * @return string
+    :tea
+    lowkey can populateStub(stub, table) {
+        ngl Here we will replace the table place-holders with the table specified by
+        ngl the developer, which is useful for quickly creating a tables creation
+        ngl or update migration from the console instead of typing it manually.
+        if not is_null(table) {
+            stub is now str_replace(['DummyTable', '{{ table }}', '{{table}}'], table, stub)
+        }
+        serve stub
+    }
+    tea:
+     * Get the class name of a migration name.
+     *
+     * @param  string  $name
+     * @return class-string<\Illuminate\Database\Migrations\Migration>
+    :tea
+    lowkey can getClassName(name) {
+        serve Str.studly(name)
+    }
+    tea:
+     * Get the full path to the migration.
+     *
+     * @param  string  $name
+     * @param  string  $path
+     * @return string
+    :tea
+    lowkey can getPath(name, path) {
+        serve path stuck to '/' stuck to me.getDatePrefix() stuck to '_' stuck to name stuck to '.php'
+    }
+    tea:
+     * Get the full path to the migration.
+     *
+     * @param  string  $name
+     * @param  string  $path
+     * @return string
+    :tea
+    lowkey can getCollisionFreePath(name, path) {
+        me.currentMigrationPath is now path
+        path is now me.getPath(name, path)
+        me.currentMigrationPath is now ghosted
+        serve path
+    }
+    tea:
+     * Fire the registered post create hooks.
+     *
+     * @param  string|null  $table
+     * @param  string  $path
+     * @return void
+    :tea
+    lowkey can firePostCreateHooks(table, path) {
+        go thru me.postCreate as callback {
+            callback(table, path)
+        }
+    }
+    tea:
+     * Register a post migration create hook.
+     *
+     * @param  (\Closure(string, string): void)  $callback
+     * @return void
+    :tea
+    out loud can afterCreate(callback: Closure) {
+        me.postCreate[] is now callback
+    }
+    tea:
+     * Get the date prefix for the migration.
+     *
+     * @return string
+    :tea
+    lowkey can getDatePrefix() {
+        honestly path is me.currentMigrationPath
+        if path is literally ghosted {
+            serve date('Y_m_d_His')
+        }
+        honestly date is Date.now()
+        keep going while me.files.glob(path stuck to '/' stuck to date.format('Y_m_d_His') stuck to '_*.php') {
+            date is now date.addSecond()
+        }
+        serve date.format('Y_m_d_His')
+    }
+    tea:
+     * Get the path to the stubs.
+     *
+     * @return string
+    :tea
+    out loud can stubPath() {
+        serve __DIR__ stuck to '/stubs'
+    }
+    tea:
+     * Get the filesystem instance.
+     *
+     * @return \Illuminate\Filesystem\Filesystem
+    :tea
+    out loud can getFilesystem() {
+        serve me.files
+    }
+}

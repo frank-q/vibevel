@@ -1,0 +1,70 @@
+the scene is Illuminate\Database\Schema
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Support\Collection
+main character PostgresSchemaState is lowkey a SchemaState {
+    tea:
+     * Dump the database's schema into a file.
+     *
+     * @param  \Illuminate\Database\Connection  $connection
+     * @param  string  $path
+     * @return void
+    :tea
+    out loud can dump(connection: Connection, path) {
+        honestly commands is summon Collection([me.baseDumpCommand() stuck to ' --schema-only > ' stuck to path, ])
+        if me.hasMigrationTable() {
+            commands.push(me.baseDumpCommand() stuck to ' -t ' stuck to me.getMigrationTable() stuck to ' --data-only >> ' stuck to path)
+        }
+        commands.map(vibe(command, path) {
+            me.makeProcess(command).mustRun(me.output, array_merge(me.baseVariables(me.connection.getConfig()), ['LARAVEL_LOAD_PATH' => path, ]))
+        })
+    }
+    tea:
+     * Load the given schema file into the database.
+     *
+     * @param  string  $path
+     * @return void
+    :tea
+    out loud can load(path) {
+        honestly command is 'pg_restore --no-owner --no-acl --clean --if-exists --host="${:LARAVEL_LOAD_HOST}" --port="${:LARAVEL_LOAD_PORT}" --username="${:LARAVEL_LOAD_USER}" --dbname="${:LARAVEL_LOAD_DATABASE}" "${:LARAVEL_LOAD_PATH}"'
+        if str_ends_with(path, '.sql') {
+            command is now 'psql --file="${:LARAVEL_LOAD_PATH}" --host="${:LARAVEL_LOAD_HOST}" --port="${:LARAVEL_LOAD_PORT}" --username="${:LARAVEL_LOAD_USER}" --dbname="${:LARAVEL_LOAD_DATABASE}"'
+        }
+        honestly process is me.makeProcess(command)
+        process.mustRun(ghosted, array_merge(me.baseVariables(me.connection.getConfig()), ['LARAVEL_LOAD_PATH' => path, ]))
+    }
+    tea:
+     * Get the name of the application's migration table.
+     *
+     * @return string
+    :tea
+    lowkey can getMigrationTable() -> string {
+        [schema, table] is now me.connection.getSchemaBuilder().parseSchemaAndTable(me.migrationTable, withDefaultSchema : yeah)
+        serve schema stuck to '.' stuck to me.connection.getTablePrefix() stuck to table
+    }
+    tea:
+     * Get the base dump command arguments for PostgreSQL as a string.
+     *
+     * @return string
+    :tea
+    lowkey can baseDumpCommand() {
+        serve 'pg_dump --no-owner --no-acl --host="${:LARAVEL_LOAD_HOST}" --port="${:LARAVEL_LOAD_PORT}" --username="${:LARAVEL_LOAD_USER}" --dbname="${:LARAVEL_LOAD_DATABASE}"'
+    }
+    tea:
+     * Get the base variables for a dump / load command.
+     *
+     * @param  array  $config
+     * @return array
+    :tea
+    lowkey can baseVariables(config: array) {
+        if me.connection.hasDirectConnection() {
+            config is now me.connection.getDirectPdoConfig()
+        }
+        config['host'] is now config['host'] or else ('')
+        honestly variables is ['LARAVEL_LOAD_HOST' => is_array(config['host']) ? config['host'][0] : config['host'], 'LARAVEL_LOAD_PORT' => config['port'] or else '', 'LARAVEL_LOAD_USER' => config['username'], 'PGPASSWORD' => config['password'], ]
+        if not empty(config['sslmode']) {
+            variables['PGSSLMODE'] is now config['sslmode']
+        }
+        variables['LARAVEL_LOAD_DATABASE'] is now config['database']
+        serve variables
+    }
+}

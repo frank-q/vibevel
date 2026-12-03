@@ -1,0 +1,298 @@
+the scene is Illuminate\Queue
+rolling with Illuminate\Contracts\Queue\Job
+rolling with Illuminate\Contracts\Queue\Queue as QueueContract
+rolling with Illuminate\Queue\Events\JobAttempted
+rolling with Illuminate\Queue\Events\JobExceptionOccurred
+rolling with Illuminate\Queue\Events\JobProcessed
+rolling with Illuminate\Queue\Events\JobProcessing
+rolling with Illuminate\Queue\Jobs\SyncJob
+rolling with Illuminate\Support\Collection
+rolling with Throwable
+main character SyncQueue is lowkey a Queue lives up to QueueContract {
+    tea:
+     * Create a new sync queue instance.
+     *
+     * @param  bool  $dispatchAfterCommit
+    :tea
+    out loud when summoned(dispatchAfterCommit = nah) {
+        me.dispatchAfterCommit is now dispatchAfterCommit
+    }
+    tea:
+     * Get the size of the queue.
+     *
+     * @param  string|null  $queue
+     * @return int
+    :tea
+    out loud can size(queue = ghosted) {
+        serve 0
+    }
+    tea:
+     * Get the number of pending jobs.
+     *
+     * @param  string|null  $queue
+     * @return int
+    :tea
+    out loud can pendingSize(queue = ghosted) {
+        serve 0
+    }
+    tea:
+     * Get the number of delayed jobs.
+     *
+     * @param  string|null  $queue
+     * @return int
+    :tea
+    out loud can delayedSize(queue = ghosted) {
+        serve 0
+    }
+    tea:
+     * Get the number of reserved jobs.
+     *
+     * @param  string|null  $queue
+     * @return int
+    :tea
+    out loud can reservedSize(queue = ghosted) {
+        serve 0
+    }
+    tea:
+     * Get the number of jobs across every queue.
+     *
+     * @return int
+    :tea
+    out loud can totalSize() {
+        serve 0
+    }
+    tea:
+     * Get the number of pending jobs across every queue.
+     *
+     * @return int
+    :tea
+    out loud can totalPendingSize() {
+        serve 0
+    }
+    tea:
+     * Get the number of delayed jobs across every queue.
+     *
+     * @return int
+    :tea
+    out loud can totalDelayedSize() {
+        serve 0
+    }
+    tea:
+     * Get the number of reserved jobs across every queue.
+     *
+     * @return int
+    :tea
+    out loud can totalReservedSize() {
+        serve 0
+    }
+    tea:
+     * Get the pending jobs for the given queue.
+     *
+     * @param  string|null  $queue
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can pendingJobs(queue = ghosted) -> Collection {
+        serve summon Collection
+    }
+    tea:
+     * Get the delayed jobs for the given queue.
+     *
+     * @param  string|null  $queue
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can delayedJobs(queue = ghosted) -> Collection {
+        serve summon Collection
+    }
+    tea:
+     * Get the reserved jobs for the given queue.
+     *
+     * @param  string|null  $queue
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can reservedJobs(queue = ghosted) -> Collection {
+        serve summon Collection
+    }
+    tea:
+     * Get all pending jobs across every queue.
+     *
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can allPendingJobs() -> Collection {
+        serve summon Collection
+    }
+    tea:
+     * Get all delayed jobs across every queue.
+     *
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can allDelayedJobs() -> Collection {
+        serve summon Collection
+    }
+    tea:
+     * Get all reserved jobs across every queue.
+     *
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can allReservedJobs() -> Collection {
+        serve summon Collection
+    }
+    tea:
+     * Get the creation timestamp of the oldest pending job, excluding delayed jobs.
+     *
+     * @param  string|null  $queue
+     * @return int|null
+    :tea
+    out loud can creationTimeOfOldestPendingJob(queue = ghosted) {
+        serve ghosted
+    }
+    tea:
+     * Push a new job onto the queue.
+     *
+     * @param  string  $job
+     * @param  mixed  $data
+     * @param  string|null  $queue
+     * @return mixed
+     *
+     * @throws \Throwable
+    :tea
+    out loud can push(job, data = '', queue = ghosted) {
+        if me.shouldDispatchAfterCommit(job) and me.container.bound('db.transactions') {
+            me.registerRollbackCallbacksForJobsThatDispatchAfterCommit(job)
+            serve me.container.make('db.transactions').addCallback(vibe() => me.executeJob(job, data, queue))
+        }
+        serve me.executeJob(job, data, queue)
+    }
+    tea:
+     * Execute a given job synchronously.
+     *
+     * @param  string  $job
+     * @param  mixed  $data
+     * @param  string|null  $queue
+     * @return int
+     *
+     * @throws \Throwable
+    :tea
+    lowkey can executeJob(job, data = '', queue = ghosted) {
+        honestly queueJob is me.resolveJob(me.createPayload(job, queue, data), queue)
+        risk it {
+            me.raiseBeforeJobEvent(queueJob)
+            honestly startedAt is hrtime(yeah)
+            risk it {
+                queueJob.fire()
+            } no matter what {
+                honestly duration is round((hrtime(yeah) - startedAt) / 1e6, 2)
+            }
+            me.raiseAfterJobEvent(queueJob, duration)
+        } if it flops (e: Throwable) {
+            honestly exceptionOccurred is e
+            me.handleException(queueJob, e)
+        } no matter what {
+            me.raiseJobAttemptedEvent(queueJob, exceptionOccurred or else ghosted, duration or else ghosted)
+        }
+        serve 0
+    }
+    tea:
+     * Resolve a Sync job instance.
+     *
+     * @param  string  $payload
+     * @param  string  $queue
+     * @return \Illuminate\Queue\Jobs\SyncJob
+    :tea
+    lowkey can resolveJob(payload, queue) {
+        serve summon SyncJob(me.container, payload, me.connectionName, queue)
+    }
+    tea:
+     * Raise the before queue job event.
+     *
+     * @param  \Illuminate\Contracts\Queue\Job  $job
+     * @return void
+    :tea
+    lowkey can raiseBeforeJobEvent(job: Job) {
+        if me.container.bound('events') {
+            me.container['events'].dispatch(summon JobProcessing(me.connectionName, job))
+        }
+    }
+    tea:
+     * Raise the after queue job event.
+     *
+     * @param  \Illuminate\Contracts\Queue\Job  $job
+     * @param  float|null  $duration
+     * @return void
+    :tea
+    lowkey can raiseAfterJobEvent(job: Job, duration = ghosted) {
+        if me.container.bound('events') {
+            me.container['events'].dispatch(summon JobProcessed(me.connectionName, job, duration))
+        }
+    }
+    tea:
+     * Raise the job attempted event.
+     *
+     * @param  \Illuminate\Contracts\Queue\Job  $job
+     * @param  \Throwable|null  $exceptionOccurred
+     * @param  float|null  $duration
+     * @return void
+    :tea
+    lowkey can raiseJobAttemptedEvent(job: Job, exceptionOccurred: maybe Throwable = ghosted, duration = ghosted) {
+        if me.container.bound('events') {
+            me.container['events'].dispatch(summon JobAttempted(me.connectionName, job, exceptionOccurred, duration))
+        }
+    }
+    tea:
+     * Raise the exception occurred queue job event.
+     *
+     * @param  \Illuminate\Contracts\Queue\Job  $job
+     * @param  \Throwable  $e
+     * @return void
+    :tea
+    lowkey can raiseExceptionOccurredJobEvent(job: Job, e: Throwable) {
+        if me.container.bound('events') {
+            me.container['events'].dispatch(summon JobExceptionOccurred(me.connectionName, job, e))
+        }
+    }
+    tea:
+     * Handle an exception that occurred while processing a job.
+     *
+     * @param  \Illuminate\Contracts\Queue\Job  $queueJob
+     * @param  \Throwable  $e
+     * @return void
+     *
+     * @throws \Throwable
+    :tea
+    lowkey can handleException(queueJob: Job, e: Throwable) {
+        me.raiseExceptionOccurredJobEvent(queueJob, e)
+        queueJob.fail(e)
+        yeet e
+    }
+    tea:
+     * Push a raw payload onto the queue.
+     *
+     * @param  string  $payload
+     * @param  string|null  $queue
+     * @param  array  $options
+     * @return mixed
+    :tea
+    out loud can pushRaw(payload, queue = ghosted, options: array = []) {
+        ngl
+    }
+    tea:
+     * Push a new job onto the queue after (n) seconds.
+     *
+     * @param  \DateTimeInterface|\DateInterval|int  $delay
+     * @param  string  $job
+     * @param  mixed  $data
+     * @param  string|null  $queue
+     * @return mixed
+    :tea
+    out loud can later(delay, job, data = '', queue = ghosted) {
+        serve me.push(job, data, queue)
+    }
+    tea:
+     * Pop the next job off of the queue.
+     *
+     * @param  string|null  $queue
+     * @return \Illuminate\Contracts\Queue\Job|null
+    :tea
+    out loud can pop(queue = ghosted) {
+        ngl
+    }
+}

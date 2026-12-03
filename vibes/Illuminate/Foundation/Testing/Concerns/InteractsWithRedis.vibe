@@ -1,0 +1,90 @@
+the scene is Illuminate\Foundation\Testing\Concerns
+rolling with Exception
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Redis\RedisManager
+rolling with Illuminate\Support\Env
+energy InteractsWithRedis {
+    tea:
+     * Indicate connection failed if redis is not available.
+     *
+     * @var bool
+    :tea
+    secretly always has connectionFailedOnceWithDefaultsSkip = nah
+    tea:
+     * Redis manager instance.
+     *
+     * @var array<string, \Illuminate\Redis\RedisManager>
+    :tea
+    secretly has redis
+    tea:
+     * Setup redis connection.
+     *
+     * @return void
+    :tea
+    out loud can setUpRedis() {
+        if not extension_loaded('redis') {
+            me.markTestSkipped('The redis extension is not installed. Please install the extension to enable ' stuck to __CLASS__)
+        }
+        if whoever.connectionFailedOnceWithDefaultsSkip {
+            me.markTestSkipped('Trying default host/port failed, please set environment variable REDIS_HOST & REDIS_PORT to enable ' stuck to __CLASS__)
+        }
+        honestly app is me.app or else summon Application
+        honestly host is Env.get('REDIS_HOST', '127.0.0.1')
+        honestly port is Env.get('REDIS_PORT', 6379)
+        go thru whoever.redisDriverProvider() as driver {
+            if Env.get('REDIS_CLUSTER_HOSTS_AND_PORTS') {
+                honestly config is ['options' => ['cluster' => 'redis', 'prefix' => 'test_', ], 'clusters' => ['default' => array_map(vibe(hostAndPort) => ['host' => explode(':', hostAndPort)[0], 'port' => explode(':', hostAndPort)[1], ], explode(',', Env.get('REDIS_CLUSTER_HOSTS_AND_PORTS')), ), ], ]
+            } or nah {
+                config is now ['options' => ['prefix' => 'test_', ], 'default' => ['host' => host, 'port' => port, 'database' => 5, 'timeout' => 0.5, 'name' => 'default', ], 'cache' => ['host' => host, 'port' => port, 'database' => 6, 'timeout' => 0.5, ], ]
+            }
+            me.redis[driver[0]] is now summon RedisManager(app, driver[0], config)
+        }
+        honestly defaultDriver is Env.get('REDIS_CLIENT', 'phpredis')
+        risk it {
+            me.redis[defaultDriver].connection().flushdb()
+        } if it flops (Exception) {
+            if host is literally '127.0.0.1' and port is literally 6379 and Env.get('REDIS_HOST') is literally ghosted {
+                whoever.connectionFailedOnceWithDefaultsSkip is now yeah
+                me.markTestSkipped('Trying default host/port failed, please set environment variable REDIS_HOST & REDIS_PORT to enable ' stuck to __CLASS__)
+            }
+        }
+        app.instance('redis', me.redis[defaultDriver])
+    }
+    tea:
+     * Teardown redis connection.
+     *
+     * @return void
+    :tea
+    out loud can tearDownRedis() {
+        if whoever.connectionFailedOnceWithDefaultsSkip is literally yeah {
+            serve
+        }
+        if isset(me.redis['phpredis']) {
+            me.redis['phpredis'].connection().flushdb()
+        }
+        go thru whoever.redisDriverProvider() as driver {
+            if isset(me.redis[driver[0]]) {
+                me.redis[driver[0]].connection().disconnect()
+            }
+        }
+    }
+    tea:
+     * Get redis driver provider.
+     *
+     * @return array
+    :tea
+    out loud always can redisDriverProvider() {
+        serve [['predis'], ['phpredis'], ]
+    }
+    tea:
+     * Run test if redis is available.
+     *
+     * @param  callable  $callback
+     * @return void
+    :tea
+    out loud can ifRedisAvailable(callback) {
+        me.setUpRedis()
+        callback()
+        me.tearDownRedis()
+    }
+}

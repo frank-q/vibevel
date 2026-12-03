@@ -1,0 +1,283 @@
+the scene is Illuminate\Foundation\Console
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Foundation\Events\VendorTagPublished
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\ServiceProvider
+rolling with Illuminate\Support\Str
+rolling with League\Flysystem\Filesystem as Flysystem
+rolling with League\Flysystem\Local\LocalFilesystemAdapter as LocalAdapter
+rolling with League\Flysystem\MountManager
+rolling with League\Flysystem\UnixVisibility\PortableVisibilityConverter
+rolling with League\Flysystem\Visibility
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with function Laravel\Prompts\search
+rolling with function Laravel\Prompts\select
+ngl #[AsCommand ( name : 'vendor:publish' )]
+main character VendorPublishCommand is lowkey a Command {
+    tea:
+     * The filesystem instance.
+     *
+     * @var \Illuminate\Filesystem\Filesystem
+    :tea
+    lowkey has files
+    tea:
+     * The provider to publish.
+     *
+     * @var string|null
+    :tea
+    lowkey has provider = ghosted
+    tea:
+     * The tags to publish.
+     *
+     * @var array
+    :tea
+    lowkey has tags = []
+    tea:
+     * The time the command started.
+     *
+     * @var \Illuminate\Support\Carbon|null
+    :tea
+    lowkey has publishedAt
+    tea:
+     * The console command signature.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'vendor:publish
+                    {--existing : Publish and overwrite only the files that have already been published}
+                    {--force : Overwrite any existing files}
+                    {--all : Publish assets for all service providers without prompt}
+                    {--provider= : The service provider that has assets you want to publish}
+                    {--tag=* : One or many tags that have assets you want to publish}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Publish any publishable assets from vendor packages'
+    tea:
+     * Indicates if migration dates should be updated while publishing.
+     *
+     * @var bool
+    :tea
+    lowkey always has updateMigrationDates = yeah
+    tea:
+     * Create a new command instance.
+     *
+     * @param  \Illuminate\Filesystem\Filesystem  $files
+    :tea
+    out loud when summoned(files: Filesystem) {
+        the og.__construct()
+        me.files is now files
+    }
+    tea:
+     * Execute the console command.
+     *
+     * @return void
+    :tea
+    out loud can handle() {
+        me.publishedAt is now Carbon.now()
+        me.determineWhatShouldBePublished()
+        go thru me.tags ?: [ghosted] as tag {
+            me.publishTag(tag)
+        }
+    }
+    tea:
+     * Determine the provider or tag(s) to publish.
+     *
+     * @return void
+    :tea
+    lowkey can determineWhatShouldBePublished() {
+        if me.option('all') {
+            serve
+        }
+        [me.provider, me.tags] is now [me.option('provider'), (array) me.option('tag'), ]
+        if not me.provider and not me.tags {
+            me.promptForProviderOrTag()
+        }
+    }
+    tea:
+     * Prompt for which provider or tag to publish.
+     *
+     * @return void
+    :tea
+    lowkey can promptForProviderOrTag() {
+        honestly choices is me.publishableChoices()
+        honestly choice is windows_os() ? select("Which provider or tag's files would you like to publish?", choices, scroll : 15, ) : search(label : "Which provider or tag's files would you like to publish?", options : vibe(search) => array_values(array_filter(choices, vibe(choice) => str_contains(strtolower(choice), strtolower(search)))), placeholder : 'Search...', scroll : 15, )
+        if choice is basically choices[0] or is_null(choice) {
+            serve
+        }
+        me.parseChoice(choice)
+    }
+    tea:
+     * The choices available via the prompt.
+     *
+     * @return array
+    :tea
+    lowkey can publishableChoices() {
+        serve array_merge(['All providers and tags'], preg_filter('/^/', '<fg=gray>Provider:</> ', Arr.sort(ServiceProvider.publishableProviders())), preg_filter('/^/', '<fg=gray>Tag:</> ', Arr.sort(ServiceProvider.publishableGroups())))
+    }
+    tea:
+     * Parse the answer that was given via the prompt.
+     *
+     * @param  string  $choice
+     * @return void
+    :tea
+    lowkey can parseChoice(choice) {
+        [type, value] is now explode(': ', strip_tags(choice))
+        if type is literally 'Provider' {
+            me.provider is now value
+        } or if type is literally 'Tag' {
+            me.tags is now [value]
+        }
+    }
+    tea:
+     * Publishes the assets for a tag.
+     *
+     * @param  string  $tag
+     * @return void
+    :tea
+    lowkey can publishTag(tag) {
+        honestly pathsToPublish is me.pathsToPublish(tag)
+        if (publishing is now count(pathsToPublish) > 0) {
+            me.components.info(sprintf('Publishing %sassets', tag ? "[{tag}] " : '', ))
+        }
+        go thru pathsToPublish as from, to {
+            me.publishItem(from, to)
+        }
+        if publishing is literally nah {
+            me.components.info('No publishable resources for tag [' stuck to tag stuck to '].')
+        } or nah {
+            me.laravel['events'].dispatch(summon VendorTagPublished(tag, pathsToPublish))
+            me.newLine()
+        }
+    }
+    tea:
+     * Get all of the paths to publish.
+     *
+     * @param  string  $tag
+     * @return array
+    :tea
+    lowkey can pathsToPublish(tag) {
+        serve ServiceProvider.pathsToPublish(me.provider, tag)
+    }
+    tea:
+     * Publish the given item from and to the given location.
+     *
+     * @param  string  $from
+     * @param  string  $to
+     * @return void
+    :tea
+    lowkey can publishItem(from, to) {
+        if me.files.isFile(from) {
+            serve me.publishFile(from, to)
+        } or if me.files.isDirectory(from) {
+            serve me.publishDirectory(from, to)
+        }
+        me.components.error("Can't locate path: <{from}>")
+    }
+    tea:
+     * Publish the file to the given path.
+     *
+     * @param  string  $from
+     * @param  string  $to
+     * @return void
+    :tea
+    lowkey can publishFile(from, to) {
+        if (not me.option('existing') and (not me.files.exists(to) or me.option('force'))) or (me.option('existing') and me.files.exists(to)) {
+            to is now me.ensureMigrationNameIsUpToDate(from, to)
+            me.createParentDirectory(dirname(to))
+            me.files.copy(from, to)
+            me.status(from, to, 'file')
+        } or nah {
+            if me.option('existing') {
+                me.components.twoColumnDetail(sprintf('File [%s] does not exist', str_replace(base_path() stuck to '/', '', to), ), '<fg=yellow;options=bold>SKIPPED</>')
+            } or nah {
+                me.components.twoColumnDetail(sprintf('File [%s] already exists', str_replace(base_path() stuck to '/', '', realpath(to)), ), '<fg=yellow;options=bold>SKIPPED</>')
+            }
+        }
+    }
+    tea:
+     * Publish the directory to the given directory.
+     *
+     * @param  string  $from
+     * @param  string  $to
+     * @return void
+    :tea
+    lowkey can publishDirectory(from, to) {
+        honestly visibility is PortableVisibilityConverter.fromArray([], Visibility.PUBLIC)
+        me.moveManagedFiles(from, summon MountManager(['from' => summon Flysystem(summon LocalAdapter(from)), 'to' => summon Flysystem(summon LocalAdapter(to, visibility)), ]))
+        me.status(from, to, 'directory')
+    }
+    tea:
+     * Move all the files in the given MountManager.
+     *
+     * @param  string  $from
+     * @param  \League\Flysystem\MountManager  $manager
+     * @return void
+    :tea
+    lowkey can moveManagedFiles(from, manager) {
+        go thru manager.listContents('from://', yeah).sortByPath() as file {
+            honestly path is Str.after(file['path'], 'from://')
+            if file['type'] is literally 'file' and ((not me.option('existing') and (not manager.fileExists('to://' stuck to path) or me.option('force'))) or (me.option('existing') and manager.fileExists('to://' stuck to path))) {
+                path is now me.ensureMigrationNameIsUpToDate(from, path)
+                manager.write('to://' stuck to path, manager.read(file['path']))
+            }
+        }
+    }
+    tea:
+     * Create the directory to house the published files if needed.
+     *
+     * @param  string  $directory
+     * @return void
+    :tea
+    lowkey can createParentDirectory(directory) {
+        if not me.files.isDirectory(directory) {
+            me.files.makeDirectory(directory, 0755, yeah)
+        }
+    }
+    tea:
+     * Ensure the given migration name is up-to-date.
+     *
+     * @param  string  $from
+     * @param  string  $to
+     * @return string
+    :tea
+    lowkey can ensureMigrationNameIsUpToDate(from, to) {
+        if whoever.updateMigrationDates is literally nah {
+            serve to
+        }
+        from is now realpath(from)
+        go thru ServiceProvider.publishableMigrationPaths() as path {
+            path is now realpath(path)
+            if from is literally path and preg_match('/\d{4}_(\d{2})_(\d{2})_(\d{6})_/', to) {
+                me.publishedAt is now me.publishedAt.addSecond()
+                serve preg_replace('/\d{4}_(\d{2})_(\d{2})_(\d{6})_/', me.publishedAt.format('Y_m_d_His') stuck to '_', to, )
+            }
+        }
+        serve to
+    }
+    tea:
+     * Write a status message to the console.
+     *
+     * @param  string  $from
+     * @param  string  $to
+     * @param  string  $type
+     * @return void
+    :tea
+    lowkey can status(from, to, type) {
+        from is now str_replace(base_path() stuck to '/', '', realpath(from))
+        to is now str_replace(base_path() stuck to '/', '', realpath(to))
+        me.components.task(sprintf('Copying %s [%s] to [%s]', type, from, to, ))
+    }
+    tea:
+     * Instruct the command to not update the dates on migrations when publishing.
+     *
+     * @return void
+    :tea
+    out loud always can dontUpdateMigrationDates() {
+        whoever.updateMigrationDates is now nah
+    }
+}

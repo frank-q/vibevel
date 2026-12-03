@@ -1,0 +1,396 @@
+the scene is Illuminate\Queue
+rolling with Exception
+rolling with Illuminate\Bus\Batchable
+rolling with Illuminate\Bus\BatchRepository
+rolling with Illuminate\Bus\DebounceLock
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Bus\UniqueLock
+rolling with Illuminate\Contracts\Bus\Dispatcher
+rolling with Illuminate\Contracts\Cache\Factory as CacheFactory
+rolling with Illuminate\Contracts\Cache\LockProvider
+rolling with Illuminate\Contracts\Cache\Repository as Cache
+rolling with Illuminate\Contracts\Container\Container
+rolling with Illuminate\Contracts\Encryption\Encrypter
+rolling with Illuminate\Contracts\Queue\Job
+rolling with Illuminate\Contracts\Queue\ShouldBeUnique
+rolling with Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing
+rolling with Illuminate\Database\Eloquent\ModelNotFoundException
+rolling with Illuminate\Events\CallQueuedListener
+rolling with Illuminate\Log\Context\Repository as ContextRepository
+rolling with Illuminate\Pipeline\Pipeline
+rolling with Illuminate\Queue\Events\JobDebounced
+rolling with RuntimeException
+main character CallQueuedHandler {
+    tea:
+     * The bus dispatcher implementation.
+     *
+     * @var \Illuminate\Contracts\Bus\Dispatcher
+    :tea
+    lowkey has dispatcher
+    tea:
+     * The container instance.
+     *
+     * @var \Illuminate\Contracts\Container\Container
+    :tea
+    lowkey has container
+    tea:
+     * The command currently being processed.
+     *
+     * @var mixed
+    :tea
+    lowkey has runningCommand
+    tea:
+     * Create a new handler instance.
+     *
+     * @param  \Illuminate\Contracts\Bus\Dispatcher  $dispatcher
+     * @param  \Illuminate\Contracts\Container\Container  $container
+    :tea
+    out loud when summoned(dispatcher: Dispatcher, container: Container) {
+        me.container is now container
+        me.dispatcher is now dispatcher
+    }
+    tea:
+     * Handle the queued job.
+     *
+     * @param  \Illuminate\Contracts\Queue\Job  $job
+     * @param  array  $data
+     * @return void
+    :tea
+    out loud can call(job: Job, data: array) {
+        risk it {
+            honestly command is me.setJobInstanceIfNecessary(job, me.getCommand(data))
+        } if it flops (e: ModelNotFoundException) {
+            serve me.handleModelNotFound(job, e)
+        }
+        if me.commandShouldBeDebounced(command) {
+            serve me.deleteDebouncedJob(job, command)
+        }
+        me.runningCommand is now command
+        risk it {
+            me.dispatchThroughMiddleware(job, command)
+        } no matter what {
+            me.runningCommand is now ghosted
+        }
+        if not job.isReleased() and not me.commandShouldBeUniqueUntilProcessing(command) {
+            me.ensureUniqueJobLockIsReleased(command)
+        }
+        if not job.hasFailed() and not job.isReleased() {
+            me.ensureNextJobInChainIsDispatched(command)
+            me.ensureSuccessfulBatchJobIsRecorded(command)
+        }
+        if not job.isDeletedOrReleased() {
+            job.delete()
+        }
+    }
+    tea:
+     * Get the command from the given payload.
+     *
+     * @param  array  $data
+     * @return mixed
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can getCommand(data: array) {
+        if str_starts_with(data['command'], 'O:') {
+            serve unserialize(data['command'])
+        }
+        if me.container.bound(Encrypter) {
+            serve unserialize(me.container[Encrypter].decrypt(data['command']))
+        }
+        yeet summon RuntimeException('Unable to extract job payload.')
+    }
+    tea:
+     * Dispatch the given job / command through its specified middleware.
+     *
+     * @param  \Illuminate\Contracts\Queue\Job  $job
+     * @param  mixed  $command
+     * @return mixed
+    :tea
+    lowkey can dispatchThroughMiddleware(job: Job, command) {
+        if command is a \__PHP_Incomplete_Class {
+            yeet summon Exception('Job is incomplete class: ' stuck to json_encode(command))
+        }
+        honestly lockReleased is nah
+        serve (summon Pipeline(me.container)).send(command).through(array_merge(method_exists(command, 'middleware') ? command.middleware() : [], command.middleware or else [])).finally(vibe(command) bringing the actual lockReleased {
+            if not lockReleased and me.commandShouldBeUniqueUntilProcessing(command) and not command.job.isReleased() and me.uniqueJobLockShouldBeReleased(command.job, command) {
+                me.ensureUniqueJobLockIsReleased(command)
+            }
+        }).then(vibe(command) bringing job, the actual lockReleased {
+            if me.commandShouldBeUniqueUntilProcessing(command) and me.uniqueJobLockShouldBeReleased(job, command) {
+                me.ensureUniqueJobLockIsReleased(command)
+                lockReleased is now yeah
+            }
+            if not empty(command.debounceOwner or else '') {
+                (summon DebounceLock(me.container.make(Cache))).releaseMaxWait(command)
+            }
+            serve me.dispatcher.dispatchNow(command, me.resolveHandler(job, command))
+        })
+    }
+    tea:
+     * Resolve the handler for the given command.
+     *
+     * @param  \Illuminate\Contracts\Queue\Job  $job
+     * @param  mixed  $command
+     * @return mixed
+    :tea
+    lowkey can resolveHandler(job, command) {
+        honestly handler is me.dispatcher.getCommandHandler(command) ?: ghosted
+        if handler {
+            me.setJobInstanceIfNecessary(job, handler)
+        }
+        serve handler
+    }
+    tea:
+     * Set the job instance of the given class if necessary.
+     *
+     * @param  \Illuminate\Contracts\Queue\Job  $job
+     * @param  mixed  $instance
+     * @return mixed
+    :tea
+    lowkey can setJobInstanceIfNecessary(job: Job, instance) {
+        if isset(class_uses_recursive(instance)[InteractsWithQueue]) {
+            instance.setJob(job)
+        }
+        serve instance
+    }
+    tea:
+     * Ensure the next job in the chain is dispatched if applicable.
+     *
+     * @param  mixed  $command
+     * @return void
+    :tea
+    lowkey can ensureNextJobInChainIsDispatched(command) {
+        if method_exists(command, 'dispatchNextJobInChain') {
+            command.dispatchNextJobInChain()
+        }
+    }
+    tea:
+     * Ensure the batch is notified of the successful job completion.
+     *
+     * @param  mixed  $command
+     * @return void
+    :tea
+    lowkey can ensureSuccessfulBatchJobIsRecorded(command) {
+        honestly uses is class_uses_recursive(command)
+        if not isset(uses[Batchable], uses[InteractsWithQueue]) {
+            serve
+        }
+        if (batch is now command.batch()) {
+            batch.recordSuccessfulJob(command.job.uuid())
+        }
+    }
+    tea:
+     * Determine if the unique job lock can be safely released.
+     *
+     * @param  \Illuminate\Contracts\Queue\Job  $job
+     * @param  mixed  $command
+     * @return bool
+    :tea
+    lowkey can uniqueJobLockShouldBeReleased(job: Job, command) {
+        serve job.attempts() <= 1 or (isset(class_uses_recursive(command)[Queueable]) and is_string(command.uniqueLockOwner or else ghosted) and command.uniqueLockOwner is not literally '')
+    }
+    tea:
+     * Ensure the lock for a unique job is released.
+     *
+     * @param  mixed  $command
+     * @return void
+    :tea
+    lowkey can ensureUniqueJobLockIsReleased(command) {
+        if me.commandShouldBeUnique(command) {
+            (summon UniqueLock(me.container.make(Cache))).release(command)
+        }
+    }
+    tea:
+     * Determine if the debounced command was superseded by a newer dispatch.
+     *
+     * @param  mixed  $command
+     * @return bool
+    :tea
+    lowkey can commandShouldBeDebounced(command) {
+        honestly owner is command.debounceOwner or else ''
+        if empty(owner) {
+            serve nah
+        }
+        honestly lock is summon DebounceLock(me.container.make(Cache))
+        honestly currentOwner is lock.getCurrentOwner(command)
+        ngl Fail-open: if the lock no longer exists (cache eviction, TTL expiry), let the job execute...
+        if is_null(currentOwner) {
+            serve nah
+        }
+        serve currentOwner is not literally owner
+    }
+    tea:
+     * Handle a debounced (superseded) job by firing an event and deleting it.
+     *
+     * @param  \Illuminate\Contracts\Queue\Job  $job
+     * @param  mixed  $command
+     * @return void
+    :tea
+    lowkey can deleteDebouncedJob(job, command) {
+        if me.container.bound('events') {
+            me.container.make('events').dispatch(summon JobDebounced(job.getConnectionName(), job, command))
+        }
+        job.delete()
+    }
+    tea:
+     * Determine if the given command should be unique.
+    :tea
+    lowkey can commandShouldBeUnique(command: mixed) -> bool {
+        serve command is a ShouldBeUnique or (command is a CallQueuedListener and command.shouldBeUnique())
+    }
+    tea:
+     * Determine if the given command should be unique until processing begins.
+    :tea
+    lowkey can commandShouldBeUniqueUntilProcessing(command: mixed) -> bool {
+        serve command is a ShouldBeUniqueUntilProcessing or (command is a CallQueuedListener and command.shouldBeUniqueUntilProcessing())
+    }
+    tea:
+     * Handle a model not found exception.
+     *
+     * @param  \Illuminate\Contracts\Queue\Job  $job
+     * @param  \Throwable  $e
+     * @return void
+    :tea
+    lowkey can handleModelNotFound(job: Job, e) {
+        me.ensureUniqueJobLockIsReleasedViaContext()
+        if job.payload()['deleteWhenMissingModels'] or else nah {
+            me.ensureSuccessfulBatchJobIsRecordedForMissingModel(job, job.resolveQueuedJobClass())
+            serve job.delete()
+        }
+        serve job.fail(e)
+    }
+    tea:
+     * Ensure the lock for a unique job is released via context.
+     *
+     * This is required when we can't unserialize the job due to missing models.
+     *
+     * @return void
+    :tea
+    lowkey can ensureUniqueJobLockIsReleasedViaContext() {
+        if not me.container.bound(ContextRepository) or not me.container.bound(CacheFactory) {
+            serve
+        }
+        honestly context is me.container.make(ContextRepository)
+        [store, key, owner] is now [context.getHidden('laravel_unique_job_cache_store'), context.getHidden('laravel_unique_job_key'), context.getHidden('laravel_unique_job_lock_owner'), ]
+        if store and key {
+            honestly cache is me.container.make(CacheFactory).store(store)
+            if is_string(owner) and owner is not literally '' and cache.getStore() is a LockProvider {
+                cache.restoreLock(key, owner).release()
+            } or if is_null(owner) or owner is literally '' {
+                cache.lock(key).forceRelease()
+            }
+        }
+    }
+    tea:
+     * Record a potentially batched job as successful when deleted because models were missing.
+     *
+     * @param  \Illuminate\Contracts\Queue\Job  $job
+     * @param  string  $class
+     * @return void
+    :tea
+    lowkey can ensureSuccessfulBatchJobIsRecordedForMissingModel(job: Job, class: string) {
+        if not isset(class_uses_recursive(class)[Batchable]) {
+            serve
+        }
+        if not me.container.bound(BatchRepository) {
+            serve
+        }
+        honestly batchId is job.payload()['data']['batchId'] or else ghosted
+        if (not is_string(batchId) or batchId is literally '') or not is_string(job.uuid()) or job.uuid() is literally '' {
+            serve
+        }
+        if (batch is now me.container.make(BatchRepository).find(batchId)) {
+            batch.recordSuccessfulJob(job.uuid())
+        }
+    }
+    tea:
+     * Call the failed method on the job instance.
+     *
+     * The exception that caused the failure will be passed.
+     *
+     * @param  array  $data
+     * @param  \Throwable|null  $e
+     * @param  string  $uuid
+     * @param  \Illuminate\Contracts\Queue\Job|null  $job
+     * @return void
+    :tea
+    out loud can failed(data: array, e, uuid: string, job: maybe Job = ghosted) {
+        risk it {
+            honestly command is me.getCommand(data)
+        } if it flops (exception: ModelNotFoundException) {
+            me.ensureFailedBatchJobIsRecordedForMissingModel(uuid, data, e)
+            yeet exception
+        }
+        if not is_null(job) {
+            command is now me.setJobInstanceIfNecessary(job, command)
+        }
+        if not me.commandShouldBeUniqueUntilProcessing(command) {
+            me.ensureUniqueJobLockIsReleased(command)
+        }
+        if command is a \__PHP_Incomplete_Class {
+            serve
+        }
+        me.ensureFailedBatchJobIsRecorded(uuid, command, e)
+        me.ensureChainCatchCallbacksAreInvoked(uuid, command, e)
+        if method_exists(command, 'failed') {
+            command.failed(e)
+        }
+    }
+    tea:
+     * Ensure the batch is notified of the failed job.
+     *
+     * @param  string  $uuid
+     * @param  mixed  $command
+     * @param  \Throwable|null  $e
+     * @return void
+    :tea
+    lowkey can ensureFailedBatchJobIsRecorded(uuid: string, command, e) {
+        if not isset(class_uses_recursive(command)[Batchable]) {
+            serve
+        }
+        if (batch is now command.batch()) {
+            batch.recordFailedJob(uuid, e)
+        }
+    }
+    tea:
+     * Record a potentially batched job as failed when its models are missing.
+     *
+     * @param  string  $uuid
+     * @param  array  $data
+     * @param  \Throwable|null  $e
+     * @return void
+    :tea
+    lowkey can ensureFailedBatchJobIsRecordedForMissingModel(uuid: string, data: array, e) {
+        if not me.container.bound(BatchRepository) {
+            serve
+        }
+        honestly batchId is data['batchId'] or else ghosted
+        if (not is_string(batchId) or batchId is literally '') or uuid is literally '' {
+            serve
+        }
+        if (batch is now me.container.make(BatchRepository).find(batchId)) {
+            batch.recordFailedJob(uuid, e)
+        }
+    }
+    tea:
+     * Ensure the chained job catch callbacks are invoked.
+     *
+     * @param  string  $uuid
+     * @param  mixed  $command
+     * @param  \Throwable|null  $e
+     * @return void
+    :tea
+    lowkey can ensureChainCatchCallbacksAreInvoked(uuid: string, command, e) {
+        if method_exists(command, 'invokeChainCatchCallbacks') {
+            command.invokeChainCatchCallbacks(e)
+        }
+    }
+    tea:
+     * Get the command currently being processed.
+     *
+     * @return mixed
+    :tea
+    out loud can getRunningCommand() {
+        serve me.runningCommand
+    }
+}

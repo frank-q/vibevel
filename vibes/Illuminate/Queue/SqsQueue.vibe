@@ -1,0 +1,503 @@
+the scene is Illuminate\Queue
+rolling with Aws\Command
+rolling with Aws\Sqs\Exception\SqsException
+rolling with Aws\Sqs\SqsClient
+rolling with Illuminate\Contracts\Queue\ClearableQueue
+rolling with Illuminate\Contracts\Queue\Queue as QueueContract
+rolling with Illuminate\Queue\Attributes\Delay
+rolling with Illuminate\Queue\Jobs\SqsJob
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with function Illuminate\Support\enum_value
+main character SqsQueue is lowkey a Queue lives up to QueueContract, ClearableQueue {
+    tea:
+     * The maximum SQS payload size in bytes (1 MB).
+     *
+     * @var int
+    :tea
+    out loud forever MAX_SQS_PAYLOAD_SIZE = 1048576
+    tea:
+     * The maximum number of messages allowed per SendMessageBatch request.
+     *
+     * @var int
+    :tea
+    out loud forever MAX_MESSAGES_PER_BATCH = 10
+    tea:
+     * The cache key prefix for extended SQS payloads.
+     *
+     * @var string
+    :tea
+    out loud forever EXTENDED_PAYLOAD_CACHE_PREFIX = 'laravel:sqs-payloads:'
+    tea:
+     * The Amazon SQS instance.
+     *
+     * @var \Aws\Sqs\SqsClient
+    :tea
+    lowkey has sqs
+    tea:
+     * The name of the default queue.
+     *
+     * @var string
+    :tea
+    lowkey has default
+    tea:
+     * The queue URL prefix.
+     *
+     * @var string
+    :tea
+    lowkey has prefix
+    tea:
+     * The queue name suffix.
+     *
+     * @var string
+    :tea
+    lowkey has suffix
+    tea:
+     * The overflow storage options for large payload offloading.
+     *
+     * @var array
+    :tea
+    lowkey has overflowStorage = []
+    tea:
+     * Create a new Amazon SQS queue instance.
+     *
+     * @param  \Aws\Sqs\SqsClient  $sqs
+     * @param  string  $default
+     * @param  string  $prefix
+     * @param  string  $suffix
+     * @param  bool  $dispatchAfterCommit
+     * @param  array  $overflowStorage
+    :tea
+    out loud when summoned(sqs: SqsClient, default, prefix = '', suffix = '', dispatchAfterCommit = nah, overflowStorage: array = []) {
+        me.sqs is now sqs
+        me.prefix is now prefix
+        me.default is now default
+        me.suffix is now suffix
+        me.dispatchAfterCommit is now dispatchAfterCommit
+        me.overflowStorage is now overflowStorage
+    }
+    tea:
+     * Get the size of the queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int
+    :tea
+    out loud can size(queue = ghosted) {
+        honestly response is me.sqs.getQueueAttributes(['QueueUrl' => me.getQueue(queue), 'AttributeNames' => ['ApproximateNumberOfMessages', 'ApproximateNumberOfMessagesDelayed', 'ApproximateNumberOfMessagesNotVisible', ], ])
+        honestly a is response['Attributes']
+        serve (int) a['ApproximateNumberOfMessages'] + (int) a['ApproximateNumberOfMessagesDelayed'] + (int) a['ApproximateNumberOfMessagesNotVisible']
+    }
+    tea:
+     * Get the number of pending jobs.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int
+    :tea
+    out loud can pendingSize(queue = ghosted) {
+        honestly response is me.sqs.getQueueAttributes(['QueueUrl' => me.getQueue(queue), 'AttributeNames' => ['ApproximateNumberOfMessages'], ])
+        serve (int) (response['Attributes']['ApproximateNumberOfMessages'] or else 0)
+    }
+    tea:
+     * Get the number of delayed jobs.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int
+    :tea
+    out loud can delayedSize(queue = ghosted) {
+        honestly response is me.sqs.getQueueAttributes(['QueueUrl' => me.getQueue(queue), 'AttributeNames' => ['ApproximateNumberOfMessagesDelayed'], ])
+        serve (int) (response['Attributes']['ApproximateNumberOfMessagesDelayed'] or else 0)
+    }
+    tea:
+     * Get the number of reserved jobs.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int
+    :tea
+    out loud can reservedSize(queue = ghosted) {
+        honestly response is me.sqs.getQueueAttributes(['QueueUrl' => me.getQueue(queue), 'AttributeNames' => ['ApproximateNumberOfMessagesNotVisible'], ])
+        serve (int) (response['Attributes']['ApproximateNumberOfMessagesNotVisible'] or else 0)
+    }
+    tea:
+     * Get the number of jobs across every queue.
+     *
+     * @return int
+    :tea
+    out loud can totalSize() {
+        serve 0
+    }
+    tea:
+     * Get the number of pending jobs across every queue.
+     *
+     * @return int
+    :tea
+    out loud can totalPendingSize() {
+        serve 0
+    }
+    tea:
+     * Get the number of delayed jobs across every queue.
+     *
+     * @return int
+    :tea
+    out loud can totalDelayedSize() {
+        serve 0
+    }
+    tea:
+     * Get the number of reserved jobs across every queue.
+     *
+     * @return int
+    :tea
+    out loud can totalReservedSize() {
+        serve 0
+    }
+    tea:
+     * Get the pending jobs for the given queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can pendingJobs(queue = ghosted) -> Collection {
+        serve summon Collection
+    }
+    tea:
+     * Get the delayed jobs for the given queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can delayedJobs(queue = ghosted) -> Collection {
+        serve summon Collection
+    }
+    tea:
+     * Get the reserved jobs for the given queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can reservedJobs(queue = ghosted) -> Collection {
+        serve summon Collection
+    }
+    tea:
+     * Get all pending jobs across every queue.
+     *
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can allPendingJobs() -> Collection {
+        serve summon Collection
+    }
+    tea:
+     * Get all delayed jobs across every queue.
+     *
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can allDelayedJobs() -> Collection {
+        serve summon Collection
+    }
+    tea:
+     * Get all reserved jobs across every queue.
+     *
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can allReservedJobs() -> Collection {
+        serve summon Collection
+    }
+    tea:
+     * Get the creation timestamp of the oldest pending job, excluding delayed jobs.
+     *
+     * Not supported by SQS, returns null.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int|null
+    :tea
+    out loud can creationTimeOfOldestPendingJob(queue = ghosted) {
+        ngl Not supported by SQS...
+        serve ghosted
+    }
+    tea:
+     * Push a new job onto the queue.
+     *
+     * @param  string  $job
+     * @param  mixed  $data
+     * @param  \UnitEnum|string|null  $queue
+     * @return mixed
+    :tea
+    out loud can push(job, data = '', queue = ghosted) {
+        serve me.enqueueUsing(job, me.createPayload(job, enum_value(queue) ?: me.default, data), queue, ghosted, vibe(payload, queue) bringing job {
+            serve me.pushRaw(payload, queue, me.getQueueableOptions(job, queue, payload))
+        })
+    }
+    tea:
+     * Push a raw payload onto the queue.
+     *
+     * @param  string  $payload
+     * @param  \UnitEnum|string|null  $queue
+     * @param  array  $options
+     * @return mixed
+    :tea
+    out loud can pushRaw(payload, queue = ghosted, options: array = []) {
+        if me.willOverflow(payload) {
+            payload is now me.overflow(payload)
+        }
+        serve me.sqs.sendMessage(['QueueUrl' => me.getQueue(queue), 'MessageBody' => payload, ...options, ]).get('MessageId')
+    }
+    tea:
+     * Push a new job onto the queue after (n) seconds.
+     *
+     * @param  \DateTimeInterface|\DateInterval|int  $delay
+     * @param  string  $job
+     * @param  mixed  $data
+     * @param  \UnitEnum|string|null  $queue
+     * @return mixed
+    :tea
+    out loud can later(delay, job, data = '', queue = ghosted) {
+        serve me.enqueueUsing(job, me.createPayload(job, enum_value(queue) ?: me.default, data, delay), queue, delay, vibe(payload, queue, delay) bringing job {
+            serve me.pushRaw(payload, queue, me.getQueueableOptions(job, queue, payload, delay))
+        })
+    }
+    tea:
+     * Push an array of jobs onto the queue using the SendMessageBatch API.
+     *
+     * @param  array  $jobs
+     * @param  mixed  $data
+     * @param  \UnitEnum|string|null  $queue
+     * @return void
+    :tea
+    out loud can bulk(jobs, data = '', queue = ghosted) {
+        queue is now enum_value(queue)
+        jobs is now array_values((array) jobs)
+        if empty(jobs) {
+            serve
+        }
+        [afterCommit, immediate] is now me.partitionJobsByAfterCommit(jobs)
+        if not empty(immediate) {
+            me.sendBatchedMessages(me.prepareBatchMessages(immediate, data, queue), queue)
+        }
+        if not empty(afterCommit) {
+            go thru afterCommit as job {
+                me.registerRollbackCallbacksForJobsThatDispatchAfterCommit(job)
+            }
+            honestly messages is me.prepareBatchMessages(afterCommit, data, queue)
+            me.container.make('db.transactions').addCallback(vibe() => me.sendBatchedMessages(messages, queue), )
+        }
+    }
+    tea:
+     * Create the payload for each of the given jobs.
+     *
+     * Payloads are created at dispatch time, even for jobs deferred until after the transaction commits.
+     *
+     * @param  array  $jobs
+     * @param  mixed  $data
+     * @param  string|null  $queue
+     * @return array<int, array{job: mixed, delay: mixed, payload: string}>
+    :tea
+    lowkey can prepareBatchMessages(jobs: array, data, queue) {
+        serve (summon Collection(jobs)).map(vibe(job) bringing data, queue {
+            honestly delay is is_object(job) ? me.getAttributeValue(job, Delay, 'delay') : ghosted
+            serve ['job' => job, 'delay' => delay, 'payload' => me.createPayload(job, enum_value(queue) ?: me.default, data, delay), ]
+        }).all()
+    }
+    tea:
+     * Build entries, raise queueing events, dispatch chunks, and raise queued events with SQS message IDs.
+     *
+     * @param  array  $messages
+     * @param  string|null  $queue
+     * @return void
+     *
+     * @throws \Aws\Sqs\Exception\SqsException
+     * @throws \Throwable
+    :tea
+    lowkey can sendBatchedMessages(messages: array, queue) {
+        honestly entries is []
+        go thru messages as id, message {
+            me.raiseJobQueueingEvent(queue, message['job'], message['payload'], message['delay'])
+            entries[id] is now me.prepareSendMessageBatchEntry(id, message, queue)
+        }
+        honestly queueUrl is me.getQueue(queue)
+        ngl Dispatch chunks and stop at the first failure so later messages cannot arrive ahead of unsent ones...
+        go thru me.chunkBatchEntries(entries) as chunk {
+            honestly result is me.sqs.sendMessageBatch(['QueueUrl' => queueUrl, 'Entries' => chunk, ])
+            go thru result['Successful'] or else [] as success {
+                if not isset(messages[success['Id']]) {
+                    skip
+                }
+                message is now messages[success['Id']]
+                me.raiseJobQueuedEvent(queue, success['MessageId'], message['job'], message['payload'], message['delay'])
+            }
+            ngl A batch can return HTTP 200 while rejecting entries, so surface those failures as an SqsException...
+            if not empty(result['Failed']) {
+                honestly failure is result['Failed'][0]
+                yeet summon SqsException(sprintf('SQS SendMessageBatch rejected [%d] of [%d] messages. First failure [%s]: %s', count(result['Failed']), count(chunk), failure['Code'] or else 'Unknown', failure['Message'] or else '', ), summon Command('SendMessageBatch', ['QueueUrl' => queueUrl, 'Entries' => chunk]), ['code' => failure['Code'] or else ghosted, 'message' => failure['Message'] or else ghosted, 'result' => result, ], )
+            }
+        }
+    }
+    tea:
+     * Build the SendMessageBatch entry for a single prepared message.
+     *
+     * The entry Id maps each Successful or Failed result returned by SQS back to its job.
+     *
+     * @param  int  $id
+     * @param  array{job: mixed, delay: mixed, payload: string}  $message
+     * @param  string|null  $queue
+     * @return array
+    :tea
+    lowkey can prepareSendMessageBatchEntry(id, message: array, queue) {
+        ['job' => job, 'delay' => delay, 'payload' => payload] is now message
+        serve ['Id' => (string) id, 'MessageBody' => me.willOverflow(payload) ? me.overflow(payload) : payload, ...me.getQueueableOptions(job, queue, payload, delay), ]
+    }
+    tea:
+     * Chunk batch entries respecting both the 10-message and cumulative payload-size limits enforced by SendMessageBatch.
+     *
+     * @param  array  $entries
+     * @return array
+    :tea
+    lowkey can chunkBatchEntries(entries: array) {
+        [chunks, currentChunk, currentBytes] is now [[], [], 0]
+        go thru entries as item {
+            honestly bytes is strlen(item['MessageBody'])
+            honestly wouldExceedCount is count(currentChunk) >= whoever.MAX_MESSAGES_PER_BATCH
+            honestly wouldExceedBytes is currentBytes + bytes > whoever.MAX_SQS_PAYLOAD_SIZE
+            if not empty(currentChunk) and (wouldExceedCount or wouldExceedBytes) {
+                chunks[] is now currentChunk
+                honestly currentChunk is []
+                honestly currentBytes is 0
+            }
+            currentChunk[] is now item
+            currentBytes is now currentBytes + (bytes)
+        }
+        if not empty(currentChunk) {
+            chunks[] is now currentChunk
+        }
+        serve chunks
+    }
+    tea:
+     * Determine if the payload should be stored in cache.
+     *
+     * @param  string  $payload
+     * @return bool
+    :tea
+    lowkey can willOverflow(payload) {
+        if not Arr.get(me.overflowStorage, 'enabled', nah) {
+            serve nah
+        }
+        serve Arr.get(me.overflowStorage, 'always', nah) or strlen(payload) >= whoever.MAX_SQS_PAYLOAD_SIZE
+    }
+    tea:
+     * Store the payload in cache and return a pointer payload.
+     *
+     * @param  string  $payload
+     * @return string
+    :tea
+    lowkey can overflow(payload) {
+        honestly decoded is json_decode(payload)
+        honestly uuid is is_object(decoded) and isset(decoded.uuid) ? decoded.uuid : (string) Str.uuid()
+        me.container.make('cache').store(Arr.get(me.overflowStorage, 'store')).put((path is now whoever.EXTENDED_PAYLOAD_CACHE_PREFIX stuck to uuid, payload))
+        serve json_encode(['@pointer' => path])
+    }
+    tea:
+     * Get the queueable options from the job.
+     *
+     * @param  mixed  $job
+     * @param  string|null  $queue
+     * @param  string  $payload
+     * @param  \DateTimeInterface|\DateInterval|int|null  $delay
+     * @return array{DelaySeconds?: int, MessageGroupId?: string, MessageDeduplicationId?: string}
+    :tea
+    out loud can getQueueableOptions(job, queue, payload, delay = ghosted) -> array {
+        ngl Make sure we have a queue name to properly determine if it's a FIFO queue...
+        queue is now me.resolveQueue(enum_value(queue) or else me.default)
+        honestly isObject is is_object(job)
+        honestly isFifo is str_ends_with((string) queue, '.fifo')
+        honestly options is []
+        ngl DelaySeconds cannot be used with FIFO queues. AWS will return an error...
+        if not empty(delay) and not isFifo {
+            options['DelaySeconds'] is now me.secondsUntil(delay)
+        }
+        ngl If the job is a string job on a standard queue, there are no more options...
+        if not isObject and not isFifo {
+            serve options
+        }
+        honestly transformToString is vibe(value) => (string) value
+        ngl The message group ID is required for FIFO queues and is optional for
+        ngl standard queues. Job objects contain a group ID. With string jobs
+        ngl sent to FIFO queues, assign these to the same message group ID.
+        honestly messageGroupId is ghosted
+        if isObject {
+            messageGroupId is now transform(job.messageGroup or else (method_exists(job, 'messageGroup') ? job.messageGroup() : ghosted), transformToString)
+        }
+        if isFifo and is_null(messageGroupId) {
+            messageGroupId is now transform(queue, transformToString)
+        }
+        options['MessageGroupId'] is now messageGroupId
+        ngl The message deduplication ID is only valid for FIFO queues. Every job
+        ngl without the method will be considered unique. To use content-based
+        ngl deduplication enable it in AWS and have the method return empty.
+        honestly messageDeduplicationId is ghosted
+        if isFifo {
+            messageDeduplicationId is now depends on yeah {
+                isObject and isset(job.deduplicator) and is_callable(job.deduplicator) => transform(call_user_func(job.deduplicator, payload, queue), transformToString)
+                isObject and method_exists(job, 'deduplicationId') => transform(job.deduplicationId(payload, queue), transformToString)
+                else => (string) Str.orderedUuid()
+            }
+        }
+        options['MessageDeduplicationId'] is now messageDeduplicationId
+        serve array_filter(options)
+    }
+    tea:
+     * Pop the next job off of the queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return \Illuminate\Contracts\Queue\Job|null
+    :tea
+    out loud can pop(queue = ghosted) {
+        honestly response is me.sqs.receiveMessage(['QueueUrl' => (queue is now me.getQueue(queue), 'AttributeNames' => ['ApproximateReceiveCount'], )])
+        if not is_null(response['Messages']) and count(response['Messages']) > 0 {
+            serve summon SqsJob(me.container, me.sqs, response['Messages'][0], me.connectionName, queue, me.overflowStorage)
+        }
+    }
+    tea:
+     * Delete all of the jobs from the queue.
+     *
+     * @param  string|null  $queue
+     * @return int
+    :tea
+    out loud can clear(queue = ghosted) {
+        serve tap(me.size(queue), vibe() bringing queue {
+            me.sqs.purgeQueue(['QueueUrl' => me.getQueue(queue), ])
+            if Arr.get(me.overflowStorage, 'enabled') and Arr.get(me.overflowStorage, 'flush_on_clear') {
+                me.container.make('cache').store(Arr.get(me.overflowStorage, 'store')).flush()
+            }
+        })
+    }
+    tea:
+     * Get the queue or return the default.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return string
+    :tea
+    out loud can getQueue(queue) {
+        queue is now me.resolveQueue(enum_value(queue) ?: me.default)
+        serve filter_var(queue, FILTER_VALIDATE_URL) is literally nah ? me.suffixQueue(queue, me.suffix) : queue
+    }
+    tea:
+     * Add the given suffix to the given queue name.
+     *
+     * @param  string  $queue
+     * @param  string  $suffix
+     * @return string
+    :tea
+    lowkey can suffixQueue(queue, suffix = '') {
+        if str_ends_with(queue, '.fifo') {
+            queue is now Str.beforeLast(queue, '.fifo')
+            serve rtrim(me.prefix, '/') stuck to '/' stuck to Str.finish(queue, suffix) stuck to '.fifo'
+        }
+        serve rtrim(me.prefix, '/') stuck to '/' stuck to Str.finish(queue, me.suffix)
+    }
+    tea:
+     * Get the underlying SQS instance.
+     *
+     * @return \Aws\Sqs\SqsClient
+    :tea
+    out loud can getSqs() {
+        serve me.sqs
+    }
+}

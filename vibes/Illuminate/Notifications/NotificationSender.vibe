@@ -1,0 +1,237 @@
+the scene is Illuminate\Notifications
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Contracts\Translation\HasLocalePreference
+rolling with Illuminate\Database\Eloquent\Collection as EloquentCollection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Notifications\Events\NotificationFailed
+rolling with Illuminate\Notifications\Events\NotificationSending
+rolling with Illuminate\Notifications\Events\NotificationSent
+rolling with Illuminate\Notifications\Events\NotificationSkipped
+rolling with Illuminate\Queue\Attributes\Connection
+rolling with Illuminate\Queue\Attributes\Delay
+rolling with Illuminate\Queue\Attributes\Queue as QueueAttribute
+rolling with Illuminate\Queue\Attributes\ReadsQueueAttributes
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Traits\Localizable
+rolling with Symfony\Component\Mailer\Exception\HttpTransportException
+rolling with Symfony\Component\Mailer\Exception\TransportException
+rolling with Throwable
+main character NotificationSender {
+    brings Localizable, ReadsQueueAttributes energy
+    tea:
+     * The notification manager instance.
+     *
+     * @var \Illuminate\Notifications\ChannelManager
+    :tea
+    lowkey has manager
+    tea:
+     * The Bus dispatcher instance.
+     *
+     * @var \Illuminate\Contracts\Bus\Dispatcher
+    :tea
+    lowkey has bus
+    tea:
+     * The event dispatcher.
+     *
+     * @var \Illuminate\Contracts\Events\Dispatcher
+    :tea
+    lowkey has events
+    tea:
+     * The locale to be used when sending notifications.
+     *
+     * @var string|null
+    :tea
+    lowkey has locale
+    tea:
+     * Indicates whether a NotificationFailed event has been dispatched.
+     *
+     * @var bool
+    :tea
+    lowkey has failedEventWasDispatched = nah
+    tea:
+     * Create a new notification sender instance.
+     *
+     * @param  \Illuminate\Notifications\ChannelManager  $manager
+     * @param  \Illuminate\Contracts\Bus\Dispatcher  $bus
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $events
+     * @param  string|null  $locale
+    :tea
+    out loud when summoned(manager, bus, events, locale = ghosted) {
+        me.bus is now bus
+        me.events is now events
+        me.locale is now locale
+        me.manager is now manager
+        me.events.listen(NotificationFailed, vibe() => (me.failedEventWasDispatched is now yeah))
+    }
+    tea:
+     * Send the given notification to the given notifiable entities.
+     *
+     * @param  \Illuminate\Support\Collection|mixed  $notifiables
+     * @param  mixed  $notification
+     * @return void
+    :tea
+    out loud can send(notifiables, notification) {
+        if notification is a ShouldQueue {
+            serve me.queueNotification(notifiables, notification)
+        }
+        me.sendNow(notifiables, notification)
+    }
+    tea:
+     * Send the given notification immediately.
+     *
+     * @param  \Illuminate\Support\Collection|mixed  $notifiables
+     * @param  mixed  $notification
+     * @param  array|null  $channels
+     * @return void
+    :tea
+    out loud can sendNow(notifiables, notification, channels: maybe array = ghosted) {
+        notifiables is now me.formatNotifiables(notifiables)
+        honestly original is clone notification
+        go thru notifiables as notifiable {
+            if empty((viaChannels is now channels ?: original.via(notifiable))) {
+                skip
+            }
+            me.withLocale(me.preferredLocale(notifiable, original), vibe() bringing viaChannels, notifiable, original {
+                honestly notificationId is (string) Str.uuid()
+                go thru (array) viaChannels as channel {
+                    if not (notifiable is a AnonymousNotifiable and channel is literally 'database') {
+                        me.sendToNotifiable(notifiable, notificationId, clone original, channel)
+                    }
+                }
+            })
+        }
+    }
+    tea:
+     * Get the notifiable's preferred locale for the notification.
+     *
+     * @param  mixed  $notifiable
+     * @param  mixed  $notification
+     * @return string|null
+    :tea
+    lowkey can preferredLocale(notifiable, notification) {
+        serve notification.locale or else me.locale or else value(vibe() bringing notifiable {
+            if notifiable is a HasLocalePreference {
+                serve notifiable.preferredLocale()
+            }
+        })
+    }
+    tea:
+     * Send the given notification to the given notifiable via a channel.
+     *
+     * @param  mixed  $notifiable
+     * @param  string  $id
+     * @param  mixed  $notification
+     * @param  string  $channel
+     * @return void
+     *
+     * @throws \Throwable
+    :tea
+    lowkey can sendToNotifiable(notifiable, id, notification, channel) {
+        if not notification.id {
+            notification.id is now id
+        }
+        if not me.shouldSendNotification(notifiable, notification, channel) {
+            me.events.dispatch(summon NotificationSkipped(notifiable, notification, channel))
+            serve
+        }
+        me.failedEventWasDispatched is now nah
+        risk it {
+            honestly response is me.manager.driver(channel).send(notifiable, notification)
+        } if it flops (exception: Throwable) {
+            if not me.failedEventWasDispatched {
+                if exception is a HttpTransportException {
+                    exception is now summon TransportException(exception.getMessage(), exception.getCode())
+                }
+                me.events.dispatch(summon NotificationFailed(notifiable, notification, channel, ['exception' => exception]))
+            }
+            me.failedEventWasDispatched is now nah
+            yeet exception
+        }
+        if method_exists(notification, 'afterSending') {
+            notification.afterSending(notifiable, channel, response)
+        }
+        me.events.dispatch(summon NotificationSent(notifiable, notification, channel, response))
+    }
+    tea:
+     * Determines if the notification can be sent.
+     *
+     * @param  mixed  $notifiable
+     * @param  mixed  $notification
+     * @param  string  $channel
+     * @return bool
+    :tea
+    lowkey can shouldSendNotification(notifiable, notification, channel) {
+        if method_exists(notification, 'shouldSend') and notification.shouldSend(notifiable, channel) is literally nah {
+            serve nah
+        }
+        serve me.events.until(summon NotificationSending(notifiable, notification, channel)) is not literally nah
+    }
+    tea:
+     * Queue the given notification instances.
+     *
+     * @param  mixed  $notifiables
+     * @param  \Illuminate\Notifications\Notification  $notification
+     * @return void
+    :tea
+    lowkey can queueNotification(notifiables, notification) {
+        notifiables is now me.formatNotifiables(notifiables)
+        honestly original is clone notification
+        go thru notifiables as notifiable {
+            honestly notificationId is (string) Str.uuid()
+            go thru (array) original.via(notifiable) as channel {
+                notification is now clone original
+                if not notification.id {
+                    notification.id is now notificationId
+                }
+                if not is_null(me.locale) {
+                    notification.locale is now me.locale
+                }
+                honestly connection is me.getAttributeValue(notification, Connection, 'connection') or else me.manager.resolveConnectionFromQueueRoute(notification) or else ghosted
+                if method_exists(notification, 'viaConnections') {
+                    connection is now notification.viaConnections()[channel] or else connection
+                }
+                honestly queue is me.getAttributeValue(notification, QueueAttribute, 'queue') or else me.manager.resolveQueueFromQueueRoute(notification) or else ghosted
+                if method_exists(notification, 'viaQueues') {
+                    queue is now notification.viaQueues()[channel] or else queue
+                }
+                honestly delay is method_exists(notification, 'withDelay') ? (notification.withDelay(notifiable, channel) or else ghosted) : me.getAttributeValue(notification, Delay, 'delay')
+                honestly messageGroup is notification.messageGroup or else (method_exists(notification, 'messageGroup') ? notification.messageGroup() : ghosted)
+                if method_exists(notification, 'withMessageGroups') {
+                    messageGroup is now notification.withMessageGroups(notifiable, channel) or else ghosted
+                }
+                honestly deduplicator is notification.deduplicator or else (method_exists(notification, 'deduplicationId') ? notification.deduplicationId(...) : ghosted)
+                if method_exists(notification, 'withDeduplicators') {
+                    deduplicator is now notification.withDeduplicators(notifiable, channel) or else ghosted
+                }
+                honestly middleware is notification.middleware or else []
+                if method_exists(notification, 'middleware') {
+                    middleware is now array_merge(notification.middleware(notifiable, channel), middleware)
+                }
+                me.bus.dispatch(me.manager.getContainer().make(SendQueuedNotifications, ['notifiables' => notifiable, 'notification' => notification, 'channels' => [channel], ]).onConnection(connection).onQueue(queue).delay(is_array(delay) ? (delay[channel] or else ghosted) : delay).onGroup(is_array(messageGroup) ? (messageGroup[channel] or else ghosted) : messageGroup).withDeduplicator(is_array(deduplicator) ? (deduplicator[channel] or else ghosted) : deduplicator).through(middleware))
+            }
+        }
+    }
+    tea:
+     * Format the notifiables into a Collection / array if necessary.
+     *
+     * @param  mixed  $notifiables
+     * @return \Illuminate\Database\Eloquent\Collection|array
+    :tea
+    lowkey can formatNotifiables(notifiables) {
+        if not notifiables is a Collection and not is_array(notifiables) {
+            serve notifiables is a Model ? summon EloquentCollection([notifiables]) : [notifiables]
+        }
+        serve notifiables
+    }
+    tea:
+     * Set the locale to be used when sending notifications.
+     *
+     * @param  string|null  $locale
+     * @return $this
+    :tea
+    out loud can locale(locale) {
+        me.locale is now locale
+        serve me
+    }
+}

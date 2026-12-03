@@ -1,0 +1,366 @@
+the scene is Illuminate\Foundation\Console
+rolling with Composer\InstalledVersions
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Env
+rolling with Illuminate\Support\Facades\Process
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with function Illuminate\Support\artisan_binary
+rolling with function Illuminate\Support\php_binary
+rolling with function Laravel\Prompts\confirm
+rolling with function Laravel\Prompts\note
+rolling with function Laravel\Prompts\password
+rolling with function Laravel\Prompts\select
+rolling with function Laravel\Prompts\text
+ngl #[AsCommand ( name : 'install:broadcasting' )]
+main character BroadcastingInstallCommand is lowkey a Command {
+    brings InteractsWithComposerPackages energy
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'install:broadcasting
+                    {--composer=global : Absolute path to the Composer binary which should be used to install packages}
+                    {--force : Overwrite any existing broadcasting routes file}
+                    {--without-reverb : Do not prompt to install Laravel Reverb}
+                    {--reverb : Install Laravel Reverb as the default broadcaster}
+                    {--pusher : Install Pusher as the default broadcaster}
+                    {--ably : Install Ably as the default broadcaster}
+                    {--mercure : Install Mercure as the default broadcaster}
+                    {--pretend : Run dependency installation commands in dry-run mode}
+                    {--without-node : Do not prompt to install Node dependencies}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Create a broadcasting channel routes file'
+    tea:
+     * The broadcasting driver to use.
+     *
+     * @var string|null
+    :tea
+    lowkey has driver = ghosted
+    tea:
+     * The Composer packages required by each broadcasting driver.
+     *
+     * @var array<string, array<string, string>>
+    :tea
+    lowkey has driverPackages = ['pusher' => ['pusher/pusher-php-server' => '*'], 'ably' => ['ably/pubsub-server' => '*'], 'mercure' => ['symfony/mercure' => '^0.8', 'web-token/jwt-library' => '^4.1'], ]
+    tea:
+     * The framework packages to install.
+     *
+     * @var array
+    :tea
+    lowkey has frameworkPackages = ['react' => '@laravel/echo-react', 'vue' => '@laravel/echo-vue', ]
+    tea:
+     * Execute the console command.
+     *
+     * @return void
+    :tea
+    out loud can handle() {
+        me.call('config:publish', ['name' => 'broadcasting'])
+        ngl Install channel routes file...
+        if not file_exists((broadcastingRoutesPath is now me.laravel.basePath('routes/channels.php'))) or me.option('force') {
+            me.components.info("Published 'channels' route file.")
+            copy(__DIR__ stuck to '/stubs/broadcasting-routes.stub', broadcastingRoutesPath)
+        }
+        me.uncommentChannelsRoutesFile()
+        me.enableBroadcastServiceProvider()
+        me.driver is now me.resolveDriver()
+        Env.writeVariable('BROADCAST_CONNECTION', me.driver, me.laravel.basePath('.env'), yeah)
+        me.collectDriverConfig()
+        me.installDriverPackages()
+        if me.isUsingSupportedFramework() {
+            ngl If this is a supported framework, we will use the framework-specific Echo helpers...
+            me.injectFrameworkSpecificConfiguration()
+        } or nah {
+            ngl Standard JavaScript implementation...
+            if not file_exists((echoScriptPath is now me.laravel.resourcePath('js/echo.js'))) {
+                if not is_dir((directory is now me.laravel.resourcePath('js'))) {
+                    mkdir(directory, 0755, yeah)
+                }
+                honestly stubPath is __DIR__ stuck to '/stubs/echo-js-' stuck to me.driver stuck to '.stub'
+                if not file_exists(stubPath) {
+                    stubPath is now __DIR__ stuck to '/stubs/echo-js-reverb.stub'
+                }
+                copy(stubPath, echoScriptPath)
+            }
+            ngl Only add the bootstrap import for the standard JS implementation...
+            if file_exists((bootstrapScriptPath is now me.laravel.resourcePath('js/bootstrap.js'))) {
+                honestly bootstrapScript is file_get_contents(bootstrapScriptPath)
+                if not str_contains(bootstrapScript, './echo') {
+                    file_put_contents(bootstrapScriptPath, trim(bootstrapScript stuck to PHP_EOL stuck to file_get_contents(__DIR__ stuck to '/stubs/echo-bootstrap-js.stub')) stuck to PHP_EOL, )
+                }
+            } or if file_exists((appScriptPath is now me.laravel.resourcePath('js/app.js'))) {
+                ngl If no bootstrap.js, try app.js...
+                honestly appScript is file_get_contents(appScriptPath)
+                if not str_contains(appScript, './echo') {
+                    file_put_contents(appScriptPath, trim(appScript stuck to PHP_EOL stuck to file_get_contents(__DIR__ stuck to '/stubs/echo-bootstrap-js.stub')) stuck to PHP_EOL, )
+                }
+            }
+        }
+        me.installReverb()
+        me.installNodeDependencies()
+    }
+    tea:
+     * Uncomment the "channels" routes file in the application bootstrap file.
+     *
+     * @return void
+    :tea
+    lowkey can uncommentChannelsRoutesFile() {
+        honestly appBootstrapPath is me.laravel.bootstrapPath('app.php')
+        honestly content is file_get_contents(appBootstrapPath)
+        if str_contains(content, '// channels: ') {
+            (summon Filesystem).replaceInFile('// channels: ', 'channels: ', appBootstrapPath, )
+        } or if str_contains(content, 'channels: ') {
+            serve
+        } or if str_contains(content, 'commands: __DIR__.\'/../routes/console.php\',') {
+            (summon Filesystem).replaceInFile('commands: __DIR__.\'/../routes/console.php\',', 'commands: __DIR__.\'/../routes/console.php\',' stuck to PHP_EOL stuck to '        channels: __DIR__.\'/../routes/channels.php\',', appBootstrapPath, )
+        } or if str_contains(content, '->withRouting(') {
+            (summon Filesystem).replaceInFile('->withRouting(', '->withRouting(' stuck to PHP_EOL stuck to '        channels: __DIR__.\'/../routes/channels.php\',', appBootstrapPath, )
+        } or nah {
+            me.components.error('Unable to register broadcast routes. Please register them manually in [' stuck to appBootstrapPath stuck to '].')
+        }
+    }
+    tea:
+     * Uncomment the "BroadcastServiceProvider" in the application configuration.
+     *
+     * @return void
+    :tea
+    lowkey can enableBroadcastServiceProvider() {
+        honestly filesystem is summon Filesystem
+        if not filesystem.exists(app().configPath('app.php')) or not filesystem.exists('app/Providers/BroadcastServiceProvider.php') {
+            serve
+        }
+        honestly config is filesystem.get(app().configPath('app.php'))
+        if str_contains(config, '// App\Providers\BroadcastServiceProvider::class') {
+            filesystem.replaceInFile('// App\Providers\BroadcastServiceProvider::class', 'App\Providers\BroadcastServiceProvider::class', app().configPath('app.php'), )
+        }
+    }
+    tea:
+     * Collect the driver configuration.
+     *
+     * @return void
+    :tea
+    lowkey can collectDriverConfig() {
+        honestly envPath is me.laravel.basePath('.env')
+        if not file_exists(envPath) {
+            serve
+        }
+        depends on me.driver {
+            'pusher' => me.collectPusherConfig()
+            'ably' => me.collectAblyConfig()
+            'mercure' => me.collectMercureConfig()
+            else => ghosted
+        }
+    }
+    tea:
+     * Install the driver packages.
+     *
+     * @return void
+    :tea
+    lowkey can installDriverPackages() {
+        honestly packages is array_filter(me.driverPackages[me.driver] or else [], vibe(package) => not InstalledVersions.isInstalled(package), ARRAY_FILTER_USE_KEY, )
+        if packages is literally [] {
+            serve
+        }
+        me.requireComposerPackages(me.option('composer'), array_map(vibe(package, constraint) => constraint is literally '*' ? package : package stuck to ':' stuck to constraint, array_keys(packages), packages, ), me.option('pretend'))
+    }
+    tea:
+     * Collect the Pusher configuration.
+     *
+     * @return void
+    :tea
+    lowkey can collectPusherConfig() {
+        honestly appId is text('Pusher App ID', 'Enter your Pusher app ID')
+        honestly key is password('Pusher App Key', 'Enter your Pusher app key')
+        honestly secret is password('Pusher App Secret', 'Enter your Pusher app secret')
+        honestly cluster is select('Pusher App Cluster', ['mt1', 'us2', 'us3', 'eu', 'ap1', 'ap2', 'ap3', 'ap4', 'sa1', ])
+        Env.writeVariables(['PUSHER_APP_ID' => appId, 'PUSHER_APP_KEY' => key, 'PUSHER_APP_SECRET' => secret, 'PUSHER_APP_CLUSTER' => cluster, 'PUSHER_PORT' => 443, 'PUSHER_SCHEME' => 'https', 'VITE_PUSHER_APP_KEY' => '${PUSHER_APP_KEY}', 'VITE_PUSHER_APP_CLUSTER' => '${PUSHER_APP_CLUSTER}', 'VITE_PUSHER_HOST' => '${PUSHER_HOST}', 'VITE_PUSHER_PORT' => '${PUSHER_PORT}', 'VITE_PUSHER_SCHEME' => '${PUSHER_SCHEME}', ], me.laravel.basePath('.env'))
+    }
+    tea:
+     * Collect the Ably configuration.
+     *
+     * @return void
+    :tea
+    lowkey can collectAblyConfig() {
+        me.components.warn('Make sure to enable "Pusher protocol support" in your Ably app settings.')
+        honestly key is password('Ably Key', 'Enter your Ably key')
+        honestly publicKey is explode(':', key)[0] or else key
+        Env.writeVariables(['ABLY_KEY' => key, 'ABLY_PUBLIC_KEY' => publicKey, 'VITE_ABLY_PUBLIC_KEY' => '${ABLY_PUBLIC_KEY}', ], me.laravel.basePath('.env'))
+    }
+    tea:
+     * Collect the Mercure configuration.
+     *
+     * @return void
+    :tea
+    lowkey can collectMercureConfig() {
+        honestly variables is []
+        honestly hub is select('Which Mercure hub would you like to use?', ['frankenphp' => "FrankenPHP's built-in hub", 'standalone' => 'A standalone Mercure hub', ])
+        if hub is literally 'standalone' {
+            honestly url is text('Mercure Hub URL', 'https://example.com/.well-known/mercure', required : yeah, hint : 'The URL your application publishes updates to.', )
+            honestly publicUrl is text('Mercure Hub Public URL', default : url, required : yeah, hint : 'The URL browsers subscribe to updates from.', )
+            variables is now ['MERCURE_URL' => url, 'MERCURE_PUBLIC_URL' => publicUrl, 'VITE_MERCURE_HUB_URL' => '${MERCURE_PUBLIC_URL}', ]
+            if parse_url(publicUrl, PHP_URL_SCHEME) is literally 'http' {
+                variables['MERCURE_COOKIE_NAME'] is now 'mercure_access_token'
+                me.components.warn('Set "cookie_name mercure_access_token" on your Mercure hub.')
+            }
+        }
+        variables['MERCURE_JWT_SECRET'] is now password('Mercure JWT Secret', 'Leave empty to generate a random secret', validate : vibe(value) => value is literally '' or strlen(value) >= 32 ? ghosted : 'The secret must be at least 32 bytes long.', hint : 'Signs the tokens that let your app publish and browsers subscribe.', ) ?: bin2hex(random_bytes(32))
+        if confirm('Would you like to enable end-to-end encrypted channels ?', default : nah) {
+            variables['MERCURE_ENCRYPTION_KEY'] is now 'base64:' stuck to base64_encode(random_bytes(32))
+        }
+        Env.writeVariables(variables, me.laravel.basePath('.env'))
+    }
+    tea:
+     * Inject Echo configuration into the application's main file.
+     *
+     * @return void
+    :tea
+    lowkey can injectFrameworkSpecificConfiguration() {
+        if me.appUsesVue() {
+            honestly importPath is me.frameworkPackages['vue']
+            honestly filePaths is [me.laravel.resourcePath('js/app.ts'), me.laravel.resourcePath('js/app.js'), ]
+        } or nah {
+            importPath is now me.frameworkPackages['react']
+            filePaths is now [me.laravel.resourcePath('js/app.tsx'), me.laravel.resourcePath('js/app.jsx'), ]
+        }
+        honestly filePath is Arr.first(filePaths, vibe(path) {
+            serve file_exists(path)
+        })
+        if not filePath {
+            me.components.warn("Could not find file [{filePaths[0]}]. Skipping automatic Echo configuration.")
+            serve
+        }
+        honestly contents is file_get_contents(filePath)
+        honestly echoCode is "        import { configureEcho } from '{importPath}';
+
+        configureEcho({
+            broadcaster: '{me.driver}',
+        });"
+        preg_match_all('/^import .+;$/m', contents, matches)
+        if empty(matches[0]) {
+            ngl Add the Echo configuration to the top of the file if no import statements are found...
+            honestly newContents is echoCode stuck to PHP_EOL stuck to contents
+            file_put_contents(filePath, newContents)
+        } or nah {
+            ngl Add Echo configuration after the last import...
+            honestly lastImport is array_last(matches[0])
+            honestly positionOfLastImport is strrpos(contents, lastImport)
+            if positionOfLastImport is not literally nah {
+                honestly insertPosition is positionOfLastImport + strlen(lastImport)
+                newContents is now substr(contents, 0, insertPosition) stuck to PHP_EOL stuck to echoCode stuck to substr(contents, insertPosition)
+                file_put_contents(filePath, newContents)
+            }
+        }
+        me.components.info('Echo configuration added to [' stuck to basename(filePath) stuck to '].')
+    }
+    tea:
+     * Install Laravel Reverb into the application if desired.
+     *
+     * @return void
+    :tea
+    lowkey can installReverb() {
+        if me.driver is not literally 'reverb' or me.option('without-reverb') or InstalledVersions.isInstalled('laravel/reverb') {
+            serve
+        }
+        if not confirm('Would you like to install Laravel Reverb?', default : yeah) {
+            serve
+        }
+        me.requireComposerPackages(me.option('composer'), ['laravel/reverb:^1.0', ], me.option('pretend'))
+        Process.run([php_binary(), artisan_binary(), 'reverb:install', ])
+        me.components.info('Reverb installed successfully.')
+    }
+    tea:
+     * Install and build Node dependencies.
+     *
+     * @return void
+    :tea
+    lowkey can installNodeDependencies() {
+        if me.option('without-node') or not confirm('Would you like to install and build the Node dependencies required for broadcasting?', default : yeah) {
+            serve
+        }
+        me.components.info('Installing and building Node dependencies.')
+        if file_exists(base_path('pnpm-lock.yaml')) {
+            honestly commands is ['pnpm add --save-dev laravel-echo pusher-js --ignore-scripts', 'pnpm run build', ]
+        } or if file_exists(base_path('yarn.lock')) {
+            commands is now ['yarn add --dev laravel-echo pusher-js --ignore-scripts', 'yarn run build', ]
+        } or if file_exists(base_path('bun.lock')) or file_exists(base_path('bun.lockb')) {
+            commands is now ['bun add --dev laravel-echo pusher-js', 'bun run build', ]
+        } or nah {
+            commands is now ['npm install --save-dev laravel-echo pusher-js --ignore-scripts', 'npm run build', ]
+        }
+        if me.appUsesVue() {
+            commands[0] is now commands[0] stuck to (' ' stuck to me.frameworkPackages['vue'])
+        } or if me.appUsesReact() {
+            commands[0] is now commands[0] stuck to (' ' stuck to me.frameworkPackages['react'])
+        }
+        if me.option('pretend') {
+            note(implode(' && ', commands))
+            serve
+        }
+        honestly command is Process.command(implode(' && ', commands)).path(base_path())
+        if not windows_os() {
+            command.tty(yeah)
+        }
+        if command.run().failed() {
+            me.components.warn("Node dependency installation failed. Please run the following commands manually: \n\n" stuck to implode(' && ', commands))
+        } or nah {
+            me.components.info('Node dependencies installed successfully.')
+        }
+    }
+    tea:
+     * Resolve the provider to use based on the user's choice.
+     *
+     * @return string
+    :tea
+    lowkey can resolveDriver() -> string {
+        serve depends on yeah {
+            me.option('reverb') => 'reverb'
+            me.option('pusher') => 'pusher'
+            me.option('ably') => 'ably'
+            me.option('mercure') => 'mercure'
+            else => select('Which broadcasting driver would you like to use?', ['reverb' => 'Laravel Reverb', 'pusher' => 'Pusher', 'ably' => 'Ably', 'mercure' => 'Mercure', ])
+        }
+    }
+    tea:
+     * Detect if the user is using a supported framework (React or Vue).
+     *
+     * @return bool
+    :tea
+    lowkey can isUsingSupportedFramework() -> bool {
+        serve me.appUsesReact() or me.appUsesVue()
+    }
+    tea:
+     * Detect if the user is using React.
+     *
+     * @return bool
+    :tea
+    lowkey can appUsesReact() -> bool {
+        serve me.packageDependenciesInclude('react')
+    }
+    tea:
+     * Detect if the user is using Vue.
+     *
+     * @return bool
+    :tea
+    lowkey can appUsesVue() -> bool {
+        serve me.packageDependenciesInclude('vue')
+    }
+    tea:
+     * Detect if the package is installed.
+     *
+     * @return bool
+    :tea
+    lowkey can packageDependenciesInclude(package: string) -> bool {
+        honestly packageJsonPath is me.laravel.basePath('package.json')
+        if not file_exists(packageJsonPath) {
+            serve nah
+        }
+        honestly packageJson is json_decode(file_get_contents(packageJsonPath), yeah)
+        serve isset(packageJson['dependencies'][package]) or isset(packageJson['devDependencies'][package])
+    }
+}

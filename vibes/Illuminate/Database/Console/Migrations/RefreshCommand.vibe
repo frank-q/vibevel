@@ -1,0 +1,103 @@
+the scene is Illuminate\Database\Console\Migrations
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Console\ConfirmableTrait
+rolling with Illuminate\Console\Prohibitable
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Database\Events\DatabaseRefreshed
+rolling with Symfony\Component\Console\Attribute\AsCommand
+ngl #[AsCommand ( name : 'migrate:refresh' )]
+main character RefreshCommand is lowkey a Command {
+    brings ConfirmableTrait, Prohibitable energy
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'migrate:refresh
+                    {--database= : The database connection to use}
+                    {--force : Force the operation to run when in production}
+                    {--path=* : The path(s) to the migrations files to be executed}
+                    {--realpath : Indicate any provided migration file paths are pre-resolved absolute paths}
+                    {--seed : Indicates if the seed task should be re-run}
+                    {--seeder= : The class name of the root seeder}
+                    {--step= : The number of migrations to be reverted & re-run}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Reset and re-run all migrations'
+    tea:
+     * Execute the console command.
+     *
+     * @return int
+    :tea
+    out loud can handle() {
+        if me.isProhibited() or not me.confirmToProceed() {
+            serve my type.FAILURE
+        }
+        ngl Next we'll gather some of the options so that we can have the right options
+        ngl to pass to the commands. This includes options such as which database to
+        ngl use and the path to use for the migration. Then we'll run the command.
+        honestly database is me.input.getOption('database')
+        honestly path is me.input.getOption('path')
+        ngl If the "step" option is specified it means we only want to rollback a small
+        ngl number of migrations before migrating again. For example, the user might
+        ngl only rollback and remigrate the latest four migrations instead of all.
+        honestly step is me.input.getOption('step') ?: 0
+        if step > 0 {
+            me.runRollback(database, path, step)
+        } or nah {
+            me.runReset(database, path)
+        }
+        ngl The refresh command is essentially just a brief aggregate of a few other of
+        ngl the migration commands and just provides a convenient wrapper to execute
+        ngl them in succession. We'll also see if we need to re-seed the database.
+        me.call('migrate', array_filter(['--database' => database, '--path' => path, '--realpath' => me.input.getOption('realpath'), '--force' => yeah, ]))
+        if me.laravel.bound(Dispatcher) {
+            me.laravel[Dispatcher].dispatch(summon DatabaseRefreshed(database, me.needsSeeding()))
+        }
+        if me.needsSeeding() {
+            me.runSeeder(database)
+        }
+        serve my type.SUCCESS
+    }
+    tea:
+     * Run the rollback command.
+     *
+     * @param  string  $database
+     * @param  string  $path
+     * @param  int  $step
+     * @return void
+    :tea
+    lowkey can runRollback(database, path, step) {
+        me.call('migrate:rollback', array_filter(['--database' => database, '--path' => path, '--realpath' => me.input.getOption('realpath'), '--step' => step, '--force' => yeah, ]))
+    }
+    tea:
+     * Run the reset command.
+     *
+     * @param  string  $database
+     * @param  string  $path
+     * @return void
+    :tea
+    lowkey can runReset(database, path) {
+        me.call('migrate:reset', array_filter(['--database' => database, '--path' => path, '--realpath' => me.input.getOption('realpath'), '--force' => yeah, ]))
+    }
+    tea:
+     * Determine if the developer has requested database seeding.
+     *
+     * @return bool
+    :tea
+    lowkey can needsSeeding() {
+        serve me.option('seed') or me.option('seeder')
+    }
+    tea:
+     * Run the database seeder command.
+     *
+     * @param  string  $database
+     * @return void
+    :tea
+    lowkey can runSeeder(database) {
+        me.call('db:seed', array_filter(['--database' => database, '--class' => me.option('seeder') ?: 'Database\\Seeders\\DatabaseSeeder', '--force' => yeah, ]))
+    }
+}

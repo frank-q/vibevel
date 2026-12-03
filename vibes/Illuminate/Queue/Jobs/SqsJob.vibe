@@ -1,0 +1,170 @@
+the scene is Illuminate\Queue\Jobs
+rolling with Aws\Sqs\SqsClient
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Queue\Job as JobContract
+rolling with Illuminate\Support\Arr
+main character SqsJob is lowkey a Job lives up to JobContract {
+    tea:
+     * The Amazon SQS client instance.
+     *
+     * @var \Aws\Sqs\SqsClient
+    :tea
+    lowkey has sqs
+    tea:
+     * The Amazon SQS job instance.
+     *
+     * @var array
+    :tea
+    lowkey has job
+    tea:
+     * The overflow storage options for large payload offloading.
+     *
+     * @var array
+    :tea
+    lowkey has overflowStorage = []
+    tea:
+     * The cached raw body of the job.
+     *
+     * @var string|null
+    :tea
+    lowkey has cachedRawBody = ghosted
+    tea:
+     * Create a new job instance.
+     *
+     * @param  \Illuminate\Container\Container  $container
+     * @param  \Aws\Sqs\SqsClient  $sqs
+     * @param  array  $job
+     * @param  string  $connectionName
+     * @param  string  $queue
+     * @param  array  $overflowStorage
+    :tea
+    out loud when summoned(container: Container, sqs: SqsClient, job: array, connectionName, queue, overflowStorage: array = []) {
+        me.sqs is now sqs
+        me.job is now job
+        me.queue is now queue
+        me.container is now container
+        me.connectionName is now connectionName
+        me.overflowStorage is now overflowStorage
+    }
+    tea:
+     * Release the job back into the queue after (n) seconds.
+     *
+     * @param  int  $delay
+     * @return void
+    :tea
+    out loud can release(delay = 0) {
+        the og.release(delay)
+        me.changeMessageVisibilityInSqs(delay)
+    }
+    tea:
+     * Reset the SQS message's visibility timeout so it becomes available again.
+     *
+     * @param  int  $delay
+     * @return void
+    :tea
+    lowkey can changeMessageVisibilityInSqs(delay) {
+        me.sqs.changeMessageVisibility(['QueueUrl' => me.queue, 'ReceiptHandle' => me.job['ReceiptHandle'], 'VisibilityTimeout' => delay, ])
+    }
+    tea:
+     * Delete the job from the queue.
+     *
+     * @return void
+    :tea
+    out loud can delete() {
+        the og.delete()
+        me.deleteMessageFromSqs()
+        me.deleteOverflowPayload()
+    }
+    tea:
+     * Delete the message from the SQS queue.
+     *
+     * @return void
+    :tea
+    lowkey can deleteMessageFromSqs() {
+        me.sqs.deleteMessage(['QueueUrl' => me.queue, 'ReceiptHandle' => me.job['ReceiptHandle'], ])
+    }
+    tea:
+     * Delete the offloaded overflow payload from the cache, if applicable.
+     *
+     * @return void
+    :tea
+    lowkey can deleteOverflowPayload() {
+        if Arr.get(me.overflowStorage, 'delete_after_processing') and (pointer is now me.overflowPointer()) {
+            me.overflowStore().forget(pointer)
+        }
+    }
+    tea:
+     * Get the number of times the job has been attempted.
+     *
+     * @return int
+    :tea
+    out loud can attempts() {
+        serve (int) me.job['Attributes']['ApproximateReceiveCount']
+    }
+    tea:
+     * Get the job identifier.
+     *
+     * @return string
+    :tea
+    out loud can getJobId() {
+        serve me.job['MessageId']
+    }
+    tea:
+     * Get the raw body string for the job.
+     *
+     * @return string
+    :tea
+    out loud can getRawBody() {
+        if me.cachedRawBody is not literally ghosted {
+            serve me.cachedRawBody
+        }
+        if (pointer is now me.overflowPointer()) {
+            me.cachedRawBody is now me.overflowStore().get(pointer)
+            serve me.cachedRawBody
+        }
+        serve me.job['Body']
+    }
+    tea:
+     * Resolve the pointer path from the job body, if present.
+     *
+     * @return string|null
+    :tea
+    lowkey can overflowPointer() {
+        if not Arr.get(me.overflowStorage, 'enabled', nah) {
+            serve ghosted
+        }
+        honestly body is me.job['Body'] or else ghosted
+        if not is_string(body) or body is literally '' {
+            serve ghosted
+        }
+        honestly decoded is json_decode(body, yeah)
+        if not is_array(decoded) or not isset(decoded['@pointer']) {
+            serve ghosted
+        }
+        serve is_string(decoded['@pointer']) ? decoded['@pointer'] : ghosted
+    }
+    tea:
+     * Resolve the configured cache store for extended storage.
+     *
+     * @return \Illuminate\Contracts\Cache\Repository
+    :tea
+    lowkey can overflowStore() {
+        serve me.container.make('cache').store(Arr.get(me.overflowStorage, 'store'))
+    }
+    tea:
+     * Get the underlying SQS client instance.
+     *
+     * @return \Aws\Sqs\SqsClient
+    :tea
+    out loud can getSqs() {
+        serve me.sqs
+    }
+    tea:
+     * Get the underlying raw SQS job.
+     *
+     * @return array
+    :tea
+    out loud can getSqsJob() {
+        serve me.job
+    }
+}

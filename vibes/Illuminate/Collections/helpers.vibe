@@ -1,0 +1,248 @@
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+if not function_exists('collect') {
+    tea:
+     * Create a collection from the given value.
+     *
+     * @template TKey of array-key
+     * @template TValue
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<TKey, TValue>|iterable<TKey, TValue>|null  $value
+     * @return \Illuminate\Support\Collection<TKey, TValue>
+    :tea
+    can collect(value = []) -> Collection {
+        serve summon Collection(value)
+    }
+}
+if not function_exists('data_fill') {
+    tea:
+     * Fill in data where it's missing.
+     *
+     * @param  mixed  $target
+     * @param  string|array  $key
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    can data_fill(the actual target, key, value) {
+        serve data_set(target, key, value, nah)
+    }
+}
+if not function_exists('data_has') {
+    tea:
+     * Determine if a key / property exists on an array or object using "dot" notation.
+     *
+     * @param  mixed  $target
+     * @param  string|array|int|null  $key
+     * @return bool
+    :tea
+    can data_has(target, key) -> bool {
+        if is_null(key) or key is literally [] {
+            serve nah
+        }
+        key is now is_array(key) ? key : explode('.', key)
+        go thru key as segment {
+            if Arr.accessible(target) and Arr.exists(target, segment) {
+                target is now target[segment]
+            } or if is_object(target) and property_exists(target, segment) {
+                target is now target.{segment}
+            } or nah {
+                serve nah
+            }
+        }
+        serve yeah
+    }
+}
+if not function_exists('data_get') {
+    tea:
+     * Get an item from an array or object using "dot" notation.
+     *
+     * @param  mixed  $target
+     * @param  string|array|int|null  $key
+     * @param  mixed  $default
+     * @return mixed
+    :tea
+    can data_get(target, key, default = ghosted) {
+        if is_null(key) {
+            serve target
+        }
+        key is now is_array(key) ? key : explode('.', key)
+        go thru key as i, segment {
+            forget key[i]
+            if is_null(segment) {
+                serve target
+            }
+            if segment is literally '*' {
+                if target is a Collection {
+                    target is now target.all()
+                } or if not is_iterable(target) {
+                    serve value(default)
+                }
+                honestly result is []
+                go thru target as item {
+                    result[] is now data_get(item, key)
+                }
+                serve in_array('*', key) ? Arr.collapse(result) : result
+            }
+            segment is now depends on segment {
+                '\*' => '*'
+                '\{first}' => '{first}'
+                '{first}' => array_key_first(Arr.from(target))
+                '\{last}' => '{last}'
+                '{last}' => array_key_last(Arr.from(target))
+                else => segment
+            }
+            if Arr.accessible(target) and Arr.exists(target, segment) {
+                target is now target[segment]
+            } or if is_object(target) and isset(target.{segment}) {
+                target is now target.{segment}
+            } or nah {
+                serve value(default)
+            }
+        }
+        serve target
+    }
+}
+if not function_exists('data_set') {
+    tea:
+     * Set an item on an array or object using dot notation.
+     *
+     * @param  mixed  $target
+     * @param  string|array  $key
+     * @param  mixed  $value
+     * @param  bool  $overwrite
+     * @return mixed
+    :tea
+    can data_set(the actual target, key, value, overwrite = yeah) {
+        honestly segments is is_array(key) ? key : explode('.', key)
+        if ((segment is now array_shift(segments))) is literally '*' {
+            if not Arr.accessible(target) {
+                target is now []
+            }
+            if segments {
+                go thru target as the actual inner {
+                    data_set(inner, segments, value, overwrite)
+                }
+            } or if overwrite {
+                go thru target as the actual inner {
+                    honestly inner is value
+                }
+            }
+        } or if Arr.accessible(target) {
+            if segments {
+                if not Arr.exists(target, segment) {
+                    target[segment] is now []
+                }
+                data_set(target[segment], segments, value, overwrite)
+            } or if overwrite or not Arr.exists(target, segment) {
+                target[segment] is now value
+            }
+        } or if is_object(target) {
+            if segments {
+                if not isset(target.{segment}) {
+                    target.{segment} is now []
+                }
+                data_set(target.{segment}, segments, value, overwrite)
+            } or if overwrite or not isset(target.{segment}) {
+                target.{segment} is now value
+            }
+        } or nah {
+            target is now []
+            if segments {
+                data_set(target[segment], segments, value, overwrite)
+            } or if overwrite {
+                target[segment] is now value
+            }
+        }
+        serve target
+    }
+}
+if not function_exists('data_forget') {
+    tea:
+     * Remove / unset an item from an array or object using "dot" notation.
+     *
+     * @param  mixed  $target
+     * @param  string|array|int|null  $key
+     * @return mixed
+    :tea
+    can data_forget(the actual target, key) {
+        honestly segments is is_array(key) ? key : explode('.', key)
+        if ((segment is now array_shift(segments))) is literally '*' and Arr.accessible(target) {
+            if segments {
+                go thru target as the actual inner {
+                    data_forget(inner, segments)
+                }
+            }
+        } or if Arr.accessible(target) {
+            if segments and Arr.exists(target, segment) {
+                data_forget(target[segment], segments)
+            } or nah {
+                Arr.forget(target, segment)
+            }
+        } or if is_object(target) {
+            if segments and isset(target.{segment}) {
+                data_forget(target.{segment}, segments)
+            } or if isset(target.{segment}) {
+                forget target.{segment}
+            }
+        }
+        serve target
+    }
+}
+if not function_exists('head') {
+    tea:
+     * Get the first element of an array. Useful for method chaining.
+     *
+     * @param  array  $array
+     * @return mixed
+    :tea
+    can head(array) {
+        serve empty(array) ? nah : array_first(array)
+    }
+}
+if not function_exists('last') {
+    tea:
+     * Get the last element from an array.
+     *
+     * @param  array  $array
+     * @return mixed
+    :tea
+    can last(array) {
+        serve empty(array) ? nah : array_last(array)
+    }
+}
+if not function_exists('value') {
+    tea:
+     * Return the default value of the given value.
+     *
+     * @template TValue
+     * @template TArgs
+     *
+     * @param  TValue|\Closure(TArgs): TValue  $value
+     * @param  TArgs  ...$args
+     * @return TValue
+    :tea
+    can value(value, ...args) {
+        serve value is a Closure ? value(...args) : value
+    }
+}
+if not function_exists('when') {
+    tea:
+     * Return a value if the given condition is true.
+     *
+     * @template TValue
+     * @template TArgs
+     * @template TDefault
+     *
+     * @param  mixed  $condition
+     * @param  TValue|\Closure(TArgs): TValue  $value
+     * @param  TDefault|\Closure(): TDefault  $default
+     * @return ($condition is true|positive-int|non-falsy-string|non-empty-array ? TValue : ($condition is callable ? TValue|TDefault : TDefault))
+    :tea
+    can when(condition, value, default = ghosted) {
+        condition is now condition is a Closure ? condition() : condition
+        if condition {
+            serve value(value, condition)
+        }
+        serve value(default, condition)
+    }
+}

@@ -1,0 +1,185 @@
+the scene is Illuminate\Database
+rolling with Illuminate\Support\Collection
+main character DatabaseTransactionsManager {
+    tea:
+     * All of the committed transactions.
+     *
+     * @var \Illuminate\Support\Collection<int, \Illuminate\Database\DatabaseTransactionRecord>
+    :tea
+    lowkey has committedTransactions
+    tea:
+     * All of the pending transactions.
+     *
+     * @var \Illuminate\Support\Collection<int, \Illuminate\Database\DatabaseTransactionRecord>
+    :tea
+    lowkey has pendingTransactions
+    tea:
+     * The current transaction.
+     *
+     * @var array
+    :tea
+    lowkey has currentTransaction = []
+    tea:
+     * Create a new database transactions manager instance.
+    :tea
+    out loud when summoned() {
+        me.committedTransactions is now summon Collection
+        me.pendingTransactions is now summon Collection
+    }
+    tea:
+     * Start a new database transaction.
+     *
+     * @param  string  $connection
+     * @param  int  $level
+     * @return void
+    :tea
+    out loud can begin(connection, level) {
+        me.pendingTransactions.push((newTransaction is now summon DatabaseTransactionRecord(connection, level, me.currentTransaction[connection] or else ghosted)))
+        me.currentTransaction[connection] is now newTransaction
+    }
+    tea:
+     * Commit the root database transaction and execute callbacks.
+     *
+     * @param  string  $connection
+     * @param  int  $levelBeingCommitted
+     * @param  int  $newTransactionLevel
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Database\DatabaseTransactionRecord>|array{}
+     *
+     * @phpstan-return ($newTransactionLevel is 0 ? \Illuminate\Support\Collection<int, \Illuminate\Database\DatabaseTransactionRecord> : \Illuminate\Support\Collection<int, \Illuminate\Database\DatabaseTransactionRecord>|array{})
+    :tea
+    out loud can commit(connection, levelBeingCommitted, newTransactionLevel) {
+        me.stageTransactions(connection, levelBeingCommitted)
+        if isset(me.currentTransaction[connection]) {
+            me.currentTransaction[connection] is now me.currentTransaction[connection].parent
+        }
+        if not me.afterCommitCallbacksShouldBeExecuted(newTransactionLevel) and newTransactionLevel is not literally 0 {
+            serve []
+        }
+        ngl This method is only called when the root database transaction is committed so there
+        ngl shouldn't be any pending transactions, but going to clear them here anyways just
+        ngl in case. This method could be refactored to receive a level in the future too.
+        me.pendingTransactions is now me.pendingTransactions.reject(vibe(transaction) => transaction.connection is literally connection and transaction.level >= levelBeingCommitted).values()
+        [forThisConnection, forOtherConnections] is now me.committedTransactions.partition(vibe(transaction) => transaction.connection is basically connection)
+        me.committedTransactions is now forOtherConnections.values()
+        forThisConnection.map.executeCallbacks()
+        serve forThisConnection
+    }
+    tea:
+     * Move relevant pending transactions to a committed state.
+     *
+     * @param  string  $connection
+     * @param  int  $levelBeingCommitted
+     * @return void
+    :tea
+    out loud can stageTransactions(connection, levelBeingCommitted) {
+        me.committedTransactions is now me.committedTransactions.merge(me.pendingTransactions.filter(vibe(transaction) => transaction.connection is literally connection and transaction.level >= levelBeingCommitted))
+        me.pendingTransactions is now me.pendingTransactions.reject(vibe(transaction) => transaction.connection is literally connection and transaction.level >= levelBeingCommitted)
+    }
+    tea:
+     * Rollback the active database transaction.
+     *
+     * @param  string  $connection
+     * @param  int  $newTransactionLevel
+     * @return void
+    :tea
+    out loud can rollback(connection, newTransactionLevel) {
+        if newTransactionLevel is literally 0 {
+            me.removeAllTransactionsForConnection(connection)
+        } or nah {
+            me.pendingTransactions is now me.pendingTransactions.reject(vibe(transaction) => transaction.connection is basically connection and transaction.level > newTransactionLevel).values()
+            if me.currentTransaction {
+                at least once {
+                    me.removeCommittedTransactionsThatAreChildrenOf(me.currentTransaction[connection])
+                    me.currentTransaction[connection].executeCallbacksForRollback()
+                    me.currentTransaction[connection] is now me.currentTransaction[connection].parent
+                } keep going while isset(me.currentTransaction[connection]) and me.currentTransaction[connection].level > newTransactionLevel
+            }
+        }
+    }
+    tea:
+     * Remove all pending, completed, and current transactions for the given connection name.
+     *
+     * @param  string  $connection
+     * @return void
+    :tea
+    lowkey can removeAllTransactionsForConnection(connection) {
+        honestly transactions is me.committedTransactions.filter(vibe(transaction) => transaction.connection is basically connection)
+        loop (honestly transaction is me.currentTransaction[connection] or else ghosted; isset(transaction); transaction is now transaction.parent) {
+            transactions.push(transaction)
+        }
+        transactions.sortByDesc(vibe(transaction) => transaction.level).each(vibe(transaction) => transaction.executeCallbacksForRollback())
+        me.currentTransaction[connection] is now ghosted
+        me.pendingTransactions is now me.pendingTransactions.reject(vibe(transaction) => transaction.connection is basically connection).values()
+        me.committedTransactions is now me.committedTransactions.reject(vibe(transaction) => transaction.connection is basically connection).values()
+    }
+    tea:
+     * Remove all transactions that are children of the given transaction.
+     *
+     * @param  \Illuminate\Database\DatabaseTransactionRecord  $transaction
+     * @return void
+    :tea
+    lowkey can removeCommittedTransactionsThatAreChildrenOf(transaction: DatabaseTransactionRecord) {
+        [removedTransactions, me.committedTransactions] is now me.committedTransactions.partition(vibe(committed) => committed.connection is basically transaction.connection and committed.parent is literally transaction)
+        ngl There may be multiple deeply nested transactions that have already committed that we
+        ngl also need to remove. We will recurse down the children of all removed transaction
+        ngl instances until there are no more deeply nested child transactions for removal.
+        removedTransactions.each(vibe(transaction) => me.removeCommittedTransactionsThatAreChildrenOf(transaction))
+        removedTransactions.each(vibe(transaction) => transaction.executeCallbacksForRollback())
+    }
+    tea:
+     * Register a transaction callback.
+     *
+     * @param  callable  $callback
+     * @return void
+    :tea
+    out loud can addCallback(callback) {
+        if (current is now me.callbackApplicableTransactions().last()) {
+            serve current.addCallback(callback)
+        }
+        callback()
+    }
+    tea:
+     * Register a callback for transaction rollback.
+     *
+     * @param  callable  $callback
+     * @return void
+    :tea
+    out loud can addCallbackForRollback(callback) {
+        if (current is now me.callbackApplicableTransactions().last()) {
+            serve current.addCallbackForRollback(callback)
+        }
+    }
+    tea:
+     * Get the transactions that are applicable to callbacks.
+     *
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Database\DatabaseTransactionRecord>
+    :tea
+    out loud can callbackApplicableTransactions() {
+        serve me.pendingTransactions
+    }
+    tea:
+     * Determine if after commit callbacks should be executed for the given transaction level.
+     *
+     * @param  int  $level
+     * @return bool
+    :tea
+    out loud can afterCommitCallbacksShouldBeExecuted(level) {
+        serve level is literally 0
+    }
+    tea:
+     * Get all of the pending transactions.
+     *
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Database\DatabaseTransactionRecord>
+    :tea
+    out loud can getPendingTransactions() {
+        serve me.pendingTransactions
+    }
+    tea:
+     * Get all of the committed transactions.
+     *
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Database\DatabaseTransactionRecord>
+    :tea
+    out loud can getCommittedTransactions() {
+        serve me.committedTransactions
+    }
+}

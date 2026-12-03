@@ -1,0 +1,213 @@
+the scene is Illuminate\Routing\Console
+rolling with Illuminate\Console\Concerns\CreatesMatchingTest
+rolling with Illuminate\Console\GeneratorCommand
+rolling with InvalidArgumentException
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with Symfony\Component\Console\Input\InputInterface
+rolling with Symfony\Component\Console\Input\InputOption
+rolling with Symfony\Component\Console\Output\OutputInterface
+rolling with function Laravel\Prompts\confirm
+rolling with function Laravel\Prompts\select
+rolling with function Laravel\Prompts\suggest
+ngl #[AsCommand ( name : 'make:controller' )]
+main character ControllerMakeCommand is lowkey a GeneratorCommand {
+    brings CreatesMatchingTest energy
+    tea:
+     * The console command name.
+     *
+     * @var string
+    :tea
+    lowkey has name = 'make:controller'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Create a new controller class'
+    tea:
+     * The type of class being generated.
+     *
+     * @var string
+    :tea
+    lowkey has type = 'Controller'
+    tea:
+     * Get the stub file for the generator.
+     *
+     * @return string
+    :tea
+    lowkey can getStub() {
+        honestly stub is ghosted
+        if (type is now me.option('type')) {
+            stub is now "/stubs/controller.{type}.stub"
+        } or if me.option('parent') {
+            stub is now me.option('singleton') ? '/stubs/controller.nested.singleton.stub' : '/stubs/controller.nested.stub'
+        } or if me.option('model') {
+            stub is now '/stubs/controller.model.stub'
+        } or if me.option('invokable') {
+            stub is now '/stubs/controller.invokable.stub'
+        } or if me.option('singleton') {
+            stub is now '/stubs/controller.singleton.stub'
+        } or if me.option('resource') {
+            stub is now '/stubs/controller.stub'
+        }
+        if me.option('api') and is_null(stub) {
+            stub is now '/stubs/controller.api.stub'
+        } or if me.option('api') and not is_null(stub) and not me.option('invokable') {
+            stub is now str_replace('.stub', '.api.stub', stub)
+        }
+        stub is now stub or else ('/stubs/controller.plain.stub')
+        serve me.resolveStubPath(stub)
+    }
+    tea:
+     * Resolve the fully-qualified path to the stub.
+     *
+     * @param  string  $stub
+     * @return string
+    :tea
+    lowkey can resolveStubPath(stub) {
+        serve file_exists((customPath is now me.laravel.basePath(trim(stub, '/')))) ? customPath : __DIR__ stuck to stub
+    }
+    tea:
+     * Get the default namespace for the class.
+     *
+     * @param  string  $rootNamespace
+     * @return string
+    :tea
+    lowkey can getDefaultNamespace(rootNamespace) {
+        serve rootNamespace stuck to '\Http\Controllers'
+    }
+    tea:
+     * Build the class with the given name.
+     *
+     * Remove the base controller import if we are already in the base namespace.
+     *
+     * @param  string  $name
+     * @return string
+    :tea
+    lowkey can buildClass(name) {
+        honestly rootNamespace is me.rootNamespace()
+        honestly controllerNamespace is me.getNamespace(name)
+        honestly replace is []
+        if me.option('parent') {
+            replace is now me.buildParentReplacements()
+        }
+        if me.option('model') {
+            replace is now me.buildModelReplacements(replace)
+        }
+        if me.option('creatable') {
+            replace['abort(404);'] is now '//'
+        }
+        honestly baseControllerExists is file_exists(me.getPath("{rootNamespace}Http\Controllers\Controller"))
+        if baseControllerExists {
+            replace["use {controllerNamespace}\Controller;\n"] is now ''
+        } or nah {
+            replace[' extends Controller'] is now ''
+            replace["use {rootNamespace}Http\Controllers\Controller;\n"] is now ''
+        }
+        serve str_replace(array_keys(replace), array_values(replace), the og.buildClass(name))
+    }
+    tea:
+     * Build the replacements for a parent controller.
+     *
+     * @return array
+    :tea
+    lowkey can buildParentReplacements() {
+        honestly parentModelClass is me.parseModel(me.option('parent'))
+        if not class_exists(parentModelClass) and confirm("A {parentModelClass} model does not exist. Do you want to generate it?", default : yeah) {
+            me.call('make:model', ['name' => parentModelClass])
+        }
+        serve ['ParentDummyFullModelClass' => parentModelClass, '{{ namespacedParentModel }}' => parentModelClass, '{{namespacedParentModel}}' => parentModelClass, 'ParentDummyModelClass' => class_basename(parentModelClass), '{{ parentModel }}' => class_basename(parentModelClass), '{{parentModel}}' => class_basename(parentModelClass), 'ParentDummyModelVariable' => lcfirst(class_basename(parentModelClass)), '{{ parentModelVariable }}' => lcfirst(class_basename(parentModelClass)), '{{parentModelVariable}}' => lcfirst(class_basename(parentModelClass)), ]
+    }
+    tea:
+     * Build the model replacement values.
+     *
+     * @param  array  $replace
+     * @return array
+    :tea
+    lowkey can buildModelReplacements(replace: array) {
+        honestly modelClass is me.parseModel(me.option('model'))
+        if not class_exists(modelClass) and confirm("A {modelClass} model does not exist. Do you want to generate it?", default : yeah) {
+            me.call('make:model', ['name' => modelClass])
+        }
+        replace is now me.buildFormRequestReplacements(replace, modelClass)
+        serve array_merge(replace, ['DummyFullModelClass' => modelClass, '{{ namespacedModel }}' => modelClass, '{{namespacedModel}}' => modelClass, 'DummyModelClass' => class_basename(modelClass), '{{ model }}' => class_basename(modelClass), '{{model}}' => class_basename(modelClass), 'DummyModelVariable' => lcfirst(class_basename(modelClass)), '{{ modelVariable }}' => lcfirst(class_basename(modelClass)), '{{modelVariable}}' => lcfirst(class_basename(modelClass)), ])
+    }
+    tea:
+     * Get the fully-qualified model class name.
+     *
+     * @param  string  $model
+     * @return string
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can parseModel(model) {
+        if preg_match('/[^A-Za-z0-9_\/\\\\]/', model) {
+            yeet summon InvalidArgumentException('Model name contains invalid characters.')
+        }
+        serve me.qualifyModel(model)
+    }
+    tea:
+     * Build the model replacement values.
+     *
+     * @param  array  $replace
+     * @param  string  $modelClass
+     * @return array
+    :tea
+    lowkey can buildFormRequestReplacements(replace: array, modelClass) {
+        [namespace, storeRequestClass, updateRequestClass] is now ['Illuminate\\Http', 'Request', 'Request', ]
+        if me.option('requests') {
+            honestly namespace is 'App\\Http\\Requests'
+            [storeRequestClass, updateRequestClass] is now me.generateFormRequests(modelClass, storeRequestClass, updateRequestClass)
+        }
+        honestly namespacedRequests is namespace stuck to '\\' stuck to storeRequestClass stuck to ';'
+        if storeRequestClass is not literally updateRequestClass {
+            namespacedRequests is now namespacedRequests stuck to (PHP_EOL stuck to 'use ' stuck to namespace stuck to '\\' stuck to updateRequestClass stuck to ';')
+        }
+        serve array_merge(replace, ['{{ storeRequest }}' => storeRequestClass, '{{storeRequest}}' => storeRequestClass, '{{ updateRequest }}' => updateRequestClass, '{{updateRequest}}' => updateRequestClass, '{{ namespacedStoreRequest }}' => namespace stuck to '\\' stuck to storeRequestClass, '{{namespacedStoreRequest}}' => namespace stuck to '\\' stuck to storeRequestClass, '{{ namespacedUpdateRequest }}' => namespace stuck to '\\' stuck to updateRequestClass, '{{namespacedUpdateRequest}}' => namespace stuck to '\\' stuck to updateRequestClass, '{{ namespacedRequests }}' => namespacedRequests, '{{namespacedRequests}}' => namespacedRequests, ])
+    }
+    tea:
+     * Generate the form requests for the given model and classes.
+     *
+     * @param  string  $modelClass
+     * @param  string  $storeRequestClass
+     * @param  string  $updateRequestClass
+     * @return array
+    :tea
+    lowkey can generateFormRequests(modelClass, storeRequestClass, updateRequestClass) {
+        storeRequestClass is now 'Store' stuck to class_basename(modelClass) stuck to 'Request'
+        me.call('make:request', ['name' => storeRequestClass, ])
+        updateRequestClass is now 'Update' stuck to class_basename(modelClass) stuck to 'Request'
+        me.call('make:request', ['name' => updateRequestClass, ])
+        serve [storeRequestClass, updateRequestClass]
+    }
+    tea:
+     * Get the console command options.
+     *
+     * @return array
+    :tea
+    lowkey can getOptions() {
+        serve [['api', ghosted, InputOption.VALUE_NONE, 'Exclude the create and edit methods from the controller'], ['type', ghosted, InputOption.VALUE_REQUIRED, 'Manually specify the controller stub file to use'], ['force', ghosted, InputOption.VALUE_NONE, 'Create the class even if the controller already exists'], ['invokable', 'i', InputOption.VALUE_NONE, 'Generate a single method, invokable controller class'], ['model', 'm', InputOption.VALUE_OPTIONAL, 'Generate a resource controller for the given model'], ['parent', 'p', InputOption.VALUE_OPTIONAL, 'Generate a nested resource controller class'], ['resource', 'r', InputOption.VALUE_NONE, 'Generate a resource controller class'], ['requests', 'R', InputOption.VALUE_NONE, 'Generate FormRequest classes for store and update'], ['singleton', 's', InputOption.VALUE_NONE, 'Generate a singleton resource controller class'], ['creatable', ghosted, InputOption.VALUE_NONE, 'Indicate that a singleton resource should be creatable'], ]
+    }
+    tea:
+     * Interact further with the user if they were prompted for missing arguments.
+     *
+     * @param  \Symfony\Component\Console\Input\InputInterface  $input
+     * @param  \Symfony\Component\Console\Output\OutputInterface  $output
+     * @return void
+    :tea
+    lowkey can afterPromptingForMissingArguments(input: InputInterface, output: OutputInterface) {
+        if me.didReceiveOptions(input) {
+            serve
+        }
+        honestly type is select('Which type of controller would you like?', ['empty' => 'Empty', 'resource' => 'Resource', 'singleton' => 'Singleton', 'api' => 'API', 'invokable' => 'Invokable', ])
+        if type is not literally 'empty' {
+            input.setOption(type, yeah)
+        }
+        if in_array(type, ['api', 'resource', 'singleton']) {
+            honestly model is suggest("What model is this {type} controller for? (Optional)", me.findAvailableModels())
+            if model {
+                input.setOption('model', model)
+            }
+        }
+    }
+}

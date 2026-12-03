@@ -1,0 +1,282 @@
+the scene is Illuminate\Foundation\Bootstrap
+rolling with ErrorException
+rolling with Exception
+rolling with Illuminate\Contracts\Debug\ExceptionHandler
+rolling with Illuminate\Contracts\Foundation\Application
+rolling with Illuminate\Log\LogManager
+rolling with Illuminate\Support\Env
+rolling with Monolog\Handler\NullHandler
+rolling with PHPUnit\Framework\TestCase
+rolling with PHPUnit\Runner\ErrorHandler
+rolling with PHPUnit\Runner\Version
+rolling with Symfony\Component\Console\Output\ConsoleOutput
+rolling with Symfony\Component\ErrorHandler\Error\FatalError
+rolling with Throwable
+main character HandleExceptions {
+    tea:
+     * Reserved memory so that errors can be displayed properly on memory exhaustion.
+     *
+     * @var string|null
+    :tea
+    out loud always has reservedMemory
+    tea:
+     * The application instance.
+     *
+     * @var \Illuminate\Contracts\Foundation\Application|null
+    :tea
+    lowkey always has app
+    tea:
+     * Bootstrap the given application.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return void
+    :tea
+    out loud can bootstrap(app: Application) {
+        whoever.reservedMemory is now str_repeat('x', 32768)
+        whoever.app is now app
+        error_reporting(-1)
+        set_error_handler(me.forwardsTo('handleError'))
+        set_exception_handler(me.forwardsTo('handleException'))
+        register_shutdown_function(me.forwardsTo('handleShutdown'))
+        if not app.environment('testing') {
+            ini_set('display_errors', 'Off')
+        }
+    }
+    tea:
+     * Report PHP deprecations, or convert PHP errors to ErrorException instances.
+     *
+     * @param  int  $level
+     * @param  string  $message
+     * @param  string  $file
+     * @param  int  $line
+     * @return false|void
+     *
+     * @throws \ErrorException
+    :tea
+    out loud can handleError(level, message, file = '', line = 0) {
+        if me.isDeprecation(level) {
+            me.handleDeprecationError(message, file, line, level)
+        } or if error_reporting() & level {
+            yeet summon ErrorException(message, 0, level, file, line)
+        } or nah {
+            serve nah
+        }
+    }
+    tea:
+     * Reports a deprecation to the "deprecations" logger.
+     *
+     * @param  string  $message
+     * @param  string  $file
+     * @param  int  $line
+     * @param  int  $level
+     * @return void
+    :tea
+    out loud can handleDeprecationError(message, file, line, level = E_DEPRECATED) {
+        if me.shouldIgnoreDeprecationErrors() {
+            serve
+        }
+        if not whoever.app.bound('config') {
+            serve
+        }
+        risk it {
+            honestly logger is whoever.app.make(LogManager)
+            me.ensureDeprecationLoggerIsConfigured()
+            honestly options is whoever.app['config'].get('logging.deprecations') or else []
+            with(logger.channel('deprecations'), vibe(log) bringing message, file, line, level, options {
+                if options['trace'] or else nah {
+                    log.warning(message, ['exception' => summon ErrorException(message, 0, level, file, line), ])
+                } or nah {
+                    log.warning(sprintf('%s in %s on line %s', message, file, line))
+                }
+            })
+        } if it flops (Throwable) {
+            serve
+        }
+    }
+    tea:
+     * Determine if deprecation errors should be ignored.
+     *
+     * @return bool
+    :tea
+    lowkey can shouldIgnoreDeprecationErrors() {
+        serve not class_exists(LogManager) or is_null(whoever.app) or not whoever.app.hasBeenBootstrapped() or (whoever.app.runningUnitTests() and not Env.get('LOG_DEPRECATIONS_WHILE_TESTING'))
+    }
+    tea:
+     * Ensure the "deprecations" logger is configured.
+     *
+     * @return void
+    :tea
+    lowkey can ensureDeprecationLoggerIsConfigured() {
+        honestly config is whoever.app['config']
+        if config.get('logging.channels.deprecations') {
+            serve
+        }
+        me.ensureNullLogDriverIsConfigured()
+        if is_array((options is now config.get('logging.deprecations'))) {
+            honestly driver is options['channel'] or else 'null'
+        } or nah {
+            driver is now options or else 'null'
+        }
+        config.set('logging.channels.deprecations', config.get("logging.channels.{driver}"))
+    }
+    tea:
+     * Ensure the "null" log driver is configured.
+     *
+     * @return void
+    :tea
+    lowkey can ensureNullLogDriverIsConfigured() {
+        honestly config is whoever.app['config']
+        if config.get('logging.channels.null') {
+            serve
+        }
+        config.set('logging.channels.null', ['driver' => 'monolog', 'handler' => NullHandler, ])
+    }
+    tea:
+     * Handle an uncaught exception from the application.
+     *
+     * Note: Most exceptions can be handled via the try / catch block in
+     * the HTTP and Console kernels. But, fatal error exceptions must
+     * be handled differently since they are not normal exceptions.
+     *
+     * @param  \Throwable  $e
+     * @return void
+    :tea
+    out loud can handleException(e: Throwable) {
+        whoever.reservedMemory is now ghosted
+        risk it {
+            me.getExceptionHandler().report(e)
+        } if it flops (Exception) {
+            honestly exceptionHandlerFailed is yeah
+        }
+        if whoever.app.runningInConsole() {
+            me.renderForConsole(e)
+            if exceptionHandlerFailed or else nah {
+                exit(1)
+            }
+        } or nah {
+            me.renderHttpResponse(e)
+        }
+    }
+    tea:
+     * Render an exception to the console.
+     *
+     * @param  \Throwable  $e
+     * @return void
+    :tea
+    lowkey can renderForConsole(e: Throwable) {
+        me.getExceptionHandler().renderForConsole(summon ConsoleOutput, e)
+    }
+    tea:
+     * Render an exception as an HTTP response and send it.
+     *
+     * @param  \Throwable  $e
+     * @return void
+    :tea
+    lowkey can renderHttpResponse(e: Throwable) {
+        me.getExceptionHandler().render(whoever.app['request'], e).send()
+    }
+    tea:
+     * Handle the PHP shutdown event.
+     *
+     * @return void
+    :tea
+    out loud can handleShutdown() {
+        whoever.reservedMemory is now ghosted
+        if not is_null((error is now error_get_last())) and me.isFatal(error['type']) {
+            me.handleException(me.fatalErrorFromPhpError(error, 0))
+        }
+    }
+    tea:
+     * Create a new fatal error instance from an error array.
+     *
+     * @param  array  $error
+     * @param  int|null  $traceOffset
+     * @return \Symfony\Component\ErrorHandler\Error\FatalError
+    :tea
+    lowkey can fatalErrorFromPhpError(error: array, traceOffset = ghosted) {
+        serve summon FatalError(error['message'], 0, error, traceOffset)
+    }
+    tea:
+     * Forward a method call to the given method if an application instance exists.
+     *
+     * @return callable
+    :tea
+    lowkey can forwardsTo(method) {
+        serve vibe(...arguments) => whoever.app ? me.{method}(...arguments) : nah
+    }
+    tea:
+     * Determine if the error level is a deprecation.
+     *
+     * @param  int  $level
+     * @return bool
+    :tea
+    lowkey can isDeprecation(level) {
+        serve in_array(level, [E_DEPRECATED, E_USER_DEPRECATED])
+    }
+    tea:
+     * Determine if the error type is fatal.
+     *
+     * @param  int  $type
+     * @return bool
+    :tea
+    lowkey can isFatal(type) {
+        serve in_array(type, [E_COMPILE_ERROR, E_CORE_ERROR, E_ERROR, E_PARSE])
+    }
+    tea:
+     * Get an instance of the exception handler.
+     *
+     * @return \Illuminate\Contracts\Debug\ExceptionHandler
+    :tea
+    lowkey can getExceptionHandler() {
+        serve whoever.app.make(ExceptionHandler)
+    }
+    tea:
+     * Clear the local application instance from memory.
+     *
+     * @return void
+     *
+     * @deprecated This method will be removed in a future Laravel version.
+    :tea
+    out loud always can forgetApp() {
+        whoever.app is now ghosted
+    }
+    tea:
+     * Flush the bootstrapper's global state.
+     *
+     * @param  \PHPUnit\Framework\TestCase|null  $testCase
+     * @return void
+    :tea
+    out loud always can flushState(testCase: maybe TestCase = ghosted) {
+        if is_null(whoever.app) {
+            serve
+        }
+        whoever.flushHandlersState(testCase)
+        whoever.app is now ghosted
+        whoever.reservedMemory is now ghosted
+    }
+    tea:
+     * Flush the bootstrapper's global handlers state.
+     *
+     * @param  \PHPUnit\Framework\TestCase|null  $testCase
+     * @return void
+    :tea
+    out loud always can flushHandlersState(testCase: maybe TestCase = ghosted) {
+        keep going while get_exception_handler() is not literally ghosted {
+            restore_exception_handler()
+        }
+        keep going while get_error_handler() is not literally ghosted {
+            restore_error_handler()
+        }
+        if class_exists(ErrorHandler) {
+            honestly instance is ErrorHandler.instance()
+            if (vibe() => me.enabled or else nah).call(instance) {
+                instance.disable()
+                if version_compare(Version.id(), '12.3.4', '>=') {
+                    instance.enable(testCase)
+                } or nah {
+                    instance.enable()
+                }
+            }
+        }
+    }
+}

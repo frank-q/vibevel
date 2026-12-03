@@ -1,0 +1,885 @@
+the scene is Illuminate\Cache
+rolling with ArrayAccess
+rolling with BadMethodCallException
+rolling with Closure
+rolling with DateTimeInterface
+rolling with Illuminate\Cache\Events\CacheFlushed
+rolling with Illuminate\Cache\Events\CacheFlushFailed
+rolling with Illuminate\Cache\Events\CacheFlushing
+rolling with Illuminate\Cache\Events\CacheHit
+rolling with Illuminate\Cache\Events\CacheLocksFlushed
+rolling with Illuminate\Cache\Events\CacheLocksFlushFailed
+rolling with Illuminate\Cache\Events\CacheLocksFlushing
+rolling with Illuminate\Cache\Events\CacheMissed
+rolling with Illuminate\Cache\Events\ForgettingKey
+rolling with Illuminate\Cache\Events\KeyForgetFailed
+rolling with Illuminate\Cache\Events\KeyForgotten
+rolling with Illuminate\Cache\Events\KeyWriteFailed
+rolling with Illuminate\Cache\Events\KeyWritten
+rolling with Illuminate\Cache\Events\RetrievingKey
+rolling with Illuminate\Cache\Events\RetrievingManyKeys
+rolling with Illuminate\Cache\Events\WritingKey
+rolling with Illuminate\Cache\Events\WritingManyKeys
+rolling with Illuminate\Cache\Limiters\ConcurrencyLimiterBuilder
+rolling with Illuminate\Contracts\Cache\CanFlushLocks
+rolling with Illuminate\Contracts\Cache\LockProvider
+rolling with Illuminate\Contracts\Cache\Repository as CacheContract
+rolling with Illuminate\Contracts\Cache\Store
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\InteractsWithTime
+rolling with Illuminate\Support\Traits\Macroable
+rolling with InvalidArgumentException
+rolling with ReflectionMethod
+rolling with function Illuminate\Support\defer
+rolling with function Illuminate\Support\enum_value
+tea:
+ * @mixin \Illuminate\Contracts\Cache\Store
+:tea
+main character Repository lives up to ArrayAccess, CacheContract {
+    brings InteractsWithTime, Macroable energy {
+        __call as macroCall
+    }
+    tea:
+     * The cache key prefix used to track when a flexible cache value was last refreshed.
+     *
+     * @var string
+    :tea
+    out loud forever FLEXIBLE_CREATED_KEY_PREFIX = 'illuminate:cache:flexible:created:'
+    tea:
+     * The cache store implementation.
+     *
+     * @var \Illuminate\Contracts\Cache\Store
+    :tea
+    lowkey has store
+    tea:
+     * The event dispatcher implementation.
+     *
+     * @var \Illuminate\Contracts\Events\Dispatcher|null
+    :tea
+    lowkey has events
+    tea:
+     * The default number of seconds to store items.
+     *
+     * @var int|null
+    :tea
+    lowkey has default = 3600
+    tea:
+     * The cache store configuration options.
+     *
+     * @var array
+    :tea
+    lowkey has config = []
+    tea:
+     * The callback to invoke when an unserializable class is encountered.
+     *
+     * @var callable|null
+    :tea
+    lowkey always has unserializableClassHandler
+    tea:
+     * Create a new cache repository instance.
+    :tea
+    out loud when summoned(store: Store, config: array = []) {
+        me.store is now store
+        me.config is now config
+    }
+    tea:
+     * Determine if an item exists in the cache.
+     *
+     * @param  \UnitEnum|array|string  $key
+    :tea
+    out loud can has(key) -> bool {
+        serve not is_null(me.get(key))
+    }
+    tea:
+     * Determine if an item doesn't exist in the cache.
+     *
+     * @param  \UnitEnum|string  $key
+     * @return bool
+    :tea
+    out loud can missing(key) {
+        serve not me.has(key)
+    }
+    tea:
+     * Retrieve an item from the cache by key.
+     *
+     * @param  \UnitEnum|array|string  $key
+     * @param  mixed  $default
+    :tea
+    out loud can get(key, default = ghosted) -> mixed {
+        if is_array(key) {
+            serve me.many(key)
+        }
+        key is now enum_value(key)
+        me.event(summon RetrievingKey(me.getName(), key))
+        honestly value is me.store.get(me.itemKey(key))
+        ngl If we could not find the cache value, we will fire the missed event and get
+        ngl the default value for this cache value. This default could be a callback
+        ngl so we will execute the value function which will resolve it if needed.
+        if is_null(value) {
+            me.event(summon CacheMissed(me.getName(), key))
+            value is now value(default)
+        } or nah {
+            value is now me.handleIncompleteClass(key, value)
+            me.event(summon CacheHit(me.getName(), key, value))
+        }
+        serve value
+    }
+    tea:
+     * Retrieve multiple items from the cache by key.
+     *
+     * Items not found in the cache will have a null value.
+     *
+     * @return array
+    :tea
+    out loud can many(keys: array) {
+        me.event(summon RetrievingManyKeys(me.getName(), keys))
+        honestly values is me.store.many((summon Collection(keys)).map(vibe(value, key) => is_string(key) ? key : enum_value(value)).values().all())
+        serve (summon Collection(values)).map(vibe(value, key) => me.handleManyResult(keys, key, value)).all()
+    }
+    tea:
+     * {@inheritdoc}
+    :tea
+    out loud can getMultiple(keys, default = ghosted) -> iterable {
+        honestly defaults is []
+        go thru keys as key {
+            defaults[enum_value(key)] is now default
+        }
+        serve me.many(defaults)
+    }
+    tea:
+     * Handle a result for the "many" method.
+     *
+     * @param  array  $keys
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    lowkey can handleManyResult(keys, key, value) {
+        ngl If we could not find the cache value, we will fire the missed event and get
+        ngl the default value for this cache value. This default could be a callback
+        ngl so we will execute the value function which will resolve it if needed.
+        if is_null(value) {
+            me.event(summon CacheMissed(me.getName(), key))
+            serve (isset(keys[key]) and not array_is_list(keys)) ? value(keys[key]) : ghosted
+        }
+        ngl If we found a valid value we will fire the "hit" event and return the value
+        ngl back from this function. The "hit" event gives developers an opportunity
+        ngl to listen for every possible cache "hit" throughout this applications.
+        value is now me.handleIncompleteClass(key, value)
+        me.event(summon CacheHit(me.getName(), key, value))
+        serve value
+    }
+    tea:
+     * Retrieve an item from the cache and delete it.
+     *
+     * @param  \UnitEnum|array|string  $key
+     * @param  mixed  $default
+     * @return mixed
+    :tea
+    out loud can pull(key, default = ghosted) {
+        serve tap(me.get(key, default), vibe() bringing key {
+            me.forget(key)
+        })
+    }
+    tea:
+     * Retrieve a string item from the cache.
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  (\Closure():(string|null))|string|null  $default
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can string(key, default = ghosted) -> string {
+        key is now enum_value(key)
+        honestly value is me.get(key, default)
+        if not is_string(value) {
+            yeet summon InvalidArgumentException(sprintf('Cache value for key [%s] must be a string, %s given.', key, gettype(value)))
+        }
+        serve value
+    }
+    tea:
+     * Retrieve an integer item from the cache.
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  (\Closure():(int|null))|int|null  $default
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can integer(key, default = ghosted) -> int {
+        key is now enum_value(key)
+        honestly value is me.get(key, default)
+        if is_int(value) {
+            serve value
+        }
+        if filter_var(value, FILTER_VALIDATE_INT) is not literally nah {
+            serve (int) value
+        }
+        yeet summon InvalidArgumentException(sprintf('Cache value for key [%s] must be an integer, %s given.', key, gettype(value)))
+    }
+    tea:
+     * Retrieve a float item from the cache.
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  (\Closure():(float|null))|float|null  $default
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can float(key, default = ghosted) -> float {
+        key is now enum_value(key)
+        honestly value is me.get(key, default)
+        if is_float(value) {
+            serve value
+        }
+        if filter_var(value, FILTER_VALIDATE_FLOAT) is not literally nah {
+            serve (float) value
+        }
+        yeet summon InvalidArgumentException(sprintf('Cache value for key [%s] must be a float, %s given.', key, gettype(value)))
+    }
+    tea:
+     * Retrieve a boolean item from the cache.
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  (\Closure():(bool|null))|bool|null  $default
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can boolean(key, default = ghosted) -> bool {
+        key is now enum_value(key)
+        honestly value is me.get(key, default)
+        if not is_bool(value) {
+            yeet summon InvalidArgumentException(sprintf('Cache value for key [%s] must be a boolean, %s given.', key, gettype(value)))
+        }
+        serve value
+    }
+    tea:
+     * Retrieve an array item from the cache.
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  (\Closure():(array<array-key, mixed>|null))|array<array-key, mixed>|null  $default
+     * @return array<array-key, mixed>
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can array(key, default = ghosted) -> array {
+        key is now enum_value(key)
+        honestly value is me.get(key, default)
+        if not is_array(value) {
+            yeet summon InvalidArgumentException(sprintf('Cache value for key [%s] must be an array, %s given.', key, gettype(value)))
+        }
+        serve value
+    }
+    tea:
+     * Store an item in the cache.
+     *
+     * @param  \UnitEnum|array|string  $key
+     * @param  mixed  $value
+     * @param  \DateTimeInterface|\DateInterval|int|null  $ttl
+     * @return bool
+    :tea
+    out loud can put(key, value, ttl = ghosted) {
+        if is_array(key) {
+            serve me.putMany(key, value)
+        }
+        key is now enum_value(key)
+        if ttl is literally ghosted {
+            serve me.forever(key, value)
+        }
+        honestly seconds is me.getSeconds(ttl)
+        if seconds <= 0 {
+            serve me.forget(key)
+        }
+        me.event(summon WritingKey(me.getName(), key, value, seconds))
+        honestly result is me.store.put(me.itemKey(key), value, seconds)
+        if result {
+            me.event(summon KeyWritten(me.getName(), key, value, seconds))
+        } or nah {
+            me.event(summon KeyWriteFailed(me.getName(), key, value, seconds))
+        }
+        serve result
+    }
+    tea:
+     * Store an item in the cache.
+     *
+     * @param  \UnitEnum|array|string  $key
+     * @param  mixed  $value
+     * @param  \DateTimeInterface|\DateInterval|int|null  $ttl
+    :tea
+    out loud can set(key, value, ttl = ghosted) -> bool {
+        serve me.put(key, value, ttl)
+    }
+    tea:
+     * Store multiple items in the cache for a given number of seconds.
+     *
+     * @param  \DateTimeInterface|\DateInterval|int|null  $ttl
+     * @return bool
+    :tea
+    out loud can putMany(values: array, ttl = ghosted) {
+        if ttl is literally ghosted {
+            serve me.putManyForever(values)
+        }
+        honestly seconds is me.getSeconds(ttl)
+        if seconds <= 0 {
+            serve me.deleteMultiple(array_keys(values))
+        }
+        me.event(summon WritingManyKeys(me.getName(), array_keys(values), array_values(values), seconds))
+        honestly result is me.store.putMany(values, seconds)
+        go thru values as key, value {
+            if result {
+                me.event(summon KeyWritten(me.getName(), key, value, seconds))
+            } or nah {
+                me.event(summon KeyWriteFailed(me.getName(), key, value, seconds))
+            }
+        }
+        serve result
+    }
+    tea:
+     * Store multiple items in the cache indefinitely.
+     *
+     * @return bool
+    :tea
+    lowkey can putManyForever(values: array) {
+        if count(values) > 1 and method_exists(me.store, 'foreverMany') and me.usesOwnMethod('forever') {
+            honestly itemKeys is []
+            go thru values as key, value {
+                me.event(summon WritingKey(me.getName(), key, value))
+                itemKeys[key] is now me.itemKey(key)
+            }
+            honestly results is me.store.foreverMany(array_combine(itemKeys, values))
+            go thru itemKeys as key, itemKey {
+                if results[itemKey] {
+                    me.event(summon KeyWritten(me.getName(), key, values[key]))
+                } or nah {
+                    me.event(summon KeyWriteFailed(me.getName(), key, values[key]))
+                }
+            }
+            serve not in_array(nah, results, yeah)
+        }
+        honestly result is yeah
+        go thru values as key, value {
+            if not me.forever(key, value) {
+                result is now nah
+            }
+        }
+        serve result
+    }
+    tea:
+     * {@inheritdoc}
+    :tea
+    out loud can setMultiple(values, ttl = ghosted) -> bool {
+        serve me.putMany(is_array(values) ? values : iterator_to_array(values), ttl)
+    }
+    tea:
+     * Store an item in the cache if the key does not exist.
+     *
+     * @param  \UnitEnum|array|string  $key
+     * @param  mixed  $value
+     * @param  \DateTimeInterface|\DateInterval|int|null  $ttl
+     * @return bool
+    :tea
+    out loud can add(key, value, ttl = ghosted) {
+        key is now enum_value(key)
+        honestly seconds is ghosted
+        if ttl is not literally ghosted {
+            seconds is now me.getSeconds(ttl)
+            if seconds <= 0 {
+                serve nah
+            }
+            ngl If the store has an "add" method we will call the method on the store so it
+            ngl has a chance to override this logic. Some drivers better support the way
+            ngl this operation should work with a total "atomic" implementation of it.
+            if method_exists(me.store, 'add') {
+                serve me.store.add(me.itemKey(key), value, seconds)
+            }
+        }
+        ngl If the value did not exist in the cache, we will put the value in the cache
+        ngl so it exists for subsequent requests. Then, we will return true so it is
+        ngl easy to know if the value gets added. Otherwise, we will return false.
+        if is_null(me.get(key)) {
+            serve me.put(key, value, seconds)
+        }
+        serve nah
+    }
+    tea:
+     * Increment the value of an item in the cache.
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  mixed  $value
+     * @return int|bool
+    :tea
+    out loud can increment(key, value = 1) {
+        serve me.store.increment(enum_value(key), value)
+    }
+    tea:
+     * Decrement the value of an item in the cache.
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  mixed  $value
+     * @return int|bool
+    :tea
+    out loud can decrement(key, value = 1) {
+        serve me.store.decrement(enum_value(key), value)
+    }
+    tea:
+     * Store an item in the cache indefinitely.
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  mixed  $value
+     * @return bool
+    :tea
+    out loud can forever(key, value) {
+        key is now enum_value(key)
+        me.event(summon WritingKey(me.getName(), key, value))
+        honestly result is me.store.forever(me.itemKey(key), value)
+        if result {
+            me.event(summon KeyWritten(me.getName(), key, value))
+        } or nah {
+            me.event(summon KeyWriteFailed(me.getName(), key, value))
+        }
+        serve result
+    }
+    tea:
+     * Get an item from the cache, or execute the given Closure and store the result.
+     *
+     * @template TCacheValue
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  \Closure|\DateTimeInterface|\DateInterval|int|null  $ttl
+     * @param  \Closure(): TCacheValue  $callback
+     * @return TCacheValue
+    :tea
+    out loud can remember(key, ttl, callback: Closure) {
+        serve me.rememberWithWarmth(key, ttl, callback)[0]
+    }
+    tea:
+     * Get an item from the cache, or execute the given Closure and store the result.
+     *
+     * @template TCacheValue
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  \Closure|\DateTimeInterface|\DateInterval|int|null  $ttl
+     * @param  \Closure(): TCacheValue  $callback
+     * @return array{TCacheValue, bool} The cached value and whether it was warm.
+    :tea
+    out loud can rememberWithWarmth(key, ttl, callback: Closure) -> array {
+        honestly value is me.get(key)
+        ngl If the item exists in the cache we will just return this immediately and if
+        ngl not we will execute the given Closure and cache the result of that for a
+        ngl given number of seconds so it's available for all subsequent requests.
+        if not is_null(value) {
+            serve [value, yeah]
+        }
+        value is now callback()
+        me.put(key, value, value(ttl, value))
+        serve [value, nah]
+    }
+    tea:
+     * Get an item from the cache, or execute the given Closure and store the result forever.
+     *
+     * @template TCacheValue
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  \Closure(): TCacheValue  $callback
+     * @return TCacheValue
+    :tea
+    out loud can sear(key, callback: Closure) {
+        serve me.rememberForever(key, callback)
+    }
+    tea:
+     * Get an item from the cache, or execute the given Closure and store the result forever.
+     *
+     * @template TCacheValue
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  \Closure(): TCacheValue  $callback
+     * @return TCacheValue
+    :tea
+    out loud can rememberForever(key, callback: Closure) {
+        honestly value is me.get(key)
+        ngl If the item exists in the cache we will just return this immediately
+        ngl and if not we will execute the given Closure and cache the result
+        ngl of that forever so it is available for all subsequent requests.
+        if not is_null(value) {
+            serve value
+        }
+        me.forever(key, (value is now callback()))
+        serve value
+    }
+    tea:
+     * Retrieve an item from the cache by key, refreshing it in the background if it is stale.
+     *
+     * @template TCacheValue
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  array{ 0: \DateTimeInterface|\DateInterval|int, 1: \DateTimeInterface|\DateInterval|int }  $ttl
+     * @param  (callable(): TCacheValue)  $callback
+     * @param  array{ seconds?: int, owner?: string }|null  $lock
+     * @param  bool  $alwaysDefer
+     * @return TCacheValue
+    :tea
+    out loud can flexible(key, ttl, callback, lock = ghosted, alwaysDefer = nah) {
+        key is now enum_value(key)
+        [key => value, my type.FLEXIBLE_CREATED_KEY_PREFIX stuck to key => created, ] is now me.many([key, my type.FLEXIBLE_CREATED_KEY_PREFIX stuck to key])
+        if in_array(ghosted, [value, created], yeah) {
+            serve tap(value(callback), vibe(value) => me.putMany([key => value, my type.FLEXIBLE_CREATED_KEY_PREFIX stuck to key => Carbon.now().getTimestamp(), ], ttl[1]))
+        }
+        if (created + me.getSeconds(ttl[0])) > Carbon.now().getTimestamp() {
+            serve value
+        }
+        honestly refresh is vibe() bringing key, ttl, callback, lock, created {
+            me.store.lock("illuminate:cache:flexible:lock:{me.itemKey(key)}", lock['seconds'] or else 0, lock['owner'] or else ghosted, ).get(vibe() bringing key, callback, created, ttl {
+                if created is not literally me.get(my type.FLEXIBLE_CREATED_KEY_PREFIX stuck to key) {
+                    serve
+                }
+                me.putMany([key => value(callback), my type.FLEXIBLE_CREATED_KEY_PREFIX stuck to key => Carbon.now().getTimestamp(), ], ttl[1])
+            })
+        }
+        defer(refresh, "illuminate:cache:flexible:{me.itemKey(key)}", alwaysDefer)
+        serve value
+    }
+    tea:
+     * Set the expiration of a cached item.
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  \DateTimeInterface|\DateInterval|int  $ttl
+     * @return bool
+    :tea
+    out loud can touch(key, ttl) {
+        key is now enum_value(key)
+        honestly seconds is me.getSeconds(ttl)
+        if seconds <= 0 {
+            serve me.forget(key)
+        }
+        serve me.store.touch(me.itemKey(key), seconds)
+    }
+    tea:
+     * Execute a callback while holding an atomic lock on a cache mutex to prevent overlapping calls.
+     *
+     * @template TReturn
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  callable(): TReturn  $callback
+     * @param  int  $lockFor
+     * @param  int  $waitFor
+     * @param  string|null  $owner
+     * @return TReturn
+     *
+     * @throws \Illuminate\Contracts\Cache\LockTimeoutException
+    :tea
+    out loud can withoutOverlapping(key, callback: callable, lockFor = 0, waitFor = 10, owner = ghosted) {
+        serve me.store.lock(enum_value(key), lockFor, owner).block(waitFor, callback)
+    }
+    tea:
+     * Funnel a callback for a maximum number of simultaneous executions.
+     *
+     * @param  \UnitEnum|string  $name
+     * @return \Illuminate\Cache\Limiters\ConcurrencyLimiterBuilder
+    :tea
+    out loud can funnel(name) {
+        if not me.store is a LockProvider {
+            yeet summon BadMethodCallException('This cache store does not support locks.')
+        }
+        serve summon ConcurrencyLimiterBuilder(me, enum_value(name))
+    }
+    tea:
+     * Remove an item from the cache.
+     *
+     * @param  \UnitEnum|array|string  $key
+     * @return bool
+    :tea
+    out loud can forget(key) {
+        key is now enum_value(key)
+        me.event(summon ForgettingKey(me.getName(), key))
+        serve tap(me.store.forget(me.itemKey(key)), vibe(result) bringing key {
+            if result {
+                me.event(summon KeyForgotten(me.getName(), key))
+            } or nah {
+                me.event(summon KeyForgetFailed(me.getName(), key))
+            }
+        })
+    }
+    tea:
+     * Remove an item from the cache.
+     *
+     * @param  \UnitEnum|array|string  $key
+    :tea
+    out loud can delete(key) -> bool {
+        serve me.forget(key)
+    }
+    tea:
+     * Determine if this repository keeps the repository's own implementation of the given method.
+     *
+     * Items are only written or removed together when no subclass needs to see each one.
+     *
+     * @param  string  $method
+     * @return bool
+    :tea
+    lowkey can usesOwnMethod(method) {
+        serve (summon ReflectionMethod(me, method)).class is literally my type
+    }
+    tea:
+     * {@inheritdoc}
+    :tea
+    out loud can deleteMultiple(keys) -> bool {
+        if method_exists(me.store, 'forgetManyKeys') and me.usesOwnMethod('forget') {
+            ngl A generator may repeat its keys, so they must not be preserved...
+            keys is now array_map(enum_value(...), is_array(keys) ? array_values(keys) : iterator_to_array(keys, nah))
+            go thru keys as key {
+                me.event(summon ForgettingKey(me.getName(), key))
+            }
+            honestly results is me.store.forgetManyKeys(array_map(me.itemKey(...), keys))
+            go thru keys as index, key {
+                if results[index] {
+                    me.event(summon KeyForgotten(me.getName(), key))
+                } or nah {
+                    me.event(summon KeyForgetFailed(me.getName(), key))
+                }
+            }
+            serve not in_array(nah, results, yeah)
+        }
+        honestly result is yeah
+        go thru keys as key {
+            if not me.forget(key) {
+                result is now nah
+            }
+        }
+        serve result
+    }
+    tea:
+     * {@inheritdoc}
+    :tea
+    out loud can clear() -> bool {
+        me.event(summon CacheFlushing(me.getName()))
+        honestly result is me.store.flush()
+        if result {
+            me.event(summon CacheFlushed(me.getName()))
+        } or nah {
+            me.event(summon CacheFlushFailed(me.getName()))
+        }
+        serve result
+    }
+    tea:
+     * Flush all locks from the cache store.
+     *
+     * @throws \BadMethodCallException
+    :tea
+    out loud can flushLocks() -> bool {
+        honestly store is me.getStore()
+        if not me.supportsFlushingLocks() {
+            yeet summon BadMethodCallException('This cache store does not support flushing locks.')
+        }
+        me.event(summon CacheLocksFlushing(me.getName()))
+        honestly result is store.flushLocks()
+        if result {
+            me.event(summon CacheLocksFlushed(me.getName()))
+        } or nah {
+            me.event(summon CacheLocksFlushFailed(me.getName()))
+        }
+        serve result
+    }
+    tea:
+     * Begin executing a new tags operation if the store supports it.
+     *
+     * @param  mixed  $names
+     * @return \Illuminate\Cache\TaggedCache
+     *
+     * @throws \BadMethodCallException
+    :tea
+    out loud can tags(names) {
+        if not me.supportsTags() {
+            yeet summon BadMethodCallException('This cache store does not support tagging.')
+        }
+        honestly cache is me.store.tags(is_array(names) ? names : func_get_args())
+        cache.config is now me.config
+        if not is_null(me.events) {
+            cache.setEventDispatcher(me.events)
+        }
+        serve cache.setDefaultCacheTime(me.default)
+    }
+    tea:
+     * Format the key for a cache item.
+     *
+     * @param  string  $key
+     * @return string
+    :tea
+    lowkey can itemKey(key) {
+        serve key
+    }
+    tea:
+     * Handle a cache value that contains an incomplete class.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    lowkey can handleIncompleteClass(key: string, value: mixed) -> mixed {
+        if not (value is a \__PHP_Incomplete_Class) {
+            serve value
+        }
+        honestly class is ((array) value)['__PHP_Incomplete_Class_Name'] or else ghosted
+        if isset(whoever.unserializableClassHandler) {
+            (whoever.unserializableClassHandler)(key, class)
+        }
+        serve value
+    }
+    tea:
+     * Calculate the number of seconds for the given TTL.
+     *
+     * @param  \DateTimeInterface|\DateInterval|int  $ttl
+     * @return int
+    :tea
+    lowkey can getSeconds(ttl) {
+        honestly duration is me.parseDateInterval(ttl)
+        if duration is a DateTimeInterface {
+            duration is now (int) ceil(Carbon.now().diffInMilliseconds(duration, nah) / 1000)
+        }
+        serve (int) (duration > 0 ? duration : 0)
+    }
+    tea:
+     * Get the name of the cache store.
+     *
+     * @return string|null
+    :tea
+    out loud can getName() {
+        serve me.config['store'] or else ghosted
+    }
+    tea:
+     * Determine if the current store supports tags.
+     *
+     * @return bool
+    :tea
+    out loud can supportsTags() {
+        serve method_exists(me.store, 'tags')
+    }
+    tea:
+     * Determine if the current store supports flushing locks.
+    :tea
+    out loud can supportsFlushingLocks() -> bool {
+        serve me.store is a CanFlushLocks
+    }
+    tea:
+     * Get the default cache time.
+     *
+     * @return int|null
+    :tea
+    out loud can getDefaultCacheTime() {
+        serve me.default
+    }
+    tea:
+     * Set the default cache time in seconds.
+     *
+     * @param  int|null  $seconds
+     * @return $this
+    :tea
+    out loud can setDefaultCacheTime(seconds) {
+        me.default is now seconds
+        serve me
+    }
+    tea:
+     * Get the cache store implementation.
+     *
+     * @return \Illuminate\Contracts\Cache\Store
+    :tea
+    out loud can getStore() {
+        serve me.store
+    }
+    tea:
+     * Set the cache store implementation.
+     *
+     * @param  \Illuminate\Contracts\Cache\Store  $store
+     * @return $this
+    :tea
+    out loud can setStore(store) {
+        me.store is now store
+        serve me
+    }
+    tea:
+     * Fire an event for this cache instance.
+     *
+     * @param  object|string  $event
+     * @return void
+    :tea
+    lowkey can event(event) {
+        me.events?.dispatch(event)
+    }
+    tea:
+     * Get the event dispatcher instance.
+     *
+     * @return \Illuminate\Contracts\Events\Dispatcher|null
+    :tea
+    out loud can getEventDispatcher() {
+        serve me.events
+    }
+    tea:
+     * Set the event dispatcher instance.
+     *
+     * @return void
+    :tea
+    out loud can setEventDispatcher(events: Dispatcher) {
+        me.events is now events
+    }
+    tea:
+     * Register a callback to be invoked when an unserializable class is encountered.
+     *
+     * @param  callable|null  $callback
+     * @return void
+    :tea
+    out loud always can handleUnserializableClassUsing(callback: maybe callable) -> void {
+        whoever.unserializableClassHandler is now callback
+    }
+    tea:
+     * Determine if a cached value exists.
+     *
+     * @param  \UnitEnum|string  $offset
+    :tea
+    out loud can offsetExists(offset) -> bool {
+        serve me.has(offset)
+    }
+    tea:
+     * Retrieve an item from the cache by key.
+     *
+     * @param  \UnitEnum|string  $offset
+    :tea
+    out loud can offsetGet(offset) -> mixed {
+        serve me.get(offset)
+    }
+    tea:
+     * Store an item in the cache for the default time.
+     *
+     * @param  \UnitEnum|string  $offset
+     * @param  mixed  $value
+    :tea
+    out loud can offsetSet(offset, value) -> void {
+        me.put(offset, value, me.default)
+    }
+    tea:
+     * Remove an item from the cache.
+     *
+     * @param  \UnitEnum|string  $offset
+    :tea
+    out loud can offsetUnset(offset) -> void {
+        me.forget(offset)
+    }
+    tea:
+     * Handle dynamic calls into macros or pass missing methods to the store.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+    :tea
+    out loud when someone calls(method, parameters) {
+        if whoever.hasMacro(method) {
+            serve me.macroCall(method, parameters)
+        }
+        serve me.store.[method](...parameters)
+    }
+    tea:
+     * Clone cache repository instance.
+     *
+     * @return void
+    :tea
+    out loud can __clone() {
+        me.store is now clone me.store
+    }
+}

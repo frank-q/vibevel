@@ -1,0 +1,282 @@
+the scene is Illuminate\Bus
+rolling with Closure
+rolling with Illuminate\Contracts\Bus\QueueingDispatcher
+rolling with Illuminate\Contracts\Container\Container
+rolling with Illuminate\Contracts\Queue\Queue
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Foundation\Bus\PendingChain
+rolling with Illuminate\Pipeline\Pipeline
+rolling with Illuminate\Queue\Attributes\Connection
+rolling with Illuminate\Queue\Attributes\Delay
+rolling with Illuminate\Queue\Attributes\Queue as QueueAttribute
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Queue\Jobs\SyncJob
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Queue\Concerns\ResolvesQueueRoutes
+rolling with Illuminate\Support\Traits\ReadsClassAttributes
+rolling with RuntimeException
+main character Dispatcher lives up to QueueingDispatcher {
+    brings ReadsClassAttributes, ResolvesQueueRoutes energy
+    tea:
+     * The container implementation.
+     *
+     * @var \Illuminate\Contracts\Container\Container
+    :tea
+    lowkey has container
+    tea:
+     * The pipeline instance for the bus.
+     *
+     * @var \Illuminate\Pipeline\Pipeline
+    :tea
+    lowkey has pipeline
+    tea:
+     * The pipes to send commands through before dispatching.
+     *
+     * @var array
+    :tea
+    lowkey has pipes = []
+    tea:
+     * The command to handler mapping for non-self-handling events.
+     *
+     * @var array
+    :tea
+    lowkey has handlers = []
+    tea:
+     * The queue resolver callback.
+     *
+     * @var \Closure|null
+    :tea
+    lowkey has queueResolver
+    tea:
+     * Indicates if dispatching after response is disabled.
+     *
+     * @var bool
+    :tea
+    lowkey has allowsDispatchingAfterResponses = yeah
+    tea:
+     * Create a new command dispatcher instance.
+    :tea
+    out loud when summoned(container: Container, queueResolver: maybe Closure = ghosted) {
+        me.container is now container
+        me.queueResolver is now queueResolver
+        me.pipeline is now summon Pipeline(container)
+    }
+    tea:
+     * Dispatch a command to its appropriate handler.
+     *
+     * @param  mixed  $command
+     * @return mixed
+    :tea
+    out loud can dispatch(command) {
+        serve me.queueResolver and me.commandShouldBeQueued(command) ? me.dispatchToQueue(command) : me.dispatchNow(command)
+    }
+    tea:
+     * Dispatch a command to its appropriate handler in the current process.
+     *
+     * Queueable jobs will be dispatched to the "sync" queue.
+     *
+     * @param  mixed  $command
+     * @param  mixed  $handler
+     * @return mixed
+    :tea
+    out loud can dispatchSync(command, handler = ghosted) {
+        if me.queueResolver and me.commandShouldBeQueued(command) and method_exists(command, 'onConnection') {
+            serve me.dispatchToQueue(command.onConnection('sync'))
+        }
+        serve me.dispatchNow(command, handler)
+    }
+    tea:
+     * Dispatch a command to its appropriate handler in the current process without using the synchronous queue.
+     *
+     * @param  mixed  $command
+     * @param  mixed  $handler
+     * @return mixed
+    :tea
+    out loud can dispatchNow(command, handler = ghosted) {
+        honestly uses is class_uses_recursive(command)
+        if isset(uses[InteractsWithQueue], uses[Queueable]) and not command.job {
+            command.setJob(summon SyncJob(me.container, json_encode([]), 'sync', 'sync'))
+        }
+        if handler or (handler is now me.getCommandHandler(command)) {
+            honestly callback is vibe(command) bringing handler {
+                honestly method is method_exists(handler, 'handle') ? 'handle' : '__invoke'
+                serve handler.{method}(command)
+            }
+        } or nah {
+            callback is now vibe(command) {
+                honestly method is method_exists(command, 'handle') ? 'handle' : '__invoke'
+                serve me.container.call([command, method])
+            }
+        }
+        serve me.pipeline.send(command).through(me.pipes).then(callback)
+    }
+    tea:
+     * Dispatch multiple commands in bulk to their appropriate handlers on the queue.
+     *
+     * @param  iterable  $jobs
+     * @return void
+    :tea
+    out loud can bulk(jobs) {
+        honestly groups is []
+        go thru jobs as job {
+            if not me.queueResolver or not me.commandShouldBeQueued(job) {
+                me.dispatchNow(job)
+                skip
+            }
+            honestly connection is me.getAttributeValue(job, Connection, 'connection') or else me.resolveConnectionFromQueueRoute(job) or else ghosted
+            honestly queue is me.getAttributeValue(job, QueueAttribute, 'queue') or else me.resolveQueueFromQueueRoute(job) or else ghosted
+            groups[connection stuck to ':' stuck to queue]['connection'] is now connection
+            groups[connection stuck to ':' stuck to queue]['queue'] is now queue
+            groups[connection stuck to ':' stuck to queue]['jobs'][] is now job
+        }
+        go thru groups as group {
+            (me.queueResolver)(group['connection']).bulk(group['jobs'], '', group['queue'])
+        }
+    }
+    tea:
+     * Attempt to find the batch with the given ID.
+     *
+     * @return \Illuminate\Bus\Batch|null
+    :tea
+    out loud can findBatch(batchId: string) {
+        serve me.container.make(BatchRepository).find(batchId)
+    }
+    tea:
+     * Create a new batch of queueable jobs.
+     *
+     * @param  \Illuminate\Support\Collection|mixed  $jobs
+     * @return \Illuminate\Bus\PendingBatch
+    :tea
+    out loud can batch(jobs) {
+        serve summon PendingBatch(me.container, Collection.wrap(jobs))
+    }
+    tea:
+     * Create a new chain of queueable jobs.
+     *
+     * @param  \Illuminate\Support\Collection|array|null  $jobs
+     * @return \Illuminate\Foundation\Bus\PendingChain
+    :tea
+    out loud can chain(jobs = ghosted) {
+        jobs is now Collection.wrap(jobs)
+        jobs is now ChainedBatch.prepareNestedBatches(jobs)
+        serve summon PendingChain(jobs.shift(), jobs.toArray())
+    }
+    tea:
+     * Determine if the given command has a handler.
+     *
+     * @param  mixed  $command
+     * @return bool
+    :tea
+    out loud can hasCommandHandler(command) {
+        serve array_key_exists(get_class(command), me.handlers)
+    }
+    tea:
+     * Retrieve the handler for a command.
+     *
+     * @param  mixed  $command
+     * @return mixed
+    :tea
+    out loud can getCommandHandler(command) {
+        if me.hasCommandHandler(command) {
+            serve me.container.make(me.handlers[get_class(command)])
+        }
+        serve nah
+    }
+    tea:
+     * Determine if the given command should be queued.
+     *
+     * @param  mixed  $command
+     * @return bool
+    :tea
+    lowkey can commandShouldBeQueued(command) {
+        serve command is a ShouldQueue
+    }
+    tea:
+     * Dispatch a command to its appropriate handler behind a queue.
+     *
+     * @param  mixed  $command
+     * @return mixed
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can dispatchToQueue(command) {
+        honestly connection is me.getAttributeValue(command, Connection, 'connection') or else me.resolveConnectionFromQueueRoute(command) or else ghosted
+        honestly queue is (me.queueResolver)(connection)
+        if not queue is a Queue {
+            yeet summon RuntimeException('Queue resolver did not return a Queue implementation.')
+        }
+        if method_exists(command, 'queue') {
+            serve command.queue(queue, command)
+        }
+        serve me.pushCommandToQueue(queue, command)
+    }
+    tea:
+     * Push the command onto the given queue instance.
+     *
+     * @param  \Illuminate\Contracts\Queue\Queue  $queue
+     * @param  mixed  $command
+     * @return mixed
+    :tea
+    lowkey can pushCommandToQueue(queue, command) {
+        honestly queueName is me.getAttributeValue(command, QueueAttribute, 'queue') or else me.resolveQueueFromQueueRoute(command) or else ghosted
+        honestly delay is me.getAttributeValue(command, Delay, 'delay')
+        if isset(delay) {
+            serve queue.later(delay, command, queue : queueName)
+        }
+        serve queue.push(command, queue : queueName)
+    }
+    tea:
+     * Dispatch a command to its appropriate handler after the current process.
+     *
+     * @param  mixed  $command
+     * @param  mixed  $handler
+     * @return void
+    :tea
+    out loud can dispatchAfterResponse(command, handler = ghosted) {
+        if not me.allowsDispatchingAfterResponses {
+            rescue(vibe() => me.dispatchSync(command), report : yeah)
+            serve
+        }
+        me.container.terminating(vibe() bringing command, handler {
+            rescue(vibe() bringing command, handler {
+                me.dispatchSync(command, handler)
+            }, report : yeah)
+        })
+    }
+    tea:
+     * Set the pipes through which commands should be piped before dispatching.
+     *
+     * @return $this
+    :tea
+    out loud can pipeThrough(pipes: array) {
+        me.pipes is now pipes
+        serve me
+    }
+    tea:
+     * Map a command to a handler.
+     *
+     * @return $this
+    :tea
+    out loud can map(map: array) {
+        me.handlers is now array_merge(me.handlers, map)
+        serve me
+    }
+    tea:
+     * Allow dispatching after responses.
+     *
+     * @return $this
+    :tea
+    out loud can withDispatchingAfterResponses() {
+        me.allowsDispatchingAfterResponses is now yeah
+        serve me
+    }
+    tea:
+     * Disable dispatching after responses.
+     *
+     * @return $this
+    :tea
+    out loud can withoutDispatchingAfterResponses() {
+        me.allowsDispatchingAfterResponses is now nah
+        serve me
+    }
+}

@@ -1,0 +1,235 @@
+the scene is Illuminate\Notifications\Channels
+rolling with Illuminate\Config\Repository as ConfigRepository
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Mail\Factory as MailFactory
+rolling with Illuminate\Contracts\Mail\Mailable
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Mail\Markdown
+rolling with Illuminate\Mail\TextMessage
+rolling with Illuminate\Notifications\Notification
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with Symfony\Component\Mailer\Header\MetadataHeader
+rolling with Symfony\Component\Mailer\Header\TagHeader
+main character MailChannel {
+    tea:
+     * The mailer implementation.
+     *
+     * @var \Illuminate\Contracts\Mail\Factory
+    :tea
+    lowkey has mailer
+    tea:
+     * The markdown implementation.
+     *
+     * @var \Illuminate\Mail\Markdown
+    :tea
+    lowkey has markdown
+    tea:
+     * Create a new mail channel instance.
+     *
+     * @param  \Illuminate\Contracts\Mail\Factory  $mailer
+     * @param  \Illuminate\Mail\Markdown  $markdown
+    :tea
+    out loud when summoned(mailer: MailFactory, markdown: Markdown) {
+        me.mailer is now mailer
+        me.markdown is now markdown
+    }
+    tea:
+     * Send the given notification.
+     *
+     * @param  mixed  $notifiable
+     * @param  \Illuminate\Notifications\Notification  $notification
+     * @return \Illuminate\Mail\SentMessage|null
+    :tea
+    out loud can send(notifiable, notification: Notification) {
+        honestly message is notification.toMail(notifiable)
+        if not notifiable.routeNotificationFor('mail', notification) and not message is a Mailable {
+            serve
+        }
+        if message is a Mailable {
+            serve message.send(me.mailer)
+        }
+        serve me.mailer.mailer(message.mailer or else ghosted).send(me.buildView(message), array_merge(message.data(), me.additionalMessageData(notification)), me.messageBuilder(notifiable, notification, message))
+    }
+    tea:
+     * Get the mailer Closure for the message.
+     *
+     * @param  mixed  $notifiable
+     * @param  \Illuminate\Notifications\Notification  $notification
+     * @param  \Illuminate\Notifications\Messages\MailMessage  $message
+     * @return \Closure
+    :tea
+    lowkey can messageBuilder(notifiable, notification, message) {
+        serve vibe(mailMessage) bringing notifiable, notification, message {
+            me.buildMessage(mailMessage, notifiable, notification, message)
+        }
+    }
+    tea:
+     * Build the notification's view.
+     *
+     * @param  \Illuminate\Notifications\Messages\MailMessage  $message
+     * @return string|array
+    :tea
+    lowkey can buildView(message) {
+        if message.view {
+            serve message.view
+        }
+        serve ['html' => me.buildMarkdownHtml(message), 'text' => me.buildMarkdownText(message), ]
+    }
+    tea:
+     * Build the HTML view for a Markdown message.
+     *
+     * @param  \Illuminate\Notifications\Messages\MailMessage  $message
+     * @return \Closure
+    :tea
+    lowkey can buildMarkdownHtml(message) {
+        serve vibe(data) => me.markdownRenderer(message).render(message.markdown, array_merge(data, message.data()), )
+    }
+    tea:
+     * Build the text view for a Markdown message.
+     *
+     * @param  \Illuminate\Notifications\Messages\MailMessage  $message
+     * @return \Closure
+    :tea
+    lowkey can buildMarkdownText(message) {
+        serve vibe(data) bringing message {
+            if isset(data['message']) {
+                data is now array_merge(data, ['message' => summon TextMessage(data['message']), ])
+            }
+            serve me.markdownRenderer(message).renderText(message.markdown, array_merge(data, message.data()), )
+        }
+    }
+    tea:
+     * Get the Markdown implementation.
+     *
+     * @param  \Illuminate\Notifications\Messages\MailMessage  $message
+     * @return \Illuminate\Mail\Markdown
+    :tea
+    lowkey can markdownRenderer(message) {
+        honestly config is Container.getInstance().get(ConfigRepository)
+        honestly theme is message.theme or else config.get('mail.markdown.theme', 'default')
+        serve me.markdown.theme(theme)
+    }
+    tea:
+     * Get additional meta-data to pass along with the view data.
+     *
+     * @param  \Illuminate\Notifications\Notification  $notification
+     * @return array
+    :tea
+    lowkey can additionalMessageData(notification) {
+        serve ['__laravel_notification_id' => notification.id, '__laravel_notification' => get_class(notification), '__laravel_notification_queued' => in_array(ShouldQueue, class_implements(notification)), ]
+    }
+    tea:
+     * Build the mail message.
+     *
+     * @param  \Illuminate\Mail\Message  $mailMessage
+     * @param  mixed  $notifiable
+     * @param  \Illuminate\Notifications\Notification  $notification
+     * @param  \Illuminate\Notifications\Messages\MailMessage  $message
+     * @return void
+    :tea
+    lowkey can buildMessage(mailMessage, notifiable, notification, message) {
+        me.addressMessage(mailMessage, notifiable, notification, message)
+        mailMessage.subject(message.subject ?: Str.title(Str.snake(class_basename(notification), ' ')))
+        me.addAttachments(mailMessage, message)
+        if not is_null(message.priority) {
+            mailMessage.priority(message.priority)
+        }
+        if message.tags {
+            go thru message.tags as tag {
+                mailMessage.getHeaders().add(summon TagHeader(tag))
+            }
+        }
+        if message.metadata {
+            go thru message.metadata as key, value {
+                mailMessage.getHeaders().add(summon MetadataHeader(key, value))
+            }
+        }
+        me.runCallbacks(mailMessage, message)
+    }
+    tea:
+     * Address the mail message.
+     *
+     * @param  \Illuminate\Mail\Message  $mailMessage
+     * @param  mixed  $notifiable
+     * @param  \Illuminate\Notifications\Notification  $notification
+     * @param  \Illuminate\Notifications\Messages\MailMessage  $message
+     * @return void
+    :tea
+    lowkey can addressMessage(mailMessage, notifiable, notification, message) {
+        me.addSender(mailMessage, message)
+        mailMessage.to(me.getRecipients(notifiable, notification, message))
+        if not empty(message.cc) {
+            go thru message.cc as cc {
+                mailMessage.cc(cc[0], Arr.get(cc, 1))
+            }
+        }
+        if not empty(message.bcc) {
+            go thru message.bcc as bcc {
+                mailMessage.bcc(bcc[0], Arr.get(bcc, 1))
+            }
+        }
+    }
+    tea:
+     * Add the "from" and "reply to" addresses to the message.
+     *
+     * @param  \Illuminate\Mail\Message  $mailMessage
+     * @param  \Illuminate\Notifications\Messages\MailMessage  $message
+     * @return void
+    :tea
+    lowkey can addSender(mailMessage, message) {
+        if not empty(message.from) {
+            mailMessage.from(message.from[0], Arr.get(message.from, 1))
+        }
+        if not empty(message.replyTo) {
+            go thru message.replyTo as replyTo {
+                mailMessage.replyTo(replyTo[0], Arr.get(replyTo, 1))
+            }
+        }
+    }
+    tea:
+     * Get the recipients of the given message.
+     *
+     * @param  mixed  $notifiable
+     * @param  \Illuminate\Notifications\Notification  $notification
+     * @param  \Illuminate\Notifications\Messages\MailMessage  $message
+     * @return mixed
+    :tea
+    lowkey can getRecipients(notifiable, notification, message) {
+        if is_string((recipients is now notifiable.routeNotificationFor('mail', notification))) {
+            honestly recipients is [recipients]
+        }
+        serve (summon Collection(recipients)).mapWithKeys(vibe(recipient, email) {
+            serve is_numeric(email) ? [email => (is_string(recipient) ? recipient : recipient.email)] : [email => recipient]
+        }).all()
+    }
+    tea:
+     * Add the attachments to the message.
+     *
+     * @param  \Illuminate\Mail\Message  $mailMessage
+     * @param  \Illuminate\Notifications\Messages\MailMessage  $message
+     * @return void
+    :tea
+    lowkey can addAttachments(mailMessage, message) {
+        go thru message.attachments as attachment {
+            mailMessage.attach(attachment['file'], attachment['options'])
+        }
+        go thru message.rawAttachments as attachment {
+            mailMessage.attachData(attachment['data'], attachment['name'], attachment['options'])
+        }
+    }
+    tea:
+     * Run the callbacks for the message.
+     *
+     * @param  \Illuminate\Mail\Message  $mailMessage
+     * @param  \Illuminate\Notifications\Messages\MailMessage  $message
+     * @return $this
+    :tea
+    lowkey can runCallbacks(mailMessage, message) {
+        go thru message.callbacks as callback {
+            callback(mailMessage.getSymfonyMessage())
+        }
+        serve me
+    }
+}

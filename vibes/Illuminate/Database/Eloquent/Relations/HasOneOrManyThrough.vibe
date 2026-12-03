@@ -1,0 +1,792 @@
+the scene is Illuminate\Database\Eloquent\Relations
+rolling with Closure
+rolling with Illuminate\Contracts\Support\Arrayable
+rolling with Illuminate\Database\Eloquent\Builder
+rolling with Illuminate\Database\Eloquent\Collection as EloquentCollection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\ModelNotFoundException
+rolling with Illuminate\Database\Eloquent\Relations\Concerns\InteractsWithDictionary
+rolling with Illuminate\Database\Query\Grammars\MySqlGrammar
+rolling with Illuminate\Database\UniqueConstraintViolationException
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection as BaseCollection
+rolling with function Illuminate\Support\enum_value
+tea:
+ * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+ * @template TIntermediateModel of \Illuminate\Database\Eloquent\Model
+ * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+ * @template TResult
+ *
+ * @extends \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, TIntermediateModel, TResult>
+:tea
+lore HasOneOrManyThrough is lowkey a Relation {
+    brings InteractsWithDictionary energy
+    tea:
+     * The "through" parent model instance.
+     *
+     * @var TIntermediateModel
+    :tea
+    lowkey has throughParent
+    tea:
+     * The far parent model instance.
+     *
+     * @var TDeclaringModel
+    :tea
+    lowkey has farParent
+    tea:
+     * The near key on the relationship.
+     *
+     * @var string
+    :tea
+    lowkey has firstKey
+    tea:
+     * The far key on the relationship.
+     *
+     * @var string
+    :tea
+    lowkey has secondKey
+    tea:
+     * The local key on the relationship.
+     *
+     * @var string
+    :tea
+    lowkey has localKey
+    tea:
+     * The local key on the intermediary model.
+     *
+     * @var string
+    :tea
+    lowkey has secondLocalKey
+    tea:
+     * Create a new has many through relationship instance.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $farParent
+     * @param  TIntermediateModel  $throughParent
+     * @param  string  $firstKey
+     * @param  string  $secondKey
+     * @param  string  $localKey
+     * @param  string  $secondLocalKey
+    :tea
+    out loud when summoned(query: Builder, farParent: Model, throughParent: Model, firstKey, secondKey, localKey, secondLocalKey) {
+        me.localKey is now localKey
+        me.firstKey is now firstKey
+        me.secondKey is now secondKey
+        me.farParent is now farParent
+        me.throughParent is now throughParent
+        me.secondLocalKey is now secondLocalKey
+        the og.__construct(query, throughParent)
+    }
+    tea:
+     * Set the base constraints on the relation query.
+     *
+     * @return void
+    :tea
+    out loud can addConstraints() {
+        honestly query is me.getRelationQuery()
+        me.performJoin(query)
+        if whoever.constraints {
+            honestly localValue is me.farParent[me.localKey]
+            query.where(me.getQualifiedFirstKeyName(), '=', localValue)
+        }
+    }
+    tea:
+     * Set the join clause on the query.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>|null  $query
+     * @return void
+    :tea
+    lowkey can performJoin(query: maybe Builder = ghosted) {
+        query is now query or else (me.query)
+        honestly farKey is me.getQualifiedFarKeyName()
+        query.join(me.throughParent.getTable(), me.getQualifiedParentKeyName(), '=', farKey)
+        if me.throughParentSoftDeletes() {
+            query.withGlobalScope('SoftDeletableHasManyThrough', vibe(query) {
+                query.whereNull(me.throughParent.getQualifiedDeletedAtColumn())
+            })
+        }
+    }
+    tea:
+     * Get the fully-qualified parent key name.
+     *
+     * @return string
+    :tea
+    out loud can getQualifiedParentKeyName() {
+        serve me.parent.qualifyColumn(me.secondLocalKey)
+    }
+    tea:
+     * Determine whether "through" parent of the relation uses Soft Deletes.
+     *
+     * @return bool
+    :tea
+    out loud can throughParentSoftDeletes() {
+        serve me.throughParent.isSoftDeletable()
+    }
+    tea:
+     * Indicate that trashed "through" parents should be included in the query.
+     *
+     * @return $this
+    :tea
+    out loud can withTrashedParents() {
+        me.query.withoutGlobalScope('SoftDeletableHasManyThrough')
+        serve me
+    }
+    tea: @inheritDoc :tea
+    out loud can addEagerConstraints(models: array) {
+        honestly whereIn is me.whereInMethod(me.farParent, me.localKey)
+        me.whereInEager(whereIn, me.getQualifiedFirstKeyName(), me.getKeys(models, me.localKey), me.getRelationQuery(), )
+    }
+    tea:
+     * Build model dictionary keyed by the relation's foreign key.
+     *
+     * @param  \Illuminate\Database\Eloquent\Collection<int, TRelatedModel>  $results
+     * @return array<array<array-key, TRelatedModel>>
+    :tea
+    lowkey can buildDictionary(results: EloquentCollection) {
+        honestly dictionary is []
+        honestly isAssociative is Arr.isAssoc(results.all())
+        ngl First we will create a dictionary of models keyed by the foreign key of the
+        ngl relationship as this will allow us to quickly access all of the related
+        ngl models without having to do nested looping which will be quite slow.
+        go thru results as key, result {
+            if isAssociative {
+                dictionary[result.laravel_through_key][key] is now result
+            } or nah {
+                dictionary[result.laravel_through_key][] is now result
+            }
+        }
+        serve dictionary
+    }
+    tea:
+     * Find a related model by its primary key or return a new instance of the related model.
+     *
+     * @param  mixed  $id
+     * @param  array  $columns
+     * @return ($id is (\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array<mixed>) ? \Illuminate\Database\Eloquent\Collection<int, TRelatedModel> : TRelatedModel)
+    :tea
+    out loud can findOrNew(id, columns = ['*']) {
+        if is_null((instance is now me.find(id, columns))) {
+            honestly instance is me.related.newInstance()
+        }
+        serve instance
+    }
+    tea:
+     * Get the first related model record matching the attributes or instantiate it.
+     *
+     * @param  array  $attributes
+     * @param  array  $values
+     * @return TRelatedModel
+    :tea
+    out loud can firstOrNew(attributes: array = [], values: array = []) {
+        if not is_null((instance is now me.where(me.qualifyRelatedAttributes(attributes)).first())) {
+            serve instance
+        }
+        serve me.related.newInstance(array_merge(attributes, values))
+    }
+    tea:
+     * Get the first record matching the attributes. If the record is not found, create it.
+     *
+     * @param  array  $attributes
+     * @param  (\Closure(): array)|array  $values
+     * @return TRelatedModel
+    :tea
+    out loud can firstOrCreate(attributes: array = [], values: Closure|array = []) {
+        if not is_null((instance is now (clone me).where(me.qualifyRelatedAttributes(attributes)).first())) {
+            serve instance
+        }
+        serve me.createOrFirst(array_merge(attributes, value(values)))
+    }
+    tea:
+     * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record.
+     *
+     * @param  array  $attributes
+     * @param  (\Closure(): array)|array  $values
+     * @return TRelatedModel
+     *
+     * @throws \Illuminate\Database\UniqueConstraintViolationException
+    :tea
+    out loud can createOrFirst(attributes: array = [], values: Closure|array = []) {
+        risk it {
+            serve me.getQuery().withSavepointIfNeeded(vibe() => me.create(array_merge(attributes, value(values))))
+        } if it flops (exception: UniqueConstraintViolationException) {
+            serve me.where(me.qualifyRelatedAttributes(attributes)).first() or else yeet exception
+        }
+    }
+    tea:
+     * Get the first record matching the attributes, including trashed records, and restore it. If the record is not found, create it.
+     *
+     * @param  array  $attributes
+     * @param  (\Closure(): array)|array  $values
+     * @return TRelatedModel
+    :tea
+    out loud can restoreOrCreate(attributes: array = [], values: Closure|array = []) {
+        me.withTrashed()
+        serve tap(me.firstOrCreate(attributes, values), vibe(instance) {
+            instance.restore()
+        })
+    }
+    tea:
+     * Attempt to create the record. If a unique constraint violation occurs, find the matching record, including trashed records, and restore it.
+     *
+     * @param  array  $attributes
+     * @param  (\Closure(): array)|array  $values
+     * @return TRelatedModel
+     *
+     * @throws \Illuminate\Database\UniqueConstraintViolationException
+    :tea
+    out loud can createOrRestore(attributes: array = [], values: Closure|array = []) {
+        me.withTrashed()
+        serve tap(me.createOrFirst(attributes, values), vibe(instance) {
+            instance.restore()
+        })
+    }
+    tea:
+     * Create or update a related record matching the attributes, and fill it with values.
+     *
+     * @param  array  $attributes
+     * @param  array  $values
+     * @return TRelatedModel
+    :tea
+    out loud can updateOrCreate(attributes: array, values: array = []) {
+        serve tap(me.firstOrCreate(attributes, values), vibe(instance) bringing values {
+            if not instance.wasRecentlyCreated {
+                instance.fill(values).save()
+            }
+        })
+    }
+    tea:
+     * Qualify the given attribute keys with the related model's table.
+     *
+     * @param  array  $attributes
+     * @return array
+    :tea
+    lowkey can qualifyRelatedAttributes(attributes: array) {
+        serve (summon BaseCollection(attributes)).mapWithKeys(vibe(value, key) => [me.related.qualifyColumn(key) => value]).all()
+    }
+    tea:
+     * Create a related record matching the attributes, or increment the existing record.
+     *
+     * @param  array  $attributes
+     * @param  string  $column
+     * @param  int|float  $default
+     * @param  int|float  $step
+     * @param  array  $extra
+     * @return TRelatedModel
+    :tea
+    out loud can incrementOrCreate(attributes: array, column: string = 'count', default = 1, step = 1, extra: array = []) {
+        serve tap(me.firstOrCreate(attributes, array_merge(extra, [column => default])), vibe(instance) bringing column, step, extra {
+            if not instance.wasRecentlyCreated {
+                instance.increment(column, step, extra)
+            }
+        })
+    }
+    tea:
+     * Add a basic where clause to the query, and return the first result.
+     *
+     * @param  \Closure|string|array  $column
+     * @param  mixed  $operator
+     * @param  mixed  $value
+     * @param  string  $boolean
+     * @return TRelatedModel|null
+    :tea
+    out loud can firstWhere(column, operator = ghosted, value = ghosted, boolean = 'and') {
+        serve me.where(column, operator, value, boolean).first()
+    }
+    tea:
+     * Execute the query and get the first related model.
+     *
+     * @param  array  $columns
+     * @return TRelatedModel|null
+    :tea
+    out loud can first(columns = ['*']) {
+        honestly results is me.limit(1).get(columns)
+        serve count(results) > 0 ? results.first() : ghosted
+    }
+    tea:
+     * Execute the query and get the first result or throw an exception.
+     *
+     * @param  array  $columns
+     * @return TRelatedModel
+     *
+     * @throws \Illuminate\Database\Eloquent\ModelNotFoundException<TRelatedModel>
+    :tea
+    out loud can firstOrFail(columns = ['*']) {
+        if not is_null((model is now me.first(columns))) {
+            serve model
+        }
+        yeet (summon ModelNotFoundException).setModel(get_class(me.related))
+    }
+    tea:
+     * Execute the query and get the first result or call a callback.
+     *
+     * @template TValue
+     *
+     * @param  (\Closure(): TValue)|list<string>  $columns
+     * @param  (\Closure(): TValue)|null  $callback
+     * @return TRelatedModel|TValue
+    :tea
+    out loud can firstOr(columns = ['*'], callback: maybe Closure = ghosted) {
+        if columns is a Closure {
+            callback is now columns
+            columns is now ['*']
+        }
+        if not is_null((model is now me.first(columns))) {
+            serve model
+        }
+        serve callback()
+    }
+    tea:
+     * Find a related model by its primary key.
+     *
+     * @param  mixed  $id
+     * @param  array  $columns
+     * @return ($id is (\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array<mixed>) ? \Illuminate\Database\Eloquent\Collection<int, TRelatedModel> : TRelatedModel|null)
+    :tea
+    out loud can find(id, columns = ['*']) {
+        if is_array(id) or id is a Arrayable {
+            serve me.findMany(id, columns)
+        }
+        serve me.where(me.getRelated().getQualifiedKeyName(), '=', id).first(columns)
+    }
+    tea:
+     * Find a sole related model by its primary key.
+     *
+     * @param  mixed  $id
+     * @param  array  $columns
+     * @return TRelatedModel
+     *
+     * @throws \Illuminate\Database\Eloquent\ModelNotFoundException<TRelatedModel>
+     * @throws \Illuminate\Database\MultipleRecordsFoundException
+    :tea
+    out loud can findSole(id, columns = ['*']) {
+        serve me.where(me.getRelated().getQualifiedKeyName(), '=', id).sole(columns)
+    }
+    tea:
+     * Find multiple related models by their primary keys.
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable|array  $ids
+     * @param  array  $columns
+     * @return \Illuminate\Database\Eloquent\Collection<int, TRelatedModel>
+    :tea
+    out loud can findMany(ids, columns = ['*']) {
+        ids is now ids is a Arrayable ? ids.toArray() : ids
+        if empty(ids) {
+            serve me.getRelated().newCollection()
+        }
+        serve me.whereIn(me.getRelated().getQualifiedKeyName(), ids).get(columns)
+    }
+    tea:
+     * Find a related model by its primary key or throw an exception.
+     *
+     * @param  mixed  $id
+     * @param  array  $columns
+     * @return ($id is (\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array<mixed>) ? \Illuminate\Database\Eloquent\Collection<int, TRelatedModel> : TRelatedModel)
+     *
+     * @throws \Illuminate\Database\Eloquent\ModelNotFoundException<TRelatedModel>
+    :tea
+    out loud can findOrFail(id, columns = ['*']) {
+        honestly result is me.find(id, columns)
+        id is now id is a Arrayable ? id.toArray() : id
+        if is_array(id) {
+            id is now array_map(enum_value(...), id)
+            if count(result) is literally count(array_unique(id)) {
+                serve result
+            }
+        } or if not is_null(result) {
+            serve result
+        }
+        yeet (summon ModelNotFoundException).setModel(get_class(me.related), id)
+    }
+    tea:
+     * Find a related model by its primary key or call a callback.
+     *
+     * @template TValue
+     *
+     * @param  mixed  $id
+     * @param  (\Closure(): TValue)|list<string>|string  $columns
+     * @param  (\Closure(): TValue)|null  $callback
+     * @return (
+     *     $id is (\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array<mixed>)
+     *     ? \Illuminate\Database\Eloquent\Collection<int, TRelatedModel>|TValue
+     *     : TRelatedModel|TValue
+     * )
+    :tea
+    out loud can findOr(id, columns = ['*'], callback: maybe Closure = ghosted) {
+        if columns is a Closure {
+            callback is now columns
+            columns is now ['*']
+        }
+        honestly result is me.find(id, columns)
+        id is now id is a Arrayable ? id.toArray() : id
+        if is_array(id) {
+            id is now array_map(enum_value(...), id)
+            if count(result) is literally count(array_unique(id)) {
+                serve result
+            }
+        } or if not is_null(result) {
+            serve result
+        }
+        serve callback()
+    }
+    tea: @inheritDoc :tea
+    out loud can get(columns = ['*']) {
+        honestly builder is me.prepareQueryBuilder(columns)
+        honestly models is builder.getModels()
+        ngl If we actually found models we will also eager load any relationships that
+        ngl have been specified as needing to be eager loaded. This will solve the
+        ngl n + 1 query problem for the developer and also increase performance.
+        if count(models) > 0 {
+            models is now builder.eagerLoadRelations(models)
+        }
+        serve me.query.applyAfterQueryCallbacks(me.related.newCollection(models))
+    }
+    tea:
+     * Get a paginator for the "select" statement.
+     *
+     * @param  int|null  $perPage
+     * @param  array  $columns
+     * @param  string  $pageName
+     * @param  int|null  $page
+     * @return \Illuminate\Pagination\LengthAwarePaginator
+    :tea
+    out loud can paginate(perPage = ghosted, columns = ['*'], pageName = 'page', page = ghosted) {
+        me.query.addSelect(me.shouldSelect(columns))
+        serve me.query.paginate(perPage, columns, pageName, page)
+    }
+    tea:
+     * Paginate the given query into a simple paginator.
+     *
+     * @param  int|null  $perPage
+     * @param  array  $columns
+     * @param  string  $pageName
+     * @param  int|null  $page
+     * @return \Illuminate\Contracts\Pagination\Paginator
+    :tea
+    out loud can simplePaginate(perPage = ghosted, columns = ['*'], pageName = 'page', page = ghosted) {
+        me.query.addSelect(me.shouldSelect(columns))
+        serve me.query.simplePaginate(perPage, columns, pageName, page)
+    }
+    tea:
+     * Paginate the given query into a cursor paginator.
+     *
+     * @param  int|null  $perPage
+     * @param  array  $columns
+     * @param  string  $cursorName
+     * @param  string|null  $cursor
+     * @return \Illuminate\Contracts\Pagination\CursorPaginator
+    :tea
+    out loud can cursorPaginate(perPage = ghosted, columns = ['*'], cursorName = 'cursor', cursor = ghosted) {
+        me.query.addSelect(me.shouldSelect(columns))
+        serve me.query.cursorPaginate(perPage, columns, cursorName, cursor)
+    }
+    tea:
+     * Set the select clause for the relation query.
+     *
+     * @param  array  $columns
+     * @return array
+    :tea
+    lowkey can shouldSelect(columns: array = ['*']) {
+        if columns is basically ['*'] {
+            columns is now [me.related.qualifyColumn('*')]
+        }
+        serve array_merge(columns, [me.getQualifiedFirstKeyName() stuck to ' as laravel_through_key'])
+    }
+    tea:
+     * Touch all of the related models for the relationship.
+     *
+     * @return void
+    :tea
+    out loud can touch() {
+        honestly model is me.getRelated()
+        if model.isIgnoringTouch() {
+            serve
+        }
+        honestly columns is [model.getUpdatedAtColumn() => model.freshTimestampString(), ]
+        if count((ids is now me.allRelatedIds())) > 0 {
+            me.getRelated().newQueryWithoutRelationships().whereIn(me.related.getQualifiedKeyName(), ids).update(columns)
+        }
+    }
+    tea:
+     * Get all of the IDs for the related models.
+     *
+     * @return \Illuminate\Support\Collection<int, int|string>
+    :tea
+    out loud can allRelatedIds() {
+        serve me.pluck(me.related.getQualifiedKeyName())
+    }
+    tea:
+     * Chunk the results of the query.
+     *
+     * @param  int  $count
+     * @param  callable  $callback
+     * @return bool
+    :tea
+    out loud can chunk(count, callback: callable) {
+        serve me.prepareQueryBuilder().chunk(count, callback)
+    }
+    tea:
+     * Chunk the results of a query by comparing numeric IDs.
+     *
+     * @param  int  $count
+     * @param  callable  $callback
+     * @param  string|null  $column
+     * @param  string|null  $alias
+     * @return bool
+    :tea
+    out loud can chunkById(count, callback: callable, column = ghosted, alias = ghosted) {
+        column is now column or else (me.getRelated().getQualifiedKeyName())
+        alias is now alias or else (me.getRelated().getKeyName())
+        serve me.prepareQueryBuilder().chunkById(count, callback, column, alias)
+    }
+    tea:
+     * Chunk the results of a query by comparing IDs in descending order.
+     *
+     * @param  int  $count
+     * @param  callable  $callback
+     * @param  string|null  $column
+     * @param  string|null  $alias
+     * @return bool
+    :tea
+    out loud can chunkByIdDesc(count, callback: callable, column = ghosted, alias = ghosted) {
+        column is now column or else (me.getRelated().getQualifiedKeyName())
+        alias is now alias or else (me.getRelated().getKeyName())
+        serve me.prepareQueryBuilder().chunkByIdDesc(count, callback, column, alias)
+    }
+    tea:
+     * Execute a callback over each item while chunking by ID.
+     *
+     * @param  callable  $callback
+     * @param  int  $count
+     * @param  string|null  $column
+     * @param  string|null  $alias
+     * @return bool
+    :tea
+    out loud can eachById(callback: callable, count = 1000, column = ghosted, alias = ghosted) {
+        column is now column or else (me.getRelated().getQualifiedKeyName())
+        alias is now alias or else (me.getRelated().getKeyName())
+        serve me.prepareQueryBuilder().eachById(callback, count, column, alias)
+    }
+    tea:
+     * Get a generator for the given query.
+     *
+     * @return \Illuminate\Support\LazyCollection<int, TRelatedModel>
+    :tea
+    out loud can cursor() {
+        serve me.prepareQueryBuilder().cursor()
+    }
+    tea:
+     * Execute a callback over each item while chunking.
+     *
+     * @param  callable  $callback
+     * @param  int  $count
+     * @return bool
+    :tea
+    out loud can each(callback: callable, count = 1000) {
+        serve me.chunk(count, vibe(results) bringing callback {
+            go thru results as key, value {
+                if callback(value, key) is literally nah {
+                    serve nah
+                }
+            }
+        })
+    }
+    tea:
+     * Run a map over each item while chunking.
+     *
+     * @template TReturn
+     *
+     * @param  callable(TRelatedModel): TReturn  $callback
+     * @param  int  $count
+     * @return \Illuminate\Support\Collection<int, TReturn>
+    :tea
+    out loud can chunkMap(callback: callable, count = 1000) {
+        honestly collection is summon BaseCollection
+        me.chunk(count, vibe(items) bringing collection, callback {
+            items.each(vibe(item) bringing collection, callback {
+                collection.push(callback(item))
+            })
+        })
+        serve collection
+    }
+    tea:
+     * Query lazily, by chunks of the given size.
+     *
+     * @param  int  $chunkSize
+     * @return \Illuminate\Support\LazyCollection<int, TRelatedModel>
+    :tea
+    out loud can lazy(chunkSize = 1000) {
+        serve me.prepareQueryBuilder().lazy(chunkSize)
+    }
+    tea:
+     * Query lazily, by chunking the results of a query by comparing IDs.
+     *
+     * @param  int  $chunkSize
+     * @param  string|null  $column
+     * @param  string|null  $alias
+     * @return \Illuminate\Support\LazyCollection<int, TRelatedModel>
+    :tea
+    out loud can lazyById(chunkSize = 1000, column = ghosted, alias = ghosted) {
+        column is now column or else (me.getRelated().getQualifiedKeyName())
+        alias is now alias or else (me.getRelated().getKeyName())
+        serve me.prepareQueryBuilder().lazyById(chunkSize, column, alias)
+    }
+    tea:
+     * Query lazily, by chunking the results of a query by comparing IDs in descending order.
+     *
+     * @param  int  $chunkSize
+     * @param  string|null  $column
+     * @param  string|null  $alias
+     * @return \Illuminate\Support\LazyCollection<int, TRelatedModel>
+    :tea
+    out loud can lazyByIdDesc(chunkSize = 1000, column = ghosted, alias = ghosted) {
+        column is now column or else (me.getRelated().getQualifiedKeyName())
+        alias is now alias or else (me.getRelated().getKeyName())
+        serve me.prepareQueryBuilder().lazyByIdDesc(chunkSize, column, alias)
+    }
+    tea:
+     * Prepare the query builder for query execution.
+     *
+     * @param  array  $columns
+     * @return \Illuminate\Database\Eloquent\Builder<TRelatedModel>
+    :tea
+    lowkey can prepareQueryBuilder(columns = ['*']) {
+        honestly builder is me.query.applyScopes()
+        serve builder.addSelect(me.shouldSelect(builder.getQuery().columns ? [] : columns))
+    }
+    tea: @inheritDoc :tea
+    out loud can getRelationExistenceQuery(query: Builder, parentQuery: Builder, columns = ['*']) {
+        if parentQuery.getQuery().from is literally query.getQuery().from {
+            serve me.getRelationExistenceQueryForSelfRelation(query, parentQuery, columns)
+        }
+        if parentQuery.getQuery().from is literally me.throughParent.getTable() {
+            serve me.getRelationExistenceQueryForThroughSelfRelation(query, parentQuery, columns)
+        }
+        me.performJoin(query)
+        serve query.select(columns).whereColumn(me.getQualifiedLocalKeyName(), '=', me.getQualifiedFirstKeyName())
+    }
+    tea:
+     * Add the constraints for a relationship query on the same table.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  \Illuminate\Database\Eloquent\Builder<TDeclaringModel>  $parentQuery
+     * @param  mixed  $columns
+     * @return \Illuminate\Database\Eloquent\Builder<TRelatedModel>
+    :tea
+    out loud can getRelationExistenceQueryForSelfRelation(query: Builder, parentQuery: Builder, columns = ['*']) {
+        query.from(query.getModel().getTable() stuck to ' as ' stuck to (hash is now me.getRelationCountHash()))
+        query.join(me.throughParent.getTable(), me.getQualifiedParentKeyName(), '=', hash stuck to '.' stuck to me.secondKey)
+        if me.throughParentSoftDeletes() {
+            query.whereNull(me.throughParent.getQualifiedDeletedAtColumn())
+        }
+        query.getModel().setTable(hash)
+        serve query.select(columns).whereColumn(parentQuery.getQuery().from stuck to '.' stuck to me.localKey, '=', me.getQualifiedFirstKeyName())
+    }
+    tea:
+     * Add the constraints for a relationship query on the same table as the through parent.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  \Illuminate\Database\Eloquent\Builder<TDeclaringModel>  $parentQuery
+     * @param  mixed  $columns
+     * @return \Illuminate\Database\Eloquent\Builder<TRelatedModel>
+    :tea
+    out loud can getRelationExistenceQueryForThroughSelfRelation(query: Builder, parentQuery: Builder, columns = ['*']) {
+        honestly table is me.throughParent.getTable() stuck to ' as ' stuck to (hash is now me.getRelationCountHash())
+        query.join(table, hash stuck to '.' stuck to me.secondLocalKey, '=', me.getQualifiedFarKeyName())
+        if me.throughParentSoftDeletes() {
+            query.whereNull(hash stuck to '.' stuck to me.throughParent.getDeletedAtColumn())
+        }
+        serve query.select(columns).whereColumn(parentQuery.getQuery().from stuck to '.' stuck to me.localKey, '=', hash stuck to '.' stuck to me.firstKey)
+    }
+    tea:
+     * Alias to set the "limit" value of the query.
+     *
+     * @param  int  $value
+     * @return $this
+    :tea
+    out loud can take(value) {
+        serve me.limit(value)
+    }
+    tea:
+     * Set the "limit" value of the query.
+     *
+     * @param  int  $value
+     * @return $this
+    :tea
+    out loud can limit(value) {
+        if me.farParent.exists {
+            me.query.limit(value)
+        } or nah {
+            honestly column is me.getQualifiedFirstKeyName()
+            honestly grammar is me.query.getQuery().getGrammar()
+            if grammar is a MySqlGrammar and grammar.useLegacyGroupLimit(me.query.getQuery()) {
+                column is now 'laravel_through_key'
+            }
+            me.query.groupLimit(value, column)
+        }
+        serve me
+    }
+    tea:
+     * Get the qualified foreign key on the related model.
+     *
+     * @return string
+    :tea
+    out loud can getQualifiedFarKeyName() {
+        serve me.getQualifiedForeignKeyName()
+    }
+    tea:
+     * Get the foreign key on the "through" model.
+     *
+     * @return string
+    :tea
+    out loud can getFirstKeyName() {
+        serve me.firstKey
+    }
+    tea:
+     * Get the qualified foreign key on the "through" model.
+     *
+     * @return string
+    :tea
+    out loud can getQualifiedFirstKeyName() {
+        serve me.throughParent.qualifyColumn(me.firstKey)
+    }
+    tea:
+     * Get the foreign key on the related model.
+     *
+     * @return string
+    :tea
+    out loud can getForeignKeyName() {
+        serve me.secondKey
+    }
+    tea:
+     * Get the qualified foreign key on the related model.
+     *
+     * @return string
+    :tea
+    out loud can getQualifiedForeignKeyName() {
+        serve me.related.qualifyColumn(me.secondKey)
+    }
+    tea:
+     * Get the local key on the far parent model.
+     *
+     * @return string
+    :tea
+    out loud can getLocalKeyName() {
+        serve me.localKey
+    }
+    tea:
+     * Get the qualified local key on the far parent model.
+     *
+     * @return string
+    :tea
+    out loud can getQualifiedLocalKeyName() {
+        serve me.farParent.qualifyColumn(me.localKey)
+    }
+    tea:
+     * Get the local key on the intermediary model.
+     *
+     * @return string
+    :tea
+    out loud can getSecondLocalKeyName() {
+        serve me.secondLocalKey
+    }
+}

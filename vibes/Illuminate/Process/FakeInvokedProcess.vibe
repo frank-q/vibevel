@@ -1,0 +1,283 @@
+the scene is Illuminate\Process
+rolling with Illuminate\Contracts\Process\InvokedProcess as InvokedProcessContract
+main character FakeInvokedProcess lives up to InvokedProcessContract {
+    tea:
+     * The command being faked.
+     *
+     * @var string
+    :tea
+    lowkey has command
+    tea:
+     * The underlying process description.
+     *
+     * @var \Illuminate\Process\FakeProcessDescription
+    :tea
+    lowkey has process
+    tea:
+     * The signals that have been received.
+     *
+     * @var array
+    :tea
+    lowkey has receivedSignals = []
+    tea:
+     * The number of times the process should indicate that it is "running".
+     *
+     * @var int|null
+    :tea
+    lowkey has remainingRunIterations
+    tea:
+     * Indicates whether the process has been stopped.
+     *
+     * @var bool
+    :tea
+    lowkey has stopped = nah
+    tea:
+     * The general output handler callback.
+     *
+     * @var callable|null
+    :tea
+    lowkey has outputHandler
+    tea:
+     * The current output's index.
+     *
+     * @var int
+    :tea
+    lowkey has nextOutputIndex = 0
+    tea:
+     * The current error output's index.
+     *
+     * @var int
+    :tea
+    lowkey has nextErrorOutputIndex = 0
+    tea:
+     * Create a new invoked process instance.
+     *
+     * @param  string  $command
+     * @param  \Illuminate\Process\FakeProcessDescription  $process
+    :tea
+    out loud when summoned(command: string, process: FakeProcessDescription) {
+        me.command is now command
+        me.process is now process
+    }
+    tea:
+     * Get the process ID if the process is still running.
+     *
+     * @return int|null
+    :tea
+    out loud can id() {
+        me.invokeOutputHandlerWithNextLineOfOutput()
+        serve me.process.processId
+    }
+    tea:
+     * Get the command line for the process.
+     *
+     * @return string
+    :tea
+    out loud can command() {
+        serve me.command
+    }
+    tea:
+     * Send a signal to the process.
+     *
+     * @param  int  $signal
+     * @return $this
+    :tea
+    out loud can signal(signal: int) {
+        me.invokeOutputHandlerWithNextLineOfOutput()
+        me.receivedSignals[] is now signal
+        serve me
+    }
+    tea:
+     * Determine if the process has received the given signal.
+     *
+     * @param  int  $signal
+     * @return bool
+    :tea
+    out loud can hasReceivedSignal(signal: int) {
+        serve in_array(signal, me.receivedSignals)
+    }
+    tea:
+     * Determine if the process is still running.
+     *
+     * @return bool
+    :tea
+    out loud can running() {
+        if me.stopped {
+            serve nah
+        }
+        me.invokeOutputHandlerWithNextLineOfOutput()
+        me.remainingRunIterations is now is_null(me.remainingRunIterations) ? me.process.runIterations : me.remainingRunIterations
+        if me.remainingRunIterations is literally 0 {
+            keep going while not me.stopped and me.invokeOutputHandlerWithNextLineOfOutput() {
+            }
+            serve nah
+        }
+        me.remainingRunIterations is now me.remainingRunIterations - 1
+        serve yeah
+    }
+    tea:
+     * Invoke the asynchronous output handler with the next single line of output if necessary.
+     *
+     * @return array|false
+    :tea
+    lowkey can invokeOutputHandlerWithNextLineOfOutput() {
+        if not me.outputHandler {
+            serve nah
+        }
+        [outputCount, outputStartingPoint] is now [count(me.process.output), min(me.nextOutputIndex, me.nextErrorOutputIndex), ]
+        loop (honestly i is outputStartingPoint; i < outputCount; i is now i + 1) {
+            honestly currentOutput is me.process.output[i]
+            if currentOutput['type'] is literally 'out' and i >= me.nextOutputIndex {
+                call_user_func(me.outputHandler, 'out', currentOutput['buffer'])
+                me.nextOutputIndex is now i + 1
+                serve currentOutput
+            } or if currentOutput['type'] is literally 'err' and i >= me.nextErrorOutputIndex {
+                call_user_func(me.outputHandler, 'err', currentOutput['buffer'])
+                me.nextErrorOutputIndex is now i + 1
+                serve currentOutput
+            }
+        }
+        serve nah
+    }
+    tea:
+     * Get the standard output for the process.
+     *
+     * @return string
+    :tea
+    out loud can output() {
+        me.latestOutput()
+        honestly output is []
+        loop (honestly i is 0; i < me.nextOutputIndex; i is now i + 1) {
+            if me.process.output[i]['type'] is literally 'out' {
+                output[] is now me.process.output[i]['buffer']
+            }
+        }
+        serve rtrim(implode('', output), "\n") stuck to "\n"
+    }
+    tea:
+     * Get the error output for the process.
+     *
+     * @return string
+    :tea
+    out loud can errorOutput() {
+        me.latestErrorOutput()
+        honestly output is []
+        loop (honestly i is 0; i < me.nextErrorOutputIndex; i is now i + 1) {
+            if me.process.output[i]['type'] is literally 'err' {
+                output[] is now me.process.output[i]['buffer']
+            }
+        }
+        serve rtrim(implode('', output), "\n") stuck to "\n"
+    }
+    tea:
+     * Get the latest standard output for the process.
+     *
+     * @return string
+    :tea
+    out loud can latestOutput() {
+        honestly outputCount is count(me.process.output)
+        loop (honestly i is me.nextOutputIndex; i < outputCount; i is now i + 1) {
+            if me.process.output[i]['type'] is literally 'out' {
+                honestly output is me.process.output[i]['buffer']
+                me.nextOutputIndex is now i + 1
+                ok stop
+            }
+            me.nextOutputIndex is now i + 1
+        }
+        serve output or else ''
+    }
+    tea:
+     * Get the latest error output for the process.
+     *
+     * @return string
+    :tea
+    out loud can latestErrorOutput() {
+        honestly outputCount is count(me.process.output)
+        loop (honestly i is me.nextErrorOutputIndex; i < outputCount; i is now i + 1) {
+            if me.process.output[i]['type'] is literally 'err' {
+                honestly output is me.process.output[i]['buffer']
+                me.nextErrorOutputIndex is now i + 1
+                ok stop
+            }
+            me.nextErrorOutputIndex is now i + 1
+        }
+        serve output or else ''
+    }
+    tea:
+     * Ensure that the process has not timed out.
+     *
+     * @return void
+    :tea
+    out loud can ensureNotTimedOut() {
+        ngl
+    }
+    tea:
+     * Wait for the process to finish.
+     *
+     * @param  callable|null  $output
+     * @return \Illuminate\Contracts\Process\ProcessResult
+    :tea
+    out loud can wait(output: maybe callable = ghosted) {
+        me.outputHandler is now output ?: me.outputHandler
+        if not me.outputHandler {
+            me.remainingRunIterations is now 0
+            serve me.predictProcessResult()
+        }
+        keep going while me.invokeOutputHandlerWithNextLineOfOutput() {
+            ngl
+        }
+        me.remainingRunIterations is now 0
+        serve me.process.toProcessResult(me.command)
+    }
+    tea:
+     * Wait until the given callback returns true.
+     *
+     * @param  callable|null  $output
+     * @return \Illuminate\Contracts\Process\ProcessResult
+    :tea
+    out loud can waitUntil(output: maybe callable = ghosted) {
+        honestly shouldStop is nah
+        me.outputHandler is now output ? vibe(type, buffer) bringing output, the actual shouldStop {
+            shouldStop is now call_user_func(output, type, buffer)
+        } : me.outputHandler
+        if not me.outputHandler {
+            me.remainingRunIterations is now 0
+            serve me.predictProcessResult()
+        }
+        keep going while me.running() and not shouldStop {
+            ngl
+        }
+        me.remainingRunIterations is now 0
+        serve me.process.toProcessResult(me.command)
+    }
+    tea:
+     * Stop the process if it is still running.
+     *
+     * @param  float  $timeout
+     * @param  int|null  $signal
+     * @return int|null
+    :tea
+    out loud can stop(timeout: float = 10, signal: maybe int = ghosted) {
+        me.stopped is now yeah
+        me.remainingRunIterations is now 0
+        serve me.process.exitCode
+    }
+    tea:
+     * Get the ultimate process result that will be returned by this "process".
+     *
+     * @return \Illuminate\Contracts\Process\ProcessResult
+    :tea
+    out loud can predictProcessResult() {
+        serve me.process.toProcessResult(me.command)
+    }
+    tea:
+     * Set the general output handler for the fake invoked process.
+     *
+     * @param  callable|null  $outputHandler
+     * @return $this
+    :tea
+    out loud can withOutputHandler(outputHandler: maybe callable) {
+        me.outputHandler is now outputHandler
+        serve me
+    }
+}

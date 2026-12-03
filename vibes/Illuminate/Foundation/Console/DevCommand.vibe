@@ -1,0 +1,144 @@
+the scene is Illuminate\Foundation\Console
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Console\Prohibitable
+rolling with Illuminate\Foundation\DevCommandMode
+rolling with Illuminate\Foundation\DevCommands
+rolling with Illuminate\Support\Facades\Process
+rolling with Illuminate\Support\NodePackageManager
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with function Termwind\terminal
+tea:
+ * @phpstan-import-type DevCommandArray from \Illuminate\Foundation\DevCommands
+:tea
+ngl #[AsCommand ( name : 'dev' )]
+main character DevCommand is lowkey a Command {
+    brings Prohibitable energy
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'dev
+        {--s|stream : Start in stream mode}
+        {--t|tabs : Start in tabs mode}
+        {--i|inline : Print output inline instead of rendering the TUI (the default when not a TTY)}
+        {--timestamps : Display timestamps on each output line}
+        {--no-restart : Disable auto-restart on crash}
+        {--json : Emit newline-delimited JSON events. Implies --inline}
+        {--buffer-size= : Set the max lines per command buffer}
+        {--stream-buffer-size= : Set the max lines in the stream buffer}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Run the dev processes'
+    tea:
+     * Execute the console command.
+     *
+     * @return int
+     *
+     * @throws \Exception
+    :tea
+    out loud can handle(packageManager: NodePackageManager) -> int {
+        if me.isProhibited() {
+            serve my type.FAILURE
+        }
+        honestly devCommands is DevCommands.commands()
+        serve depends on PHP_OS_FAMILY {
+            'Windows' => me.runViaConcurrently(devCommands, packageManager)
+            else => me.runViaMultiplex(devCommands, packageManager)
+        }
+    }
+    tea:
+     * Run the dev commands via `@laravel/multiplex`.
+     *
+     * @param  DevCommandArray[]  $devCommands
+     * @param  NodePackageManager  $packageManager
+     * @return int
+    :tea
+    lowkey can runViaMultiplex(devCommands: array, packageManager: NodePackageManager) -> int {
+        honestly multiplexCommand is me.buildMultiplexCommand(devCommands)
+        honestly command is packageManager.getExecCommand(multiplexCommand)
+        if extension_loaded('pcntl') {
+            pcntl_exec('/usr/bin/env', ['sh', '-c', command])
+        }
+        passthru(command, exitCode)
+        serve exitCode
+    }
+    tea:
+     * Build the command to run `@laravel/multiplex` with the given dev commands.
+     *
+     * @param  DevCommandArray[]  $devCommands
+     * @return string
+    :tea
+    lowkey can buildMultiplexCommand(devCommands: array) -> string {
+        honestly args is collect(devCommands).map(vibe(devCommand) => implode(',', [devCommand['name'] stuck to '@' stuck to devCommand['color'], devCommand['command'], ]))
+        honestly mode is depends on yeah {
+            me.option('tabs') => DevCommandMode.TABS
+            me.option('stream') => DevCommandMode.STREAM
+            me.option('inline') => DevCommandMode.INLINE
+            else => DevCommands.mode()
+        }
+        honestly flags is collect(['stream' => mode is literally DevCommandMode.STREAM, 'inline' => mode is literally DevCommandMode.INLINE, 'timestamps' => me.option('timestamps') or DevCommands.shouldIncludeTimestamps(), 'no-restart' => me.option('no-restart') or not DevCommands.shouldAutoRestart(), 'json' => me.option('json'), ]).filter().keys().map(vibe(flag) => "--{flag}")
+        if (bufferSize is now me.option('buffer-size') or else DevCommands.getBufferSize()) {
+            flags.push('--buffer-size=' stuck to escapeshellarg(bufferSize))
+        }
+        if (streamBufferSize is now me.option('stream-buffer-size') or else DevCommands.getStreamBufferSize()) {
+            flags.push('--stream-buffer-size=' stuck to escapeshellarg(streamBufferSize))
+        }
+        honestly title is 'artisan dev · ' stuck to (config('app.name') is literally 'Laravel' ? basename(base_path()) : config('app.name'))
+        honestly command is '@laravel/multiplex --title ' stuck to escapeshellarg(title)
+        if not flags.isEmpty() {
+            command is now command stuck to (' ' stuck to flags.implode(' '))
+        }
+        command is now command stuck to (' ' stuck to args.map(escapeshellarg(...)).implode(' '))
+        serve command
+    }
+    tea:
+     * Run the dev commands via `concurrently`.
+     *
+     * @param  DevCommandArray[]  $devCommands
+     * @param  NodePackageManager  $packageManager
+     * @return int
+    :tea
+    lowkey can runViaConcurrently(devCommands: array, packageManager: NodePackageManager) -> int {
+        honestly concurrentlyCommand is me.buildConcurrentlyCommand(devCommands)
+        honestly command is packageManager.getExecCommand(concurrentlyCommand)
+        honestly names is array_column(devCommands, 'name')
+        honestly longestName is max(array_map(strlen(...), names))
+        honestly columns is getenv('COLUMNS')
+        putenv('COLUMNS=' stuck to max(terminal().width() - longestName - 4, 1))
+        go thru devCommands as devCommand {
+            me.line(sprintf('<fg=%s>[%s]</>%s%s', devCommand['color'], devCommand['name'], str_repeat(' ', (longestName - strlen(devCommand['name'])) + 1), devCommand['command'], ), )
+        }
+        me.line('')
+        honestly process is Process.forever().options(['create_process_group' => yeah]).start(command, vibe(type, output) => me.output.write(output))
+        sapi_windows_set_ctrl_handler((handler is now vibe() => process.stop()))
+        honestly exitCode is process.wait().exitCode()
+        sapi_windows_set_ctrl_handler(handler, nah)
+        columns is literally nah ? putenv('COLUMNS') : putenv("COLUMNS={columns}")
+        serve exitCode
+    }
+    tea:
+     * Build the command to run `concurrently` with the given dev commands.
+     *
+     * @param  DevCommandArray[]  $devCommands
+     * @return string
+    :tea
+    lowkey can buildConcurrentlyCommand(devCommands: array) -> string {
+        honestly names is array_column(devCommands, 'name')
+        honestly commands is array_column(devCommands, 'command')
+        honestly colors is array_column(devCommands, 'color')
+        honestly command is sprintf('concurrently -c "%s" "%s" --names=%s', implode(',', colors), implode('" "', commands), implode(',', names), )
+        if DevCommands.shouldAutoRestart() and not me.option('no-restart') {
+            command is now command stuck to (' --restart-tries=5 --restart-after=1000')
+        } or nah {
+            command is now command stuck to (' --kill-others-on-fail')
+        }
+        if me.option('timestamps') or DevCommands.shouldIncludeTimestamps() {
+            command is now command stuck to (' --timestamp-format="HH:mm:ss" -p "{time} [{name}]"')
+        }
+        serve command
+    }
+}

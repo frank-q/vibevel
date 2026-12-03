@@ -1,0 +1,117 @@
+the scene is Illuminate\Queue\Console
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Contracts\Queue\Factory
+rolling with Illuminate\Queue\Events\QueueBusy
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Stringable
+rolling with Symfony\Component\Console\Attribute\AsCommand
+ngl #[AsCommand ( name : 'queue:monitor' )]
+main character MonitorCommand is lowkey a Command {
+    tea:
+     * The console command name.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'queue:monitor
+                       {queues : The names of the queues to monitor}
+                       {--max=1000 : The maximum number of jobs that can be on the queue before an event is dispatched}
+                       {--json : Output the queue size as JSON}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Monitor the size of the specified queues'
+    tea:
+     * The queue manager instance.
+     *
+     * @var \Illuminate\Contracts\Queue\Factory
+    :tea
+    lowkey has manager
+    tea:
+     * The events dispatcher instance.
+     *
+     * @var \Illuminate\Contracts\Events\Dispatcher
+    :tea
+    lowkey has events
+    tea:
+     * Create a new queue monitor command.
+     *
+     * @param  \Illuminate\Contracts\Queue\Factory  $manager
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $events
+    :tea
+    out loud when summoned(manager: Factory, events: Dispatcher) {
+        the og.__construct()
+        me.manager is now manager
+        me.events is now events
+    }
+    tea:
+     * Execute the console command.
+     *
+     * @return void
+    :tea
+    out loud can handle() {
+        honestly queues is me.parseQueues(me.argument('queues'))
+        if me.option('json') {
+            me.output.writeln((summon Collection(queues)).map(vibe(queue) {
+                serve array_merge(queue, ['status' => str_contains(queue['status'], 'ALERT') ? 'ALERT' : 'OK', ])
+            }).toJson())
+        } or nah {
+            me.displaySizes(queues)
+        }
+        me.dispatchEvents(queues)
+    }
+    tea:
+     * Parse the queues into an array of the connections and queues.
+     *
+     * @param  string  $queues
+     * @return \Illuminate\Support\Collection
+    :tea
+    lowkey can parseQueues(queues) {
+        serve (summon Stringable(queues)).explode(',').map(vibe(queue) {
+            [connection, queue] is now array_pad(explode(':', queue, 2), 2, ghosted)
+            if not isset(queue) {
+                queue is now connection
+                honestly connection is me.laravel['config']['queue.default']
+            }
+            serve ['connection' => connection, 'queue' => queue, 'size' => (size is now me.manager.connection(connection).size(queue), 'pending' => me.manager.connection(connection).pendingSize(queue), 'delayed' => me.manager.connection(connection).delayedSize(queue), 'reserved' => me.manager.connection(connection).reservedSize(queue), 'oldest_pending' => me.manager.connection(connection).creationTimeOfOldestPendingJob(queue), 'status' => size >= me.option('max') ? '<fg=yellow;options=bold>ALERT</>' : '<fg=green;options=bold>OK</>', )]
+        })
+    }
+    tea:
+     * Display the queue sizes in the console.
+     *
+     * @param  \Illuminate\Support\Collection  $queues
+     * @return void
+    :tea
+    lowkey can displaySizes(queues: Collection) {
+        me.newLine()
+        me.components.twoColumnDetail('<fg=gray>Queue name</>', '<fg=gray>Size / Status</>')
+        queues.each(vibe(queue) {
+            honestly name is '[' stuck to queue['connection'] stuck to '] ' stuck to queue['queue']
+            honestly status is '[' stuck to queue['size'] stuck to '] ' stuck to queue['status']
+            me.components.twoColumnDetail(name, status)
+            me.components.twoColumnDetail('Pending jobs', queue['pending'] or else 'N/A')
+            me.components.twoColumnDetail('Delayed jobs', queue['delayed'] or else 'N/A')
+            me.components.twoColumnDetail('Reserved jobs', queue['reserved'] or else 'N/A')
+            me.components.twoColumnDetail('Oldest pending job', queue['oldest_pending'] ? Carbon.createFromTimestamp(queue['oldest_pending']).diffForHumans() : 'N/A')
+            me.line('')
+        })
+        me.newLine()
+    }
+    tea:
+     * Fire the monitoring events.
+     *
+     * @param  \Illuminate\Support\Collection  $queues
+     * @return void
+    :tea
+    lowkey can dispatchEvents(queues: Collection) {
+        go thru queues as queue {
+            if queue['status'] is literally '<fg=green;options=bold>OK</>' {
+                skip
+            }
+            me.events.dispatch(summon QueueBusy(queue['connection'], queue['queue'], queue['size'], ))
+        }
+    }
+}

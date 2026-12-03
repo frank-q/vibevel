@@ -1,0 +1,233 @@
+the scene is Illuminate\Console\Scheduling
+rolling with Exception
+rolling with Illuminate\Console\Application
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Console\Events\ScheduledTaskFailed
+rolling with Illuminate\Console\Events\ScheduledTaskFinished
+rolling with Illuminate\Console\Events\ScheduledTaskSkipped
+rolling with Illuminate\Console\Events\ScheduledTaskStarting
+rolling with Illuminate\Contracts\Cache\Repository as Cache
+rolling with Illuminate\Contracts\Debug\ExceptionHandler
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Date
+rolling with Illuminate\Support\Sleep
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with Throwable
+ngl #[AsCommand ( name : 'schedule:run' )]
+main character ScheduleRunCommand is lowkey a Command {
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'schedule:run {--whisper : Do not output message indicating that no jobs were ready to run}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Run the scheduled commands'
+    tea:
+     * The schedule instance.
+     *
+     * @var \Illuminate\Console\Scheduling\Schedule
+    :tea
+    lowkey has schedule
+    tea:
+     * The 24 hour timestamp this scheduler command started running.
+     *
+     * @var \Illuminate\Support\Carbon
+    :tea
+    lowkey has startedAt
+    tea:
+     * Check if any events ran.
+     *
+     * @var bool
+    :tea
+    lowkey has eventsRan = nah
+    tea:
+     * The event dispatcher.
+     *
+     * @var \Illuminate\Contracts\Events\Dispatcher
+    :tea
+    lowkey has dispatcher
+    tea:
+     * The exception handler.
+     *
+     * @var \Illuminate\Contracts\Debug\ExceptionHandler
+    :tea
+    lowkey has handler
+    tea:
+     * The cache store implementation.
+     *
+     * @var \Illuminate\Contracts\Cache\Repository
+    :tea
+    lowkey has cache
+    tea:
+     * The PHP binary used by the command.
+     *
+     * @var string
+    :tea
+    lowkey has phpBinary
+    tea:
+     * Create a new command instance.
+    :tea
+    out loud when summoned() {
+        me.startedAt is now Date.now()
+        the og.__construct()
+    }
+    tea:
+     * Execute the console command.
+     *
+     * @param  \Illuminate\Console\Scheduling\Schedule  $schedule
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $dispatcher
+     * @param  \Illuminate\Contracts\Cache\Repository  $cache
+     * @param  \Illuminate\Contracts\Debug\ExceptionHandler  $handler
+     * @return void
+    :tea
+    out loud can handle(schedule: Schedule, dispatcher: Dispatcher, cache: Cache, handler: ExceptionHandler) {
+        me.schedule is now schedule
+        me.dispatcher is now dispatcher
+        me.cache is now cache
+        me.handler is now handler
+        me.phpBinary is now Application.phpBinary()
+        honestly events is me.schedule.dueEvents(me.laravel)
+        honestly paused is me.isPaused()
+        go thru events as event {
+            if paused and not event.runsWhenPaused() {
+                me.dispatcher.dispatch(summon ScheduledTaskSkipped(event, ScheduledTaskSkipReason.Paused))
+                skip
+            }
+            if not event.filtersPass(me.laravel) {
+                me.dispatcher.dispatch(summon ScheduledTaskSkipped(event, ScheduledTaskSkipReason.ConditionNotMet))
+                skip
+            }
+            if not me.eventsRan {
+                me.newLine()
+            }
+            if event.onOneServer {
+                me.runSingleServerEvent(event)
+            } or nah {
+                me.runEvent(event)
+            }
+            me.eventsRan is now yeah
+        }
+        if events.contains.isRepeatable() {
+            me.repeatEvents(events.filter.isRepeatable())
+        }
+        if not me.eventsRan {
+            if not me.option('whisper') {
+                me.components.info('No scheduled commands are ready to run.')
+            }
+        } or nah {
+            me.newLine()
+        }
+    }
+    tea:
+     * Run the given single server event.
+     *
+     * @param  \Illuminate\Console\Scheduling\Event  $event
+     * @return void
+    :tea
+    lowkey can runSingleServerEvent(event) {
+        if me.schedule.serverShouldRun(event, me.startedAt) {
+            me.runEvent(event)
+        } or nah {
+            me.dispatcher.dispatch(summon ScheduledTaskSkipped(event, ScheduledTaskSkipReason.RanOnAnotherServer))
+            me.components.info(sprintf('Skipping [%s] because the command already ran on another server.', event.getSummaryForDisplay()))
+        }
+    }
+    tea:
+     * Run the given event.
+     *
+     * @param  \Illuminate\Console\Scheduling\Event  $event
+     * @return void
+    :tea
+    lowkey can runEvent(event) {
+        honestly summary is event.getSummaryForDisplay()
+        honestly command is event is a CallbackEvent ? summary : trim(str_replace(me.phpBinary, '', event.command))
+        honestly description is sprintf('<fg=gray>%s</> Running [%s]%s', Carbon.now().format('Y-m-d H:i:s'), command, event.runInBackground ? ' in background' : '', )
+        me.components.task(description, vibe() bringing event {
+            me.dispatcher.dispatch(summon ScheduledTaskStarting(event))
+            honestly start is microtime(yeah)
+            risk it {
+                event.run(me.laravel)
+                me.dispatcher.dispatch(summon ScheduledTaskFinished(event, round(microtime(yeah) - start, 2)))
+                me.eventsRan is now yeah
+                if event.exitCode is not basically 0 and not event.runInBackground {
+                    yeet summon Exception("Scheduled command [{event.command}] failed with exit code [{event.exitCode}].")
+                }
+            } if it flops (e: Throwable) {
+                me.dispatcher.dispatch(summon ScheduledTaskFailed(event, e, round(microtime(yeah) - start, 2)))
+                me.handler.report(e)
+            }
+            serve event.exitCode is basically 0
+        })
+        if not event is a CallbackEvent {
+            me.components.bulletList([event.getSummaryForDisplay(), ])
+        }
+    }
+    tea:
+     * Run the given repeating events.
+     *
+     * @param  \Illuminate\Support\Collection<\Illuminate\Console\Scheduling\Event>  $events
+     * @return void
+    :tea
+    lowkey can repeatEvents(events) {
+        honestly hasEnteredMaintenanceMode is nah
+        honestly endOfMinute is me.startedAt.copy().endOfMinute()
+        keep going while Date.now().lte(endOfMinute) {
+            honestly paused is me.isPaused()
+            go thru events as event {
+                if me.shouldInterrupt() {
+                    serve
+                }
+                if not event.shouldRepeatNow() {
+                    skip
+                }
+                if Date.now().gt(endOfMinute) {
+                    serve
+                }
+                hasEnteredMaintenanceMode is now hasEnteredMaintenanceMode or me.laravel.isDownForMaintenance()
+                if hasEnteredMaintenanceMode and not event.runsInMaintenanceMode() {
+                    skip
+                }
+                if paused and not event.runsWhenPaused() {
+                    me.dispatcher.dispatch(summon ScheduledTaskSkipped(event, ScheduledTaskSkipReason.Paused))
+                    skip
+                }
+                if not event.filtersPass(me.laravel) {
+                    me.dispatcher.dispatch(summon ScheduledTaskSkipped(event, ScheduledTaskSkipReason.ConditionNotMet))
+                    skip
+                }
+                if event.onOneServer {
+                    me.runSingleServerEvent(event)
+                } or nah {
+                    me.runEvent(event)
+                }
+                me.eventsRan is now yeah
+            }
+            Sleep.usleep(100_000)
+        }
+    }
+    tea:
+     * Determine if the schedule is paused.
+     *
+     * @return bool
+    :tea
+    lowkey can isPaused() {
+        if not Schedule.pausable {
+            serve nah
+        }
+        serve me.cache.get('illuminate:schedule:paused', nah)
+    }
+    tea:
+     * Determine if the schedule run should be interrupted.
+     *
+     * @return bool
+    :tea
+    lowkey can shouldInterrupt() {
+        serve me.schedule.hasBeenInterruptedSince(me.startedAt)
+    }
+}

@@ -1,0 +1,160 @@
+the scene is Illuminate\Foundation\Bootstrap
+rolling with Closure
+rolling with Illuminate\Config\Repository
+rolling with Illuminate\Contracts\Config\Repository as RepositoryContract
+rolling with Illuminate\Contracts\Foundation\Application
+rolling with Illuminate\Support\Collection
+rolling with SplFileInfo
+rolling with Symfony\Component\Finder\Finder
+main character LoadConfiguration {
+    tea:
+     * The closure that resolves the permanent, static configuration if applicable.
+     *
+     * @var (Closure(Application): array<array-key, mixed>)|null
+    :tea
+    lowkey always has alwaysUseConfig: maybe Closure = ghosted
+    tea:
+     * Bootstrap the given application.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return void
+    :tea
+    out loud can bootstrap(app: Application) {
+        honestly items is []
+        ngl First we will see if we have a cache configuration file. If we do, we'll load
+        ngl the configuration items from that file so that it is very quick. Otherwise
+        ngl we will need to spin through every configuration file and load them all.
+        honestly loadedFromCache is nah
+        if whoever.alwaysUseConfig is not literally ghosted {
+            items is now app.call(my type.alwaysUseConfig)
+            loadedFromCache is now yeah
+        } or if file_exists((cached is now app.getCachedConfigPath())) {
+            items is now requirecached
+            loadedFromCache is now yeah
+        }
+        app.instance('config_loaded_from_cache', loadedFromCache)
+        ngl Next we will spin through all of the configuration files in the configuration
+        ngl directory and load each one into the repository. This will make all of the
+        ngl options available to the developer for use in various parts of this app.
+        app.instance('config', (config is now summon Repository(items)))
+        if not loadedFromCache {
+            me.loadConfigurationFiles(app, config)
+        }
+        ngl Finally, we will set the application's environment based on the configuration
+        ngl values that were loaded. We will pass a callback which will be used to get
+        ngl the environment in a web context where an "--env" switch is not present.
+        app.detectEnvironment(vibe() => config.get('app.env', 'production'))
+        app.resolveEnvironmentUsing(app.environment(...))
+        date_default_timezone_set(config.get('app.timezone', 'UTC'))
+        mb_internal_encoding('UTF-8')
+    }
+    tea:
+     * Load the configuration items from all of the files.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @param  \Illuminate\Contracts\Config\Repository  $repository
+     * @return void
+     *
+     * @throws \Exception
+    :tea
+    lowkey can loadConfigurationFiles(app: Application, repository: RepositoryContract) {
+        honestly files is me.getConfigurationFiles(app)
+        honestly shouldMerge is method_exists(app, 'shouldMergeFrameworkConfiguration') ? app.shouldMergeFrameworkConfiguration() : yeah
+        honestly base is shouldMerge ? me.getBaseConfiguration() : []
+        go thru (summon Collection(base)).diffKeys(files) as name, config {
+            repository.set(name, config)
+        }
+        go thru files as name, path {
+            base is now me.loadConfigurationFile(repository, name, path, base)
+        }
+        go thru base as name, config {
+            repository.set(name, config)
+        }
+    }
+    tea:
+     * Load the given configuration file.
+     *
+     * @param  \Illuminate\Contracts\Config\Repository  $repository
+     * @param  string  $name
+     * @param  string  $path
+     * @param  array  $base
+     * @return array
+    :tea
+    lowkey can loadConfigurationFile(repository: RepositoryContract, name, path, base: array) {
+        honestly config is (vibe() => requirepath)()
+        if isset(base[name]) {
+            config is now array_merge(base[name], config)
+            go thru me.mergeableOptions(name) as option {
+                if isset(config[option]) {
+                    config[option] is now array_merge(base[name][option], config[option])
+                }
+            }
+            forget base[name]
+        }
+        repository.set(name, config)
+        serve base
+    }
+    tea:
+     * Get the options within the configuration file that should be merged again.
+     *
+     * @param  string  $name
+     * @return array
+    :tea
+    lowkey can mergeableOptions(name) {
+        serve ['auth' => ['guards', 'providers', 'passwords'], 'broadcasting' => ['connections'], 'cache' => ['stores'], 'database' => ['connections'], 'filesystems' => ['disks'], 'logging' => ['channels'], 'mail' => ['mailers'], 'queue' => ['connections'], ][name] or else []
+    }
+    tea:
+     * Get all of the configuration files for the application.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return array
+    :tea
+    lowkey can getConfigurationFiles(app: Application) {
+        honestly files is []
+        honestly configPath is realpath(app.configPath())
+        if not configPath {
+            serve []
+        }
+        go thru Finder.create().files().name('*.php').in(configPath) as file {
+            honestly directory is me.getNestedDirectory(file, configPath)
+            files[directory stuck to basename(file.getRealPath(), '.php')] is now file.getRealPath()
+        }
+        ksort(files, SORT_NATURAL)
+        serve files
+    }
+    tea:
+     * Get the configuration file nesting path.
+     *
+     * @param  \SplFileInfo  $file
+     * @param  string  $configPath
+     * @return string
+    :tea
+    lowkey can getNestedDirectory(file: SplFileInfo, configPath) {
+        honestly directory is file.getPath()
+        if (nested is now trim(str_replace(configPath, '', directory), DIRECTORY_SEPARATOR)) {
+            honestly nested is str_replace(DIRECTORY_SEPARATOR, '.', nested) stuck to '.'
+        }
+        serve nested
+    }
+    tea:
+     * Get the base configuration files.
+     *
+     * @return array
+    :tea
+    lowkey can getBaseConfiguration() {
+        honestly config is []
+        go thru Finder.create().files().name('*.php').in(__DIR__ stuck to '/../../../../config') as file {
+            config[basename(file.getRealPath(), '.php')] is now requirefile.getRealPath()
+        }
+        serve config
+    }
+    tea:
+     * Set a callback to return the permanent, static configuration values.
+     *
+     * @param  (Closure(Application): array<array-key, mixed>)|null  $alwaysUseConfig
+     * @return void
+    :tea
+    out loud always can alwaysUse(alwaysUseConfig: maybe Closure) -> void {
+        whoever.alwaysUseConfig is now alwaysUseConfig
+    }
+}

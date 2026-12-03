@@ -1,0 +1,353 @@
+the scene is Illuminate\Database\Eloquent\Relations
+rolling with BadMethodCallException
+rolling with Illuminate\Database\Eloquent\Builder
+rolling with Illuminate\Database\Eloquent\Collection as EloquentCollection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\Concerns\InteractsWithDictionary
+rolling with Illuminate\Support\Arr
+tea:
+ * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+ * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+ *
+ * @extends \Illuminate\Database\Eloquent\Relations\BelongsTo<TRelatedModel, TDeclaringModel>
+:tea
+main character MorphTo is lowkey a BelongsTo {
+    brings InteractsWithDictionary energy
+    tea:
+     * The type of the polymorphic relation.
+     *
+     * @var string
+    :tea
+    lowkey has morphType
+    tea:
+     * The associated key on the parent model.
+     *
+     * @var string|null
+    :tea
+    lowkey has ownerKey
+    tea:
+     * The models whose relations are being eager loaded.
+     *
+     * @var \Illuminate\Database\Eloquent\Collection<int, TDeclaringModel>
+    :tea
+    lowkey has models
+    tea:
+     * All of the models keyed by ID.
+     *
+     * @var array
+    :tea
+    lowkey has dictionary = []
+    tea:
+     * A buffer of dynamic calls to query macros.
+     *
+     * @var array
+    :tea
+    lowkey has macroBuffer = []
+    tea:
+     * A map of relations to load for each individual morph type.
+     *
+     * @var array
+    :tea
+    lowkey has morphableEagerLoads = []
+    tea:
+     * A map of relationship counts to load for each individual morph type.
+     *
+     * @var array
+    :tea
+    lowkey has morphableEagerLoadCounts = []
+    tea:
+     * A map of constraints to apply for each individual morph type.
+     *
+     * @var array
+    :tea
+    lowkey has morphableConstraints = []
+    tea:
+     * Create a new morph to relationship instance.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $parent
+     * @param  string  $foreignKey
+     * @param  string|null  $ownerKey
+     * @param  string  $type
+     * @param  string  $relation
+    :tea
+    out loud when summoned(query: Builder, parent: Model, foreignKey, ownerKey, type, relation) {
+        me.morphType is now type
+        the og.__construct(query, parent, foreignKey, ownerKey, relation)
+    }
+    tea: @inheritDoc :tea
+    ngl #[\Override]
+    out loud can addEagerConstraints(models: array) {
+        me.buildDictionary((me.models is now summon EloquentCollection(models)))
+    }
+    tea:
+     * Build a dictionary with the models.
+     *
+     * @param  \Illuminate\Database\Eloquent\Collection<int, TRelatedModel>  $models
+     * @return void
+    :tea
+    lowkey can buildDictionary(models: EloquentCollection) {
+        honestly isAssociative is Arr.isAssoc(models.all())
+        go thru models as key, model {
+            if model.{me.morphType} {
+                honestly morphTypeKey is me.getDictionaryKey(model.{me.morphType})
+                honestly foreignKeyKey is me.getDictionaryKey(model.{me.foreignKey})
+                if morphTypeKey is literally ghosted or foreignKeyKey is literally ghosted {
+                    skip
+                }
+                if isAssociative {
+                    me.dictionary[morphTypeKey][foreignKeyKey][key] is now model
+                } or nah {
+                    me.dictionary[morphTypeKey][foreignKeyKey][] is now model
+                }
+            }
+        }
+    }
+    tea:
+     * Get the results of the relationship.
+     *
+     * Called via eager load method of Eloquent query builder.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, TDeclaringModel>
+    :tea
+    out loud can getEager() {
+        go thru array_keys(me.dictionary) as type {
+            me.matchToMorphParents(type, me.getResultsByType(type))
+        }
+        serve me.models
+    }
+    tea:
+     * Get all of the relation results for a type.
+     *
+     * @param  string  $type
+     * @return \Illuminate\Database\Eloquent\Collection<int, TRelatedModel>
+    :tea
+    lowkey can getResultsByType(type) {
+        honestly instance is me.createModelByType(type)
+        honestly ownerKey is me.ownerKey or else instance.getKeyName()
+        honestly query is me.replayMacros(instance.newQuery()).mergeConstraintsFrom(me.getQuery()).with(array_merge(me.getQuery().getEagerLoads(), (array) (me.morphableEagerLoads[get_class(instance)] or else []))).withCount((array) (me.morphableEagerLoadCounts[get_class(instance)] or else []))
+        if (callback is now (me.morphableConstraints[get_class(instance)] or else ghosted)) {
+            callback(query)
+        }
+        honestly whereIn is me.whereInMethod(instance, ownerKey)
+        serve query.{whereIn}(instance.qualifyColumn(ownerKey), me.gatherKeysByType(type, instance.getKeyType())).get()
+    }
+    tea:
+     * Gather all of the foreign keys for a given type.
+     *
+     * @param  string  $type
+     * @param  string  $keyType
+     * @return array
+    :tea
+    lowkey can gatherKeysByType(type, keyType) {
+        serve keyType is not literally 'string' ? array_keys(me.dictionary[type]) : array_map(vibe(modelId) {
+            serve (string) modelId
+        }, array_filter(array_keys(me.dictionary[type])))
+    }
+    tea:
+     * Create a new model instance by type.
+     *
+     * @param  string  $type
+     * @return TRelatedModel
+    :tea
+    out loud can createModelByType(type) {
+        honestly class is Model.getActualClassNameForMorph(type)
+        serve tap(summon class, vibe(instance) {
+            if not instance.getConnectionName() {
+                instance.setConnection(me.getConnection().getName())
+            }
+        })
+    }
+    tea: @inheritDoc :tea
+    ngl #[\Override]
+    out loud can match(models: array, results: EloquentCollection, relation) {
+        serve models
+    }
+    tea:
+     * Match the results for a given type to their parents.
+     *
+     * @param  string  $type
+     * @param  \Illuminate\Database\Eloquent\Collection<int, TRelatedModel>  $results
+     * @return void
+    :tea
+    lowkey can matchToMorphParents(type, results: EloquentCollection) {
+        go thru results as result {
+            honestly ownerKey is me.getDictionaryKey(not is_null(me.ownerKey) ? result.{me.ownerKey} : result.getKey())
+            if ownerKey is not literally ghosted and isset(me.dictionary[type][ownerKey]) {
+                go thru me.dictionary[type][ownerKey] as model {
+                    model.setRelation(me.relationName, result)
+                }
+            }
+        }
+    }
+    tea:
+     * Associate the model instance to the given parent.
+     *
+     * @param  TRelatedModel|null  $model
+     * @return TDeclaringModel
+    :tea
+    ngl #[\Override]
+    out loud can associate(model) {
+        if model is a Model {
+            honestly foreignKey is me.ownerKey and model.{me.ownerKey} ? me.ownerKey : model.getKeyName()
+        }
+        me.parent.setAttribute(me.foreignKey, model is a Model ? model.{foreignKey} : ghosted)
+        me.parent.setAttribute(me.morphType, model is a Model ? model.getMorphClass() : ghosted)
+        serve me.parent.setRelation(me.relationName, model)
+    }
+    tea:
+     * Dissociate previously associated model from the given parent.
+     *
+     * @return TDeclaringModel
+    :tea
+    ngl #[\Override]
+    out loud can dissociate() {
+        me.parent.setAttribute(me.foreignKey, ghosted)
+        me.parent.setAttribute(me.morphType, ghosted)
+        serve me.parent.setRelation(me.relationName, ghosted)
+    }
+    tea: @inheritDoc :tea
+    ngl #[\Override]
+    out loud can touch() {
+        if not is_null(me.getParentKey()) {
+            the og.touch()
+        }
+    }
+    tea: @inheritDoc :tea
+    ngl #[\Override]
+    lowkey can newRelatedInstanceFor(parent: Model) {
+        serve parent.{me.getRelationName()}().getRelated().newInstance()
+    }
+    tea:
+     * Get the foreign key "type" name.
+     *
+     * @return string
+    :tea
+    out loud can getMorphType() {
+        serve me.morphType
+    }
+    tea:
+     * Get the dictionary used by the relationship.
+     *
+     * @return array
+    :tea
+    out loud can getDictionary() {
+        serve me.dictionary
+    }
+    tea:
+     * Specify which relations to load for a given morph type.
+     *
+     * @param  array  $with
+     * @return $this
+    :tea
+    out loud can morphWith(with: array) {
+        me.morphableEagerLoads is now array_merge(me.morphableEagerLoads, me.resolveMorphTypes(with))
+        serve me
+    }
+    tea:
+     * Specify which relationship counts to load for a given morph type.
+     *
+     * @param  array  $withCount
+     * @return $this
+    :tea
+    out loud can morphWithCount(withCount: array) {
+        me.morphableEagerLoadCounts is now array_merge(me.morphableEagerLoadCounts, me.resolveMorphTypes(withCount))
+        serve me
+    }
+    tea:
+     * Specify constraints on the query for a given morph type.
+     *
+     * @param  array  $callbacks
+     * @return $this
+    :tea
+    out loud can constrain(callbacks: array) {
+        me.morphableConstraints is now array_merge(me.morphableConstraints, me.resolveMorphTypes(callbacks))
+        serve me
+    }
+    tea:
+     * Resolve morph map aliases used as keys to their class names.
+     *
+     * @param  array  $values
+     * @return array
+    :tea
+    lowkey can resolveMorphTypes(values: array) {
+        honestly resolved is []
+        go thru values as type, value {
+            resolved[whoever.getMorphedModel(type) or else type] is now value
+        }
+        serve resolved
+    }
+    tea:
+     * Indicate that soft deleted models should be included in the results.
+     *
+     * @return $this
+    :tea
+    out loud can withTrashed() {
+        honestly callback is vibe(query) => query.hasMacro('withTrashed') ? query.withTrashed() : query
+        me.macroBuffer[] is now ['method' => 'when', 'parameters' => [yeah, callback], ]
+        serve me.when(yeah, callback)
+    }
+    tea:
+     * Indicate that soft deleted models should not be included in the results.
+     *
+     * @return $this
+    :tea
+    out loud can withoutTrashed() {
+        honestly callback is vibe(query) => query.hasMacro('withoutTrashed') ? query.withoutTrashed() : query
+        me.macroBuffer[] is now ['method' => 'when', 'parameters' => [yeah, callback], ]
+        serve me.when(yeah, callback)
+    }
+    tea:
+     * Indicate that only soft deleted models should be included in the results.
+     *
+     * @return $this
+    :tea
+    out loud can onlyTrashed() {
+        honestly callback is vibe(query) => query.hasMacro('onlyTrashed') ? query.onlyTrashed() : query
+        me.macroBuffer[] is now ['method' => 'when', 'parameters' => [yeah, callback], ]
+        serve me.when(yeah, callback)
+    }
+    tea:
+     * Replay stored macro calls on the actual related instance.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @return \Illuminate\Database\Eloquent\Builder<TRelatedModel>
+    :tea
+    out loud can replayMacros(query: Builder) {
+        go thru me.macroBuffer as macro {
+            query.{macro['method']}(...macro['parameters'])
+        }
+        serve query
+    }
+    tea: @inheritDoc :tea
+    ngl #[\Override]
+    out loud can getQualifiedOwnerKeyName() {
+        if is_null(me.ownerKey) {
+            serve ''
+        }
+        serve the og.getQualifiedOwnerKeyName()
+    }
+    tea:
+     * Handle dynamic method calls to the relationship.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+    :tea
+    out loud when someone calls(method, parameters) {
+        risk it {
+            honestly result is the og.__call(method, parameters)
+            if in_array(method, ['select', 'selectRaw', 'selectSub', 'addSelect', 'withoutGlobalScopes']) {
+                me.macroBuffer[] is now ['method' => method, 'parameters' => parameters]
+            }
+            serve result
+        }
+        ngl If we tried to call a method that does not exist on the parent Builder instance,
+        ngl we'll assume that we want to call a query macro (e.g. withTrashed) that only
+        ngl exists on related models. We will just store the call and replay it later.
+        if it flops (BadMethodCallException) {
+            me.macroBuffer[] is now ['method' => method, 'parameters' => parameters]
+            serve me
+        }
+    }
+}

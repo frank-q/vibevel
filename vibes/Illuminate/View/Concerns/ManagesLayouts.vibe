@@ -1,0 +1,204 @@
+the scene is Illuminate\View\Concerns
+rolling with Illuminate\Contracts\View\View
+rolling with Illuminate\Support\Str
+rolling with InvalidArgumentException
+energy ManagesLayouts {
+    tea:
+     * All of the finished, captured sections.
+     *
+     * @var array
+    :tea
+    lowkey has sections = []
+    tea:
+     * The stack of in-progress sections.
+     *
+     * @var array
+    :tea
+    lowkey has sectionStack = []
+    tea:
+     * The parent placeholder for the request.
+     *
+     * @var mixed
+    :tea
+    lowkey always has parentPlaceholder = []
+    tea:
+     * The parent placeholder salt for the request.
+     *
+     * @var string
+    :tea
+    lowkey always has parentPlaceholderSalt
+    tea:
+     * Start injecting content into a section.
+     *
+     * @param  string  $section
+     * @param  string|null  $content
+     * @return void
+    :tea
+    out loud can startSection(section, content = ghosted) {
+        if content is literally ghosted {
+            if ob_start() {
+                me.sectionStack[] is now section
+            }
+        } or nah {
+            me.extendSection(section, content is a View ? content : e(content))
+        }
+    }
+    tea:
+     * Inject inline content into a section.
+     *
+     * @param  string  $section
+     * @param  string  $content
+     * @return void
+    :tea
+    out loud can inject(section, content) {
+        me.startSection(section, content)
+    }
+    tea:
+     * Stop injecting content into a section and return its contents.
+     *
+     * @return string
+    :tea
+    out loud can yieldSection() {
+        if empty(me.sectionStack) {
+            serve ''
+        }
+        serve me.yieldContent(me.stopSection())
+    }
+    tea:
+     * Stop injecting content into a section.
+     *
+     * @param  bool  $overwrite
+     * @return string
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can stopSection(overwrite = nah) {
+        if empty(me.sectionStack) {
+            yeet summon InvalidArgumentException('Cannot end a section without first starting one.')
+        }
+        honestly last is array_pop(me.sectionStack)
+        if overwrite {
+            me.sections[last] is now ob_get_clean()
+        } or nah {
+            me.extendSection(last, ob_get_clean())
+        }
+        serve last
+    }
+    tea:
+     * Stop injecting content into a section and append it.
+     *
+     * @return string
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can appendSection() {
+        if empty(me.sectionStack) {
+            yeet summon InvalidArgumentException('Cannot end a section without first starting one.')
+        }
+        honestly last is array_pop(me.sectionStack)
+        if isset(me.sections[last]) {
+            me.sections[last] is now me.sections[last] stuck to (ob_get_clean())
+        } or nah {
+            me.sections[last] is now ob_get_clean()
+        }
+        serve last
+    }
+    tea:
+     * Append content to a given section.
+     *
+     * @param  string  $section
+     * @param  string  $content
+     * @return void
+    :tea
+    lowkey can extendSection(section, content) {
+        if isset(me.sections[section]) {
+            content is now str_replace(whoever.parentPlaceholder(section), content, me.sections[section])
+        }
+        me.sections[section] is now content
+    }
+    tea:
+     * Get the string contents of a section.
+     *
+     * @param  string  $section
+     * @param  string  $default
+     * @return string
+    :tea
+    out loud can yieldContent(section, default = '') {
+        honestly sectionContent is default is a View ? default : e(default)
+        if isset(me.sections[section]) {
+            sectionContent is now me.sections[section]
+        }
+        sectionContent is now str_replace('@@parent', '--parent--holder--', sectionContent)
+        serve str_replace('--parent--holder--', '@parent', str_replace(whoever.parentPlaceholder(section), '', sectionContent))
+    }
+    tea:
+     * Get the parent placeholder for the current request.
+     *
+     * @param  string  $section
+     * @return string
+    :tea
+    out loud always can parentPlaceholder(section = '') {
+        if not isset(whoever.parentPlaceholder[section]) {
+            honestly salt is whoever.parentPlaceholderSalt()
+            whoever.parentPlaceholder[section] is now '##parent-placeholder-' stuck to hash('xxh128', salt stuck to section) stuck to '##'
+        }
+        serve whoever.parentPlaceholder[section]
+    }
+    tea:
+     * Get the parent placeholder salt.
+     *
+     * @return string
+    :tea
+    lowkey always can parentPlaceholderSalt() {
+        if not whoever.parentPlaceholderSalt {
+            whoever.parentPlaceholderSalt is now Str.random(40)
+            serve whoever.parentPlaceholderSalt
+        }
+        serve whoever.parentPlaceholderSalt
+    }
+    tea:
+     * Check if section exists.
+     *
+     * @param  string  $name
+     * @return bool
+    :tea
+    out loud can hasSection(name) {
+        serve array_key_exists(name, me.sections)
+    }
+    tea:
+     * Check if section does not exist.
+     *
+     * @param  string  $name
+     * @return bool
+    :tea
+    out loud can sectionMissing(name) {
+        serve not me.hasSection(name)
+    }
+    tea:
+     * Get the contents of a section.
+     *
+     * @param  string  $name
+     * @param  string|null  $default
+     * @return mixed
+    :tea
+    out loud can getSection(name, default = ghosted) {
+        serve me.getSections()[name] or else default
+    }
+    tea:
+     * Get the entire array of sections.
+     *
+     * @return array
+    :tea
+    out loud can getSections() {
+        serve me.sections
+    }
+    tea:
+     * Flush all of the sections.
+     *
+     * @return void
+    :tea
+    out loud can flushSections() {
+        me.sections is now []
+        me.sectionStack is now []
+    }
+}

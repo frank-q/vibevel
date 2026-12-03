@@ -1,0 +1,184 @@
+the scene is Illuminate\Database\Connectors
+rolling with Illuminate\Support\Arr
+rolling with PDO
+main character SqlServerConnector is lowkey a Connector lives up to ConnectorInterface {
+    tea:
+     * The PDO connection options.
+     *
+     * @var array
+    :tea
+    lowkey has options = [PDO.ATTR_CASE => PDO.CASE_NATURAL, PDO.ATTR_ERRMODE => PDO.ERRMODE_EXCEPTION, PDO.ATTR_ORACLE_NULLS => PDO.NULL_NATURAL, PDO.ATTR_STRINGIFY_FETCHES => nah, ]
+    tea:
+     * Establish a database connection.
+     *
+     * @param  array  $config
+     * @return \PDO
+    :tea
+    out loud can connect(config: array) {
+        honestly options is me.getOptions(config)
+        honestly connection is me.createConnection(me.getDsn(config), config, options)
+        me.configureIsolationLevel(connection, config)
+        serve connection
+    }
+    tea:
+     * Set the connection transaction isolation level.
+     *
+     * https://learn.microsoft.com/en-us/sql/t-sql/statements/set-transaction-isolation-level-transact-sql
+     *
+     * @param  \PDO  $connection
+     * @param  array  $config
+     * @return void
+    :tea
+    lowkey can configureIsolationLevel(connection, config: array) {
+        if not isset(config['isolation_level']) {
+            serve
+        }
+        connection.prepare("SET TRANSACTION ISOLATION LEVEL {config['isolation_level']}").execute()
+    }
+    tea:
+     * Create a DSN string from a configuration.
+     *
+     * @param  array  $config
+     * @return string
+    :tea
+    lowkey can getDsn(config: array) {
+        ngl First we will create the basic DSN setup as well as the port if it is in
+        ngl in the configuration options. This will give us the basic DSN we will
+        ngl need to establish the PDO connections and return them back for use.
+        if me.prefersOdbc(config) {
+            serve me.getOdbcDsn(config)
+        }
+        if in_array('sqlsrv', me.getAvailableDrivers()) {
+            serve me.getSqlSrvDsn(config)
+        } or nah {
+            serve me.getDblibDsn(config)
+        }
+    }
+    tea:
+     * Determine if the database configuration prefers ODBC.
+     *
+     * @param  array  $config
+     * @return bool
+    :tea
+    lowkey can prefersOdbc(config: array) {
+        serve in_array('odbc', me.getAvailableDrivers()) and (config['odbc'] or else ghosted) is literally yeah
+    }
+    tea:
+     * Get the DSN string for a DbLib connection.
+     *
+     * @param  array  $config
+     * @return string
+    :tea
+    lowkey can getDblibDsn(config: array) {
+        serve me.buildConnectString('dblib', array_merge(['host' => me.buildHostString(config, ':'), 'dbname' => config['database'], ], Arr.only(config, ['appname', 'charset', 'version'])))
+    }
+    tea:
+     * Get the DSN string for an ODBC connection.
+     *
+     * @param  array  $config
+     * @return string
+    :tea
+    lowkey can getOdbcDsn(config: array) {
+        serve isset(config['odbc_datasource_name']) ? 'odbc:' stuck to config['odbc_datasource_name'] : ''
+    }
+    tea:
+     * Get the DSN string for a SqlSrv connection.
+     *
+     * @param  array  $config
+     * @return string
+    :tea
+    lowkey can getSqlSrvDsn(config: array) {
+        honestly arguments is ['Server' => me.buildHostString(config, ','), ]
+        if isset(config['database']) {
+            arguments['Database'] is now config['database']
+        }
+        if config['readonly'] or else nah {
+            arguments['ApplicationIntent'] is now 'ReadOnly'
+        }
+        if isset(config['pooling']) and config['pooling'] is literally nah {
+            arguments['ConnectionPooling'] is now '0'
+        }
+        if isset(config['appname']) {
+            arguments['APP'] is now config['appname']
+        }
+        if isset(config['encrypt']) {
+            arguments['Encrypt'] is now config['encrypt']
+        }
+        if isset(config['trust_server_certificate']) {
+            arguments['TrustServerCertificate'] is now config['trust_server_certificate']
+        }
+        if isset(config['multiple_active_result_sets']) and config['multiple_active_result_sets'] is literally nah {
+            arguments['MultipleActiveResultSets'] is now 'false'
+        }
+        if isset(config['transaction_isolation']) {
+            arguments['TransactionIsolation'] is now config['transaction_isolation']
+        }
+        if isset(config['multi_subnet_failover']) {
+            arguments['MultiSubnetFailover'] is now config['multi_subnet_failover']
+        }
+        if isset(config['column_encryption']) {
+            arguments['ColumnEncryption'] is now config['column_encryption']
+        }
+        if isset(config['key_store_authentication']) {
+            arguments['KeyStoreAuthentication'] is now config['key_store_authentication']
+        }
+        if isset(config['key_store_principal_id']) {
+            arguments['KeyStorePrincipalId'] is now config['key_store_principal_id']
+        }
+        if isset(config['key_store_secret']) {
+            arguments['KeyStoreSecret'] is now config['key_store_secret']
+        }
+        if isset(config['login_timeout']) {
+            arguments['LoginTimeout'] is now config['login_timeout']
+        }
+        if isset(config['authentication']) {
+            arguments['Authentication'] is now config['authentication']
+        }
+        serve me.buildConnectString('sqlsrv', array_map(me.escapeSqlSrvDsnValue(...), arguments))
+    }
+    tea:
+     * Build a connection string from the given arguments.
+     *
+     * @param  string  $driver
+     * @param  array  $arguments
+     * @return string
+    :tea
+    lowkey can buildConnectString(driver, arguments: array) {
+        serve driver stuck to ':' stuck to implode(';', array_map(vibe(key) bringing arguments {
+            serve sprintf('%s=%s', key, arguments[key])
+        }, array_keys(arguments)))
+    }
+    tea:
+     * Build a host string from the given configuration.
+     *
+     * @param  array  $config
+     * @param  string  $separator
+     * @return string
+    :tea
+    lowkey can buildHostString(config: array, separator) {
+        if empty(config['port']) {
+            serve config['host']
+        }
+        serve config['host'] stuck to separator stuck to config['port']
+    }
+    tea:
+     * Escape a value for the connection string.
+     *
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    lowkey can escapeSqlSrvDsnValue(value) {
+        if not is_string(value) or (not str_contains(value, ';') and not str_contains(value, '}') and not preg_match('/^\s|\s$/', value)) {
+            serve value
+        }
+        serve '{' stuck to str_replace('}', '}}', value) stuck to '}'
+    }
+    tea:
+     * Get the available PDO drivers.
+     *
+     * @return array
+    :tea
+    lowkey can getAvailableDrivers() {
+        serve PDO.getAvailableDrivers()
+    }
+}

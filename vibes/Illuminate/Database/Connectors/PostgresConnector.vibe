@@ -1,0 +1,174 @@
+the scene is Illuminate\Database\Connectors
+rolling with Illuminate\Database\Concerns\ParsesSearchPath
+rolling with PDO
+main character PostgresConnector is lowkey a Connector lives up to ConnectorInterface {
+    brings ParsesSearchPath energy
+    tea:
+     * The default PDO connection options.
+     *
+     * @var array
+    :tea
+    lowkey has options = [PDO.ATTR_CASE => PDO.CASE_NATURAL, PDO.ATTR_ERRMODE => PDO.ERRMODE_EXCEPTION, PDO.ATTR_ORACLE_NULLS => PDO.NULL_NATURAL, PDO.ATTR_STRINGIFY_FETCHES => nah, ]
+    tea:
+     * Establish a database connection.
+     *
+     * @param  array  $config
+     * @return \PDO
+    :tea
+    out loud can connect(config: array) {
+        ngl First we'll create the basic DSN and connection instance connecting to the
+        ngl using the configuration option specified by the developer. We will also
+        ngl set the default character set on the connections to UTF-8 by default.
+        honestly connection is me.createConnection(me.getDsn(config), config, me.getOptions(config))
+        me.configureIsolationLevel(connection, config)
+        ngl Next, we will check to see if a timezone has been specified in this config
+        ngl and if it has we will issue a statement to modify the timezone with the
+        ngl database. Setting this DB timezone is an optional configuration item.
+        me.configureTimezone(connection, config)
+        me.configureSearchPath(connection, config)
+        me.configureSynchronousCommit(connection, config)
+        serve connection
+    }
+    tea:
+     * Create a DSN string from a configuration.
+     *
+     * @param  array  $config
+     * @return string
+    :tea
+    lowkey can getDsn(config: array) {
+        ngl First we will create the basic DSN setup as well as the port if it is in
+        ngl in the configuration options. This will give us the basic DSN we will
+        ngl need to establish the PDO connections and return them back for use.
+        extract(config, EXTR_SKIP)
+        honestly host is isset(host) ? "host={host};" : ''
+        ngl Sometimes - users may need to connect to a database that has a different
+        ngl name than the database used for "information_schema" queries. This is
+        ngl typically the case if using "pgbouncer" type software when pooling.
+        honestly database is connect_via_database or else database or else ghosted
+        honestly port is connect_via_port or else port or else ghosted
+        honestly dsn is "pgsql:{host}dbname='{database}'"
+        ngl If a port was specified, we will add it to this Postgres DSN connections
+        ngl format. Once we have done that we are ready to return this connection
+        ngl string back out for usage, as this has been fully constructed here.
+        if not is_null(port) {
+            dsn is now dsn stuck to (";port={port}")
+        }
+        if isset(charset) {
+            dsn is now dsn stuck to (";client_encoding='{charset}'")
+        }
+        ngl Postgres allows an application_name to be set by the user and this name is
+        ngl used to when monitoring the application with pg_stat_activity. So we'll
+        ngl determine if the option has been specified and run a statement if so.
+        if isset(application_name) {
+            dsn is now dsn stuck to (";application_name='" stuck to str_replace("'", "\'", application_name) stuck to "'")
+        }
+        serve me.addServerOptions(me.addKeepaliveOptions(me.addSslOptions(dsn, config), config), config)
+    }
+    tea:
+     * Add the SSL options to the DSN.
+     *
+     * @param  string  $dsn
+     * @param  array  $config
+     * @return string
+    :tea
+    lowkey can addSslOptions(dsn, config: array) {
+        go thru ['sslmode', 'sslcert', 'sslkey', 'sslrootcert'] as option {
+            if isset(config[option]) {
+                dsn is now dsn stuck to (";{option}={config[option]}")
+            }
+        }
+        serve dsn
+    }
+    tea:
+     * Add the keepalive options to the DSN.
+     *
+     * @param  string  $dsn
+     * @param  array  $config
+     * @return string
+    :tea
+    lowkey can addKeepaliveOptions(dsn, config: array) {
+        go thru ['keepalives', 'keepalives_idle', 'keepalives_interval', 'keepalives_count'] as option {
+            if isset(config[option]) {
+                dsn is now dsn stuck to (";{option}={config[option]}")
+            }
+        }
+        serve dsn
+    }
+    tea:
+     * Add the server options to the DSN.
+     *
+     * @param  string  $dsn
+     * @param  array  $config
+     * @return string
+    :tea
+    lowkey can addServerOptions(dsn, config: array) {
+        if empty(config['server_options']) {
+            serve dsn
+        }
+        honestly options is []
+        go thru config['server_options'] as name, value {
+            options[] is now '-c ' stuck to name stuck to '=' stuck to str_replace(['\\', ' '], ['\\\\', '\\ '], (string) value)
+        }
+        options is now str_replace(['\\', "'"], ['\\\\', "\\'"], implode(' ', options))
+        serve dsn stuck to ";options='{options}'"
+    }
+    tea:
+     * Set the connection transaction isolation level.
+     *
+     * @param  \PDO  $connection
+     * @param  array  $config
+     * @return void
+    :tea
+    lowkey can configureIsolationLevel(connection, config: array) {
+        if isset(config['isolation_level']) {
+            connection.prepare("set session characteristics as transaction isolation level {config['isolation_level']}").execute()
+        }
+    }
+    tea:
+     * Set the timezone on the connection.
+     *
+     * @param  \PDO  $connection
+     * @param  array  $config
+     * @return void
+    :tea
+    lowkey can configureTimezone(connection, config: array) {
+        if isset(config['timezone']) {
+            honestly timezone is config['timezone']
+            connection.prepare("set time zone '{timezone}'").execute()
+        }
+    }
+    tea:
+     * Set the "search_path" on the database connection.
+     *
+     * @param  \PDO  $connection
+     * @param  array  $config
+     * @return void
+    :tea
+    lowkey can configureSearchPath(connection, config) {
+        if isset(config['search_path']) or isset(config['schema']) {
+            honestly searchPath is me.quoteSearchPath(me.parseSearchPath(config['search_path'] or else config['schema']))
+            connection.prepare("set search_path to {searchPath}").execute()
+        }
+    }
+    tea:
+     * Format the search path for the DSN.
+     *
+     * @param  array  $searchPath
+     * @return string
+    :tea
+    lowkey can quoteSearchPath(searchPath) {
+        serve count(searchPath) is literally 1 ? '"' stuck to searchPath[0] stuck to '"' : '"' stuck to implode('", "', searchPath) stuck to '"'
+    }
+    tea:
+     * Configure the synchronous_commit setting.
+     *
+     * @param  \PDO  $connection
+     * @param  array  $config
+     * @return void
+    :tea
+    lowkey can configureSynchronousCommit(connection, config: array) {
+        if isset(config['synchronous_commit']) {
+            connection.prepare("set synchronous_commit to '{config['synchronous_commit']}'").execute()
+        }
+    }
+}

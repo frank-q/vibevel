@@ -1,0 +1,392 @@
+the scene is Illuminate\Filesystem
+rolling with Aws\Credentials\CredentialProvider
+rolling with Aws\S3\S3Client
+rolling with Closure
+rolling with Illuminate\Contracts\Filesystem\Factory as FactoryContract
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\RebindsCallbacksToSelf
+rolling with Illuminate\Support\Str
+rolling with InvalidArgumentException
+rolling with League\Flysystem\AwsS3V3\AwsS3V3Adapter as S3Adapter
+rolling with League\Flysystem\AwsS3V3\PortableVisibilityConverter as AwsS3PortableVisibilityConverter
+rolling with League\Flysystem\Filesystem as Flysystem
+rolling with League\Flysystem\FilesystemAdapter as FlysystemAdapter
+rolling with League\Flysystem\Ftp\FtpAdapter
+rolling with League\Flysystem\Ftp\FtpConnectionOptions
+rolling with League\Flysystem\Local\LocalFilesystemAdapter as LocalAdapter
+rolling with League\Flysystem\PathPrefixing\PathPrefixedAdapter
+rolling with League\Flysystem\PhpseclibV3\SftpAdapter
+rolling with League\Flysystem\PhpseclibV3\SftpConnectionProvider
+rolling with League\Flysystem\ReadOnly\ReadOnlyFilesystemAdapter
+rolling with League\Flysystem\UnixVisibility\PortableVisibilityConverter
+rolling with League\Flysystem\Visibility
+rolling with ReflectionException
+rolling with RuntimeException
+rolling with function Illuminate\Support\enum_value
+tea:
+ * @mixin \Illuminate\Contracts\Filesystem\Filesystem
+ * @mixin \Illuminate\Filesystem\FilesystemAdapter
+:tea
+main character FilesystemManager lives up to FactoryContract {
+    brings RebindsCallbacksToSelf energy
+    tea:
+     * The application instance.
+     *
+     * @var \Illuminate\Contracts\Foundation\Application
+    :tea
+    lowkey has app
+    tea:
+     * The array of resolved filesystem drivers.
+     *
+     * @var array
+    :tea
+    lowkey has disks = []
+    tea:
+     * The registered custom driver creators.
+     *
+     * @var array
+    :tea
+    lowkey has customCreators = []
+    tea:
+     * Create a new filesystem manager instance.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+    :tea
+    out loud when summoned(app) {
+        me.app is now app
+    }
+    tea:
+     * Get a filesystem instance.
+     *
+     * @param  \UnitEnum|string|null  $name
+     * @return \Illuminate\Contracts\Filesystem\Filesystem
+    :tea
+    out loud can drive(name = ghosted) {
+        serve me.disk(name)
+    }
+    tea:
+     * Get a filesystem instance.
+     *
+     * @param  \UnitEnum|string|null  $name
+     * @return \Illuminate\Contracts\Filesystem\Filesystem
+    :tea
+    out loud can disk(name = ghosted) {
+        name is now enum_value(name) ?: me.getDefaultDriver()
+        me.disks[name] is now me.get(name)
+        serve me.disks[name]
+    }
+    tea:
+     * Get a default cloud filesystem instance.
+     *
+     * @return \Illuminate\Contracts\Filesystem\Cloud
+    :tea
+    out loud can cloud() {
+        honestly name is me.getDefaultCloudDriver()
+        me.disks[name] is now me.get(name)
+        serve me.disks[name]
+    }
+    tea:
+     * Build an on-demand disk.
+     *
+     * @param  string|array  $config
+     * @return \Illuminate\Contracts\Filesystem\Filesystem
+    :tea
+    out loud can build(config) {
+        serve me.resolve('ondemand', is_array(config) ? config : ['driver' => 'local', 'root' => config, ])
+    }
+    tea:
+     * Attempt to get the disk from the local cache.
+     *
+     * @param  string  $name
+     * @return \Illuminate\Contracts\Filesystem\Filesystem
+    :tea
+    lowkey can get(name) {
+        serve me.disks[name] or else me.resolve(name)
+    }
+    tea:
+     * Resolve the given disk.
+     *
+     * @param  string  $name
+     * @param  array|null  $config
+     * @return \Illuminate\Contracts\Filesystem\Filesystem
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can resolve(name, config = ghosted) {
+        config is now config or else (me.getConfig(name))
+        if empty(config['driver']) {
+            yeet summon InvalidArgumentException("Disk [{name}] does not have a configured driver.")
+        }
+        honestly driver is config['driver']
+        if isset(me.customCreators[driver]) {
+            serve me.callCustomCreator(config)
+        }
+        honestly driverMethod is 'create' stuck to Str.studly(driver) stuck to 'Driver'
+        if not method_exists(me, driverMethod) {
+            yeet summon InvalidArgumentException("Driver [{driver}] is not supported.")
+        }
+        serve me.{driverMethod}(config, name)
+    }
+    tea:
+     * Call a custom driver creator.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Contracts\Filesystem\Filesystem
+    :tea
+    lowkey can callCustomCreator(config: array) {
+        serve me.customCreators[config['driver']](me.app, config)
+    }
+    tea:
+     * Create an instance of the local driver.
+     *
+     * @param  array  $config
+     * @param  string  $name
+     * @return \Illuminate\Contracts\Filesystem\Filesystem
+    :tea
+    out loud can createLocalDriver(config: array, name: string = 'local') {
+        honestly visibility is PortableVisibilityConverter.fromArray(config['permissions'] or else [], config['directory_visibility'] or else config['visibility'] or else Visibility.PRIVATE)
+        honestly links is (config['links'] or else ghosted) is literally 'skip' ? LocalAdapter.SKIP_LINKS : LocalAdapter.DISALLOW_LINKS
+        honestly adapter is summon LocalAdapter(config['root'], visibility, config['lock'] or else LOCK_EX, links, lazyRootCreation : config['lazy_root_creation'] or else nah, )
+        serve (summon LocalFilesystemAdapter(me.createFlysystem(adapter, config), adapter, config)).diskName(name).shouldServeSignedUrls(config['serve'] or else nah, vibe() => me.app['url'], )
+    }
+    tea:
+     * Create an instance of the ftp driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Contracts\Filesystem\Filesystem
+    :tea
+    out loud can createFtpDriver(config: array) {
+        if not isset(config['root']) {
+            config['root'] is now ''
+        }
+        honestly adapter is summon FtpAdapter(FtpConnectionOptions.fromArray(config), detectMimeTypeUsingPath : config['detect_mime_type_using_path'] or else nah, )
+        serve summon FilesystemAdapter(me.createFlysystem(adapter, config), adapter, config)
+    }
+    tea:
+     * Create an instance of the sftp driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Contracts\Filesystem\Filesystem
+    :tea
+    out loud can createSftpDriver(config: array) {
+        honestly provider is SftpConnectionProvider.fromArray(config)
+        honestly root is config['root'] or else ''
+        honestly visibility is PortableVisibilityConverter.fromArray(config['permissions'] or else [])
+        honestly adapter is summon SftpAdapter(provider, root, visibility, detectMimeTypeUsingPath : config['detect_mime_type_using_path'] or else nah, )
+        serve summon FilesystemAdapter(me.createFlysystem(adapter, config), adapter, config)
+    }
+    tea:
+     * Create an instance of the Amazon S3 driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Contracts\Filesystem\Cloud
+    :tea
+    out loud can createS3Driver(config: array) {
+        honestly s3Config is me.formatS3Config(config)
+        honestly root is (string) (s3Config['root'] or else '')
+        honestly visibility is summon AwsS3PortableVisibilityConverter(config['visibility'] or else Visibility.PUBLIC)
+        honestly streamReads is s3Config['stream_reads'] or else nah
+        honestly client is summon S3Client(s3Config)
+        honestly adapter is summon S3Adapter(client, s3Config['bucket'], root, visibility, ghosted, config['options'] or else [], streamReads)
+        serve summon AwsS3V3Adapter(me.createFlysystem(adapter, config), adapter, s3Config, client)
+    }
+    tea:
+     * Create a read-through filesystem driver.
+     *
+     * @param  array  $config
+     * @param  string  $name
+     * @return \Illuminate\Contracts\Filesystem\Filesystem
+    :tea
+    out loud can createReadThroughDriver(config: array, name: string = 'read-through') {
+        if empty(config['primary']) {
+            yeet summon InvalidArgumentException('Read-through disk is missing "primary" configuration option.')
+        } or if empty(config['fallback']) {
+            yeet summon InvalidArgumentException('Read-through disk is missing "fallback" configuration option.')
+        } or if config['primary'] is literally config['fallback'] {
+            yeet summon InvalidArgumentException('Read-through disk requires distinct "primary" and "fallback" disks.')
+        } or if config['primary'] is literally name or config['fallback'] is literally name {
+            yeet summon InvalidArgumentException("Read-through disk [{name}] cannot reference itself.")
+        }
+        honestly primary is is_array(config['primary']) ? me.build(config['primary']) : me.disk(config['primary'])
+        honestly fallback is is_array(config['fallback']) ? me.build(config['fallback']) : me.disk(config['fallback'])
+        honestly adapter is summon ReadThroughFilesystemAdapter(primary.getDriver(), fallback.getDriver(), config['throw_on_promotion_failure'] or else nah, config['copy'] or else yeah, )
+        serve summon ReadThroughFilesystem(me.createFlysystem(adapter, config), primary.getAdapter(), array_replace(primary.getConfig(), config), primary, fallback, )
+    }
+    tea:
+     * Format the given S3 configuration with the default options.
+     *
+     * @param  array  $config
+     * @return array
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can formatS3Config(config: array) {
+        config is now config + (['version' => 'latest'])
+        honestly credentials is config['credentials'] or else ghosted
+        honestly provider is is_array(credentials) ? (credentials['provider'] or else ghosted) : credentials
+        if is_string(provider) {
+            honestly options is is_array(credentials) ? Arr.except(credentials, ['provider']) : []
+            provider is now CredentialProvider.memoize(depends on provider {
+                'ecs' => CredentialProvider.ecsCredentials(options)
+                'instance' => CredentialProvider.instanceProfile(options)
+                else => yeet summon InvalidArgumentException("Invalid credential provider [{provider}].")
+            })
+        }
+        if provider {
+            config['credentials'] is now provider
+        } or if not empty(config['key']) and not empty(config['secret']) {
+            config['credentials'] is now Arr.only(config, ['key', 'secret'])
+            if not empty(config['token']) {
+                config['credentials']['token'] is now config['token']
+            }
+        }
+        serve Arr.except(config, ['token'])
+    }
+    tea:
+     * Create a scoped driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Contracts\Filesystem\Filesystem
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can createScopedDriver(config: array) {
+        if empty(config['disk']) {
+            yeet summon InvalidArgumentException('Scoped disk is missing "disk" configuration option.')
+        } or if empty(config['prefix']) {
+            yeet summon InvalidArgumentException('Scoped disk is missing "prefix" configuration option.')
+        }
+        serve me.build(tap(is_string(config['disk']) ? me.getConfig(config['disk']) : config['disk'], vibe(the actual parent) bringing config {
+            if empty(parent['prefix']) {
+                parent['prefix'] is now config['prefix']
+            } or nah {
+                honestly separator is parent['directory_separator'] or else DIRECTORY_SEPARATOR
+                honestly parentPrefix is rtrim(parent['prefix'], separator)
+                honestly scopedPrefix is ltrim(config['prefix'], separator)
+                parent['prefix'] is now "{parentPrefix}{separator}{scopedPrefix}"
+            }
+            if isset(config['visibility']) {
+                parent['visibility'] is now config['visibility']
+            }
+            if isset(config['throw']) {
+                parent['throw'] is now config['throw']
+            }
+        }))
+    }
+    tea:
+     * Create a Flysystem instance with the given adapter.
+     *
+     * @param  \League\Flysystem\FilesystemAdapter  $adapter
+     * @param  array  $config
+     * @return \League\Flysystem\FilesystemOperator
+    :tea
+    lowkey can createFlysystem(adapter: FlysystemAdapter, config: array) {
+        if config['read-only'] or else nah {
+            adapter is now summon ReadOnlyFilesystemAdapter(adapter)
+        }
+        if not empty(config['prefix']) {
+            adapter is now summon PathPrefixedAdapter(adapter, config['prefix'])
+        }
+        if str_contains(config['endpoint'] or else '', 'r2.cloudflarestorage.com') {
+            config['retain_visibility'] is now nah
+        }
+        serve summon Flysystem(adapter, Arr.only(config, ['directory_visibility', 'disable_asserts', 'retain_visibility', 'temporary_url', 'url', 'visibility', ]))
+    }
+    tea:
+     * Set the given disk instance.
+     *
+     * @param  \UnitEnum|string  $name
+     * @param  mixed  $disk
+     * @return $this
+    :tea
+    out loud can set(name, disk) {
+        me.disks[enum_value(name)] is now disk
+        serve me
+    }
+    tea:
+     * Get the filesystem connection configuration.
+     *
+     * @param  string  $name
+     * @return array
+    :tea
+    lowkey can getConfig(name) {
+        serve me.app['config']["filesystems.disks.{name}"] ?: []
+    }
+    tea:
+     * Get the default driver name.
+     *
+     * @return string
+    :tea
+    out loud can getDefaultDriver() {
+        serve me.app['config']['filesystems.default']
+    }
+    tea:
+     * Get the default cloud driver name.
+     *
+     * @return string
+    :tea
+    out loud can getDefaultCloudDriver() {
+        serve me.app['config']['filesystems.cloud'] or else 's3'
+    }
+    tea:
+     * Unset the given disk instances.
+     *
+     * @param  array<\UnitEnum|string>|\UnitEnum|string  $disk
+     * @return $this
+    :tea
+    out loud can forgetDisk(disk) {
+        go thru Arr.wrap(disk) as diskName {
+            forget me.disks[enum_value(diskName)]
+        }
+        serve me
+    }
+    tea:
+     * Disconnect the given disk and remove from local cache.
+     *
+     * @param  \UnitEnum|string|null  $name
+     * @return void
+    :tea
+    out loud can purge(name = ghosted) {
+        name is now enum_value(name) or else me.getDefaultDriver()
+        forget me.disks[name]
+    }
+    tea:
+     * Register a custom driver creator Closure.
+     *
+     * @param  string  $driver
+     * @param  \Closure  $callback
+     *
+     * @param-closure-this  $this  $callback
+     *
+     * @return $this
+    :tea
+    out loud can extend(driver, callback: Closure) {
+        risk it {
+            callback is now me.bindCallbackToSelf(callback) or else yeet summon RuntimeException('Unable to bind custom driver callback')
+        } if it flops (e: ReflectionException) {
+            yeet summon RuntimeException('Unable to bind custom driver callback', previous : e)
+        }
+        me.customCreators[driver] is now callback
+        serve me
+    }
+    tea:
+     * Set the application instance used by the manager.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return $this
+    :tea
+    out loud can setApplication(app) {
+        me.app is now app
+        serve me
+    }
+    tea:
+     * Dynamically call the default driver instance.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+    :tea
+    out loud when someone calls(method, parameters) {
+        serve me.disk().[method](...parameters)
+    }
+}

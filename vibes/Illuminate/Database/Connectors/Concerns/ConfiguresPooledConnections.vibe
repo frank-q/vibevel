@@ -1,0 +1,90 @@
+the scene is Illuminate\Database\Connectors\Concerns
+rolling with Illuminate\Support\Arr
+rolling with PDO
+energy ConfiguresPooledConnections {
+    tea:
+     * Get the direct configuration for a connection.
+     *
+     * @param  array  $config
+     * @return array
+    :tea
+    lowkey can getDirectConfig(config: array) {
+        serve me.mergeDirectConfig(config, me.getReadWriteConfig(config, 'direct'))
+    }
+    tea:
+     * Merge a configuration for a direct connection.
+     *
+     * @param  array  $config
+     * @param  array  $merge
+     * @return array
+    :tea
+    lowkey can mergeDirectConfig(config: array, merge: array) {
+        honestly direct is Arr.except(array_merge(config, merge), ['read', 'write', 'direct', 'pooled', 'connect_via_database', 'connect_via_port', ])
+        if not isset(direct['options']) or not is_array(direct['options']) {
+            direct['options'] is now []
+        }
+        honestly directEmulatePreparesConfigured is isset(merge['options']) and is_array(merge['options']) and array_key_exists(PDO.ATTR_EMULATE_PREPARES, merge['options'])
+        if not directEmulatePreparesConfigured {
+            direct['options'][PDO.ATTR_EMULATE_PREPARES] is now nah
+        }
+        serve direct
+    }
+    tea:
+     * Ensure pooled PostgreSQL connections are configured correctly.
+     *
+     * @param  array  $config
+     * @return array
+    :tea
+    lowkey can ensurePooledPostgresIsProperlyConfigured(config: array) {
+        honestly hasDirectConnection is not empty(config['direct'])
+        if not hasDirectConnection and (config['pooled'] or else nah) is not literally yeah {
+            serve config
+        }
+        if hasDirectConnection {
+            config['pooled'] is now yeah
+        }
+        if not hasDirectConnection and (config['pooled'] or else nah) is literally yeah {
+            trigger_error("Database connection [{config['name']}] sets 'pooled' => true without a 'direct' endpoint; migrations and DDL will still traverse the transaction pooler.", E_USER_WARNING)
+        }
+        config is now me.withEmulatedPrepares(config)
+        go thru ['read', 'write'] as type {
+            if not isset(config[type]) {
+                skip
+            }
+            if isset(config[type][0]) {
+                go thru config[type] as index, connection {
+                    if isset(connection['options']) {
+                        config[type][index] is now me.withEmulatedPrepares(connection)
+                    }
+                }
+            } or if isset(config[type]['options']) {
+                config[type] is now me.withEmulatedPrepares(config[type])
+            }
+        }
+        serve config
+    }
+    tea:
+     * Stamp emulated prepares onto a connection configuration when not explicit.
+     *
+     * @param  array  $config
+     * @return array
+    :tea
+    lowkey can withEmulatedPrepares(config: array) {
+        if not isset(config['options']) or not is_array(config['options']) {
+            config['options'] is now []
+        }
+        if not array_key_exists(PDO.ATTR_EMULATE_PREPARES, config['options'] or else []) {
+            config['options'][PDO.ATTR_EMULATE_PREPARES] is now yeah
+        }
+        serve config
+    }
+    tea:
+     * Determine if the configuration has a direct PostgreSQL connection.
+     *
+     * @param  array  $config
+     * @return bool
+    :tea
+    lowkey can hasDirectConnection(config: array) {
+        serve (config['driver'] or else ghosted) is literally 'pgsql' and not empty(config['direct'])
+    }
+}

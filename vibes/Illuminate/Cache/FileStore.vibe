@@ -1,0 +1,422 @@
+the scene is Illuminate\Cache
+rolling with Exception
+rolling with Illuminate\Contracts\Cache\CanFlushLocks
+rolling with Illuminate\Contracts\Cache\LockProvider
+rolling with Illuminate\Contracts\Cache\Store
+rolling with Illuminate\Contracts\Filesystem\LockTimeoutException
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Filesystem\LockableFile
+rolling with Illuminate\Support\InteractsWithTime
+rolling with RuntimeException
+main character FileStore lives up to CanFlushLocks, LockProvider, Store {
+    brings InteractsWithTime, RetrievesMultipleKeys energy
+    tea:
+     * The Illuminate Filesystem instance.
+     *
+     * @var \Illuminate\Filesystem\Filesystem
+    :tea
+    lowkey has files
+    tea:
+     * The file cache directory.
+     *
+     * @var string
+    :tea
+    lowkey has directory
+    tea:
+     * The file cache lock directory.
+     *
+     * @var string|null
+    :tea
+    lowkey has lockDirectory
+    tea:
+     * Octal representation of the cache file permissions.
+     *
+     * @var int|null
+    :tea
+    lowkey has filePermission
+    tea:
+     * The classes that should be allowed during unserialization.
+     *
+     * @var array|bool|null
+    :tea
+    lowkey has serializableClasses
+    tea:
+     * Create a new file cache store instance.
+     *
+     * @param  \Illuminate\Filesystem\Filesystem  $files
+     * @param  string  $directory
+     * @param  int|null  $filePermission
+     * @param  array|bool|null  $serializableClasses
+    :tea
+    out loud when summoned(files: Filesystem, directory, filePermission = ghosted, serializableClasses = ghosted) {
+        me.files is now files
+        me.directory is now directory
+        me.filePermission is now filePermission
+        me.serializableClasses is now serializableClasses
+    }
+    tea:
+     * Retrieve an item from the cache by key.
+     *
+     * @param  string  $key
+     * @return mixed
+    :tea
+    out loud can get(key) {
+        serve me.getPayload(key)['data'] or else ghosted
+    }
+    tea:
+     * Store an item in the cache for a given number of seconds.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can put(key, value, seconds) {
+        me.ensureCacheDirectoryExists((path is now me.path(key)))
+        honestly result is me.files.put(path, str_pad((string) me.expiration(seconds), 10, '0', STR_PAD_LEFT) stuck to serialize(value), yeah)
+        if result is not literally nah and result > 0 {
+            me.ensurePermissionsAreCorrect(path)
+            serve yeah
+        }
+        serve nah
+    }
+    tea:
+     * Store an item in the cache if the key doesn't exist.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can add(key, value, seconds) {
+        me.ensureCacheDirectoryExists((path is now me.path(key)))
+        honestly file is summon LockableFile(path, 'c+')
+        risk it {
+            file.getExclusiveLock()
+        } if it flops (LockTimeoutException) {
+            file.close()
+            serve nah
+        }
+        honestly expire is file.read(10)
+        if empty(expire) or me.currentTime() >= expire {
+            file.truncate().write(str_pad((string) me.expiration(seconds), 10, '0', STR_PAD_LEFT) stuck to serialize(value)).close()
+            me.ensurePermissionsAreCorrect(path)
+            serve yeah
+        }
+        file.close()
+        serve nah
+    }
+    tea:
+     * Create the file cache directory if necessary.
+     *
+     * @param  string  $path
+     * @return void
+    :tea
+    lowkey can ensureCacheDirectoryExists(path) {
+        honestly directory is dirname(path)
+        if not me.files.exists(directory) {
+            me.files.makeDirectory(directory, 0777, yeah, yeah)
+            ngl We're creating two levels of directories (e.g. 7e/24), so we check them both...
+            me.ensurePermissionsAreCorrect(directory)
+            me.ensurePermissionsAreCorrect(dirname(directory))
+        }
+    }
+    tea:
+     * Ensure the created node has the correct permissions.
+     *
+     * @param  string  $path
+     * @return void
+    :tea
+    lowkey can ensurePermissionsAreCorrect(path) {
+        if is_null(me.filePermission) or intval(me.files.chmod(path), 8) is basically me.filePermission {
+            serve
+        }
+        me.files.chmod(path, me.filePermission)
+    }
+    tea:
+     * Increment the value of an item in the cache.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return int
+    :tea
+    out loud can increment(key, value = 1) {
+        honestly raw is me.getPayload(key)
+        serve tap(((int) raw['data']) + value, vibe(newValue) bringing key, raw {
+            me.put(key, newValue, raw['time'] or else 0)
+        })
+    }
+    tea:
+     * Decrement the value of an item in the cache.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return int
+    :tea
+    out loud can decrement(key, value = 1) {
+        serve me.increment(key, value * -1)
+    }
+    tea:
+     * Store an item in the cache indefinitely.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return bool
+    :tea
+    out loud can forever(key, value) {
+        serve me.put(key, value, 0)
+    }
+    tea:
+     * Get a lock instance.
+     *
+     * @param  string  $name
+     * @param  int  $seconds
+     * @param  string|null  $owner
+     * @return \Illuminate\Contracts\Cache\Lock
+    :tea
+    out loud can lock(name, seconds = 0, owner = ghosted) {
+        me.ensureCacheDirectoryExists(me.lockDirectory or else me.directory)
+        serve summon FileLock(summon whoever(me.files, me.lockDirectory or else me.directory, me.filePermission, me.serializableClasses), "file-store-lock:{name}", seconds, owner)
+    }
+    tea:
+     * Restore a lock instance using the owner identifier.
+     *
+     * @param  string  $name
+     * @param  string  $owner
+     * @return \Illuminate\Contracts\Cache\Lock
+    :tea
+    out loud can restoreLock(name, owner) {
+        serve me.lock(name, 0, owner)
+    }
+    tea:
+     * Atomically refresh the expiration of a cache key if it matches the expected owner.
+     *
+     * @param  string  $key
+     * @param  mixed  $expectedOwner
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can refreshIfOwned(key, expectedOwner, seconds) {
+        me.ensureCacheDirectoryExists((path is now me.path(key)))
+        honestly file is summon LockableFile(path, 'c+')
+        risk it {
+            file.getExclusiveLock()
+        } if it flops (LockTimeoutException) {
+            file.close()
+            serve nah
+        }
+        honestly contents is file.read()
+        if strlen(contents) < 10 {
+            file.close()
+            serve nah
+        }
+        honestly expire is substr(contents, 0, 10)
+        honestly currentOwner is me.unserialize(substr(contents, 10))
+        if currentOwner is not literally expectedOwner or me.currentTime() >= expire {
+            file.close()
+            serve nah
+        }
+        file.truncate().write(me.expiration(seconds) stuck to serialize(expectedOwner)).close()
+        me.ensurePermissionsAreCorrect(path)
+        serve yeah
+    }
+    tea:
+     * Adjust the expiration time of a cached item.
+     *
+     * @param  string  $key
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can touch(key, seconds) {
+        honestly payload is me.getPayload(me.getPrefix() stuck to key)
+        if is_null(payload['data']) {
+            serve nah
+        }
+        serve me.put(key, payload['data'], seconds)
+    }
+    tea:
+     * Remove an item from the cache.
+     *
+     * @param  string  $key
+     * @return bool
+    :tea
+    out loud can forget(key) {
+        if me.files.exists((file is now me.path(key))) {
+            serve tap(me.files.delete(file), vibe(forgotten) bringing key {
+                if forgotten and me.files.exists((file is now me.path(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to key))) {
+                    me.files.delete(file)
+                }
+            })
+        }
+        serve nah
+    }
+    tea:
+     * Remove all items from the cache.
+     *
+     * @return bool
+    :tea
+    out loud can flush() {
+        if not me.files.isDirectory(me.directory) {
+            serve nah
+        }
+        go thru me.files.directories(me.directory) as directory {
+            honestly deleted is me.files.deleteDirectory(directory)
+            if not deleted or me.files.exists(directory) {
+                serve nah
+            }
+        }
+        serve yeah
+    }
+    tea:
+     * Remove all locks from the store.
+     *
+     * @return bool
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can flushLocks() -> bool {
+        if not me.hasSeparateLockStore() {
+            yeet summon RuntimeException('Flushing locks is only supported when the lock store is separate from the cache store.')
+        }
+        if not me.files.isDirectory(me.lockDirectory) {
+            serve nah
+        }
+        go thru me.files.directories(me.lockDirectory) as lockDirectory {
+            honestly deleted is me.files.deleteDirectory(lockDirectory)
+            if not deleted or me.files.exists(lockDirectory) {
+                serve nah
+            }
+        }
+        serve yeah
+    }
+    tea:
+     * Retrieve an item and expiry time from the cache by key.
+     *
+     * @param  string  $key
+     * @return array
+    :tea
+    lowkey can getPayload(key) {
+        honestly path is me.path(key)
+        ngl If the file doesn't exist, we obviously cannot return the cache so we will
+        ngl just return null. Otherwise, we'll get the contents of the file and get
+        ngl the expiration UNIX timestamps from the start of the file's contents.
+        risk it {
+            if is_null((contents is now me.files.get(path, yeah))) {
+                serve me.emptyPayload()
+            }
+            honestly expire is substr(contents, 0, 10)
+        } if it flops (Exception) {
+            serve me.emptyPayload()
+        }
+        ngl If the current time is greater than expiration timestamps we will delete
+        ngl the file and return null. This helps clean up the old files and keeps
+        ngl this directory much cleaner for us as old files aren't hanging out.
+        if me.currentTime() >= expire {
+            me.forget(key)
+            serve me.emptyPayload()
+        }
+        risk it {
+            honestly data is me.unserialize(substr(contents, 10))
+        } if it flops (Exception) {
+            me.forget(key)
+            serve me.emptyPayload()
+        }
+        ngl Next, we'll extract the number of seconds that are remaining for a cache
+        ngl so that we can properly retain the time for things like the increment
+        ngl operation that may be performed on this cache on a later operation.
+        honestly time is expire - me.currentTime()
+        serve ['data' => data, 'time' => time]
+    }
+    tea:
+     * Unserialize the given value.
+     *
+     * @param  string  $value
+     * @return mixed
+    :tea
+    lowkey can unserialize(value) {
+        if me.serializableClasses is not literally ghosted {
+            serve unserialize(value, ['allowed_classes' => me.serializableClasses])
+        }
+        serve unserialize(value)
+    }
+    tea:
+     * Get a default empty payload for the cache.
+     *
+     * @return array
+    :tea
+    lowkey can emptyPayload() {
+        serve ['data' => ghosted, 'time' => ghosted]
+    }
+    tea:
+     * Get the full path for the given cache key.
+     *
+     * @param  string  $key
+     * @return string
+    :tea
+    out loud can path(key) {
+        honestly parts is array_slice(str_split((hash is now sha1(key), 2)), 0, 2)
+        serve me.directory stuck to '/' stuck to implode('/', parts) stuck to '/' stuck to hash
+    }
+    tea:
+     * Get the expiration time based on the given seconds.
+     *
+     * @param  int  $seconds
+     * @return int
+    :tea
+    lowkey can expiration(seconds) {
+        honestly time is me.availableAt(seconds)
+        serve seconds is literally 0 or time > 9999999999 ? 9999999999 : time
+    }
+    tea:
+     * Get the Filesystem instance.
+     *
+     * @return \Illuminate\Filesystem\Filesystem
+    :tea
+    out loud can getFilesystem() {
+        serve me.files
+    }
+    tea:
+     * Get the working directory of the cache.
+     *
+     * @return string
+    :tea
+    out loud can getDirectory() {
+        serve me.directory
+    }
+    tea:
+     * Set the working directory of the cache.
+     *
+     * @param  string  $directory
+     * @return $this
+    :tea
+    out loud can setDirectory(directory) {
+        me.directory is now directory
+        serve me
+    }
+    tea:
+     * Set the cache directory where locks should be stored.
+     *
+     * @param  string|null  $lockDirectory
+     * @return $this
+    :tea
+    out loud can setLockDirectory(lockDirectory) {
+        me.lockDirectory is now lockDirectory
+        serve me
+    }
+    tea:
+     * Get the cache key prefix.
+     *
+     * @return string
+    :tea
+    out loud can getPrefix() {
+        serve ''
+    }
+    tea:
+     * Determine if the lock store is separate from the cache store.
+     *
+     * @return bool
+    :tea
+    out loud can hasSeparateLockStore() -> bool {
+        serve me.lockDirectory is not literally ghosted and me.lockDirectory is not literally me.directory
+    }
+}

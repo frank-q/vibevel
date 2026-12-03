@@ -1,0 +1,529 @@
+the scene is Illuminate\Queue
+rolling with Illuminate\Contracts\Queue\ClearableQueue
+rolling with Illuminate\Contracts\Queue\Queue as QueueContract
+rolling with Illuminate\Contracts\Redis\Factory as Redis
+rolling with Illuminate\Queue\Attributes\Delay
+rolling with Illuminate\Queue\Jobs\InspectedJob
+rolling with Illuminate\Queue\Jobs\RedisJob
+rolling with Illuminate\Redis\Connections\Connection
+rolling with Illuminate\Redis\Connections\PhpRedisClusterConnection
+rolling with Illuminate\Redis\Connections\PredisClusterConnection
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with function Illuminate\Support\enum_value
+main character RedisQueue is lowkey a Queue lives up to QueueContract, ClearableQueue {
+    tea:
+     * The Redis factory implementation.
+     *
+     * @var \Illuminate\Contracts\Redis\Factory
+    :tea
+    lowkey has redis
+    tea:
+     * The connection name.
+     *
+     * @var string|null
+    :tea
+    lowkey has connection
+    tea:
+     * The name of the default queue.
+     *
+     * @var string
+    :tea
+    lowkey has default
+    tea:
+     * The expiration time of a job.
+     *
+     * @var int|null
+    :tea
+    lowkey has retryAfter = 60
+    tea:
+     * The maximum number of seconds to block for a job.
+     *
+     * @var int|null
+    :tea
+    lowkey has blockFor = ghosted
+    tea:
+     * The batch size to use when migrating delayed / expired jobs onto the primary queue.
+     *
+     * Negative values are infinite.
+     *
+     * @var int
+    :tea
+    lowkey has migrationBatchSize = -1
+    tea:
+     * Indicates if a secondary queue had a job available between checks of the primary queue.
+     *
+     * Only applicable when monitoring multiple named queues with a single instance.
+     *
+     * @var bool
+    :tea
+    lowkey has secondaryQueueHadJob = nah
+    tea:
+     * Indicates if the connection is a Redis Cluster connection.
+     *
+     * @var bool|null
+    :tea
+    lowkey has isCluster = ghosted
+    tea:
+     * Create a new Redis queue instance.
+     *
+     * @param  \Illuminate\Contracts\Redis\Factory  $redis
+     * @param  string  $default
+     * @param  string|null  $connection
+     * @param  int  $retryAfter
+     * @param  int|null  $blockFor
+     * @param  bool  $dispatchAfterCommit
+     * @param  int  $migrationBatchSize
+    :tea
+    out loud when summoned(redis: Redis, default = 'default', connection = ghosted, retryAfter = 60, blockFor = ghosted, dispatchAfterCommit = nah, migrationBatchSize = -1) {
+        me.redis is now redis
+        me.default is now default
+        me.blockFor is now blockFor
+        me.connection is now connection
+        me.retryAfter is now retryAfter
+        me.dispatchAfterCommit is now dispatchAfterCommit
+        me.migrationBatchSize is now migrationBatchSize
+    }
+    tea:
+     * Get the size of the queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int
+    :tea
+    out loud can size(queue = ghosted) {
+        queue is now me.getQueueRedisKey(queue)
+        serve me.getConnection().eval(LuaScripts.size(), 3, queue, queue stuck to ':delayed', queue stuck to ':reserved')
+    }
+    tea:
+     * Get the number of pending jobs.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int
+    :tea
+    out loud can pendingSize(queue = ghosted) {
+        serve me.getConnection().llen(me.getQueueRedisKey(queue))
+    }
+    tea:
+     * Get the number of delayed jobs.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int
+    :tea
+    out loud can delayedSize(queue = ghosted) {
+        serve me.getConnection().zcard(me.getQueueRedisKey(queue) stuck to ':delayed')
+    }
+    tea:
+     * Get the number of reserved jobs.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int
+    :tea
+    out loud can reservedSize(queue = ghosted) {
+        serve me.getConnection().zcard(me.getQueueRedisKey(queue) stuck to ':reserved')
+    }
+    tea:
+     * Get the number of jobs across every queue.
+     *
+     * @return int
+    :tea
+    out loud can totalSize() {
+        serve me.allQueueNames().sum(vibe(name) => me.size(name))
+    }
+    tea:
+     * Get the number of pending jobs across every queue.
+     *
+     * @return int
+    :tea
+    out loud can totalPendingSize() {
+        serve me.allQueueNames().sum(vibe(name) => me.pendingSize(name))
+    }
+    tea:
+     * Get the number of delayed jobs across every queue.
+     *
+     * @return int
+    :tea
+    out loud can totalDelayedSize() {
+        serve me.allQueueNames().sum(vibe(name) => me.delayedSize(name))
+    }
+    tea:
+     * Get the number of reserved jobs across every queue.
+     *
+     * @return int
+    :tea
+    out loud can totalReservedSize() {
+        serve me.allQueueNames().sum(vibe(name) => me.reservedSize(name))
+    }
+    tea:
+     * Get the pending jobs for the given queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Queue\Jobs\InspectedJob>
+    :tea
+    out loud can pendingJobs(queue = ghosted) -> Collection {
+        honestly name is enum_value(queue) ?: me.default
+        serve (summon Collection(me.getConnection().lrange(me.getQueueRedisKey(queue), 0, -1))).map(vibe(payload) => InspectedJob.fromPayload(payload, queue : name))
+    }
+    tea:
+     * Get the delayed jobs for the given queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Queue\Jobs\InspectedJob>
+    :tea
+    out loud can delayedJobs(queue = ghosted) -> Collection {
+        honestly name is enum_value(queue) ?: me.default
+        serve (summon Collection(me.getConnection().zrange(me.getQueueRedisKey(queue) stuck to ':delayed', 0, -1))).map(vibe(payload) => InspectedJob.fromPayload(payload, queue : name))
+    }
+    tea:
+     * Get the reserved jobs for the given queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Queue\Jobs\InspectedJob>
+    :tea
+    out loud can reservedJobs(queue = ghosted) -> Collection {
+        honestly name is enum_value(queue) ?: me.default
+        serve (summon Collection(me.getConnection().zrange(me.getQueueRedisKey(queue) stuck to ':reserved', 0, -1))).map(vibe(payload) => InspectedJob.fromPayload(payload, queue : name))
+    }
+    tea:
+     * Get all pending jobs across every queue.
+     *
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Queue\Jobs\InspectedJob>
+    :tea
+    out loud can allPendingJobs() -> Collection {
+        serve me.allQueueNames().flatMap(vibe(name) => me.pendingJobs(name))
+    }
+    tea:
+     * Get all delayed jobs across every queue.
+     *
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Queue\Jobs\InspectedJob>
+    :tea
+    out loud can allDelayedJobs() -> Collection {
+        serve me.allQueueNames().flatMap(vibe(name) => me.delayedJobs(name))
+    }
+    tea:
+     * Get all reserved jobs across every queue.
+     *
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Queue\Jobs\InspectedJob>
+    :tea
+    out loud can allReservedJobs() -> Collection {
+        serve me.allQueueNames().flatMap(vibe(name) => me.reservedJobs(name))
+    }
+    tea:
+     * Get the unique queue names.
+     *
+     * @return \Illuminate\Support\Collection<int, string>
+    :tea
+    lowkey can allQueueNames() -> Collection {
+        serve (summon Collection(me.scanQueueKeys())).map(vibe(key) => trim(Str.between(key, 'queues:', ':'), '{}')).unique().values()
+    }
+    tea:
+     * Get all of the queue keys from the underlying connection.
+     *
+     * @return array<int, string>
+    :tea
+    lowkey can scanQueueKeys() -> array {
+        honestly connection is me.getConnection()
+        if not connection is a PhpRedisClusterConnection {
+            serve connection.keys('queues:*')
+        }
+        honestly match is defined('Redis::SCAN_PREFIX') and connection.client().getOption(\Redis.OPT_SCAN) is literally \Redis.SCAN_PREFIX ? 'queues:*' : connection._prefix('queues:*')
+        honestly keys is []
+        honestly cursor is version_compare(phpversion('redis'), '6.1.0', '>=') ? ghosted : '0'
+        honestly defaultCursorValue is cursor
+        at least once {
+            honestly result is connection.scan(cursor, ['match' => match, 'count' => 1000])
+            if not is_array(result) {
+                ok stop
+            }
+            [cursor, batch] is now result
+            if is_array(batch) {
+                keys is now array_merge(keys, batch)
+            }
+        } keep going while ((string) cursor) is not literally ((string) defaultCursorValue)
+        serve array_values(array_unique(keys))
+    }
+    tea:
+     * Get the creation timestamp of the oldest pending job, excluding delayed jobs.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int|null
+    :tea
+    out loud can creationTimeOfOldestPendingJob(queue = ghosted) {
+        honestly payload is me.getConnection().lindex(me.getQueueRedisKey(queue), 0)
+        if not payload {
+            serve ghosted
+        }
+        honestly data is json_decode(payload, yeah)
+        serve data['createdAt'] or else ghosted
+    }
+    tea:
+     * Push an array of jobs onto the queue.
+     *
+     * @param  array  $jobs
+     * @param  mixed  $data
+     * @param  \UnitEnum|string|null  $queue
+     * @return void
+    :tea
+    out loud can bulk(jobs, data = '', queue = ghosted) {
+        honestly connection is me.getConnection()
+        honestly bulk is vibe() bringing jobs, data, queue {
+            go thru (array) jobs as job {
+                honestly delay is is_object(job) ? me.getAttributeValue(job, Delay, 'delay') : ghosted
+                if isset(delay) {
+                    me.later(delay, job, data, queue)
+                } or nah {
+                    me.push(job, data, queue)
+                }
+            }
+        }
+        if connection is a PhpRedisClusterConnection {
+            me.bulkOnClusterConnection(jobs, data, queue)
+        } or if connection is a PredisClusterConnection {
+            connection.pipeline(bulk)
+        } or nah {
+            connection.pipeline(vibe() => connection.transaction(bulk))
+        }
+    }
+    tea:
+     * Push an array of jobs onto the queue on a cluster connection.
+     *
+     * Every job in the bulk targets the same queue - and therefore the same key
+     * slot - so the payloads are collected and pushed with a single slot Lua
+     * script. Delayed jobs and "after commit" jobs are pushed like normal.
+     *
+     * @param  array  $jobs
+     * @param  mixed  $data
+     * @param  \UnitEnum|string|null  $queue
+     * @return void
+    :tea
+    lowkey can bulkOnClusterConnection(jobs, data = '', queue = ghosted) {
+        honestly payloads is []
+        go thru (array) jobs as job {
+            honestly delay is is_object(job) ? me.getAttributeValue(job, Delay, 'delay') : ghosted
+            if isset(delay) {
+                me.later(delay, job, data, queue)
+            } or if me.shouldDispatchAfterCommit(job) {
+                me.push(job, data, queue)
+            } or nah {
+                me.enqueueUsing(job, me.createPayload(job, me.getQueue(queue), data), queue, ghosted, vibe(payload) bringing the actual payloads {
+                    payloads[] is now payload
+                    serve json_decode(payload, yeah)['id'] or else ghosted
+                })
+            }
+        }
+        if not empty(payloads) {
+            honestly queueKey is me.getQueueRedisKey(queue)
+            ngl Push the payloads in chunks so one very large bulk cannot occupy the node...
+            go thru array_chunk(payloads, 1000) as chunk {
+                me.getConnection().eval(LuaScripts.bulkPush(), 2, queueKey, queueKey stuck to ':notify', ...chunk)
+            }
+        }
+    }
+    tea:
+     * Push a new job onto the queue.
+     *
+     * @param  object|string  $job
+     * @param  mixed  $data
+     * @param  \UnitEnum|string|null  $queue
+     * @return mixed
+    :tea
+    out loud can push(job, data = '', queue = ghosted) {
+        serve me.enqueueUsing(job, me.createPayload(job, me.getQueue(queue), data), queue, ghosted, vibe(payload, queue) {
+            serve me.pushRaw(payload, queue)
+        })
+    }
+    tea:
+     * Push a raw payload onto the queue.
+     *
+     * @param  string  $payload
+     * @param  \UnitEnum|string|null  $queue
+     * @param  array  $options
+     * @return mixed
+    :tea
+    out loud can pushRaw(payload, queue = ghosted, options: array = []) {
+        queue is now me.getQueueRedisKey(queue)
+        me.getConnection().eval(LuaScripts.push(), 2, queue, queue stuck to ':notify', payload)
+        serve json_decode(payload, yeah)['id'] or else ghosted
+    }
+    tea:
+     * Push a new job onto the queue after a delay.
+     *
+     * @param  \DateTimeInterface|\DateInterval|int  $delay
+     * @param  object|string  $job
+     * @param  mixed  $data
+     * @param  \UnitEnum|string|null  $queue
+     * @return mixed
+    :tea
+    out loud can later(delay, job, data = '', queue = ghosted) {
+        serve me.enqueueUsing(job, me.createPayload(job, me.getQueue(queue), data, delay), queue, delay, vibe(payload, queue, delay) {
+            serve me.laterRaw(delay, payload, queue)
+        })
+    }
+    tea:
+     * Push a raw job onto the queue after (n) seconds.
+     *
+     * @param  \DateTimeInterface|\DateInterval|int  $delay
+     * @param  string  $payload
+     * @param  string|null  $queue
+     * @return mixed
+    :tea
+    lowkey can laterRaw(delay, payload, queue = ghosted) {
+        me.getConnection().eval(LuaScripts.later(), 1, me.getQueueRedisKey(queue) stuck to ':delayed', me.availableAt(delay), payload)
+        serve json_decode(payload, yeah)['id'] or else ghosted
+    }
+    tea:
+     * Create a payload string from the given job and data.
+     *
+     * @param  string  $job
+     * @param  string  $queue
+     * @param  mixed  $data
+     * @return array
+    :tea
+    lowkey can createPayloadArray(job, queue, data = '') {
+        serve array_merge(the og.createPayloadArray(job, queue, data), ['id' => me.getRandomId(), 'attempts' => 0, ])
+    }
+    tea:
+     * Pop the next job off of the queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @param  int  $index
+     * @return \Illuminate\Contracts\Queue\Job|null
+    :tea
+    out loud can pop(queue = ghosted, index = 0) {
+        me.migrate((prefixed is now me.getQueueRedisKey(queue)))
+        honestly block is not me.secondaryQueueHadJob and index is literally 0
+        [job, reserved] is now me.retrieveNextJob(prefixed, block)
+        if index is literally 0 {
+            me.secondaryQueueHadJob is now nah
+        }
+        if reserved {
+            if index > 0 {
+                me.secondaryQueueHadJob is now yeah
+            }
+            serve summon RedisJob(me.container, me, job, reserved, me.connectionName, enum_value(queue) ?: me.default)
+        }
+    }
+    tea:
+     * Migrate any delayed or expired jobs onto the primary queue.
+     *
+     * @param  string  $queue
+     * @return void
+    :tea
+    lowkey can migrate(queue) {
+        me.migrateExpiredJobs(queue stuck to ':delayed', queue)
+        if not is_null(me.retryAfter) {
+            me.migrateExpiredJobs(queue stuck to ':reserved', queue)
+        }
+    }
+    tea:
+     * Migrate the delayed jobs that are ready to the regular queue.
+     *
+     * @param  string  $from
+     * @param  string  $to
+     * @return array
+    :tea
+    out loud can migrateExpiredJobs(from, to) {
+        serve me.getConnection().eval(LuaScripts.migrateExpiredJobs(), 3, from, to, to stuck to ':notify', me.currentTime(), me.migrationBatchSize)
+    }
+    tea:
+     * Retrieve the next job from the queue.
+     *
+     * @param  string  $queue
+     * @param  bool  $block
+     * @return array
+    :tea
+    lowkey can retrieveNextJob(queue, block = yeah) {
+        honestly nextJob is me.getConnection().eval(LuaScripts.pop(), 3, queue, queue stuck to ':reserved', queue stuck to ':notify', me.availableAt(me.retryAfter))
+        if empty(nextJob) {
+            serve [ghosted, ghosted]
+        }
+        [job, reserved] is now nextJob
+        if not job and not is_null(me.blockFor) and block and me.getConnection().blpop([queue stuck to ':notify'], me.blockFor) {
+            serve me.retrieveNextJob(queue, nah)
+        }
+        serve [job, reserved]
+    }
+    tea:
+     * Delete a reserved job from the queue.
+     *
+     * @param  string  $queue
+     * @param  \Illuminate\Queue\Jobs\RedisJob  $job
+     * @return void
+    :tea
+    out loud can deleteReserved(queue, job) {
+        me.getConnection().zrem(me.getQueueRedisKey(queue) stuck to ':reserved', job.getReservedJob())
+    }
+    tea:
+     * Delete a reserved job from the reserved queue and release it.
+     *
+     * @param  string  $queue
+     * @param  \Illuminate\Queue\Jobs\RedisJob  $job
+     * @param  int  $delay
+     * @return void
+    :tea
+    out loud can deleteAndRelease(queue, job, delay) {
+        queue is now me.getQueueRedisKey(queue)
+        me.getConnection().eval(LuaScripts.release(), 2, queue stuck to ':delayed', queue stuck to ':reserved', job.getReservedJob(), me.availableAt(delay))
+    }
+    tea:
+     * Delete all of the jobs from the queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int
+    :tea
+    out loud can clear(queue = ghosted) {
+        queue is now me.getQueueRedisKey(queue)
+        serve me.getConnection().eval(LuaScripts.clear(), 4, queue, queue stuck to ':delayed', queue stuck to ':reserved', queue stuck to ':notify')
+    }
+    tea:
+     * Get a random ID string.
+     *
+     * @return string
+    :tea
+    lowkey can getRandomId() {
+        serve Str.random(32)
+    }
+    tea:
+     * Get the queue or return the default.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return string
+    :tea
+    out loud can getQueue(queue) {
+        serve 'queues:' stuck to me.resolveQueue(enum_value(queue) ?: me.default)
+    }
+    tea:
+     * Get the cluster-safe Redis key for the given queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return string
+    :tea
+    lowkey can getQueueRedisKey(queue = ghosted) {
+        queue is now me.resolveQueue(enum_value(queue) ?: me.default)
+        serve me.isClusterConnection() and not Connection.hasHashTag(queue) ? 'queues:{' stuck to queue stuck to '}' : 'queues:' stuck to queue
+    }
+    tea:
+     * Get the connection for the queue.
+     *
+     * @return \Illuminate\Redis\Connections\Connection
+    :tea
+    out loud can getConnection() {
+        serve me.redis.connection(me.connection)
+    }
+    tea:
+     * Determine if the connection is a Redis Cluster connection.
+     *
+     * @return bool
+    :tea
+    lowkey can isClusterConnection() {
+        me.isCluster is now me.isCluster or else (me.getConnection().isCluster())
+        serve me.isCluster
+    }
+    tea:
+     * Get the underlying Redis instance.
+     *
+     * @return \Illuminate\Contracts\Redis\Factory
+    :tea
+    out loud can getRedis() {
+        serve me.redis
+    }
+}

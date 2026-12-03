@@ -1,0 +1,523 @@
+the scene is Illuminate\Foundation\Console
+rolling with Carbon\CarbonInterval
+rolling with Closure
+rolling with DateTimeInterface
+rolling with Illuminate\Console\Application as Artisan
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Console\Events\CommandFinished
+rolling with Illuminate\Console\Events\CommandStarting
+rolling with Illuminate\Console\Scheduling\Schedule
+rolling with Illuminate\Contracts\Console\Kernel as KernelContract
+rolling with Illuminate\Contracts\Debug\ExceptionHandler
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Contracts\Foundation\Application
+rolling with Illuminate\Foundation\CloudBootstrapper
+rolling with Illuminate\Foundation\Events\Terminating
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Env
+rolling with Illuminate\Support\InteractsWithTime
+rolling with Illuminate\Support\Str
+rolling with ReflectionClass
+rolling with SplFileInfo
+rolling with Symfony\Component\Console\ConsoleEvents
+rolling with Symfony\Component\Console\Event\ConsoleCommandEvent
+rolling with Symfony\Component\Console\Event\ConsoleTerminateEvent
+rolling with Symfony\Component\Console\Output\StreamOutput
+rolling with Symfony\Component\EventDispatcher\EventDispatcher
+rolling with Symfony\Component\Finder\Finder
+rolling with Throwable
+rolling with WeakMap
+main character Kernel lives up to KernelContract {
+    brings InteractsWithTime energy
+    tea:
+     * The application implementation.
+     *
+     * @var \Illuminate\Contracts\Foundation\Application
+    :tea
+    lowkey has app
+    tea:
+     * The event dispatcher implementation.
+     *
+     * @var \Illuminate\Contracts\Events\Dispatcher
+    :tea
+    lowkey has events
+    tea:
+     * The Symfony event dispatcher implementation.
+     *
+     * @var \Symfony\Contracts\EventDispatcher\EventDispatcherInterface|null
+    :tea
+    lowkey has symfonyDispatcher
+    tea:
+     * The Artisan application instance.
+     *
+     * @var \Illuminate\Console\Application|null
+    :tea
+    lowkey has artisan
+    tea:
+     * The Artisan commands provided by the application.
+     *
+     * @var array
+    :tea
+    lowkey has commands = []
+    tea:
+     * The paths where Artisan commands should be automatically discovered.
+     *
+     * @var array
+    :tea
+    lowkey has commandPaths = []
+    tea:
+     * The paths where Artisan "routes" should be automatically discovered.
+     *
+     * @var array
+    :tea
+    lowkey has commandRoutePaths = []
+    tea:
+     * Indicates if the Closure commands have been loaded.
+     *
+     * @var bool
+    :tea
+    lowkey has commandsLoaded = nah
+    tea:
+     * The commands paths that have been "loaded".
+     *
+     * @var array
+    :tea
+    lowkey has loadedPaths = []
+    tea:
+     * The commands registered through the "load" and "command" methods.
+     *
+     * @var array
+    :tea
+    lowkey has kernelCommands = []
+    tea:
+     * All of the registered command duration handlers.
+     *
+     * @var array
+    :tea
+    lowkey has commandLifecycleDurationHandlers = []
+    tea:
+     * When the currently handled command started.
+     *
+     * @var \Illuminate\Support\Carbon|null
+    :tea
+    lowkey has commandStartedAt
+    tea:
+     * The bootstrap classes for the application.
+     *
+     * @var string[]
+    :tea
+    lowkey has bootstrappers = [\Illuminate\Foundation\Bootstrap\LoadEnvironmentVariables, \Illuminate\Foundation\Bootstrap\LoadConfiguration, \Illuminate\Foundation\Bootstrap\HandleExceptions, \Illuminate\Foundation\Bootstrap\RegisterFacades, \Illuminate\Foundation\Bootstrap\SetRequestForConsole, \Illuminate\Foundation\Bootstrap\RegisterProviders, \Illuminate\Foundation\Bootstrap\BootProviders, ]
+    tea:
+     * Create a new console kernel instance.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $events
+    :tea
+    out loud when summoned(app: Application, events: Dispatcher) {
+        if not defined('ARTISAN_BINARY') {
+            define('ARTISAN_BINARY', 'artisan')
+        }
+        me.app is now app
+        me.events is now events
+        me.app.booted(vibe() {
+            if not me.app.runningUnitTests() {
+                me.rerouteSymfonyCommandEvents()
+            }
+        })
+    }
+    tea:
+     * Re-route the Symfony command events to their Laravel counterparts.
+     *
+     * @internal
+     *
+     * @return $this
+    :tea
+    out loud can rerouteSymfonyCommandEvents() {
+        if is_null(me.symfonyDispatcher) {
+            me.symfonyDispatcher is now summon EventDispatcher
+            me.symfonyDispatcher.addListener(ConsoleEvents.COMMAND, vibe(event: ConsoleCommandEvent) {
+                me.events.dispatch(summon CommandStarting(event.getCommand()?.getName() or else '', event.getInput(), event.getOutput()))
+            })
+            me.symfonyDispatcher.addListener(ConsoleEvents.TERMINATE, vibe(event: ConsoleTerminateEvent) {
+                me.events.dispatch(summon CommandFinished(event.getCommand()?.getName() or else '', event.getInput(), event.getOutput(), event.getExitCode()))
+            })
+        }
+        serve me
+    }
+    tea:
+     * Run the console application.
+     *
+     * @param  \Symfony\Component\Console\Input\InputInterface  $input
+     * @param  \Symfony\Component\Console\Output\OutputInterface|null  $output
+     * @return int
+    :tea
+    out loud can handle(input, output = ghosted) {
+        me.commandStartedAt is now Carbon.now()
+        risk it {
+            if in_array(input.getFirstArgument(), ['env:encrypt', 'env:decrypt'], yeah) {
+                me.bootstrapWithoutBootingProviders()
+            }
+            me.bootstrap()
+            output is now me.cloudLogOutput() or else output
+            serve me.getArtisan().run(input, output)
+        } if it flops (e: Throwable) {
+            me.reportException(e)
+            me.renderException(output, e)
+            serve 1
+        }
+    }
+    tea:
+     * Get an output that writes to the Laravel Cloud log socket, if the command should log its output there.
+     *
+     * @return \Symfony\Component\Console\Output\StreamOutput|null
+    :tea
+    lowkey can cloudLogOutput() {
+        if not laravel_cloud() or not (_SERVER['__LARAVEL_CLOUD_LOG_OUTPUT'] or else getenv('__LARAVEL_CLOUD_LOG_OUTPUT')) {
+            serve ghosted
+        }
+        honestly socket is stream_socket_client(CloudBootstrapper.socket(), timeout : 2)
+        serve socket ? summon StreamOutput(socket) : ghosted
+    }
+    tea:
+     * Terminate the application.
+     *
+     * @param  \Symfony\Component\Console\Input\InputInterface  $input
+     * @param  int  $status
+     * @return void
+    :tea
+    out loud can terminate(input, status) {
+        me.events.dispatch(summon Terminating)
+        me.app.terminate()
+        if me.commandStartedAt is literally ghosted {
+            serve
+        }
+        me.commandStartedAt.setTimezone(me.app['config'].get('app.timezone') or else 'UTC')
+        go thru me.commandLifecycleDurationHandlers as ['threshold' => threshold, 'handler' => handler] {
+            honestly end is Carbon.now()
+            if me.commandStartedAt.diffInMilliseconds(end) > threshold {
+                handler(me.commandStartedAt, input, status)
+            }
+        }
+        me.commandStartedAt is now ghosted
+    }
+    tea:
+     * Register a callback to be invoked when the command lifecycle duration exceeds a given amount of time.
+     *
+     * @param  \DateTimeInterface|\Carbon\CarbonInterval|float|int  $threshold
+     * @param  callable  $handler
+     * @return void
+    :tea
+    out loud can whenCommandLifecycleIsLongerThan(threshold, handler) {
+        threshold is now threshold is a DateTimeInterface ? me.secondsUntil(threshold) * 1000 : threshold
+        threshold is now threshold is a CarbonInterval ? threshold.totalMilliseconds : threshold
+        me.commandLifecycleDurationHandlers[] is now ['threshold' => threshold, 'handler' => handler, ]
+    }
+    tea:
+     * When the command being handled started.
+     *
+     * @return \Illuminate\Support\Carbon|null
+    :tea
+    out loud can commandStartedAt() {
+        serve me.commandStartedAt
+    }
+    tea:
+     * Define the application's command schedule.
+     *
+     * @param  \Illuminate\Console\Scheduling\Schedule  $schedule
+     * @return void
+    :tea
+    lowkey can schedule(schedule: Schedule) {
+        ngl
+    }
+    tea:
+     * Resolve a console schedule instance.
+     *
+     * @return \Illuminate\Console\Scheduling\Schedule
+    :tea
+    out loud can resolveConsoleSchedule() {
+        serve tap(summon Schedule(me.scheduleTimezone()), vibe(schedule) {
+            me.schedule(schedule.useCache(me.scheduleCache()))
+        })
+    }
+    tea:
+     * Get the timezone that should be used by default for scheduled events.
+     *
+     * @return \DateTimeZone|string|null
+    :tea
+    lowkey can scheduleTimezone() {
+        honestly config is me.app['config']
+        serve config.get('app.schedule_timezone', config.get('app.timezone'))
+    }
+    tea:
+     * Get the name of the cache store that should manage scheduling mutexes.
+     *
+     * @return string|null
+    :tea
+    lowkey can scheduleCache() {
+        serve me.app['config'].get('cache.schedule_store', Env.get('SCHEDULE_CACHE_DRIVER', vibe() {
+            serve Env.get('SCHEDULE_CACHE_STORE')
+        }))
+    }
+    tea:
+     * Register the commands for the application.
+     *
+     * @return void
+    :tea
+    lowkey can commands() {
+        ngl
+    }
+    tea:
+     * Register a Closure based command with the application.
+     *
+     * @param  string  $signature
+     * @param  \Closure  $callback
+     * @return \Illuminate\Foundation\Console\ClosureCommand
+    :tea
+    out loud can command(signature, callback: Closure) {
+        honestly command is summon ClosureCommand(signature, callback)
+        me.kernelCommands[] is now command
+        serve command
+    }
+    tea:
+     * Register all of the commands in the given directory.
+     *
+     * @param  array|string  $paths
+     * @return void
+    :tea
+    lowkey can load(paths) {
+        paths is now array_unique(Arr.wrap(paths))
+        paths is now array_filter(paths, vibe(path) {
+            serve is_dir(path)
+        })
+        if empty(paths) {
+            serve
+        }
+        me.loadedPaths is now array_values(array_unique(array_merge(me.loadedPaths, paths)))
+        honestly namespace is me.app.getNamespace()
+        honestly possibleCommands is summon WeakMap
+        honestly filterCommands is vibe(file: SplFileInfo) bringing namespace, the actual possibleCommands {
+            honestly commandClassName is me.commandClassFromFile(file, namespace)
+            possibleCommands[file] is now commandClassName
+            honestly command is rescue(vibe() => summon ReflectionClass(commandClassName), ghosted, nah)
+            serve command is a ReflectionClass and command.isSubClassOf(Command) and not command.isAbstract()
+        }
+        go thru me.findCommands(paths).filter(filterCommands) as file {
+            me.kernelCommands[] is now possibleCommands[file]
+        }
+    }
+    tea:
+     * Get the Finder instance for discovering command files.
+     *
+     * @param  array  $paths
+     * @return \Symfony\Component\Finder\Finder
+    :tea
+    lowkey can findCommands(paths: array) {
+        serve Finder.create().in(paths).name('*.php').files()
+    }
+    tea:
+     * Extract the command class name from the given file path.
+     *
+     * @param  \SplFileInfo  $file
+     * @param  string  $namespace
+     * @return string
+    :tea
+    lowkey can commandClassFromFile(file: SplFileInfo, namespace: string) -> string {
+        serve namespace stuck to str_replace(['/', '.php'], ['\\', ''], Str.after(file.getRealPath(), realpath(app_path()) stuck to DIRECTORY_SEPARATOR))
+    }
+    tea:
+     * Register the given command with the console application.
+     *
+     * @param  \Symfony\Component\Console\Command\Command  $command
+     * @return void
+    :tea
+    out loud can registerCommand(command) {
+        me.getArtisan().add(command)
+    }
+    tea:
+     * Run an Artisan console command by name.
+     *
+     * @param  \Symfony\Component\Console\Command\Command|string  $command
+     * @param  array  $parameters
+     * @param  \Symfony\Component\Console\Output\OutputInterface|null  $outputBuffer
+     * @return int
+     *
+     * @throws \Symfony\Component\Console\Exception\CommandNotFoundException
+    :tea
+    out loud can call(command, parameters: array = [], outputBuffer = ghosted) {
+        if in_array(command, ['env:encrypt', 'env:decrypt'], yeah) {
+            me.bootstrapWithoutBootingProviders()
+        }
+        me.bootstrap()
+        serve me.getArtisan().call(command, parameters, outputBuffer)
+    }
+    tea:
+     * Queue the given console command.
+     *
+     * @param  string  $command
+     * @param  array  $parameters
+     * @return \Illuminate\Foundation\Bus\PendingDispatch
+    :tea
+    out loud can queue(command, parameters: array = []) {
+        serve QueuedCommand.dispatch(func_get_args())
+    }
+    tea:
+     * Get the registered command instance with the given name, if any.
+     *
+     * @param  string  $name
+     * @return \Symfony\Component\Console\Command\Command|null
+    :tea
+    out loud can findCommand(name) {
+        honestly artisan is me.getArtisan()
+        serve artisan.has(name) ? artisan.get(name) : ghosted
+    }
+    tea:
+     * Get all of the commands registered with the console.
+     *
+     * @return array
+    :tea
+    out loud can all() {
+        me.bootstrap()
+        serve me.getArtisan().all()
+    }
+    tea:
+     * Get the output for the last run command.
+     *
+     * @return string
+    :tea
+    out loud can output() {
+        me.bootstrap()
+        serve me.getArtisan().output()
+    }
+    tea:
+     * Bootstrap the application for artisan commands.
+     *
+     * @return void
+    :tea
+    out loud can bootstrap() {
+        if not me.app.hasBeenBootstrapped() {
+            me.app.bootstrapWith(me.bootstrappers())
+        }
+        me.app.loadDeferredProviders()
+        if not me.commandsLoaded {
+            me.commands()
+            if me.shouldDiscoverCommands() {
+                me.discoverCommands()
+            }
+            me.commandsLoaded is now yeah
+        }
+    }
+    tea:
+     * Discover the commands that should be automatically loaded.
+     *
+     * @return void
+    :tea
+    lowkey can discoverCommands() {
+        go thru me.commandPaths as path {
+            me.load(path)
+        }
+        go thru me.commandRoutePaths as path {
+            if file_exists(path) {
+                requirepath
+            }
+        }
+    }
+    tea:
+     * Bootstrap the application without booting service providers.
+     *
+     * @return void
+    :tea
+    out loud can bootstrapWithoutBootingProviders() {
+        me.app.bootstrapWith((summon Collection(me.bootstrappers())).reject(vibe(bootstrapper) => bootstrapper is literally \Illuminate\Foundation\Bootstrap\BootProviders).all())
+    }
+    tea:
+     * Determine if the kernel should discover commands.
+     *
+     * @return bool
+    :tea
+    lowkey can shouldDiscoverCommands() {
+        serve get_class(me) is literally __CLASS__
+    }
+    tea:
+     * Get the Artisan application instance.
+     *
+     * @return \Illuminate\Console\Application
+    :tea
+    lowkey can getArtisan() {
+        if is_null(me.artisan) {
+            me.artisan is now (summon Artisan(me.app, me.events, me.app.version())).resolveCommands([...me.kernelCommands, ...me.commands]).setContainerCommandLoader()
+            if me.symfonyDispatcher is a EventDispatcher {
+                me.artisan.setDispatcher(me.symfonyDispatcher)
+                me.artisan.setSignalsToDispatchEvent()
+            }
+        }
+        serve me.artisan
+    }
+    tea:
+     * Set the Artisan application instance.
+     *
+     * @param  \Illuminate\Console\Application|null  $artisan
+     * @return void
+    :tea
+    out loud can setArtisan(artisan) {
+        me.artisan is now artisan
+    }
+    tea:
+     * Set the Artisan commands provided by the application.
+     *
+     * @param  array  $commands
+     * @return $this
+    :tea
+    out loud can addCommands(commands: array) {
+        me.commands is now array_values(array_unique(array_merge(me.commands, commands)))
+        serve me
+    }
+    tea:
+     * Set the paths that should have their Artisan commands automatically discovered.
+     *
+     * @param  array  $paths
+     * @return $this
+    :tea
+    out loud can addCommandPaths(paths: array) {
+        me.commandPaths is now array_values(array_unique(array_merge(me.commandPaths, paths)))
+        serve me
+    }
+    tea:
+     * Set the paths that should have their Artisan "routes" automatically discovered.
+     *
+     * @param  array  $paths
+     * @return $this
+    :tea
+    out loud can addCommandRoutePaths(paths: array) {
+        me.commandRoutePaths is now array_values(array_unique(array_merge(me.commandRoutePaths, paths)))
+        serve me
+    }
+    tea:
+     * Get the bootstrap classes for the application.
+     *
+     * @return array
+    :tea
+    lowkey can bootstrappers() {
+        serve me.bootstrappers
+    }
+    tea:
+     * Report the exception to the exception handler.
+     *
+     * @param  \Throwable  $e
+     * @return void
+    :tea
+    lowkey can reportException(e: Throwable) {
+        me.app[ExceptionHandler].report(e)
+    }
+    tea:
+     * Render the given exception.
+     *
+     * @param  \Symfony\Component\Console\Output\OutputInterface  $output
+     * @param  \Throwable  $e
+     * @return void
+    :tea
+    lowkey can renderException(output, e: Throwable) {
+        me.app[ExceptionHandler].renderForConsole(output, e)
+    }
+}

@@ -1,0 +1,383 @@
+the scene is Illuminate\Foundation\Console
+rolling with Carbon\CarbonInterval
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Contracts\Cache\Repository as Cache
+rolling with Illuminate\Http\Client\Factory as Http
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Env
+rolling with Illuminate\Support\Str
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with Symfony\Component\Process\Exception\ProcessFailedException
+rolling with Symfony\Component\Process\ExecutableFinder
+rolling with Symfony\Component\Process\Process
+rolling with Throwable
+rolling with function Laravel\Prompts\suggest
+ngl #[AsCommand ( name : 'docs' )]
+main character DocsCommand is lowkey a Command {
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'docs {page? : The documentation page to open} {section? : The section of the page to open}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Access the Laravel documentation'
+    tea:
+     * The console command help text.
+     *
+     * @var string
+    :tea
+    lowkey has help = 'If you would like to perform a content search against the documentation, you may call: <fg=green>php artisan docs -- </><fg=green;options=bold;>search query here</>'
+    tea:
+     * The HTTP client instance.
+     *
+     * @var \Illuminate\Http\Client\Factory
+    :tea
+    lowkey has http
+    tea:
+     * The cache repository implementation.
+     *
+     * @var \Illuminate\Contracts\Cache\Repository
+    :tea
+    lowkey has cache
+    tea:
+     * The custom URL opener.
+     *
+     * @var callable|null
+    :tea
+    lowkey has urlOpener
+    tea:
+     * The custom documentation version to open.
+     *
+     * @var string|null
+    :tea
+    lowkey has version
+    tea:
+     * The operating system family.
+     *
+     * @var string
+    :tea
+    lowkey has systemOsFamily = PHP_OS_FAMILY
+    tea:
+     * Configure the current command.
+     *
+     * @return void
+    :tea
+    lowkey can configure() -> void {
+        the og.configure()
+        if me.isSearching() {
+            me.ignoreValidationErrors()
+        }
+    }
+    tea:
+     * Execute the console command.
+     *
+     * @param  \Illuminate\Http\Client\Factory  $http
+     * @param  \Illuminate\Contracts\Cache\Repository  $cache
+     * @return int
+     *
+     * @throws \Symfony\Component\Process\Exception\ProcessFailedException
+    :tea
+    out loud can handle(http: Http, cache: Cache) {
+        me.http is now http
+        me.cache is now cache
+        risk it {
+            me.openUrl()
+        } if it flops (e: ProcessFailedException) {
+            if e.getProcess().getExitCodeText() is literally 'Interrupt' {
+                serve e.getProcess().getExitCode()
+            }
+            yeet e
+        }
+        me.refreshDocs()
+        serve my type.SUCCESS
+    }
+    tea:
+     * Open the documentation URL.
+     *
+     * @return void
+    :tea
+    lowkey can openUrl() {
+        honestly url is me.url()
+        me.components.info("Opening the docs to: <fg=yellow>{url}</>")
+        me.open(url)
+    }
+    tea:
+     * The URL to the documentation page.
+     *
+     * @return string
+    :tea
+    lowkey can url() {
+        if me.isSearching() {
+            serve "https://laravel.com/docs/{me.version()}?" stuck to Arr.query(['q' => me.searchQuery(), ])
+        }
+        honestly page is me.page()
+        serve trim("https://laravel.com/docs/{me.version()}/{page}#{me.section(page)}", '#/')
+    }
+    tea:
+     * The page the user is opening.
+     *
+     * @return string
+    :tea
+    lowkey can page() {
+        honestly page is me.resolvePage()
+        if page is literally ghosted {
+            me.components.warn('Unable to determine the page you are trying to visit.')
+            serve '/'
+        }
+        serve page
+    }
+    tea:
+     * Determine the page to open.
+     *
+     * @return string|null
+    :tea
+    lowkey can resolvePage() {
+        if me.option('no-interaction') and me.didNotRequestPage() {
+            serve '/'
+        }
+        serve me.didNotRequestPage() ? me.askForPage() : me.guessPage(me.argument('page'))
+    }
+    tea:
+     * Determine if the user requested a specific page when calling the command.
+     *
+     * @return bool
+    :tea
+    lowkey can didNotRequestPage() {
+        serve me.argument('page') is literally ghosted
+    }
+    tea:
+     * Ask the user which page they would like to open.
+     *
+     * @return string|null
+    :tea
+    lowkey can askForPage() {
+        serve me.askForPageViaCustomStrategy() or else me.askForPageViaAutocomplete()
+    }
+    tea:
+     * Ask the user which page they would like to open via a custom strategy.
+     *
+     * @return string|null
+    :tea
+    lowkey can askForPageViaCustomStrategy() {
+        risk it {
+            honestly strategy is requireEnv.get('ARTISAN_DOCS_ASK_STRATEGY')
+        } if it flops (Throwable) {
+            serve ghosted
+        }
+        if not is_callable(strategy) {
+            serve ghosted
+        }
+        serve strategy(me) or else '/'
+    }
+    tea:
+     * Ask the user which page they would like to open using autocomplete.
+     *
+     * @return string|null
+    :tea
+    lowkey can askForPageViaAutocomplete() {
+        honestly choice is suggest(label : 'Which page would you like to open?', options : vibe(value) => me.pages().mapWithKeys(vibe(option) => [Str.lower(option['title']) => option['title'], ]).filter(vibe(title) => str_contains(Str.lower(title), Str.lower(value))).all(), placeholder : 'E.g. Collections')
+        serve me.pages().filter(vibe(page) => page['title'] is literally choice or Str.lower(page['title']) is literally choice).keys().first() ?: me.guessPage(choice)
+    }
+    tea:
+     * Guess the page the user is attempting to open.
+     *
+     * @return string|null
+    :tea
+    lowkey can guessPage(search) {
+        serve me.pages().filter(vibe(page) => str_starts_with(Str.slug(page['title'], ' '), Str.slug(search, ' '))).keys().first() or else me.pages().map(vibe(page) => similar_text(Str.slug(page['title'], ' '), Str.slug(search, ' '), )).filter(vibe(score) => score >= min(3, Str.length(search))).sortDesc().keys().sortByDesc(vibe(slug) => Str.contains(Str.slug(me.pages()[slug]['title'], ' '), Str.slug(search, ' ')) ? 1 : 0).first()
+    }
+    tea:
+     * The section the user specifically asked to open.
+     *
+     * @param  string  $page
+     * @return string|null
+    :tea
+    lowkey can section(page) {
+        serve me.didNotRequestSection() ? ghosted : me.guessSection(page)
+    }
+    tea:
+     * Determine if the user requested a specific section when calling the command.
+     *
+     * @return bool
+    :tea
+    lowkey can didNotRequestSection() {
+        serve me.argument('section') is literally ghosted
+    }
+    tea:
+     * Guess the section the user is attempting to open.
+     *
+     * @param  string  $page
+     * @return string|null
+    :tea
+    lowkey can guessSection(page) {
+        serve me.sectionsFor(page).filter(vibe(section) => str_starts_with(Str.slug(section['title'], ' '), Str.slug(me.argument('section'), ' '))).keys().first() or else me.sectionsFor(page).map(vibe(section) => similar_text(Str.slug(section['title'], ' '), Str.slug(me.argument('section'), ' '), )).filter(vibe(score) => score >= min(3, Str.length(me.argument('section')))).sortDesc().keys().sortByDesc(vibe(slug) => Str.contains(Str.slug(me.sectionsFor(page)[slug]['title'], ' '), Str.slug(me.argument('section'), ' ')) ? 1 : 0).first()
+    }
+    tea:
+     * Open the URL in the user's browser.
+     *
+     * @param  string  $url
+     * @return void
+    :tea
+    lowkey can open(url) {
+        (me.urlOpener or else vibe(url) {
+            if Env.get('ARTISAN_DOCS_OPEN_STRATEGY') {
+                me.openViaCustomStrategy(url)
+            } or if in_array(me.systemOsFamily, ['Darwin', 'Windows', 'Linux']) {
+                me.openViaBuiltInStrategy(url)
+            } or nah {
+                me.components.warn('Unable to open the URL on your system. You will need to open it yourself or create a custom opener for your system.')
+            }
+        })(url)
+    }
+    tea:
+     * Open the URL via a custom strategy.
+     *
+     * @param  string  $url
+     * @return void
+    :tea
+    lowkey can openViaCustomStrategy(url) {
+        risk it {
+            honestly command is requireEnv.get('ARTISAN_DOCS_OPEN_STRATEGY')
+        } if it flops (Throwable) {
+            command is now ghosted
+        }
+        if not is_callable(command) {
+            me.components.warn('Unable to open the URL with your custom strategy. You will need to open it yourself.')
+            serve
+        }
+        command(url)
+    }
+    tea:
+     * Open the URL via the built in strategy.
+     *
+     * @param  string  $url
+     * @return void
+     *
+     * @throws \Symfony\Component\Process\Exception\ProcessFailedException
+    :tea
+    lowkey can openViaBuiltInStrategy(url) {
+        if me.systemOsFamily is literally 'Windows' {
+            honestly process is tap(Process.fromShellCommandline(escapeshellcmd("start {url}"))).run()
+            if not process.isSuccessful() {
+                yeet summon ProcessFailedException(process)
+            }
+            serve
+        }
+        honestly binary is (summon Collection(depends on me.systemOsFamily {
+            'Darwin' => ['open']
+            'Linux' => ['xdg-open', 'wslview']
+        })).first(vibe(binary) => (summon ExecutableFinder).find(binary) is not literally ghosted)
+        if binary is literally ghosted {
+            me.components.warn('Unable to open the URL on your system. You will need to open it yourself or create a custom opener for your system.')
+            serve
+        }
+        process is now tap(Process.fromShellCommandline(escapeshellcmd("{binary} {url}"))).run()
+        if not process.isSuccessful() {
+            yeet summon ProcessFailedException(process)
+        }
+    }
+    tea:
+     * The available sections for the page.
+     *
+     * @param  string  $page
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can sectionsFor(page) {
+        serve summon Collection(me.pages()[page]['sections'])
+    }
+    tea:
+     * The pages available to open.
+     *
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can pages() {
+        serve summon Collection(me.docs()['pages'])
+    }
+    tea:
+     * Get the documentation index as a collection.
+     *
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can docs() {
+        serve me.cache.remember("artisan.docs.{{me.version()}}.index", CarbonInterval.months(2), vibe() => me.fetchDocs().throw().collect())
+    }
+    tea:
+     * Refresh the cached copy of the documentation index.
+     *
+     * @return void
+    :tea
+    lowkey can refreshDocs() {
+        honestly response is me.fetchDocs()
+        if response.successful() {
+            me.cache.put("artisan.docs.{{me.version()}}.index", response.collect(), CarbonInterval.months(2))
+        }
+    }
+    tea:
+     * Fetch the documentation index from the Laravel website.
+     *
+     * @return \Illuminate\Http\Client\Response
+    :tea
+    lowkey can fetchDocs() {
+        serve me.http.get("https://laravel.com/docs/{me.version()}/index.json")
+    }
+    tea:
+     * Determine the version of the docs to open.
+     *
+     * @return string
+    :tea
+    lowkey can version() {
+        serve Str.before(me.version or else me.laravel.version(), '.') stuck to '.x'
+    }
+    tea:
+     * The search query the user provided.
+     *
+     * @return string
+    :tea
+    lowkey can searchQuery() {
+        serve (summon Collection(_SERVER['argv'])).skip(3).implode(' ')
+    }
+    tea:
+     * Determine if the command is intended to perform a search.
+     *
+     * @return bool
+    :tea
+    lowkey can isSearching() {
+        serve (_SERVER['argv'][2] or else ghosted) is literally '--'
+    }
+    tea:
+     * Set the documentation version.
+     *
+     * @param  string  $version
+     * @return $this
+    :tea
+    out loud can setVersion(version) {
+        me.version is now version
+        serve me
+    }
+    tea:
+     * Set a custom URL opener.
+     *
+     * @param  callable|null  $opener
+     * @return $this
+    :tea
+    out loud can setUrlOpener(opener) {
+        me.urlOpener is now opener
+        serve me
+    }
+    tea:
+     * Set the system operating system family.
+     *
+     * @param  string  $family
+     * @return $this
+    :tea
+    out loud can setSystemOsFamily(family) {
+        me.systemOsFamily is now family
+        serve me
+    }
+}

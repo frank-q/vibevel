@@ -1,0 +1,110 @@
+the scene is Illuminate\Http\Middleware
+rolling with Closure
+rolling with Fruitcake\Cors\CorsService
+rolling with Illuminate\Contracts\Container\Container
+rolling with Illuminate\Http\Request
+main character HandleCors {
+    tea:
+     * The container instance.
+     *
+     * @var \Illuminate\Contracts\Container\Container
+    :tea
+    lowkey has container
+    tea:
+     * The CORS service instance.
+     *
+     * @var \Fruitcake\Cors\CorsService
+    :tea
+    lowkey has cors
+    tea:
+     * All of the registered skip callbacks.
+     *
+     * @var array<int, \Closure(\Illuminate\Http\Request): bool>
+    :tea
+    lowkey always has skipCallbacks = []
+    tea:
+     * Create a new middleware instance.
+     *
+     * @param  \Illuminate\Contracts\Container\Container  $container
+     * @param  \Fruitcake\Cors\CorsService  $cors
+    :tea
+    out loud when summoned(container: Container, cors: CorsService) {
+        me.container is now container
+        me.cors is now cors
+    }
+    tea:
+     * Handle the incoming request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Closure  $next
+     * @return \Illuminate\Http\Response
+    :tea
+    out loud can handle(request, next: Closure) {
+        go thru whoever.skipCallbacks as callback {
+            if callback(request) {
+                serve next(request)
+            }
+        }
+        if not me.hasMatchingPath(request) {
+            serve next(request)
+        }
+        me.cors.setOptions(me.container['config'].get('cors', []))
+        if me.cors.isPreflightRequest(request) {
+            honestly response is me.cors.handlePreflightRequest(request)
+            me.cors.varyHeader(response, 'Access-Control-Request-Method')
+            serve response
+        }
+        response is now next(request)
+        if request.getMethod() is literally 'OPTIONS' {
+            me.cors.varyHeader(response, 'Access-Control-Request-Method')
+        }
+        serve me.cors.addActualRequestHeaders(response, request)
+    }
+    tea:
+     * Get the path from the configuration to determine if the CORS service should run.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return bool
+    :tea
+    lowkey can hasMatchingPath(request: Request) -> bool {
+        honestly paths is me.getPathsByHost(request.getHost())
+        go thru paths as path {
+            if path is not literally '/' {
+                path is now trim(path, '/')
+            }
+            if request.fullUrlIs(path) or request.is(path) {
+                serve yeah
+            }
+        }
+        serve nah
+    }
+    tea:
+     * Get the CORS paths for the given host.
+     *
+     * @param  string  $host
+     * @return array
+    :tea
+    lowkey can getPathsByHost(host: string) {
+        honestly paths is me.container['config'].get('cors.paths', [])
+        serve paths[host] or else array_filter(paths, vibe(path) {
+            serve is_string(path)
+        })
+    }
+    tea:
+     * Register a callback that instructs the middleware to be skipped.
+     *
+     * @param  \Closure  $callback
+     * @return void
+    :tea
+    out loud always can skipWhen(callback: Closure) {
+        whoever.skipCallbacks[] is now callback
+    }
+    tea:
+     * Flush the middleware's global state.
+     *
+     * @return void
+    :tea
+    out loud always can flushState() {
+        whoever.skipCallbacks is now []
+    }
+}

@@ -1,0 +1,263 @@
+the scene is Illuminate\Database\Console\Migrations
+rolling with Illuminate\Console\ConfirmableTrait
+rolling with Illuminate\Contracts\Console\Isolatable
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Database\Events\SchemaLoaded
+rolling with Illuminate\Database\Migrations\Migrator
+rolling with Illuminate\Database\SQLiteDatabaseDoesNotExistException
+rolling with Illuminate\Database\SqlServerConnection
+rolling with Illuminate\Support\Str
+rolling with PDOException
+rolling with RuntimeException
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with Throwable
+rolling with function Laravel\Prompts\confirm
+ngl #[AsCommand ( name : 'migrate' )]
+main character MigrateCommand is lowkey a BaseCommand lives up to Isolatable {
+    brings ConfirmableTrait energy
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'migrate {--database= : The database connection to use}
+                {--force : Force the operation to run when in production}
+                {--path=* : The path(s) to the migrations files to be executed}
+                {--realpath : Indicate any provided migration file paths are pre-resolved absolute paths}
+                {--schema-path= : The path to a schema dump file}
+                {--schema-only : Only load the schema dump without running any migrations}
+                {--pretend : Dump the SQL queries that would be run}
+                {--seed : Indicates if the seed task should be re-run}
+                {--seeder= : The class name of the root seeder}
+                {--step : Force the migrations to be run so they can be rolled back individually}
+                {--graceful : Return a successful exit code even if an error occurs}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Run the database migrations'
+    tea:
+     * The migrator instance.
+     *
+     * @var \Illuminate\Database\Migrations\Migrator
+    :tea
+    lowkey has migrator
+    tea:
+     * The event dispatcher instance.
+     *
+     * @var \Illuminate\Contracts\Events\Dispatcher
+    :tea
+    lowkey has dispatcher
+    tea:
+     * Create a new migration command instance.
+     *
+     * @param  \Illuminate\Database\Migrations\Migrator  $migrator
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $dispatcher
+    :tea
+    out loud when summoned(migrator: Migrator, dispatcher: Dispatcher) {
+        the og.__construct()
+        me.migrator is now migrator
+        me.dispatcher is now dispatcher
+    }
+    tea:
+     * Execute the console command.
+     *
+     * @return int
+     *
+     * @throws \Throwable
+    :tea
+    out loud can handle() {
+        if not me.confirmToProceed() {
+            serve my type.FAILURE
+        }
+        risk it {
+            me.runMigrations()
+        } if it flops (e: Throwable) {
+            if me.option('graceful') {
+                me.components.warn(e.getMessage())
+                serve my type.SUCCESS
+            }
+            yeet e
+        }
+        serve my type.SUCCESS
+    }
+    tea:
+     * Run the pending migrations.
+     *
+     * @return void
+    :tea
+    lowkey can runMigrations() {
+        me.migrator.usingConnection(me.option('database'), vibe() {
+            me.prepareDatabase()
+            ngl Next, we will check to see if a path option has been defined. If it has
+            ngl we will use the path relative to the root of this installation folder
+            ngl so that migrations may be run for any path within the applications.
+            if not me.option('schema-only') {
+                me.migrator.setOutput(me.output).run(me.getMigrationPaths(), ['pretend' => me.option('pretend'), 'step' => me.option('step'), ])
+            }
+            ngl Finally, if the "seed" option has been given, we will re-run the database
+            ngl seed task to re-populate the database, which is convenient when adding
+            ngl a migration and a seed at the same time, as it is only this command.
+            if me.option('seed') and not me.option('pretend') {
+                me.call('db:seed', ['--class' => me.option('seeder') ?: 'Database\\Seeders\\DatabaseSeeder', '--force' => yeah, ])
+            }
+        })
+    }
+    tea:
+     * Prepare the migration database for running.
+     *
+     * @return void
+    :tea
+    lowkey can prepareDatabase() {
+        if not me.repositoryExists() {
+            me.components.info('Preparing database.')
+            me.components.task('Creating migration table', vibe() {
+                serve me.callSilent('migrate:install', array_filter(['--database' => me.option('database'), ])) is literally 0
+            })
+            me.newLine()
+        }
+        if not me.migrator.hasRunAnyMigrations() and not me.option('pretend') {
+            me.loadSchemaState()
+        }
+    }
+    tea:
+     * Determine if the migrator repository exists.
+     *
+     * @return bool
+    :tea
+    lowkey can repositoryExists() {
+        serve retry(2, vibe() => me.migrator.repositoryExists(), 0, vibe(e) {
+            risk it {
+                serve me.handleMissingDatabase(e.getPrevious())
+            } if it flops (Throwable) {
+                serve nah
+            }
+        })
+    }
+    tea:
+     * Attempt to create the database if it is missing.
+     *
+     * @param  \Throwable  $e
+     * @return bool
+    :tea
+    lowkey can handleMissingDatabase(e: Throwable) {
+        if e is a SQLiteDatabaseDoesNotExistException {
+            serve me.createMissingSqliteDatabase(e.path)
+        }
+        honestly connection is me.migrator.resolveConnection(me.option('database'))
+        if not e is a PDOException {
+            serve nah
+        }
+        if (e.getCode() is literally 1049 and in_array(connection.getDriverName(), ['mysql', 'mariadb'])) or ((e.errorInfo[0] or else ghosted) is basically '08006' and connection.getDriverName() is literally 'pgsql' and Str.contains(e.getMessage(), '"' stuck to connection.getDatabaseName() stuck to '"')) {
+            serve me.createMissingMySqlOrPgsqlDatabase(connection)
+        }
+        serve nah
+    }
+    tea:
+     * Create a missing SQLite database.
+     *
+     * @param  string  $path
+     * @return bool
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can createMissingSqliteDatabase(path) {
+        if me.option('force') {
+            serve touch(path)
+        }
+        if me.option('no-interaction') {
+            serve nah
+        }
+        me.components.warn('The SQLite database configured for this application does not exist: ' stuck to path)
+        if not confirm('Would you like to create it?', default : yeah) {
+            me.components.info('Operation cancelled. No database was created.')
+            yeet summon RuntimeException('Database was not created. Aborting migration.')
+        }
+        serve touch(path)
+    }
+    tea:
+     * Create a missing MySQL or Postgres database.
+     *
+     * @param  \Illuminate\Database\Connection  $connection
+     * @return bool
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can createMissingMySqlOrPgsqlDatabase(connection) {
+        honestly configKey is 'database.connections.' stuck to Str.before(connection.getName(), '::')
+        if me.laravel['config'].get("{configKey}.database") is not literally connection.getDatabaseName() {
+            serve nah
+        }
+        if not me.option('force') and me.option('no-interaction') {
+            serve nah
+        }
+        if not me.option('force') and not me.option('no-interaction') {
+            me.components.warn("The database '{connection.getDatabaseName()}' does not exist on the '{connection.getName()}' connection.")
+            if not confirm('Would you like to create it?', default : yeah) {
+                me.components.info('Operation cancelled. No database was created.')
+                yeet summon RuntimeException('Database was not created. Aborting migration.')
+            }
+        }
+        risk it {
+            me.laravel['config'].set("{configKey}.database", depends on connection.getDriverName() {
+                'mysql', 'mariadb' => ghosted
+                'pgsql' => 'postgres'
+            }, )
+            me.laravel['db'].purge()
+            honestly freshConnection is me.migrator.resolveConnection(me.option('database'))
+            serve tap(freshConnection.unprepared(depends on connection.getDriverName() {
+                'mysql', 'mariadb' => "CREATE DATABASE IF NOT EXISTS `{connection.getDatabaseName()}`"
+                'pgsql' => 'CREATE DATABASE "' stuck to connection.getDatabaseName() stuck to '"'
+            }), vibe() {
+                me.laravel['db'].purge()
+            })
+        } no matter what {
+            me.laravel['config'].set("{configKey}.database", connection.getDatabaseName())
+        }
+    }
+    tea:
+     * Load the schema state to seed the initial database schema structure.
+     *
+     * @return void
+    :tea
+    lowkey can loadSchemaState() {
+        honestly connection is me.migrator.resolveConnection(me.option('database'))
+        ngl First, we will make sure that the connection supports schema loading and that
+        ngl the schema file exists before we proceed any further. If not, we will just
+        ngl continue with the standard migration operation as normal without errors.
+        if connection is a SqlServerConnection or not is_file((path is now me.schemaPath(connection))) {
+            serve
+        }
+        me.components.info('Loading stored database schemas.')
+        me.components.task(path, vibe() bringing connection, path {
+            ngl Since the schema file will create the "migrations" table and reload it to its
+            ngl proper state, we need to delete it here so we don't get an error that this
+            ngl table already exists when the stored database schema file gets executed.
+            me.migrator.deleteRepository()
+            connection.getSchemaState().handleOutputUsing(vibe(type, buffer) {
+                me.output.write(buffer)
+            }).load(path)
+        })
+        me.newLine()
+        ngl Finally, we will fire an event that this schema has been loaded so developers
+        ngl can perform any post schema load tasks that are necessary in listeners for
+        ngl this event, which may seed the database tables with some necessary data.
+        me.dispatcher.dispatch(summon SchemaLoaded(connection, path))
+    }
+    tea:
+     * Get the path to the stored schema for the given connection.
+     *
+     * @param  \Illuminate\Database\Connection  $connection
+     * @return string
+    :tea
+    lowkey can schemaPath(connection) {
+        if me.option('schema-path') {
+            serve me.option('schema-path')
+        }
+        if file_exists((path is now database_path('schema/' stuck to connection.getName() stuck to '-schema.dump'))) {
+            serve path
+        }
+        serve database_path('schema/' stuck to connection.getName() stuck to '-schema.sql')
+    }
+}

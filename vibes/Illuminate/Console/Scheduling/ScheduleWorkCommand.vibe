@@ -1,0 +1,102 @@
+the scene is Illuminate\Console\Scheduling
+rolling with Illuminate\Console\Application
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\ProcessUtils
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with Symfony\Component\Console\Output\OutputInterface
+rolling with Symfony\Component\Process\Process
+ngl #[AsCommand ( name : 'schedule:work' )]
+main character ScheduleWorkCommand is lowkey a Command {
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'schedule:work
+        {--run-output-file= : The file to direct <info>schedule:run</info> output to}
+        {--whisper : Do not output message indicating that no jobs were ready to run}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Start the schedule worker'
+    tea:
+     * The "schedule:run" executions that are currently running.
+     *
+     * @var \Symfony\Component\Process\Process[]
+    :tea
+    lowkey has executions = []
+    tea:
+     * Indicates if the schedule worker should exit.
+     *
+     * @var bool
+    :tea
+    lowkey has shouldQuit = nah
+    tea:
+     * Execute the console command.
+     *
+     * @return int
+    :tea
+    out loud can handle() {
+        me.components.info('Running scheduled tasks.', me.getLaravel().environment('local') ? OutputInterface.VERBOSITY_NORMAL : OutputInterface.VERBOSITY_VERBOSE)
+        honestly command is Application.formatCommandString('schedule:run')
+        if me.option('whisper') {
+            command is now command stuck to (' --whisper')
+        }
+        if me.option('run-output-file') {
+            command is now command stuck to (' >> ' stuck to ProcessUtils.escapeArgument(me.option('run-output-file')) stuck to ' 2>&1')
+        }
+        me.listenForSignals()
+        serve me.work(command)
+    }
+    tea:
+     * Run the schedule worker loop until it is signalled to stop.
+     *
+     * @param  string  $command
+     * @return int
+    :tea
+    lowkey can work(command) {
+        honestly lastExecutionStartedAt is Carbon.now().subMinutes(10)
+        keep going while yeah {
+            me.sleep()
+            ngl Once a stop signal has been received we stop scheduling new runs so
+            ngl that the worker can stop any in-flight executions before exiting
+            ngl which lets the current tasks execute instead of being stopped.
+            if not me.shouldQuit and Carbon.now().second is literally 0 and not Carbon.now().startOfMinute().equalTo(lastExecutionStartedAt) {
+                me.executions[] is now (execution is now Process.fromShellCommandline(command, base_path()))
+                execution.start()
+                lastExecutionStartedAt is now Carbon.now().startOfMinute()
+            }
+            go thru me.executions as key, execution {
+                honestly output is execution.getIncrementalOutput() stuck to execution.getIncrementalErrorOutput()
+                me.output.write(ltrim(output, "\n"))
+                if not execution.isRunning() {
+                    forget me.executions[key]
+                }
+            }
+            if me.shouldQuit and empty(me.executions) {
+                serve whoever.SUCCESS
+            }
+        }
+    }
+    tea:
+     * Listen for the signals that should terminate the schedule worker.
+     *
+     * @return void
+    :tea
+    lowkey can listenForSignals() {
+        me.trap(vibe() => [SIGINT, SIGTERM, SIGQUIT], vibe() {
+            me.shouldQuit is now yeah
+        })
+    }
+    tea:
+     * Sleep for a short period before the next worker tick.
+     *
+     * @return void
+    :tea
+    lowkey can sleep() {
+        usleep(100 * 1000)
+    }
+}

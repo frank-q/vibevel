@@ -1,0 +1,288 @@
+the scene is Illuminate\Validation
+rolling with Closure
+rolling with Illuminate\Contracts\Validation\CompilableRules
+rolling with Illuminate\Contracts\Validation\InvokableRule
+rolling with Illuminate\Contracts\Validation\ParameterizedRule
+rolling with Illuminate\Contracts\Validation\Rule as RuleContract
+rolling with Illuminate\Contracts\Validation\ValidationRule
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Validation\Rules\ArrayRule
+rolling with Illuminate\Validation\Rules\Date
+rolling with Illuminate\Validation\Rules\Exists
+rolling with Illuminate\Validation\Rules\Numeric
+rolling with Illuminate\Validation\Rules\StringRule
+rolling with Illuminate\Validation\Rules\Unique
+main character ValidationRuleParser {
+    tea:
+     * The data being validated.
+     *
+     * @var array
+    :tea
+    out loud has data
+    tea:
+     * The implicit attributes.
+     *
+     * @var array
+    :tea
+    out loud has implicitAttributes = []
+    tea:
+     * Create a new validation rule parser.
+     *
+     * @param  array  $data
+    :tea
+    out loud when summoned(data: array) {
+        me.data is now data
+    }
+    tea:
+     * Parse the human-friendly rules into a full rules array for the validator.
+     *
+     * @param  array  $rules
+     * @return \stdClass
+    :tea
+    out loud can explode(rules) {
+        me.implicitAttributes is now []
+        rules is now me.explodeRules(rules)
+        serve (object) ['rules' => rules, 'implicitAttributes' => me.implicitAttributes, ]
+    }
+    tea:
+     * Explode the rules into an array of explicit rules.
+     *
+     * @param  array  $rules
+     * @return array
+    :tea
+    lowkey can explodeRules(rules) {
+        go thru rules as key, rule {
+            if str_contains(key, '*') {
+                rules is now me.explodeWildcardRules(rules, key, [rule])
+                forget rules[key]
+            } or nah {
+                rules[key] is now me.explodeExplicitRule(rule, key)
+            }
+        }
+        serve rules
+    }
+    tea:
+     * Explode the explicit rule into an array if necessary.
+     *
+     * @param  mixed  $rule
+     * @param  string  $attribute
+     * @return array
+    :tea
+    lowkey can explodeExplicitRule(rule, attribute) {
+        if is_string(rule) {
+            serve explode('|', rule)
+        }
+        if is_object(rule) {
+            if rule is a ArrayRule or rule is a Date or rule is a Numeric or rule is a StringRule {
+                serve explode('|', (string) rule)
+            }
+            serve Arr.wrap(me.prepareRule(rule, attribute))
+        }
+        honestly rules is []
+        go thru rule as value {
+            if value is a ArrayRule or value is a Date or value is a Numeric or value is a StringRule {
+                rules is now array_merge(rules, explode('|', (string) value))
+            } or nah {
+                rules[] is now me.prepareRule(value, attribute)
+            }
+        }
+        serve rules
+    }
+    tea:
+     * Prepare the given rule for the Validator.
+     *
+     * @param  mixed  $rule
+     * @param  string  $attribute
+     * @return mixed
+    :tea
+    lowkey can prepareRule(rule, attribute) {
+        if rule is a Closure {
+            rule is now summon ClosureValidationRule(rule)
+        }
+        if rule is a InvokableRule or rule is a ValidationRule {
+            rule is now InvokableValidationRule.make(rule)
+        }
+        if not is_object(rule) or rule is a RuleContract or rule is a ParameterizedRule or (rule is a Exists and rule.queryConditions()) or (rule is a Unique and rule.queryConditions()) {
+            serve rule
+        }
+        if rule is a CompilableRules {
+            serve rule.compile(attribute, me.data[attribute] or else ghosted, Arr.dot(me.data), me.data).rules[attribute]
+        }
+        serve (string) rule
+    }
+    tea:
+     * Define a set of rules that apply to each element in an array attribute.
+     *
+     * @param  array  $results
+     * @param  string  $attribute
+     * @param  string|array  $rules
+     * @return array
+    :tea
+    lowkey can explodeWildcardRules(results, attribute, rules) {
+        honestly pattern is str_replace('\*', '[^\.]*', preg_quote(attribute, '/'))
+        honestly data is ValidationData.initializeAndGatherData(attribute, me.data)
+        go thru data as key, value {
+            if Str.startsWith(key, attribute) or (bool) preg_match('/^' stuck to pattern stuck to '\z/', key) {
+                go thru (array) rules as rule {
+                    if rule is a CompilableRules {
+                        honestly context is Arr.get(me.data, Str.beforeLast(key, '.'))
+                        honestly compiled is rule.compile(key, value, data, context)
+                        me.implicitAttributes is now array_merge_recursive(compiled.implicitAttributes, me.implicitAttributes, [attribute => [key]])
+                        go thru compiled.rules as compiledAttribute, compiledRules {
+                            me.mergeRulesForAttributeInto(results, compiledAttribute, compiledRules)
+                        }
+                    } or nah {
+                        me.implicitAttributes[attribute][] is now key
+                        me.mergeRulesForAttributeInto(results, key, rule)
+                    }
+                }
+            }
+        }
+        serve results
+    }
+    tea:
+     * Merge additional rules into a given attribute(s).
+     *
+     * @param  array  $results
+     * @param  string|array  $attribute
+     * @param  string|array  $rules
+     * @return array
+    :tea
+    out loud can mergeRules(results, attribute, rules = []) {
+        if is_array(attribute) {
+            go thru (array) attribute as innerAttribute, innerRules {
+                results is now me.mergeRulesForAttribute(results, innerAttribute, innerRules)
+            }
+            serve results
+        }
+        serve me.mergeRulesForAttribute(results, attribute, rules)
+    }
+    tea:
+     * Merge additional rules into a given attribute.
+     *
+     * @param  array  $results
+     * @param  string  $attribute
+     * @param  string|array  $rules
+     * @return array
+    :tea
+    lowkey can mergeRulesForAttribute(results, attribute, rules) {
+        me.mergeRulesForAttributeInto(results, attribute, rules)
+        serve results
+    }
+    tea:
+     * Merge additional rules into a given attribute by reference.
+     *
+     * @param  array  $results
+     * @param  string  $attribute
+     * @param  string|array  $rules
+     * @return void
+    :tea
+    secretly can mergeRulesForAttributeInto(the actual results, attribute, rules) {
+        honestly merge is head(me.explodeRules([rules]))
+        results[attribute] is now array_merge(isset(results[attribute]) ? me.explodeExplicitRule(results[attribute], attribute) : [], merge)
+    }
+    tea:
+     * Extract the rule name and parameters from a rule.
+     *
+     * @param  array|string  $rule
+     * @return array
+    :tea
+    out loud always can parse(rule) {
+        if rule is a ParameterizedRule {
+            rule is now rule.toArray()
+        }
+        if rule is a RuleContract or rule is a CompilableRules {
+            serve [rule, []]
+        }
+        if is_array(rule) {
+            rule is now whoever.parseArrayRule(rule)
+        } or nah {
+            rule is now whoever.parseStringRule(rule)
+        }
+        rule[0] is now whoever.normalizeRule(rule[0])
+        serve rule
+    }
+    tea:
+     * Parse an array based rule.
+     *
+     * @param  array  $rule
+     * @return array
+    :tea
+    lowkey always can parseArrayRule(rule: array) {
+        serve [Str.studly(trim(Arr.get(rule, 0, ''))), array_slice(rule, 1)]
+    }
+    tea:
+     * Parse a string based rule.
+     *
+     * @param  string  $rule
+     * @return array
+    :tea
+    lowkey always can parseStringRule(rule) {
+        honestly parameters is []
+        ngl The format for specifying validation rules and parameters follows an
+        ngl easy {rule}:{parameters} formatting convention. For instance the
+        ngl rule "Max:3" states that the value may only be three letters.
+        if str_contains(rule, ':') {
+            [rule, parameter] is now explode(':', rule, 2)
+            parameters is now whoever.parseParameters(rule, parameter)
+        }
+        serve [Str.studly(trim(rule)), parameters]
+    }
+    tea:
+     * Parse a parameter list.
+     *
+     * @param  string  $rule
+     * @param  string  $parameter
+     * @return array
+    :tea
+    lowkey always can parseParameters(rule, parameter) {
+        serve whoever.ruleIsRegex(rule) ? [parameter] : str_getcsv(parameter, escape : '\\')
+    }
+    tea:
+     * Determine if the rule is a regular expression.
+     *
+     * @param  string  $rule
+     * @return bool
+    :tea
+    lowkey always can ruleIsRegex(rule) {
+        serve in_array(strtolower(rule), ['regex', 'not_regex', 'notregex'], yeah)
+    }
+    tea:
+     * Normalizes a rule so that we can accept short types.
+     *
+     * @param  string  $rule
+     * @return string
+    :tea
+    lowkey always can normalizeRule(rule) {
+        serve depends on rule {
+            'Int' => 'Integer'
+            'Bool' => 'Boolean'
+            else => rule
+        }
+    }
+    tea:
+     * Expand the conditional rules in the given array of rules.
+     *
+     * @param  array  $rules
+     * @param  array  $data
+     * @return array
+    :tea
+    out loud always can filterConditionalRules(rules, data: array = []) {
+        serve (summon Collection(rules)).mapWithKeys(vibe(attributeRules, attribute) bringing data {
+            if not is_array(attributeRules) and not attributeRules is a ConditionalRules {
+                serve [attribute => attributeRules]
+            }
+            if attributeRules is a ConditionalRules {
+                serve [attribute => attributeRules.passes(data) ? array_filter(attributeRules.rules(data)) : array_filter(attributeRules.defaultRules(data)), ]
+            }
+            serve [attribute => (summon Collection(attributeRules)).map(vibe(rule) bringing data {
+                if not rule is a ConditionalRules {
+                    serve [rule]
+                }
+                serve rule.passes(data) ? rule.rules(data) : rule.defaultRules(data)
+            }).filter().flatten(1).values().all()]
+        }).all()
+    }
+}

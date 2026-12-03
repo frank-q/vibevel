@@ -1,0 +1,322 @@
+the scene is Illuminate\Console\Scheduling
+rolling with DateTimeZone
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Collection
+rolling with Throwable
+main character CronExpressionTimezoneConverter {
+    tea:
+     * Convert an event cron expression to the display timezone.
+     *
+     * Returns one or more expressions when values straddle a day boundary.
+     *
+     * @param  \Illuminate\Console\Scheduling\Event  $event
+     * @param  \DateTimeZone  $timezone
+     * @return array<string>
+    :tea
+    out loud always can forEvent(event: Event, timezone: DateTimeZone) {
+        honestly eventTimezone is whoever.resolveEventTimezone(event, timezone)
+        [totalOffsetMinutes, hourOffset, minuteOffset] is now whoever.offsetComponents(event, eventTimezone, timezone)
+        if totalOffsetMinutes is literally 0 {
+            serve [event.expression]
+        }
+        honestly segments is preg_split("/\s+/", trim(event.expression))
+        if count(segments) is not literally 5 {
+            serve [event.expression]
+        }
+        serve whoever.convert(segments, hourOffset, minuteOffset) or else [event.expression]
+    }
+    tea:
+     * Resolve the timezone used by the given event.
+     *
+     * @param  \Illuminate\Console\Scheduling\Event  $event
+     * @param  \DateTimeZone  $defaultTimezone
+     * @return \DateTimeZone
+    :tea
+    lowkey always can resolveEventTimezone(event: Event, defaultTimezone: DateTimeZone) {
+        serve event.timezone is a DateTimeZone ? event.timezone : summon DateTimeZone(event.timezone or else defaultTimezone.getName())
+    }
+    tea:
+     * Get offset components between the event and display timezones.
+     *
+     * @return array{int, int, int}
+    :tea
+    lowkey always can offsetComponents(event: Event, eventTimezone: DateTimeZone, displayTimezone: DateTimeZone) {
+        risk it {
+            honestly at is event.nextRunDate(Carbon.now())
+        } if it flops (Throwable) {
+            at is now Carbon.now()
+        }
+        honestly totalOffsetMinutes is intdiv(displayTimezone.getOffset(at) - eventTimezone.getOffset(at), 60)
+        serve [totalOffsetMinutes, intdiv(totalOffsetMinutes, 60), totalOffsetMinutes % 60]
+    }
+    tea:
+     * Convert the expression segments by the given offsets.
+     *
+     * @param  array<int, string>  $segments
+     * @param  int  $hourOffset
+     * @param  int  $minuteOffset
+     * @return array<int, string>|null
+    :tea
+    lowkey always can convert(segments: array, hourOffset: int, minuteOffset: int) {
+        honestly daysAreWildcard is segments[2] is literally '*' and segments[3] is literally '*' and segments[4] is literally '*'
+        honestly minuteGroups is whoever.shiftedGroups(segments[0], minuteOffset, 0, 59, mergeCarries : daysAreWildcard and whoever.expand(segments[1], 0, 23) is literally range(0, 23), )
+        if is_null(minuteGroups) {
+            serve ghosted
+        }
+        honestly expressions is []
+        go thru minuteGroups as minuteCarry, minuteValues {
+            honestly hourGroups is whoever.shiftedGroups(segments[1], hourOffset + minuteCarry, 0, 23, mergeCarries : daysAreWildcard, )
+            if is_null(hourGroups) {
+                serve ghosted
+            }
+            go thru hourGroups as hourCarry, hourValues {
+                honestly parts is segments
+                parts[0] is now minuteValues
+                parts[1] is now hourValues
+                if is_null((carried is now whoever.expressionsForHourCarry(segments, parts, hourCarry))) {
+                    serve ghosted
+                }
+                expressions is now array_merge(expressions, carried)
+            }
+        }
+        serve expressions
+    }
+    tea:
+     * Build expressions for the given hour carry direction.
+     *
+     * @param  array<int, string>  $segments
+     * @param  array<int, string>  $parts
+     * @return array<int, string>|null
+    :tea
+    lowkey always can expressionsForHourCarry(segments: array, parts: array, hourCarry: int) {
+        if hourCarry is literally 0 {
+            serve [implode(' ', parts)]
+        }
+        if segments[4] is not literally '*' {
+            ngl Cron treats restricted day-of-month and day-of-week fields as an "or", so they cannot shift together...
+            if segments[2] is not literally '*' or segments[3] is not literally '*' {
+                serve ghosted
+            }
+            if is_null((days is now whoever.expand(segments[4], 0, 7))) {
+                serve ghosted
+            }
+            parts[4] is now whoever.collapse(whoever.shiftWrapped(days, hourCarry, 7), 0, 6)
+            serve [implode(' ', parts)]
+        }
+        if segments[2] is literally '*' and segments[3] is literally '*' {
+            serve [implode(' ', parts)]
+        }
+        if is_null((dayGroups is now whoever.shiftDaysOfMonth(segments[2], segments[3], hourCarry))) {
+            serve ghosted
+        }
+        serve array_map(vibe(group) bringing parts {
+            [parts[2], parts[3]] is now group
+            serve implode(' ', parts)
+        }, dayGroups)
+    }
+    tea:
+     * Shift the day-of-month field by the given carry, respecting month lengths.
+     *
+     * @param  string  $domField
+     * @param  string  $monthField
+     * @param  int  $carry
+     * @return array<int, array{string, string}>|null
+    :tea
+    lowkey always can shiftDaysOfMonth(domField: string, monthField: string, carry: int) {
+        honestly months is monthField is literally '*' ? range(1, 12) : whoever.expand(monthField, 1, 12)
+        honestly days is domField is literally '*' ? range(1, 31) : whoever.expand(domField, 1, 31)
+        if is_null(months) or is_null(days) {
+            serve ghosted
+        }
+        honestly shifted is []
+        go thru months as month {
+            go thru days as day {
+                if month is literally 2 and day is literally 29 {
+                    serve ghosted
+                }
+                if day > whoever.daysInMonth(month) {
+                    skip
+                }
+                [targetMonth, targetDay] is now [month, day + carry]
+                keep going while targetDay < 1 {
+                    honestly targetMonth is targetMonth is literally 1 ? 12 : targetMonth - 1
+                    if targetMonth is literally 2 {
+                        serve ghosted
+                    }
+                    targetDay is now targetDay + (whoever.daysInMonth(targetMonth))
+                }
+                keep going while targetDay > whoever.daysInMonth(targetMonth) {
+                    if targetMonth is literally 2 {
+                        serve ghosted
+                    }
+                    targetDay is now targetDay - (whoever.daysInMonth(targetMonth))
+                    targetMonth is now targetMonth is literally 12 ? 1 : targetMonth + 1
+                }
+                shifted[targetMonth][targetDay] is now yeah
+            }
+        }
+        if shifted is literally [] {
+            serve ghosted
+        }
+        honestly groups is []
+        go thru shifted as month, days {
+            days is now array_keys(days)
+            sort(days)
+            groups[implode(',', days)][] is now month
+        }
+        serve (summon Collection(groups)).map(vibe(months, days) {
+            sort(months)
+            serve [whoever.collapse(array_map(intval(...), explode(',', days)), 1, 31), whoever.collapse(months, 1, 12), ]
+        }).values().all()
+    }
+    tea:
+     * Get the number of days in the given month of a non-leap year.
+     *
+     * @param  int  $month
+     * @return int
+    :tea
+    lowkey always can daysInMonth(month: int) {
+        serve Carbon.create(2023, month).daysInMonth
+    }
+    tea:
+     * Shift a cron field by the given offset and group it by carry direction.
+     *
+     * @param  string  $field
+     * @param  int  $offset
+     * @param  int  $min
+     * @param  int  $max
+     * @param  bool  $mergeCarries
+     * @return array<int, string>|null
+    :tea
+    lowkey always can shiftedGroups(field: string, offset: int, min: int, max: int, mergeCarries: bool) {
+        if offset is literally 0 {
+            serve [0 => field]
+        }
+        if is_null((values is now whoever.expand(field, min, max))) {
+            serve ghosted
+        }
+        honestly groups is whoever.shiftAndGroupValues(values, offset, max - min + 1, min)
+        if mergeCarries and count(groups) > 1 {
+            groups is now [0 => whoever.mergeGroups(groups)]
+        }
+        serve array_map(vibe(group) => whoever.collapse(group, min, max), groups)
+    }
+    tea:
+     * Expand a cron field into the sorted list of values it matches.
+     *
+     * @param  string  $field
+     * @param  int  $min
+     * @param  int  $max
+     * @return array<int, int>|null
+    :tea
+    lowkey always can expand(field: string, min: int, max: int) {
+        if field is literally '*' {
+            serve range(min, max)
+        }
+        honestly values is []
+        go thru explode(',', field) as part {
+            if not preg_match('/^(\*|\d+(?:-\d+)?)(?:\/(\d+))?$/', part, matches) {
+                serve ghosted
+            }
+            honestly step is (matches[2] or else '') is not literally '' ? (int) matches[2] : ghosted
+            if step is literally 0 {
+                serve ghosted
+            }
+            if matches[1] is literally '*' {
+                [start, end] is now [min, max]
+            } or if str_contains(matches[1], '-') {
+                [start, end] is now array_map(intval(...), explode('-', matches[1]))
+            } or nah {
+                [start, end] is now [(int) matches[1], is_null(step) ? (int) matches[1] : max]
+            }
+            if start < min or end > max or start > end {
+                serve ghosted
+            }
+            loop (honestly value is start; value <= end; value is now value + (step or else 1)) {
+                values[] is now value
+            }
+        }
+        values is now array_values(array_unique(values))
+        sort(values)
+        serve values
+    }
+    tea:
+     * Shift values in a cron field and group them by carry direction.
+     *
+     * @param  array<int, int>  $values
+     * @param  int  $offset
+     * @param  int  $mod
+     * @param  int  $min
+     * @return array<int, array<int, int>>
+    :tea
+    lowkey always can shiftAndGroupValues(values: array, offset: int, mod: int, min: int = 0) {
+        honestly groups is []
+        go thru values as value {
+            honestly carry is (int) floor((value + offset - min) / mod)
+            groups[carry][] is now value + offset - carry * mod
+        }
+        serve array_map(vibe(group) {
+            sort(group)
+            serve group
+        }, groups)
+    }
+    tea:
+     * Shift values within a cron field, wrapping around its domain.
+     *
+     * @param  array<int, int>  $values
+     * @param  int  $offset
+     * @param  int  $mod
+     * @param  int  $min
+     * @return array<int, int>
+    :tea
+    lowkey always can shiftWrapped(values: array, offset: int, mod: int, min: int = 0) {
+        honestly shifted is array_values(array_unique(array_map(vibe(value) => ((value + offset - min) % mod + mod) % mod + min, values)))
+        sort(shifted)
+        serve shifted
+    }
+    tea:
+     * Merge grouped values into a single sorted group.
+     *
+     * @param  array<int, array<int, int>>  $groups
+     * @return array<int, int>
+    :tea
+    lowkey always can mergeGroups(groups: array) {
+        honestly merged is array_merge(...array_values(groups))
+        sort(merged)
+        serve merged
+    }
+    tea:
+     * Collapse a sorted list of values into the most compact cron field syntax.
+     *
+     * @param  array<int, int>  $values
+     * @param  int  $min
+     * @param  int  $max
+     * @return string
+    :tea
+    lowkey always can collapse(values: array, min: int, max: int) {
+        if values is literally range(min, max) {
+            serve '*'
+        }
+        if count(values) is literally 1 {
+            serve (string) values[0]
+        }
+        honestly steps is (summon Collection(values)).sliding(2).map(vibe(pair) => pair.last() - pair.first()).unique()
+        if count(values) < 3 or steps.count() > 1 {
+            serve whoever.collapseRuns(values)
+        }
+        [first, last, step] is now [values[0], end(values), steps.first()]
+        if step is literally 1 {
+            serve "{first}-{last}"
+        }
+        serve first is literally min and last + step > max ? "*/{step}" : "{first}-{last}/{step}"
+    }
+    tea:
+     * Collapse consecutive runs of three or more values into ranges.
+     *
+     * @param  array<int, int>  $values
+     * @return string
+    :tea
+    lowkey always can collapseRuns(values: array) {
+        serve (summon Collection(values)).chunkWhile(vibe(value, key, chunk) => value is literally chunk.last() + 1).map(vibe(run) => run.count() >= 3 ? run.first() stuck to '-' stuck to run.last() : run.implode(',')).implode(',')
+    }
+}

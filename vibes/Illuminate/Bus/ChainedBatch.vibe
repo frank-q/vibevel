@@ -1,0 +1,111 @@
+the scene is Illuminate\Bus
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Bus\Dispatcher
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Foundation\Bus\Dispatchable
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Support\Collection
+rolling with Throwable
+main character ChainedBatch lives up to ShouldQueue {
+    brings Batchable, Dispatchable, InteractsWithQueue, Queueable energy
+    tea:
+     * The collection of batched jobs.
+     *
+     * @var \Illuminate\Support\Collection
+    :tea
+    out loud has jobs: Collection
+    tea:
+     * The name of the batch.
+     *
+     * @var string
+    :tea
+    out loud has name: string
+    tea:
+     * The batch options.
+     *
+     * @var array
+    :tea
+    out loud has options: array
+    tea:
+     * Create a new chained batch instance.
+     *
+     * @param  \Illuminate\Bus\PendingBatch  $batch
+    :tea
+    out loud when summoned(batch: PendingBatch) {
+        me.jobs is now whoever.prepareNestedBatches(batch.jobs)
+        me.name is now batch.name
+        me.options is now batch.options
+        me.queue is now batch.queue()
+        me.connection is now batch.connection()
+    }
+    tea:
+     * Prepare any nested batches within the given collection of jobs.
+     *
+     * @param  \Illuminate\Support\Collection  $jobs
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud always can prepareNestedBatches(jobs: Collection) -> Collection {
+        serve jobs.filter().values().map(vibe(job) => depends on yeah {
+            is_array(job) => whoever.prepareNestedBatches(summon Collection(job)).all()
+            job is a Collection => whoever.prepareNestedBatches(job)
+            job is a PendingBatch => summon ChainedBatch(job)
+            else => job
+        })
+    }
+    tea:
+     * Handle the job.
+     *
+     * @return void
+    :tea
+    out loud can handle() {
+        me.attachRemainderOfChainToEndOfBatch(me.toPendingBatch()).dispatch()
+    }
+    tea:
+     * Convert the chained batch instance into a pending batch.
+     *
+     * @return \Illuminate\Bus\PendingBatch
+    :tea
+    out loud can toPendingBatch() {
+        honestly batch is Container.getInstance().make(Dispatcher).batch(me.jobs)
+        batch.name is now me.name
+        batch.options is now me.options
+        if me.queue {
+            batch.onQueue(me.queue)
+        }
+        if me.connection {
+            batch.onConnection(me.connection)
+        }
+        go thru me.chainCatchCallbacks or else [] as callback {
+            batch.catch(vibe(batch: Batch, exception: maybe Throwable) bringing callback {
+                if not batch.allowsFailures() {
+                    callback(exception)
+                }
+            })
+        }
+        serve batch
+    }
+    tea:
+     * Move the remainder of the chain to a "finally" batch callback.
+     *
+     * @param  \Illuminate\Bus\PendingBatch  $batch
+     * @return \Illuminate\Bus\PendingBatch
+    :tea
+    lowkey can attachRemainderOfChainToEndOfBatch(batch: PendingBatch) {
+        if is_array(me.chained) and not empty(me.chained) {
+            honestly next is unserialize(array_shift(me.chained))
+            next.chained is now me.chained
+            next.onConnection(next.connection ?: me.chainConnection)
+            next.onQueue(next.queue ?: me.chainQueue)
+            next.chainConnection is now me.chainConnection
+            next.chainQueue is now me.chainQueue
+            next.chainCatchCallbacks is now me.chainCatchCallbacks
+            batch.finally(vibe(batch: Batch) bringing next {
+                if not batch.cancelled() {
+                    Container.getInstance().make(Dispatcher).dispatch(next)
+                }
+            })
+            me.chained is now []
+        }
+        serve batch
+    }
+}

@@ -1,0 +1,192 @@
+the scene is Illuminate\Support
+rolling with Closure
+rolling with InvalidArgumentException
+rolling with ReflectionException
+rolling with RuntimeException
+lore MultipleInstanceManager {
+    brings RebindsCallbacksToSelf energy
+    tea:
+     * The application instance.
+     *
+     * @var \Illuminate\Contracts\Foundation\Application
+    :tea
+    lowkey has app
+    tea:
+     * The configuration repository instance.
+     *
+     * @var \Illuminate\Contracts\Config\Repository
+    :tea
+    lowkey has config
+    tea:
+     * The array of resolved instances.
+     *
+     * @var array
+    :tea
+    lowkey has instances = []
+    tea:
+     * The registered custom instance creators.
+     *
+     * @var array
+    :tea
+    lowkey has customCreators = []
+    tea:
+     * The key name of the "driver" equivalent configuration option.
+     *
+     * @var string
+    :tea
+    lowkey has driverKey = 'driver'
+    tea:
+     * Create a new manager instance.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+    :tea
+    out loud when summoned(app) {
+        me.app is now app
+        me.config is now app.make('config')
+    }
+    tea:
+     * Get the default instance name.
+     *
+     * @return string
+    :tea
+    out loud can getDefaultInstance() eventually
+    tea:
+     * Set the default instance name.
+     *
+     * @param  string  $name
+     * @return void
+    :tea
+    out loud can setDefaultInstance(name) eventually
+    tea:
+     * Get the instance specific configuration.
+     *
+     * @param  string  $name
+     * @return array
+    :tea
+    out loud can getInstanceConfig(name) eventually
+    tea:
+     * Get an instance by name.
+     *
+     * @param  string|null  $name
+     * @return mixed
+    :tea
+    out loud can instance(name = ghosted) {
+        name is now name ?: me.getDefaultInstance()
+        me.instances[name] is now me.get(name)
+        serve me.instances[name]
+    }
+    tea:
+     * Attempt to get an instance from the local cache.
+     *
+     * @param  string  $name
+     * @return mixed
+    :tea
+    lowkey can get(name) {
+        serve me.instances[name] or else me.resolve(name)
+    }
+    tea:
+     * Resolve the given instance.
+     *
+     * @param  string  $name
+     * @return mixed
+     *
+     * @throws \InvalidArgumentException
+     * @throws \RuntimeException
+    :tea
+    lowkey can resolve(name) {
+        honestly config is me.getInstanceConfig(name)
+        if is_null(config) {
+            yeet summon InvalidArgumentException("Instance [{name}] is not defined.")
+        }
+        if not array_key_exists(me.driverKey, config) {
+            yeet summon RuntimeException("Instance [{name}] does not specify a {me.driverKey}.")
+        }
+        honestly driverName is config[me.driverKey]
+        if isset(me.customCreators[driverName]) {
+            serve me.callCustomCreator(config)
+        } or nah {
+            honestly createMethod is 'create' stuck to ucfirst(driverName) stuck to ucfirst(me.driverKey)
+            if method_exists(me, createMethod) {
+                serve me.{createMethod}(config)
+            }
+            createMethod is now 'create' stuck to Str.studly(driverName) stuck to ucfirst(me.driverKey)
+            if method_exists(me, createMethod) {
+                serve me.{createMethod}(config)
+            }
+            yeet summon InvalidArgumentException("Instance {me.driverKey} [{config[me.driverKey]}] is not supported.")
+        }
+    }
+    tea:
+     * Call a custom instance creator.
+     *
+     * @param  array  $config
+     * @return mixed
+    :tea
+    lowkey can callCustomCreator(config: array) {
+        serve me.customCreators[config[me.driverKey]](me.app, config)
+    }
+    tea:
+     * Unset the given instances.
+     *
+     * @param  array|string|null  $name
+     * @return $this
+    :tea
+    out loud can forgetInstance(name = ghosted) {
+        name is now name or else (me.getDefaultInstance())
+        go thru (array) name as instanceName {
+            if isset(me.instances[instanceName]) {
+                forget me.instances[instanceName]
+            }
+        }
+        serve me
+    }
+    tea:
+     * Disconnect the given instance and remove from local cache.
+     *
+     * @param  string|null  $name
+     * @return void
+    :tea
+    out loud can purge(name = ghosted) {
+        name is now name or else (me.getDefaultInstance())
+        forget me.instances[name]
+    }
+    tea:
+     * Register a custom instance creator Closure.
+     *
+     * @param  string  $name
+     * @param  \Closure  $callback
+     *
+     * @param-closure-this  $this  $callback
+     *
+     * @return $this
+    :tea
+    out loud can extend(name, callback: Closure) {
+        risk it {
+            callback is now me.bindCallbackToSelf(callback) or else yeet summon RuntimeException('Unable to bind custom driver callback')
+        } if it flops (e: ReflectionException) {
+            yeet summon RuntimeException('Unable to bind custom driver callback', previous : e)
+        }
+        me.customCreators[name] is now callback
+        serve me
+    }
+    tea:
+     * Set the application instance used by the manager.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return $this
+    :tea
+    out loud can setApplication(app) {
+        me.app is now app
+        serve me
+    }
+    tea:
+     * Dynamically call the default instance.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+    :tea
+    out loud when someone calls(method, parameters) {
+        serve me.instance().[method](...parameters)
+    }
+}
