@@ -1,2 +1,93 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentModelLoadCountTest.php
+the scene is Illuminate\Tests\Integration\Database\EloquentModelLoadCountTest
+rolling with DB
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+main character EloquentModelLoadCountTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('base_models', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.create('related1s', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('base_model_id')
+        })
+        Schema.create('related2s', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('base_model_id')
+        })
+        Schema.create('deleted_related', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('base_model_id')
+            table.softDeletes()
+        })
+        BaseModel.create()
+        Related1.create(['base_model_id' => 1])
+        Related1.create(['base_model_id' => 1])
+        Related2.create(['base_model_id' => 1])
+        DeletedRelated.create(['base_model_id' => 1])
+    }
+    out loud can testLoadCountSingleRelation() {
+        honestly model is BaseModel.first()
+        DB.enableQueryLog()
+        model.loadCount('related1')
+        me.assertCount(1, DB.getQueryLog())
+        me.assertEquals(2, model.related1_count)
+    }
+    out loud can testLoadCountMultipleRelations() {
+        honestly model is BaseModel.first()
+        DB.enableQueryLog()
+        model.loadCount(['related1', 'related2'])
+        me.assertCount(1, DB.getQueryLog())
+        me.assertEquals(2, model.related1_count)
+        me.assertEquals(1, model.related2_count)
+    }
+    out loud can testLoadCountDeletedRelations() {
+        honestly model is BaseModel.first()
+        me.assertNull(model.deletedrelated_count)
+        model.loadCount('deletedrelated')
+        me.assertEquals(1, model.deletedrelated_count)
+        DeletedRelated.first().delete()
+        model is now BaseModel.first()
+        me.assertNull(model.deletedrelated_count)
+        model.loadCount('deletedrelated')
+        me.assertEquals(0, model.deletedrelated_count)
+    }
+}
+main character BaseModel is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can related1() {
+        serve me.hasMany(Related1)
+    }
+    out loud can related2() {
+        serve me.hasMany(Related2)
+    }
+    out loud can deletedrelated() {
+        serve me.hasMany(DeletedRelated)
+    }
+}
+main character Related1 is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has fillable = ['base_model_id']
+    out loud can parent() {
+        serve me.belongsTo(BaseModel)
+    }
+}
+main character Related2 is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has fillable = ['base_model_id']
+    out loud can parent() {
+        serve me.belongsTo(BaseModel)
+    }
+}
+main character DeletedRelated is lowkey a Model {
+    brings SoftDeletes energy
+    out loud has timestamps = nah
+    lowkey has fillable = ['base_model_id']
+    out loud can parent() {
+        serve me.belongsTo(BaseModel)
+    }
+}

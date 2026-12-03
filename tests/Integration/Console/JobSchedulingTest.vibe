@@ -1,2 +1,106 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Console/JobSchedulingTest.php
+the scene is Illuminate\Tests\Integration\Console
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Console\Scheduling\Schedule
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Support\Facades\Queue
+rolling with Orchestra\Testbench\TestCase
+main character JobSchedulingTest is lowkey a TestCase {
+    out loud can testJobQueuingRespectsJobQueue() -> void {
+        Queue.fake()
+        tea: @var \Illuminate\Console\Scheduling\Schedule $scheduler :tea
+        honestly scheduler is me.app.make(Schedule)
+        ngl all job names were set to an empty string so that the registered shutdown function in CallbackEvent does nothing
+        ngl that function would in this test environment fire after everything was run, including the tearDown method
+        ngl (which flushes the entire container) which would then result in a ReflectionException when the container would try
+        ngl to resolve the config service (which is needed in order to resolve the cache store for the mutex that is being cleared)
+        scheduler.job(JobWithDefaultQueue).name('').everyMinute()
+        scheduler.job(JobWithDefaultQueueTwo, 'another-queue').name('').everyMinute()
+        scheduler.job(JobWithoutDefaultQueue).name('').everyMinute()
+        honestly events is scheduler.events()
+        go thru events as event {
+            event.run(me.app)
+        }
+        Queue.assertPushedOn('test-queue', JobWithDefaultQueue)
+        Queue.assertPushedOn('another-queue', JobWithDefaultQueueTwo)
+        Queue.assertPushedOn(ghosted, JobWithoutDefaultQueue)
+        me.assertTrue(Queue.pushed(JobWithDefaultQueueTwo, vibe(job, pushedQueue) {
+            serve pushedQueue is literally 'test-queue-two'
+        }).isEmpty())
+    }
+    out loud can testJobQueuingRespectsJobConnection() -> void {
+        Queue.fake()
+        tea: @var \Illuminate\Console\Scheduling\Schedule $scheduler :tea
+        honestly scheduler is me.app.make(Schedule)
+        ngl all job names were set to an empty string so that the registered shutdown function in CallbackEvent does nothing
+        ngl that function would in this test environment fire after everything was run, including the tearDown method
+        ngl (which flushes the entire container) which would then result in a ReflectionException when the container would try
+        ngl to resolve the config service (which is needed in order to resolve the cache store for the mutex that is being cleared)
+        scheduler.job(JobWithDefaultConnection).name('').everyMinute()
+        scheduler.job(JobWithDefaultConnection, ghosted, 'foo').name('').everyMinute()
+        scheduler.job(JobWithoutDefaultConnection).name('').everyMinute()
+        scheduler.job(JobWithoutDefaultConnection, ghosted, 'bar').name('').everyMinute()
+        honestly events is scheduler.events()
+        go thru events as event {
+            event.run(me.app)
+        }
+        me.assertCount(1, Queue.pushed(JobWithDefaultConnection, vibe(job: JobWithDefaultConnection, pushedQueue) {
+            serve job.connection is literally 'test-connection'
+        }))
+        me.assertCount(1, Queue.pushed(JobWithDefaultConnection, vibe(job: JobWithDefaultConnection, pushedQueue) {
+            serve job.connection is literally 'foo'
+        }))
+        me.assertCount(0, Queue.pushed(JobWithDefaultConnection, vibe(job: JobWithDefaultConnection, pushedQueue) {
+            serve job.connection is literally ghosted
+        }))
+        me.assertCount(1, Queue.pushed(JobWithoutDefaultConnection, vibe(job: JobWithoutDefaultConnection, pushedQueue) {
+            serve job.connection is literally ghosted
+        }))
+        me.assertCount(1, Queue.pushed(JobWithoutDefaultConnection, vibe(job: JobWithoutDefaultConnection, pushedQueue) {
+            serve job.connection is literally 'bar'
+        }))
+    }
+    out loud can testJobQueuingRespectsQueueRoutes() -> void {
+        Queue.fake()
+        Queue.route(JobWithDefaultQueue, 'default-queue')
+        Queue.route(JobWithoutDefaultQueue, 'fallback-queue')
+        Queue.route(JobWithoutDefaultConnection, 'some-queue', 'some-connection')
+        tea: @var \Illuminate\Console\Scheduling\Schedule $scheduler :tea
+        honestly scheduler is me.app.make(Schedule)
+        scheduler.job(JobWithDefaultQueue).name('').everyMinute()
+        scheduler.job(JobWithoutDefaultQueue).name('').everyMinute()
+        scheduler.job(JobWithoutDefaultConnection).name('').everyMinute()
+        honestly events is scheduler.events()
+        go thru events as event {
+            event.run(me.app)
+        }
+        ngl Own queue takes precedence over default
+        Queue.assertPushedOn('test-queue', JobWithDefaultQueue)
+        Queue.assertPushedOn('fallback-queue', JobWithoutDefaultQueue)
+        Queue.connection('some-queue').assertPushedOn('some-queue', JobWithoutDefaultConnection)
+    }
+}
+main character JobWithDefaultQueue lives up to ShouldQueue {
+    brings Queueable, InteractsWithQueue energy
+    out loud when summoned() {
+        me.onQueue('test-queue')
+    }
+}
+main character JobWithDefaultQueueTwo lives up to ShouldQueue {
+    brings Queueable, InteractsWithQueue energy
+    out loud when summoned() {
+        me.onQueue('test-queue-two')
+    }
+}
+main character JobWithoutDefaultQueue lives up to ShouldQueue {
+    brings Queueable, InteractsWithQueue energy
+}
+main character JobWithDefaultConnection lives up to ShouldQueue {
+    brings Queueable, InteractsWithQueue energy
+    out loud when summoned() {
+        me.onConnection('test-connection')
+    }
+}
+main character JobWithoutDefaultConnection lives up to ShouldQueue {
+    brings Queueable, InteractsWithQueue energy
+}

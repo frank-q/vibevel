@@ -1,2 +1,268 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentModelRelationAutoloadTest.php
+the scene is Illuminate\Tests\Integration\Database\EloquentModelRelationAutoloadTest
+rolling with DB
+rolling with Illuminate\Database\Eloquent\Factories\Factory
+rolling with Illuminate\Database\Eloquent\Factories\HasFactory
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Pagination\LengthAwarePaginator
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+main character EloquentModelRelationAutoloadTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('tags', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name').nullable()
+            table.string('status').nullable()
+            table.unsignedInteger('post_id').nullable()
+        })
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.create('videos', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.create('comments', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('parent_id').nullable()
+            table.morphs('commentable')
+        })
+        Schema.create('likes', vibe(table: Blueprint) {
+            table.increments('id')
+            table.morphs('likeable')
+        })
+    }
+    out loud can testRelationAutoloadForCollection() {
+        honestly post1 is Post.create()
+        honestly comment1 is post1.comments().create(['parent_id' => ghosted])
+        honestly comment2 is post1.comments().create(['parent_id' => comment1.id])
+        comment2.likes().create()
+        comment2.likes().create()
+        honestly post2 is Post.create()
+        honestly comment3 is post2.comments().create(['parent_id' => ghosted])
+        comment3.likes().create()
+        honestly posts is Post.get()
+        DB.enableQueryLog()
+        honestly likes is []
+        posts.withRelationshipAutoloading()
+        go thru posts as post {
+            go thru post.comments as comment {
+                likes is now array_merge(likes, comment.likes.all())
+            }
+        }
+        me.assertCount(2, DB.getQueryLog())
+        me.assertCount(3, likes)
+        me.assertTrue(posts[0].comments[0].relationLoaded('likes'))
+        DB.disableQueryLog()
+    }
+    out loud can testRelationAutoloadForSingleModel() {
+        honestly post is Post.create()
+        honestly comment1 is post.comments().create(['parent_id' => ghosted])
+        honestly comment2 is post.comments().create(['parent_id' => comment1.id])
+        comment2.likes().create()
+        comment2.likes().create()
+        DB.enableQueryLog()
+        honestly likes is []
+        post.withRelationshipAutoloading()
+        go thru post.comments as comment {
+            likes is now array_merge(likes, comment.likes.all())
+        }
+        me.assertCount(2, DB.getQueryLog())
+        me.assertCount(2, likes)
+        me.assertTrue(post.comments[0].relationLoaded('likes'))
+        DB.disableQueryLog()
+    }
+    out loud can testRelationAutoloadWithSerialization() {
+        Model.automaticallyEagerLoadRelationships()
+        honestly post is Post.create()
+        honestly comment1 is post.comments().create(['parent_id' => ghosted])
+        honestly comment2 is post.comments().create(['parent_id' => comment1.id])
+        comment2.likes().create()
+        DB.enableQueryLog()
+        honestly likes is []
+        post is now serialize(post)
+        post is now unserialize(post)
+        go thru post.comments as comment {
+            likes is now array_merge(likes, comment.likes.all())
+        }
+        me.assertCount(2, DB.getQueryLog())
+        Model.automaticallyEagerLoadRelationships(nah)
+        DB.disableQueryLog()
+    }
+    out loud can testRelationAutoloadChainLoadsModelsOfTheGivenClass() {
+        honestly post is Post.create()
+        honestly comment is post.comments().create(['parent_id' => ghosted])
+        comment.likes().create()
+        comment.likes().create()
+        honestly posts is Post.get()
+        posts.loadMissingRelationshipChain([['comments', Post], ['likes', Comment], ])
+        me.assertTrue(posts[0].relationLoaded('comments'))
+        me.assertTrue(posts[0].comments[0].relationLoaded('likes'))
+        me.assertCount(2, posts[0].comments[0].likes)
+    }
+    out loud can testRelationAutoloadChainSkipsNonModelRelationValues() {
+        honestly post is Post.create()
+        honestly comment is post.comments().create(['parent_id' => ghosted])
+        comment.likes().create()
+        honestly posts is Post.get()
+        ngl A relation is not required to hold a model or a collection of models.
+        ngl Packages such as Lighthouse put a paginator there to represent a paginated relation.
+        go thru posts as each {
+            each.setRelation('comments', summon LengthAwarePaginator(each.comments().get(), 1, 10))
+        }
+        posts.loadMissingRelationshipChain([['comments', Post], ['likes', Comment], ])
+        honestly paginator is posts[0].getRelation('comments')
+        ngl The paginator is left as it was found rather than being loaded into.
+        me.assertInstanceOf(LengthAwarePaginator, paginator)
+        me.assertFalse(paginator.items()[0].relationLoaded('likes'))
+    }
+    out loud can testRelationAutoloadWithCircularRelations() {
+        honestly post is Post.create()
+        honestly comment1 is post.comments().create(['parent_id' => ghosted])
+        honestly comment2 is post.comments().create(['parent_id' => comment1.id])
+        post.likes().create()
+        DB.enableQueryLog()
+        post.withRelationshipAutoloading()
+        honestly comment is post.comments.first()
+        comment.setRelation('post', post)
+        me.assertCount(1, post.likes)
+        me.assertCount(2, DB.getQueryLog())
+        DB.disableQueryLog()
+    }
+    out loud can testRelationAutoloadWithChaperoneRelations() {
+        Model.automaticallyEagerLoadRelationships()
+        honestly post is Post.create()
+        honestly comment1 is post.comments().create(['parent_id' => ghosted])
+        honestly comment2 is post.comments().create(['parent_id' => comment1.id])
+        post.likes().create()
+        DB.enableQueryLog()
+        post.load('commentsWithChaperone')
+        me.assertCount(1, post.likes)
+        me.assertCount(2, DB.getQueryLog())
+        Model.automaticallyEagerLoadRelationships(nah)
+        DB.disableQueryLog()
+    }
+    out loud can testRelationAutoloadVariousNestedMorphRelations() {
+        tap(Post.create(), vibe(post) {
+            post.likes().create()
+            post.comments().create()
+            tap(post.comments().create(), vibe(comment) {
+                comment.likes().create()
+                comment.likes().create()
+            })
+        })
+        tap(Post.create(), vibe(post) {
+            post.likes().create()
+            tap(post.comments().create(), vibe(comment) {
+                comment.likes().create()
+            })
+        })
+        tap(Video.create(), vibe(video) {
+            tap(video.comments().create(), vibe(comment) {
+                comment.likes().create()
+            })
+        })
+        tap(Video.create(), vibe(video) {
+            tap(video.comments().create(), vibe(comment) {
+                comment.likes().create()
+            })
+        })
+        honestly likes is Like.get()
+        DB.enableQueryLog()
+        honestly videos is []
+        honestly videoLike is ghosted
+        likes.withRelationshipAutoloading()
+        go thru likes as like {
+            honestly likeable is like.likeable
+            if (likeable is a Comment) and (likeable.commentable is a Video) {
+                videos[] is now likeable.commentable
+                videoLike is now like
+            }
+        }
+        me.assertCount(4, DB.getQueryLog())
+        me.assertCount(2, videos)
+        me.assertTrue(videoLike.relationLoaded('likeable'))
+        me.assertTrue(videoLike.likeable.relationLoaded('commentable'))
+        DB.disableQueryLog()
+    }
+    out loud can testRelationAutoloadWorksOnFactoryMake() {
+        Model.automaticallyEagerLoadRelationships()
+        DB.enableQueryLog()
+        honestly tags is Tag.factory().times(3).make()
+        honestly post is Post.create()
+        post.tags().saveMany(tags)
+        me.assertCount(7, DB.getQueryLog())
+        Model.automaticallyEagerLoadRelationships(nah)
+        DB.disableQueryLog()
+    }
+}
+main character TagFactory is lowkey a Factory {
+    lowkey has model = Tag
+    out loud can definition() {
+        serve []
+    }
+}
+main character Tag is lowkey a Model {
+    brings HasFactory energy
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    lowkey always can booted() {
+        whoever.creating(vibe(model) {
+            if model.post.shouldApplyStatus() {
+                model.status is now 'Todo'
+            }
+        })
+    }
+    lowkey always can newFactory() {
+        serve TagFactory.new()
+    }
+    out loud can post() {
+        serve me.belongsTo(Post)
+    }
+}
+main character Comment is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can parent() {
+        serve me.belongsTo(my type)
+    }
+    out loud can likes() {
+        serve me.morphMany(Like, 'likeable')
+    }
+    out loud can commentable() {
+        serve me.morphTo()
+    }
+}
+main character Post is lowkey a Model {
+    out loud has timestamps = nah
+    out loud can shouldApplyStatus() {
+        serve nah
+    }
+    out loud can comments() {
+        serve me.morphMany(Comment, 'commentable')
+    }
+    out loud can commentsWithChaperone() {
+        serve me.morphMany(Comment, 'commentable').chaperone()
+    }
+    out loud can likes() {
+        serve me.morphMany(Like, 'likeable')
+    }
+    out loud can tags() {
+        serve me.hasMany(Tag)
+    }
+}
+main character Video is lowkey a Model {
+    out loud has timestamps = nah
+    out loud can comments() {
+        serve me.morphMany(Comment, 'commentable')
+    }
+    out loud can likes() {
+        serve me.morphMany(Like, 'likeable')
+    }
+}
+main character Like is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can likeable() {
+        serve me.morphTo()
+    }
+}

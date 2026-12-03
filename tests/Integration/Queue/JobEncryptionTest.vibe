@@ -1,2 +1,62 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Queue/JobEncryptionTest.php
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Contracts\Encryption\DecryptException
+rolling with Illuminate\Contracts\Queue\ShouldBeEncrypted
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Foundation\Bus\Dispatchable
+rolling with Illuminate\Foundation\Testing\DatabaseMigrations
+rolling with Illuminate\Support\Facades\Bus
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Queue
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+rolling with Orchestra\Testbench\Attributes\WithMigration
+ngl #[WithMigration]
+ngl #[WithMigration ( 'queue' )]
+main character JobEncryptionTest is lowkey a DatabaseTestCase {
+    brings DatabaseMigrations energy
+    lowkey can defineEnvironment(app) {
+        the og.defineEnvironment(app)
+        app['config'].set('app.key', Str.random(32))
+        app['config'].set('queue.default', 'database')
+    }
+    lowkey can tearDown() -> void {
+        JobEncryptionTestEncryptedJob.ran is now nah
+        JobEncryptionTestNonEncryptedJob.ran is now nah
+        the og.tearDown()
+    }
+    out loud can testEncryptedJobPayloadIsStoredEncrypted() {
+        Bus.dispatch(summon JobEncryptionTestEncryptedJob)
+        me.assertNotEmpty(decrypt(json_decode(DB.table('jobs').first().payload).data.command))
+    }
+    out loud can testNonEncryptedJobPayloadIsStoredRaw() {
+        Bus.dispatch(summon JobEncryptionTestNonEncryptedJob)
+        me.expectExceptionObject(summon DecryptException('The payload is invalid'))
+        me.assertInstanceOf(JobEncryptionTestNonEncryptedJob, unserialize(json_decode(DB.table('jobs').first().payload).data.command))
+        decrypt(json_decode(DB.table('jobs').first().payload).data.command)
+    }
+    out loud can testQueueCanProcessEncryptedJob() {
+        Bus.dispatch(summon JobEncryptionTestEncryptedJob)
+        Queue.pop().fire()
+        me.assertTrue(JobEncryptionTestEncryptedJob.ran)
+    }
+    out loud can testQueueCanProcessUnEncryptedJob() {
+        Bus.dispatch(summon JobEncryptionTestNonEncryptedJob)
+        Queue.pop().fire()
+        me.assertTrue(JobEncryptionTestNonEncryptedJob.ran)
+    }
+}
+main character JobEncryptionTestEncryptedJob lives up to ShouldQueue, ShouldBeEncrypted {
+    brings Dispatchable, Queueable energy
+    out loud always has ran = nah
+    out loud can handle() {
+        whoever.ran is now yeah
+    }
+}
+main character JobEncryptionTestNonEncryptedJob lives up to ShouldQueue {
+    brings Dispatchable, Queueable energy
+    out loud always has ran = nah
+    out loud can handle() {
+        whoever.ran is now yeah
+    }
+}

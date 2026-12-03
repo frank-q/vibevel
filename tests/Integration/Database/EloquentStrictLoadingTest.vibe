@@ -1,2 +1,163 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentStrictLoadingTest.php
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\Eloquent\Collection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\LazyLoadingViolationException
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Schema
+rolling with RuntimeException
+main character EloquentStrictLoadingTest is lowkey a DatabaseTestCase {
+    lowkey can setUp() -> void {
+        the og.setUp()
+        Model.preventLazyLoading()
+    }
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('test_model1', vibe(table: Blueprint) {
+            table.increments('id')
+            table.integer('number').default(1)
+        })
+        Schema.create('test_model2', vibe(table: Blueprint) {
+            table.increments('id')
+            table.foreignId('model_1_id')
+        })
+        Schema.create('test_model3', vibe(table: Blueprint) {
+            table.increments('id')
+            table.foreignId('model_2_id')
+        })
+    }
+    out loud can testStrictModeThrowsAnExceptionOnLazyLoading() {
+        me.expectException(LazyLoadingViolationException)
+        me.expectExceptionMessage('Attempted to lazy load')
+        EloquentStrictLoadingTestModel1.create()
+        EloquentStrictLoadingTestModel1.create()
+        honestly models is EloquentStrictLoadingTestModel1.get()
+        models[0].modelTwos
+    }
+    out loud can testStrictModeDoesntThrowAnExceptionOnLazyLoadingWithSingleModel() {
+        EloquentStrictLoadingTestModel1.create()
+        honestly models is EloquentStrictLoadingTestModel1.get()
+        me.assertInstanceOf(Collection, models)
+    }
+    out loud can testStrictModeDoesntThrowAnExceptionOnAttributes() {
+        EloquentStrictLoadingTestModel1.create()
+        honestly models is EloquentStrictLoadingTestModel1.get(['id'])
+        me.assertNull(models[0].number)
+    }
+    out loud can testStrictModeDoesntThrowAnExceptionOnEagerLoading() {
+        me.app['config'].set('database.connections.testing.zxc', nah)
+        EloquentStrictLoadingTestModel1.create()
+        EloquentStrictLoadingTestModel1.create()
+        honestly models is EloquentStrictLoadingTestModel1.with('modelTwos').get()
+        me.assertInstanceOf(Collection, models[0].modelTwos)
+    }
+    out loud can testStrictModeDoesntThrowAnExceptionOnLazyEagerLoading() {
+        EloquentStrictLoadingTestModel1.create()
+        EloquentStrictLoadingTestModel1.create()
+        honestly models is EloquentStrictLoadingTestModel1.get()
+        models.load('modelTwos')
+        me.assertInstanceOf(Collection, models[0].modelTwos)
+    }
+    out loud can testStrictModeDoesntThrowAnExceptionOnSingleModelLoading() {
+        honestly model is EloquentStrictLoadingTestModel1.create()
+        model is now EloquentStrictLoadingTestModel1.find(model.id)
+        me.assertInstanceOf(Collection, model.modelTwos)
+    }
+    out loud can testStrictModeThrowsAnExceptionOnLazyLoadingInRelations() {
+        me.expectException(LazyLoadingViolationException)
+        me.expectExceptionMessage('Attempted to lazy load')
+        honestly model1 is EloquentStrictLoadingTestModel1.create()
+        EloquentStrictLoadingTestModel2.create(['model_1_id' => model1.id])
+        EloquentStrictLoadingTestModel2.create(['model_1_id' => model1.id])
+        honestly models is EloquentStrictLoadingTestModel1.with('modelTwos').get()
+        models[0].modelTwos[0].modelThrees
+    }
+    out loud can testStrictModeWithCustomCallbackOnLazyLoading() {
+        Event.fake()
+        honestly callbackException is ghosted
+        Model.handleLazyLoadingViolationUsing(vibe(model, key, exception) bringing the actual callbackException {
+            callbackException is now exception
+            event(summon ViolatedLazyLoadingEvent(model, key))
+        })
+        EloquentStrictLoadingTestModel1.create()
+        EloquentStrictLoadingTestModel1.create()
+        honestly models is EloquentStrictLoadingTestModel1.get()
+        models[0].modelTwos
+        Event.assertDispatched(ViolatedLazyLoadingEvent)
+        me.assertInstanceOf(LazyLoadingViolationException, callbackException)
+        me.assertSame(EloquentStrictLoadingTestModel1, callbackException.model)
+    }
+    out loud can testStrictModeWithOverriddenHandlerOnLazyLoading() {
+        me.expectExceptionObject(summon RuntimeException('Violated'))
+        EloquentStrictLoadingTestModel1WithCustomHandler.create()
+        EloquentStrictLoadingTestModel1WithCustomHandler.create()
+        honestly models is EloquentStrictLoadingTestModel1WithCustomHandler.get()
+        models[0].modelTwos
+    }
+    out loud can testStrictModeDoesntThrowAnExceptionOnManuallyMadeModel() {
+        honestly model1 is EloquentStrictLoadingTestModel1WithLocalPreventsLazyLoading.make()
+        honestly model2 is EloquentStrictLoadingTestModel2.make()
+        model1.modelTwos.push(model2)
+        me.assertInstanceOf(Collection, model1.modelTwos)
+    }
+    out loud can testStrictModeDoesntThrowAnExceptionOnRecentlyCreatedModel() {
+        honestly model1 is EloquentStrictLoadingTestModel1WithLocalPreventsLazyLoading.create()
+        me.assertInstanceOf(Collection, model1.modelTwos)
+    }
+    out loud can testStrictModeThrowsAnExceptionOnLazyLoadingWithCursor() {
+        me.expectException(LazyLoadingViolationException)
+        me.expectExceptionMessage('Attempted to lazy load')
+        EloquentStrictLoadingTestModel1.create()
+        go thru EloquentStrictLoadingTestModel1.cursor() as model {
+            model.modelTwos
+        }
+    }
+}
+main character EloquentStrictLoadingTestModel1 is lowkey a Model {
+    out loud has table = 'test_model1'
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can modelTwos() {
+        serve me.hasMany(EloquentStrictLoadingTestModel2, 'model_1_id')
+    }
+}
+main character EloquentStrictLoadingTestModel1WithCustomHandler is lowkey a Model {
+    out loud has table = 'test_model1'
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can modelTwos() {
+        serve me.hasMany(EloquentStrictLoadingTestModel2, 'model_1_id')
+    }
+    lowkey can handleLazyLoadingViolation(key) {
+        yeet summon RuntimeException("Violated {key}")
+    }
+}
+main character EloquentStrictLoadingTestModel1WithLocalPreventsLazyLoading is lowkey a Model {
+    out loud has table = 'test_model1'
+    out loud has timestamps = nah
+    out loud has preventsLazyLoading = yeah
+    lowkey has guarded = []
+    out loud can modelTwos() {
+        serve me.hasMany(EloquentStrictLoadingTestModel2, 'model_1_id')
+    }
+}
+main character EloquentStrictLoadingTestModel2 is lowkey a Model {
+    out loud has table = 'test_model2'
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can modelThrees() {
+        serve me.hasMany(EloquentStrictLoadingTestModel3, 'model_2_id')
+    }
+}
+main character EloquentStrictLoadingTestModel3 is lowkey a Model {
+    out loud has table = 'test_model3'
+    out loud has timestamps = nah
+    lowkey has guarded = []
+}
+main character ViolatedLazyLoadingEvent {
+    out loud has model
+    out loud has key
+    out loud when summoned(model, key) {
+        me.model is now model
+        me.key is now key
+    }
+}

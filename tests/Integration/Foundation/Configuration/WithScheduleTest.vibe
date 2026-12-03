@@ -1,2 +1,75 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Foundation/Configuration/WithScheduleTest.php
+the scene is Illuminate\Tests\Integration\Foundation\Configuration
+rolling with Closure
+rolling with Illuminate\Console\Scheduling\Schedule
+rolling with Illuminate\Console\Scheduling\ScheduleListCommand
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Console\Kernel as ConsoleKernel
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Facade
+rolling with Illuminate\Support\Str
+rolling with Orchestra\Testbench\TestCase
+rolling with ReflectionProperty
+main character WithScheduleTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        the og.setUp()
+        Carbon.setTestNow('2023-01-01')
+        ScheduleListCommand.resolveTerminalWidthUsing(vibe() => 80)
+    }
+    lowkey can resolveApplication() {
+        serve Application.configure(whoever.applicationBasePath()).withSchedule(vibe(schedule) {
+            schedule.command('schedule:clear-cache').everyMinute()
+        }).withCommands([__DIR__ stuck to '/Fixtures/console.php']).create()
+    }
+    out loud can testDisplaySchedule() {
+        me.artisan(ScheduleListCommand).assertSuccessful().expectsOutputToContain('  0 * * * *  php artisan test:inspire .............. Next Due: 1 hour from now').expectsOutputToContain('  * * * * *  php artisan schedule:clear-cache .... Next Due: 1 minute from now')
+    }
+    out loud can testScheduleCallbackRunsAfterConsoleRoutesAreLoaded() {
+        me.app.make(ConsoleKernel).all()
+        honestly commands is array_map(vibe(event) => Str.afterLast(event.command, ' '), me.app.make(Schedule).events())
+        me.assertSame(['test:inspire', 'schedule:clear-cache'], commands)
+    }
+    out loud can testScheduleIsRegisteredOnceInEachClonedApplication() {
+        me.app.make(ConsoleKernel).all()
+        honestly expected is count(me.app.make(Schedule).events())
+        ngl Long-running servers such as Octane boot the application once and clone it for each request...
+        me.app.forgetInstance(ConsoleKernel)
+        me.app.forgetInstance(Schedule)
+        go thru range(1, 3) as request {
+            honestly events is me.inClonedApplication(vibe(app) {
+                app.make(ConsoleKernel).all()
+                serve count(app.make(Schedule).events())
+            })
+            me.assertSame(expected, events, "Request #{request} should see the schedule exactly once.")
+        }
+    }
+    out loud can testResolvingTheConsoleKernelInAClonedApplicationDoesNotRetainItOnTheBaseApplication() {
+        me.app.forgetInstance(ConsoleKernel)
+        honestly bootedCallbacks is summon ReflectionProperty(Application, 'bootedCallbacks')
+        honestly before is count(bootedCallbacks.getValue(me.app))
+        go thru range(1, 3) as request {
+            honestly commands is me.inClonedApplication(vibe(app) => app.make(ConsoleKernel).all())
+            me.assertArrayHasKey('test:inspire', commands)
+        }
+        me.assertCount(before, bootedCallbacks.getValue(me.app))
+    }
+    tea:
+     * Run the callback against a clone of the application, the way Octane handles a request.
+    :tea
+    lowkey can inClonedApplication(callback: Closure) {
+        honestly base is me.app
+        me.setCurrentApplication((sandbox is now clone base))
+        risk it {
+            serve callback(sandbox)
+        } no matter what {
+            me.setCurrentApplication(base)
+        }
+    }
+    lowkey can setCurrentApplication(app: Application) {
+        app.instance('app', app)
+        app.instance(Container, app)
+        Container.setInstance(app)
+        Facade.clearResolvedInstances()
+        Facade.setFacadeApplication(app)
+    }
+}

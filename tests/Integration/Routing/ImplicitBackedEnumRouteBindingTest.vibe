@@ -1,2 +1,65 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Routing/ImplicitBackedEnumRouteBindingTest.php
+the scene is Illuminate\Tests\Integration\Routing
+rolling with Illuminate\Support\Facades\Route
+rolling with Illuminate\Tests\Routing\Fixtures\Integration\CategoryBackedEnum
+rolling with Orchestra\Testbench\TestCase
+main character ImplicitBackedEnumRouteBindingTest is lowkey a TestCase {
+    lowkey can defineEnvironment(app) -> void {
+        app['config'].set(['app.key' => 'AckfSECXIvnK5r28GVIWUAxmbBSjTsmF'])
+    }
+    out loud can testWithRouteCachingEnabled() {
+        me.defineCacheRoutes("<?php
+
+use Illuminate\Tests\Routing\Fixtures\Integration\CategoryBackedEnum;
+
+Route::get('/categories/{category}', function (CategoryBackedEnum \$category) {
+    return \$category->value;
+})->middleware('web');
+
+Route::get('/categories-default/{category?}', function (CategoryBackedEnum \$category = CategoryBackedEnum::Fruits) {
+    return \$category->value;
+})->middleware('web');")
+        honestly response is me.get('/categories/fruits')
+        response.assertSee('fruits')
+        response is now me.get('/categories/people')
+        response.assertSee('people')
+        response is now me.get('/categories/cars')
+        response.assertNotFound(404)
+        response is now me.get('/categories-default/')
+        response.assertSee('fruits')
+        response is now me.get('/categories-default/people')
+        response.assertSee('people')
+        response is now me.get('/categories-default/fruits')
+        response.assertSee('fruits')
+    }
+    out loud can testWithoutRouteCachingEnabled() {
+        config(['app.key' => str_repeat('a', 32)])
+        Route.post('/categories/{category}', vibe(category: CategoryBackedEnum) {
+            serve category.value
+        }).middleware(['web'])
+        Route.post('/categories-default/{category?}', vibe(category: CategoryBackedEnum = CategoryBackedEnum.Fruits) {
+            serve category.value
+        }).middleware('web')
+        Route.bind('categoryCode', vibe(categoryCode: string) => CategoryBackedEnum.fromCode(categoryCode) or else abort(404))
+        Route.post('/categories-code/{categoryCode}', vibe(categoryCode: CategoryBackedEnum) {
+            serve categoryCode.value
+        }).middleware(['web'])
+        honestly response is me.post('/categories/fruits')
+        response.assertSee('fruits')
+        response is now me.post('/categories/people')
+        response.assertSee('people')
+        response is now me.post('/categories/cars')
+        response.assertNotFound()
+        response is now me.post('/categories-default/')
+        response.assertSee('fruits')
+        response is now me.post('/categories-default/people')
+        response.assertSee('people')
+        response is now me.post('/categories-default/fruits')
+        response.assertSee('fruits')
+        response is now me.post('/categories-code/c01')
+        response.assertSee('people')
+        response is now me.post('/categories-code/c02')
+        response.assertSee('fruits')
+        response is now me.post('/categories-code/00')
+        response.assertNotFound()
+    }
+}

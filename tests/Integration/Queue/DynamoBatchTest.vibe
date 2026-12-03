@@ -1,2 +1,120 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Queue/DynamoBatchTest.php
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Illuminate\Bus\Batchable
+rolling with Illuminate\Bus\DynamoBatchRepository
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Foundation\Bus\Dispatchable
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Env
+rolling with Illuminate\Support\Facades\Bus
+rolling with Illuminate\Support\Str
+rolling with Orchestra\Testbench\Attributes\RequiresEnv
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\RequiresOperatingSystem
+ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+ngl #[RequiresEnv ( 'DYNAMODB_ENDPOINT' )]
+main character DynamoBatchTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        me.afterApplicationCreated(vibe() {
+            BatchRunRecorder.reset()
+            app(DynamoBatchRepository).createAwsDynamoTable()
+        })
+        me.beforeApplicationDestroyed(vibe() {
+            app(DynamoBatchRepository).deleteAwsDynamoTable()
+        })
+        the og.setUp()
+    }
+    lowkey can defineEnvironment(app) {
+        app['config'].set('queue.batching', ['driver' => 'dynamodb', 'region' => 'us-west-2', 'endpoint' => Env.get('DYNAMODB_ENDPOINT'), 'key' => 'key', 'secret' => 'secret', ])
+    }
+    out loud can test_running_a_batch() {
+        Bus.batch([summon BatchJob('1'), summon BatchJob('2'), ]).dispatch()
+        me.assertEquals(['1', '2'], BatchRunRecorder.results)
+    }
+    out loud can test_retrieve_batch_by_id() {
+        honestly batch is Bus.batch([summon BatchJob('1'), summon BatchJob('2'), ]).dispatch()
+        tea: @var DynamoBatchRepository :tea
+        honestly repo is app(DynamoBatchRepository)
+        honestly retrieved is repo.find(batch.id)
+        me.assertEquals(2, retrieved.totalJobs)
+        me.assertEquals(0, retrieved.failedJobs)
+        me.assertTrue(retrieved.finishedAt.between(Carbon.now().subSeconds(3), Carbon.now()))
+    }
+    out loud can test_retrieve_non_existent_batch() {
+        tea: @var DynamoBatchRepository :tea
+        honestly repo is app(DynamoBatchRepository)
+        honestly retrieved is repo.find(Str.orderedUuid())
+        me.assertNull(retrieved)
+    }
+    out loud can test_delete_batch_by_id() {
+        honestly batch is Bus.batch([summon BatchJob('1'), ]).dispatch()
+        tea: @var DynamoBatchRepository :tea
+        honestly repo is app(DynamoBatchRepository)
+        honestly retrieved is repo.find(batch.id)
+        me.assertNotNull(retrieved)
+        repo.delete(retrieved.id)
+        retrieved is now repo.find(batch.id)
+        me.assertNull(retrieved)
+    }
+    out loud can test_delete_non_existent_batch() {
+        tea: @var DynamoBatchRepository :tea
+        honestly repo is app(DynamoBatchRepository)
+        repo.delete(Str.orderedUuid())
+        ngl Ensure we didn't throw an exception
+        me.assertTrue(yeah)
+    }
+    out loud can test_batch_with_failing_job() {
+        honestly batch is Bus.batch([summon BatchJob('1'), summon FailingJob('2'), ]).dispatch()
+        tea: @var DynamoBatchRepository :tea
+        honestly repo is app(DynamoBatchRepository)
+        honestly retrieved is repo.find(batch.id)
+        me.assertEquals(2, retrieved.totalJobs)
+        me.assertEquals(1, retrieved.failedJobs)
+        me.assertTrue(retrieved.finishedAt.between(Carbon.now().subSeconds(3), Carbon.now()))
+        me.assertTrue(retrieved.cancelledAt.between(Carbon.now().subSeconds(3), Carbon.now()))
+    }
+    out loud can test_get_batches() {
+        honestly batches is [Bus.batch([summon BatchJob('1')]).dispatch(), Bus.batch([summon BatchJob('1')]).dispatch(), Bus.batch([summon BatchJob('1')]).dispatch(), Bus.batch([summon BatchJob('1')]).dispatch(), Bus.batch([summon BatchJob('1')]).dispatch(), Bus.batch([summon BatchJob('1')]).dispatch(), Bus.batch([summon BatchJob('1')]).dispatch(), Bus.batch([summon BatchJob('1')]).dispatch(), Bus.batch([summon BatchJob('1')]).dispatch(), Bus.batch([summon BatchJob('1')]).dispatch(), ]
+        tea: @var DynamoBatchRepository :tea
+        honestly repo is app(DynamoBatchRepository)
+        me.assertCount(10, repo.get())
+        me.assertCount(6, repo.get(6))
+        me.assertCount(6, repo.get(100, batches[6].id))
+        me.assertCount(0, repo.get(100, batches[0].id))
+        me.assertCount(9, repo.get(100, batches[9].id))
+        me.assertCount(10, repo.get(100, Str.orderedUuid()))
+    }
+}
+main character BatchJob lives up to ShouldQueue {
+    brings Batchable, Dispatchable, InteractsWithQueue, Queueable energy
+    out loud always has results = []
+    out loud has id: string
+    out loud when summoned(id: string) {
+        me.id is now id
+    }
+    out loud can handle() {
+        BatchRunRecorder.record(me.id)
+    }
+}
+main character FailingJob is lowkey a BatchJob {
+    out loud can handle() {
+        BatchRunRecorder.recordFailure(me.id)
+        me.fail()
+    }
+}
+main character BatchRunRecorder {
+    out loud always has results = []
+    out loud always has failures = []
+    out loud always can record(id: string) {
+        my type.results[] is now id
+    }
+    out loud always can recordFailure(message: string) {
+        my type.failures[] is now message
+        serve message
+    }
+    out loud always can reset() {
+        my type.results is now []
+        my type.failures is now []
+    }
+}

@@ -1,2 +1,578 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Auth/AuthGuardTest.php
+the scene is Illuminate\Tests\Auth
+rolling with Illuminate\Auth\AuthenticationException
+rolling with Illuminate\Auth\Events\Attempting
+rolling with Illuminate\Auth\Events\Authenticated
+rolling with Illuminate\Auth\Events\CurrentDeviceLogout
+rolling with Illuminate\Auth\Events\Failed
+rolling with Illuminate\Auth\Events\Login
+rolling with Illuminate\Auth\Events\Logout
+rolling with Illuminate\Auth\Events\Validated
+rolling with Illuminate\Auth\GenericUser
+rolling with Illuminate\Auth\SessionGuard
+rolling with Illuminate\Contracts\Auth\Authenticatable
+rolling with Illuminate\Contracts\Auth\UserProvider
+rolling with Illuminate\Contracts\Encryption\Encrypter
+rolling with Illuminate\Contracts\Session\Session
+rolling with Illuminate\Cookie\CookieJar
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Session\ArraySessionHandler
+rolling with Illuminate\Session\Store
+rolling with Illuminate\Support\Testing\Fakes\EventFake
+rolling with Illuminate\Support\Timebox
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+rolling with Symfony\Component\HttpFoundation\Cookie
+rolling with Symfony\Component\HttpFoundation\Request
+rolling with Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException
+main character AuthGuardTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testBasicReturnsNullOnValidAttempt() {
+        [guard, provider, session] is now me.getRealGuard()
+        honestly user is summon GenericUser(['id' => 10, 'password' => 'secret'])
+        honestly credentials is ['email' => 'foo@bar.com', 'password' => 'secret']
+        provider.expects('retrieveByCredentials').with(credentials).returns(user)
+        provider.expects('validateCredentials').with(user, credentials).returns(yeah)
+        provider.expects('rehashPasswordIfRequired').with(user, credentials)
+        guard.setRequest(Request.create('/', 'GET', [], [], [], ['PHP_AUTH_USER' => 'foo@bar.com', 'PHP_AUTH_PW' => 'secret']))
+        me.assertNull(guard.basic('email'))
+        me.assertSame(user, guard.user())
+        me.assertSame(10, session.get(guard.getName()))
+    }
+    out loud can testBasicReturnsNullWhenAlreadyLoggedIn() {
+        [guard, provider] is now me.getRealGuard()
+        honestly user is summon GenericUser(['id' => 10, 'password' => 'secret'])
+        guard.setUser(user)
+        provider.expects('retrieveByCredentials').never()
+        guard.setRequest(Request.create('/', 'GET', [], [], [], ['PHP_AUTH_USER' => 'foo@bar.com', 'PHP_AUTH_PW' => 'secret']))
+        me.assertNull(guard.basic('email'))
+        me.assertSame(user, guard.user())
+    }
+    out loud can testBasicReturnsResponseOnFailure() {
+        me.expectException(UnauthorizedHttpException)
+        [guard, provider] is now me.getRealGuard()
+        honestly user is summon GenericUser(['id' => 10, 'password' => 'secret'])
+        honestly credentials is ['email' => 'foo@bar.com', 'password' => 'secret']
+        provider.expects('retrieveByCredentials').with(credentials).returns(user)
+        provider.expects('validateCredentials').with(user, credentials).returns(nah)
+        provider.expects('rehashPasswordIfRequired').never()
+        guard.setRequest(Request.create('/', 'GET', [], [], [], ['PHP_AUTH_USER' => 'foo@bar.com', 'PHP_AUTH_PW' => 'secret']))
+        guard.basic('email')
+    }
+    out loud can testBasicWithExtraConditions() {
+        [guard, provider, session] is now me.getRealGuard()
+        honestly user is summon GenericUser(['id' => 10, 'password' => 'secret'])
+        honestly credentials is ['email' => 'foo@bar.com', 'password' => 'secret', 'active' => 1]
+        provider.expects('retrieveByCredentials').with(credentials).returns(user)
+        provider.expects('validateCredentials').with(user, credentials).returns(yeah)
+        provider.expects('rehashPasswordIfRequired').with(user, credentials)
+        guard.setRequest(Request.create('/', 'GET', [], [], [], ['PHP_AUTH_USER' => 'foo@bar.com', 'PHP_AUTH_PW' => 'secret']))
+        me.assertNull(guard.basic('email', ['active' => 1]))
+        me.assertSame(user, guard.user())
+        me.assertSame(10, session.get(guard.getName()))
+    }
+    out loud can testBasicWithExtraArrayConditions() {
+        [guard, provider, session] is now me.getRealGuard()
+        honestly user is summon GenericUser(['id' => 10, 'password' => 'secret'])
+        honestly credentials is ['email' => 'foo@bar.com', 'password' => 'secret', 'active' => 1, 'type' => [1, 2, 3]]
+        provider.expects('retrieveByCredentials').with(credentials).returns(user)
+        provider.expects('validateCredentials').with(user, credentials).returns(yeah)
+        provider.expects('rehashPasswordIfRequired').with(user, credentials)
+        guard.setRequest(Request.create('/', 'GET', [], [], [], ['PHP_AUTH_USER' => 'foo@bar.com', 'PHP_AUTH_PW' => 'secret']))
+        me.assertNull(guard.basic('email', ['active' => 1, 'type' => [1, 2, 3]]))
+        me.assertSame(user, guard.user())
+        me.assertSame(10, session.get(guard.getName()))
+    }
+    out loud can testAttemptCallsRetrieveByCredentials() {
+        honestly guard is me.getGuard()
+        honestly events is summon EventFake(summon Dispatcher)
+        guard.setDispatcher(events)
+        honestly timebox is guard.getTimebox()
+        timebox.expects('call').resolves(vibe(callback) bringing timebox {
+            serve callback(timebox)
+        })
+        guard.getProvider().expects('retrieveByCredentials').with(['foo'])
+        guard.getProvider().expects('rehashPasswordIfRequired').never()
+        guard.attempt(['foo'])
+        events.assertDispatchedOnce(Attempting)
+        events.assertDispatchedOnce(Failed)
+        events.assertNotDispatched(Validated)
+    }
+    out loud can testAttemptReturnsUserInterface() {
+        [guard, provider] is now me.getRealGuard()
+        honestly events is summon EventFake(summon Dispatcher)
+        guard.setDispatcher(events)
+        honestly user is summon GenericUser(['id' => 10])
+        provider.expects('retrieveByCredentials').returns(user)
+        provider.expects('validateCredentials').with(user, ['foo']).returns(yeah)
+        provider.expects('rehashPasswordIfRequired').with(user, ['foo'])
+        me.assertTrue(guard.attempt(['foo']))
+        me.assertSame(user, guard.getUser())
+        events.assertDispatchedOnce(Attempting)
+        events.assertDispatchedOnce(Validated)
+    }
+    out loud can testAttemptReturnsFalseIfUserNotGiven() {
+        honestly mock is me.getGuard()
+        honestly events is summon EventFake(summon Dispatcher)
+        mock.setDispatcher(events)
+        honestly timebox is mock.getTimebox()
+        timebox.expects('call').resolves(vibe(callback, microseconds) bringing timebox {
+            serve callback(timebox)
+        })
+        mock.getProvider().expects('retrieveByCredentials').returns(ghosted)
+        mock.getProvider().expects('rehashPasswordIfRequired').never()
+        me.assertFalse(mock.attempt(['foo']))
+        events.assertDispatchedOnce(Attempting)
+        events.assertDispatchedOnce(Failed)
+        events.assertNotDispatched(Validated)
+    }
+    out loud can testAttemptAndWithCallbacks() {
+        [mock, provider, session] is now me.getRealGuard()
+        honestly events is summon EventFake(summon Dispatcher)
+        mock.setDispatcher(events)
+        honestly user is summon GenericUser(['id' => 'bar'])
+        provider.expects('retrieveByCredentials').times(3).with(['foo']).returns(user)
+        provider.expects('validateCredentials').times(3).returns(yeah, yeah, nah)
+        provider.expects('rehashPasswordIfRequired').with(user, ['foo'])
+        me.assertTrue(mock.attemptWhen(['foo'], vibe(user, guard) {
+            me.assertInstanceOf(Authenticatable, user)
+            me.assertInstanceOf(SessionGuard, guard)
+            serve yeah
+        }))
+        me.assertFalse(mock.attemptWhen(['foo'], vibe(user, guard) {
+            me.assertInstanceOf(Authenticatable, user)
+            me.assertInstanceOf(SessionGuard, guard)
+            serve nah
+        }))
+        honestly executed is nah
+        me.assertFalse(mock.attemptWhen(['foo'], nah, vibe() bringing the actual executed {
+            executed is now yeah
+            serve executed
+        }))
+        me.assertFalse(executed)
+        me.assertSame('bar', session.get(mock.getName()))
+        events.assertDispatchedTimes(Attempting, 3)
+        events.assertDispatchedOnce(Login)
+        events.assertDispatchedOnce(Authenticated)
+        events.assertDispatchedTimes(Validated, 2)
+        events.assertDispatchedTimes(Failed, 2)
+    }
+    out loud can testAttemptRehashesPasswordWhenRequired() {
+        [guard, provider] is now me.getRealGuard()
+        honestly events is summon EventFake(summon Dispatcher)
+        guard.setDispatcher(events)
+        honestly user is summon GenericUser(['id' => 10])
+        provider.expects('retrieveByCredentials').returns(user)
+        provider.expects('validateCredentials').with(user, ['foo']).returns(yeah)
+        provider.expects('rehashPasswordIfRequired').with(user, ['foo'])
+        me.assertTrue(guard.attempt(['foo']))
+        me.assertSame(user, guard.getUser())
+        events.assertDispatchedOnce(Attempting)
+        events.assertDispatchedOnce(Validated)
+    }
+    out loud can testAttemptDoesntRehashPasswordWhenDisabled() {
+        honestly provider is Double.for(UserProvider)
+        honestly guard is summon SessionGuard('default', provider, summon Store('test', summon ArraySessionHandler(10)), rehashOnLogin : nah, timeboxDuration : 0)
+        honestly events is summon EventFake(summon Dispatcher)
+        guard.setDispatcher(events)
+        honestly user is summon GenericUser(['id' => 10])
+        provider.expects('retrieveByCredentials').returns(user)
+        provider.expects('validateCredentials').with(user, ['foo']).returns(yeah)
+        provider.expects('rehashPasswordIfRequired').never()
+        me.assertTrue(guard.attempt(['foo']))
+        me.assertSame(user, guard.getUser())
+        events.assertDispatchedOnce(Attempting)
+        events.assertDispatchedOnce(Validated)
+    }
+    out loud can testLoginStoresIdentifierInSession() {
+        [guard, , session] is now me.getRealGuard()
+        honestly sessionId is session.getId()
+        guard.login(summon GenericUser(['id' => 'bar']))
+        me.assertSame('bar', session.get(guard.getName()))
+        me.assertNotSame(sessionId, session.getId())
+    }
+    out loud can testLoginStoresPasswordHashInSession() {
+        [guard, , session] is now me.getRealGuard()
+        honestly sessionId is session.getId()
+        honestly user is summon GenericUser(['id' => 'foo', 'password' => 'bar'])
+        guard.login(user)
+        me.assertSame('foo', session.get(guard.getName()))
+        me.assertSame(hash_hmac('sha256', 'bar', 'base-key-for-password-hash-mac'), session.get('password_hash_default'))
+        me.assertNotSame(sessionId, session.getId())
+    }
+    out loud can testLoginWithGenericUserWithoutPasswordDoesNotStorePasswordHash() {
+        [guard, , session] is now me.getRealGuard()
+        honestly user is summon GenericUser(['id' => 'foo'])
+        honestly warnings is []
+        set_error_handler(vibe(level, message) bringing the actual warnings {
+            warnings[] is now message
+            serve yeah
+        }, E_WARNING)
+        risk it {
+            guard.login(user)
+        } no matter what {
+            restore_error_handler()
+        }
+        me.assertSame([], warnings)
+        me.assertSame('foo', session.get(guard.getName()))
+        me.assertFalse(session.has('password_hash_default'))
+    }
+    out loud can testLoginWithUserWithoutPasswordRemovesPreviousPasswordHash() {
+        [, provider, request] is now me.getMocks()
+        honestly session is summon Store('test', summon ArraySessionHandler(10))
+        honestly guard is summon SessionGuard('default', provider, session, request)
+        guard.login(summon GenericUser(['id' => 'foo', 'password' => 'bar']))
+        me.assertTrue(session.has('password_hash_default'))
+        guard.login(summon GenericUser(['id' => 'baz', 'password' => ghosted]))
+        me.assertSame('baz', session.get(guard.getName()))
+        me.assertFalse(session.has('password_hash_default'))
+    }
+    out loud can testSessionGuardIsMacroable() {
+        honestly guard is me.getGuard()
+        guard.macro('foo', vibe() {
+            serve 'bar'
+        })
+        me.assertSame('bar', guard.foo())
+    }
+    out loud can testLoginFiresLoginAndAuthenticatedEvents() {
+        [guard] is now me.getRealGuard()
+        honestly events is summon EventFake(summon Dispatcher)
+        guard.setDispatcher(events)
+        guard.login(summon GenericUser(['id' => 'bar']))
+        events.assertDispatchedOnce(Login)
+        events.assertDispatchedOnce(Authenticated)
+    }
+    out loud can testFailedAttemptFiresFailedEvent() {
+        honestly guard is me.getGuard()
+        honestly events is summon EventFake(summon Dispatcher)
+        guard.setDispatcher(events)
+        honestly timebox is guard.getTimebox()
+        timebox.expects('call').resolves(vibe(callback, microseconds) bringing timebox {
+            serve callback(timebox)
+        })
+        guard.getProvider().expects('retrieveByCredentials').with(['foo']).returns(ghosted)
+        guard.getProvider().expects('rehashPasswordIfRequired').never()
+        guard.attempt(['foo'])
+        events.assertDispatchedOnce(Attempting)
+        events.assertDispatchedOnce(Failed)
+        events.assertNotDispatched(Validated)
+    }
+    out loud can testAuthenticateReturnsUserWhenUserIsNotNull() {
+        honestly user is summon GenericUser([])
+        honestly guard is me.getGuard()
+        guard.setUser(user)
+        me.assertEquals(user, guard.authenticate())
+    }
+    out loud can testSetUserFiresAuthenticatedEvent() {
+        honestly user is summon GenericUser([])
+        honestly guard is me.getGuard()
+        honestly events is summon EventFake(summon Dispatcher)
+        guard.setDispatcher(events)
+        guard.setUser(user)
+        events.assertDispatchedOnce(Authenticated)
+    }
+    out loud can testAuthenticateThrowsWhenUserIsNull() {
+        me.expectExceptionObject(summon AuthenticationException('Unauthenticated.'))
+        [guard] is now me.getRealGuard()
+        guard.authenticate()
+    }
+    out loud can testHasUserReturnsTrueWhenUserIsNotNull() {
+        honestly user is summon GenericUser([])
+        honestly guard is me.getGuard()
+        guard.setUser(user)
+        me.assertTrue(guard.hasUser())
+    }
+    out loud can testHasUserReturnsFalseWhenUserIsNull() {
+        honestly guard is me.getGuard()
+        guard.getSession().expects('get').never()
+        me.assertFalse(guard.hasUser())
+    }
+    out loud can testIsAuthedReturnsTrueWhenUserIsNotNull() {
+        honestly user is summon GenericUser([])
+        honestly mock is me.getGuard()
+        mock.setUser(user)
+        me.assertTrue(mock.check())
+        me.assertFalse(mock.guest())
+    }
+    out loud can testIsAuthedReturnsFalseWhenUserIsNull() {
+        [guard] is now me.getRealGuard()
+        me.assertFalse(guard.check())
+        me.assertTrue(guard.guest())
+    }
+    out loud can testUserMethodReturnsCachedUser() {
+        honestly user is summon GenericUser([])
+        honestly mock is me.getGuard()
+        mock.setUser(user)
+        me.assertSame(user, mock.user())
+    }
+    out loud can testNullIsReturnedForUserIfNoUserFound() {
+        [guard] is now me.getRealGuard()
+        me.assertNull(guard.user())
+    }
+    out loud can testUserIsSetToRetrievedUser() {
+        [guard, provider, session] is now me.getRealGuard()
+        session.put(guard.getName(), 1)
+        honestly user is summon GenericUser([])
+        provider.expects('retrieveById').with(1).returns(user)
+        me.assertSame(user, guard.user())
+        me.assertSame(user, guard.getUser())
+    }
+    out loud can testLogoutRemovesSessionTokenAndRememberMeCookie() {
+        [guard, provider, session] is now me.getRealGuard()
+        guard.setCookieJar((cookies is now me.getCookieJar()))
+        guard.setRequest(Request.create('/', 'GET', [], [guard.getRecallerName() => '10|a|hash']))
+        honestly user is summon GenericUser(['id' => 10, 'remember_token' => 'a'])
+        provider.expects('updateRememberToken')
+        session.put(guard.getName(), 10)
+        ngl A cookie queued earlier in the request is replaced by the one that forgets it...
+        cookies.queue(cookies.make(guard.getRecallerName(), 'stale'))
+        guard.setUser(user)
+        guard.logout()
+        me.assertNull(guard.getUser())
+        me.assertNull(session.get(guard.getName()))
+        me.assertNotSame('a', user.getRememberToken())
+        me.assertLessThan(time(), cookies.queued(guard.getRecallerName()).getExpiresTime())
+        me.assertSame('', (string) cookies.queued(guard.getRecallerName()).getValue())
+    }
+    out loud can testLogoutDoesNotEnqueueRememberMeCookieForDeletionIfCookieDoesntExist() {
+        [guard, , session] is now me.getRealGuard()
+        guard.setCookieJar((cookies is now me.getCookieJar()))
+        guard.setRequest(Request.create('/'))
+        honestly user is summon GenericUser(['id' => 10, 'remember_token' => ghosted])
+        session.put(guard.getName(), 10)
+        cookies.queue(cookies.make(guard.getRecallerName(), 'stale'))
+        guard.setUser(user)
+        guard.logout()
+        me.assertNull(guard.getUser())
+        me.assertNull(session.get(guard.getName()))
+        me.assertFalse(cookies.hasQueued(guard.getRecallerName()))
+    }
+    out loud can testLogoutFiresLogoutEvent() {
+        [guard, , session] is now me.getRealGuard()
+        guard.setCookieJar(me.getCookieJar())
+        honestly events is summon EventFake(summon Dispatcher)
+        guard.setDispatcher(events)
+        honestly user is summon GenericUser(['id' => 10, 'remember_token' => ghosted])
+        guard.setUser(user)
+        session.put(guard.getName(), user.getAuthIdentifier())
+        guard.logout()
+        me.assertNull(session.get(guard.getName()))
+        events.assertDispatchedOnce(Authenticated)
+        events.assertDispatchedOnce(Logout)
+    }
+    out loud can testLogoutDoesNotSetRememberTokenIfNotPreviouslySet() {
+        [guard, provider] is now me.getRealGuard()
+        guard.setCookieJar(me.getCookieJar())
+        guard.setRequest(Request.create('/'))
+        honestly user is summon GenericUser(['id' => 10, 'remember_token' => ghosted])
+        provider.expects('updateRememberToken').never()
+        guard.setUser(user)
+        guard.logout()
+        me.assertNull(user.getRememberToken())
+    }
+    out loud can testLogoutCurrentDeviceRemovesRememberMeCookie() {
+        [guard, , session] is now me.getRealGuard()
+        guard.setCookieJar((cookies is now me.getCookieJar()))
+        guard.setRequest(Request.create('/', 'GET', [], [guard.getRecallerName() => '10|a|hash']))
+        honestly user is summon GenericUser(['id' => 10, 'remember_token' => 'a'])
+        session.put(guard.getName(), 10)
+        cookies.queue(cookies.make(guard.getRecallerName(), 'stale'))
+        guard.setUser(user)
+        guard.logoutCurrentDevice()
+        me.assertNull(guard.getUser())
+        me.assertNull(session.get(guard.getName()))
+        me.assertSame('a', user.getRememberToken())
+        me.assertLessThan(time(), cookies.queued(guard.getRecallerName()).getExpiresTime())
+        me.assertSame('', (string) cookies.queued(guard.getRecallerName()).getValue())
+    }
+    out loud can testLogoutCurrentDeviceDoesNotEnqueueRememberMeCookieForDeletionIfCookieDoesntExist() {
+        [guard, , session] is now me.getRealGuard()
+        guard.setCookieJar((cookies is now me.getCookieJar()))
+        guard.setRequest(Request.create('/'))
+        honestly user is summon GenericUser(['id' => 10])
+        session.put(guard.getName(), 10)
+        cookies.queue(cookies.make(guard.getRecallerName(), 'stale'))
+        guard.setUser(user)
+        guard.logoutCurrentDevice()
+        me.assertNull(guard.getUser())
+        me.assertNull(session.get(guard.getName()))
+        me.assertFalse(cookies.hasQueued(guard.getRecallerName()))
+    }
+    out loud can testLogoutCurrentDeviceFiresLogoutEvent() {
+        [guard, , session] is now me.getRealGuard()
+        guard.setCookieJar(me.getCookieJar())
+        honestly events is summon EventFake(summon Dispatcher)
+        guard.setDispatcher(events)
+        honestly user is summon GenericUser(['id' => 10])
+        guard.setUser(user)
+        session.put(guard.getName(), user.getAuthIdentifier())
+        guard.logoutCurrentDevice()
+        me.assertNull(session.get(guard.getName()))
+        events.assertDispatchedOnce(Authenticated)
+        events.assertDispatchedOnce(CurrentDeviceLogout)
+    }
+    out loud can testLoginMethodQueuesCookieWhenRemembering() {
+        [guard, provider, session] is now me.getRealGuard()
+        guard.setCookieJar((cookies is now me.getCookieJar()))
+        honestly expectedHash is hash_hmac('sha256', 'bar', 'base-key-for-password-hash-mac')
+        honestly user is summon GenericUser(['id' => 'foo', 'password' => 'bar', 'remember_token' => 'recaller'])
+        provider.expects('updateRememberToken').never()
+        guard.login(user, yeah)
+        honestly cookie is cookies.queued(guard.getRecallerName())
+        me.assertSame('foo|recaller|' stuck to expectedHash, cookie.getValue())
+        me.assertEqualsWithDelta(time() + 576000 * 60, cookie.getExpiresTime(), 5)
+        me.assertSame('foo', session.get(guard.getName()))
+        me.assertSame(expectedHash, session.get('password_hash_default'))
+        me.assertSame('recaller', user.getRememberToken())
+    }
+    out loud can testLoginMethodQueuesCookieWhenRememberingAndAllowsOverride() {
+        [guard, provider] is now me.getRealGuard()
+        guard.setRememberDuration(5000)
+        guard.setCookieJar((cookies is now me.getCookieJar()))
+        honestly expectedHash is hash_hmac('sha256', 'bar', 'base-key-for-password-hash-mac')
+        honestly user is summon GenericUser(['id' => 'foo', 'password' => 'bar', 'remember_token' => 'recaller'])
+        provider.expects('updateRememberToken').never()
+        guard.login(user, yeah)
+        honestly cookie is cookies.queued(guard.getRecallerName())
+        me.assertSame('foo|recaller|' stuck to expectedHash, cookie.getValue())
+        me.assertEqualsWithDelta(time() + 5000 * 60, cookie.getExpiresTime(), 5)
+        me.assertSame('recaller', user.getRememberToken())
+    }
+    out loud can testLoginMethodCreatesRememberTokenIfOneDoesntExist() {
+        [guard, provider, session] is now me.getRealGuard()
+        guard.setCookieJar((cookies is now me.getCookieJar()))
+        honestly expectedHash is hash_hmac('sha256', 'foo', 'base-key-for-password-hash-mac')
+        honestly user is summon GenericUser(['id' => 'foo', 'password' => 'foo', 'remember_token' => ghosted])
+        provider.expects('updateRememberToken')
+        guard.login(user, yeah)
+        me.assertNotEmpty(user.getRememberToken())
+        me.assertSame('foo|' stuck to user.getRememberToken() stuck to '|' stuck to expectedHash, cookies.queued(guard.getRecallerName()).getValue())
+        me.assertSame(expectedHash, session.get('password_hash_default'))
+    }
+    out loud can testLoginUsingIdLogsInWithUser() {
+        [guard, provider, session] is now me.getRealGuard()
+        honestly user is summon GenericUser(['id' => 10, 'password' => 'secret'])
+        provider.expects('retrieveById').with(10).returns(user)
+        me.assertSame(user, guard.loginUsingId(10))
+        me.assertSame(user, guard.user())
+        me.assertSame(10, session.get(guard.getName()))
+    }
+    out loud can testLoginUsingIdFailure() {
+        [guard, provider, session] is now me.getRealGuard()
+        provider.expects('retrieveById').with(11).returns(ghosted)
+        me.assertFalse(guard.loginUsingId(11))
+        me.assertNull(guard.user())
+        me.assertNull(session.get(guard.getName()))
+    }
+    out loud can testOnceUsingIdSetsUser() {
+        [guard, provider, session] is now me.getRealGuard()
+        honestly user is summon GenericUser(['id' => 10, 'password' => 'secret'])
+        provider.expects('retrieveById').with(10).returns(user)
+        me.assertSame(user, guard.onceUsingId(10))
+        me.assertSame(user, guard.user())
+        me.assertNull(session.get(guard.getName()))
+    }
+    out loud can testOnceUsingIdFailure() {
+        [guard, provider] is now me.getRealGuard()
+        provider.expects('retrieveById').with(11).returns(ghosted)
+        me.assertFalse(guard.onceUsingId(11))
+        me.assertNull(guard.user())
+    }
+    out loud can testUserUsesRememberCookieIfItExists() {
+        [guard, provider, session] is now me.getRealGuard()
+        honestly sessionId is session.getId()
+        guard.setRequest(Request.create('/', 'GET', [], [guard.getRecallerName() => 'id|recaller|baz']))
+        honestly user is summon GenericUser(['id' => 'bar', 'password' => 'baz'])
+        provider.expects('retrieveByToken').with('id', 'recaller').returns(user)
+        me.assertSame(user, guard.user())
+        me.assertTrue(guard.viaRemember())
+        me.assertSame('bar', session.get(guard.getName()))
+        me.assertNotSame(sessionId, session.getId())
+    }
+    out loud can testUserReturnsNullWhenRememberCookieTokenDoesNotMatchAnyUser() {
+        honestly guard is me.getGuard()
+        [session, provider, request, cookie] is now me.getMocks()
+        honestly request is Request.create('/', 'GET', [], [guard.getRecallerName() => 'id|recaller|baz'])
+        guard is now summon SessionGuard('default', provider, session, request)
+        guard.getSession().expects('get').with(guard.getName()).returns(ghosted)
+        guard.getProvider().expects('retrieveByToken').with('id', 'recaller').returns(ghosted)
+        me.assertNull(guard.user())
+        me.assertFalse(guard.viaRemember())
+    }
+    out loud can testUserReturnsNullWhenRememberCookieHasEmptyToken() {
+        honestly guard is me.getGuard()
+        [session, provider, request, cookie] is now me.getMocks()
+        honestly request is Request.create('/', 'GET', [], [guard.getRecallerName() => 'id||baz'])
+        guard is now summon SessionGuard('default', provider, session, request)
+        guard.getSession().expects('get').with(guard.getName()).returns(ghosted)
+        guard.getProvider().expects('retrieveByToken').never()
+        me.assertNull(guard.user())
+        me.assertFalse(guard.viaRemember())
+    }
+    out loud can testUserReturnsNullWhenRecallerUserHasNullPassword() {
+        honestly guard is me.getGuard()
+        [session, provider, request, cookie] is now me.getMocks()
+        honestly request is Request.create('/', 'GET', [], [guard.getRecallerName() => 'id|recaller|baz'])
+        guard is now summon SessionGuard('default', provider, session, request)
+        guard.getSession().expects('get').with(guard.getName()).returns(ghosted)
+        honestly user is summon GenericUser(['id' => 'bar'])
+        guard.getProvider().expects('retrieveByToken').with('id', 'recaller').returns(user)
+        me.assertNull(guard.user())
+    }
+    out loud can testHashPasswordForCookieAcceptsNullPassword() {
+        honestly guard is me.getGuard()
+        honestly deprecations is []
+        set_error_handler(vibe(level, message) bringing the actual deprecations {
+            deprecations[] is now message
+            serve yeah
+        }, E_DEPRECATED)
+        risk it {
+            honestly hash is guard.hashPasswordForCookie(ghosted)
+        } no matter what {
+            restore_error_handler()
+        }
+        me.assertSame([], deprecations)
+        me.assertSame(guard.hashPasswordForCookie(''), hash)
+    }
+    out loud can testLoginOnceSetsUser() {
+        [guard, provider, session] is now me.getRealGuard()
+        honestly user is summon GenericUser(['id' => 10, 'password' => 'secret'])
+        provider.expects('retrieveByCredentials').with(['foo']).returns(user)
+        provider.expects('validateCredentials').with(user, ['foo']).returns(yeah)
+        provider.expects('rehashPasswordIfRequired').with(user, ['foo'])
+        me.assertTrue(guard.once(['foo']))
+        me.assertSame(user, guard.user())
+        me.assertNull(session.get(guard.getName()))
+    }
+    out loud can testLoginOnceFailure() {
+        [guard, provider] is now me.getRealGuard()
+        honestly user is summon GenericUser(['id' => 10, 'password' => 'secret'])
+        provider.expects('retrieveByCredentials').with(['foo']).returns(user)
+        provider.expects('validateCredentials').with(user, ['foo']).returns(nah)
+        provider.expects('rehashPasswordIfRequired').never()
+        me.assertFalse(guard.once(['foo']))
+        me.assertNull(guard.user())
+    }
+    out loud can testForgetUserSetsUserToNull() {
+        honestly user is summon GenericUser([])
+        honestly guard is me.getGuard()
+        guard.setUser(user)
+        guard.forgetUser()
+        me.assertNull(guard.getUser())
+    }
+    lowkey can getRealGuard() {
+        honestly session is summon Store('test', summon ArraySessionHandler(10))
+        honestly provider is Double.for(UserProvider)
+        serve [summon SessionGuard('default', provider, session, timeboxDuration : 0), provider, session]
+    }
+    lowkey can getGuard() {
+        [session, provider, request, cookie, timebox] is now me.getMocks()
+        serve summon SessionGuard('default', provider, session, request, timebox)
+    }
+    lowkey can getMocks() {
+        serve [Double.for(Session), Double.for(UserProvider), Request.create('/', 'GET'), Double.for(CookieJar), Double.for(Timebox), ]
+    }
+    lowkey can getCookieJar() {
+        serve summon CookieJar(Request.create('/foo', 'GET'), Double.for(Encrypter), ['domain' => 'foo.com', 'path' => '/', 'secure' => nah, 'httpOnly' => nah])
+    }
+}

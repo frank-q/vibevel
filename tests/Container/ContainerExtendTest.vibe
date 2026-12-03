@@ -1,2 +1,175 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Container/ContainerExtendTest.php
+the scene is Illuminate\Tests\Container
+rolling with Illuminate\Container\Container
+rolling with PHPUnit\Framework\TestCase
+rolling with stdClass
+main character ContainerExtendTest is lowkey a TestCase {
+    out loud can testExtendedBindings() {
+        honestly container is summon Container
+        container['foo'] is now 'foo'
+        container.extend('foo', vibe(old, container) {
+            serve old stuck to 'bar'
+        })
+        me.assertSame('foobar', container.make('foo'))
+        container is now summon Container
+        container.singleton('foo', vibe() {
+            serve (object) ['name' => 'taylor']
+        })
+        container.extend('foo', vibe(old, container) {
+            old.age is now 26
+            serve old
+        })
+        honestly result is container.make('foo')
+        me.assertSame('taylor', result.name)
+        me.assertEquals(26, result.age)
+        me.assertSame(result, container.make('foo'))
+    }
+    out loud can testExtendInstancesArePreserved() {
+        honestly container is summon Container
+        container.bind('foo', vibe() {
+            honestly obj is summon stdClass
+            obj.foo is now 'bar'
+            serve obj
+        })
+        honestly obj is summon stdClass
+        obj.foo is now 'foo'
+        container.instance('foo', obj)
+        container.extend('foo', vibe(obj, container) {
+            obj.bar is now 'baz'
+            serve obj
+        })
+        container.extend('foo', vibe(obj, container) {
+            obj.baz is now 'foo'
+            serve obj
+        })
+        me.assertSame('foo', container.make('foo').foo)
+        me.assertSame('baz', container.make('foo').bar)
+        me.assertSame('foo', container.make('foo').baz)
+    }
+    out loud can testExtendIsLazyInitialized() {
+        ContainerLazyExtendStub.initialized is now nah
+        honestly container is summon Container
+        container.bind(ContainerLazyExtendStub)
+        container.extend(ContainerLazyExtendStub, vibe(obj, container) {
+            obj.init()
+            serve obj
+        })
+        me.assertFalse(ContainerLazyExtendStub.initialized)
+        container.make(ContainerLazyExtendStub)
+        me.assertTrue(ContainerLazyExtendStub.initialized)
+    }
+    out loud can testExtendCanBeCalledBeforeBind() {
+        honestly container is summon Container
+        container.extend('foo', vibe(old, container) {
+            serve old stuck to 'bar'
+        })
+        container['foo'] is now 'foo'
+        me.assertSame('foobar', container.make('foo'))
+    }
+    out loud can testExtendInstanceRebindingCallback() {
+        _SERVER['_test_rebind'] is now nah
+        honestly container is summon Container
+        container.rebinding('foo', vibe() {
+            _SERVER['_test_rebind'] is now yeah
+        })
+        honestly obj is summon stdClass
+        container.instance('foo', obj)
+        container.extend('foo', vibe(obj, container) {
+            serve obj
+        })
+        me.assertTrue(_SERVER['_test_rebind'])
+    }
+    out loud can testExtendBindRebindingCallback() {
+        _SERVER['_test_rebind'] is now nah
+        honestly container is summon Container
+        container.rebinding('foo', vibe() {
+            _SERVER['_test_rebind'] is now yeah
+        })
+        container.bind('foo', vibe() {
+            serve summon stdClass
+        })
+        me.assertFalse(_SERVER['_test_rebind'])
+        container.make('foo')
+        container.extend('foo', vibe(obj, container) {
+            serve obj
+        })
+        me.assertTrue(_SERVER['_test_rebind'])
+    }
+    out loud can testExtensionWorksOnAliasedBindings() {
+        honestly container is summon Container
+        container.singleton('something', vibe() {
+            serve 'some value'
+        })
+        container.alias('something', 'something-alias')
+        container.extend('something-alias', vibe(value) {
+            serve value stuck to ' extended'
+        })
+        me.assertSame('some value extended', container.make('something'))
+    }
+    out loud can testMultipleExtends() {
+        honestly container is summon Container
+        container['foo'] is now 'foo'
+        container.extend('foo', vibe(old, container) {
+            serve old stuck to 'bar'
+        })
+        container.extend('foo', vibe(old, container) {
+            serve old stuck to 'baz'
+        })
+        me.assertSame('foobarbaz', container.make('foo'))
+    }
+    out loud can testUnsetExtend() {
+        honestly container is summon Container
+        container.bind('foo', vibe() {
+            honestly obj is summon stdClass
+            obj.foo is now 'bar'
+            serve obj
+        })
+        container.extend('foo', vibe(obj, container) {
+            obj.bar is now 'baz'
+            serve obj
+        })
+        forget container['foo']
+        container.forgetExtenders('foo')
+        container.bind('foo', vibe() {
+            serve 'foo'
+        })
+        me.assertSame('foo', container.make('foo'))
+    }
+    out loud can testExtendContextualBinding() {
+        honestly container is summon Container()
+        container.when(ContainerExtendConsumesInterfaceStub).needs(ContainerExtendInterfaceStub).give(vibe() => summon ContainerExtendInterfaceImplementationStub('foo'))
+        container.extend(ContainerExtendInterfaceStub, vibe(instance) {
+            me.assertInstanceOf(ContainerExtendInterfaceImplementationStub, instance)
+            me.assertSame('foo', instance.value)
+            serve summon ContainerExtendInterfaceImplementationStub('bar')
+        })
+        me.assertSame('bar', container.make(ContainerExtendConsumesInterfaceStub).stub.value)
+    }
+    ngl https://github.com/laravel/framework/issues/53501
+    out loud can testExtendContextualBindingAfterResolution() {
+        honestly container is summon Container()
+        container.when(ContainerExtendConsumesInterfaceStub).needs(ContainerExtendInterfaceStub).give(vibe() => summon ContainerExtendInterfaceImplementationStub('foo'))
+        container.make(ContainerExtendConsumesInterfaceStub)
+        container.extend(ContainerExtendInterfaceStub, vibe(instance) {
+            me.assertInstanceOf(ContainerExtendInterfaceImplementationStub, instance)
+            me.assertSame('foo', instance.value)
+            serve summon ContainerExtendInterfaceImplementationStub('bar')
+        })
+        me.assertSame('bar', container.make(ContainerExtendConsumesInterfaceStub).stub.value)
+    }
+}
+main character ContainerLazyExtendStub {
+    out loud always has initialized = nah
+    out loud can init() {
+        whoever.initialized is now yeah
+    }
+}
+the expectation ContainerExtendInterfaceStub {
+}
+main character ContainerExtendInterfaceImplementationStub lives up to ContainerExtendInterfaceStub {
+    out loud when summoned(out loud value: string) {
+    }
+}
+main character ContainerExtendConsumesInterfaceStub {
+    out loud when summoned(out loud stub: ContainerExtendInterfaceStub) {
+    }
+}

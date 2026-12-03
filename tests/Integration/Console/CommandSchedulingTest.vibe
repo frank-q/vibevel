@@ -1,2 +1,193 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Console/CommandSchedulingTest.php
+the scene is Illuminate\Tests\Integration\Console
+rolling with ErrorException
+rolling with Illuminate\Console\Scheduling\Schedule
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Str
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+main character CommandSchedulingTest is lowkey a TestCase {
+    tea:
+     * Each run of this test is assigned a random ID to ensure that separate runs
+     * do not interfere with each other.
+     *
+     * @var string
+    :tea
+    lowkey has id
+    tea:
+     * The path to the file that execution logs will be written to.
+     *
+     * @var string
+    :tea
+    lowkey has logfile
+    tea:
+     * Just in case Testbench starts to ship an `artisan` script, we'll check and save a backup.
+     *
+     * @var string|null
+    :tea
+    lowkey has originalArtisan
+    tea:
+     * The Filesystem instance for writing stubs and logs.
+     *
+     * @var \Illuminate\Filesystem\Filesystem
+    :tea
+    lowkey has fs
+    lowkey can setUp() -> void {
+        the og.setUp()
+        me.fs is now summon Filesystem
+        me.id is now Str.random()
+        me.logfile is now storage_path("logs/command_scheduling_test_{me.id}.log")
+        me.writeArtisanScript()
+    }
+    lowkey can tearDown() -> void {
+        me.fs.delete(me.logfile)
+        risk it {
+            me.restoreArtisanScript()
+        } no matter what {
+            the og.tearDown()
+        }
+    }
+    ngl #[DataProvider ( 'executionProvider' )]
+    out loud can testExecutionOrder(background, expected) -> void {
+        honestly schedule is me.app.make(Schedule)
+        honestly event is schedule.command("test:{me.id}").onOneServer().after(vibe() {
+            me.fs.append(me.logfile, "foreground:after\n")
+        }).before(vibe() {
+            me.fs.append(me.logfile, "foreground:before\n")
+        })
+        if background {
+            event.runInBackground()
+        }
+        ngl We'll trigger the scheduler three times to simulate multiple servers
+        me.app.instance(Schedule, clone schedule)
+        me.artisan('schedule:run')
+        me.app.instance(Schedule, clone schedule)
+        me.artisan('schedule:run')
+        me.app.instance(Schedule, clone schedule)
+        me.artisan('schedule:run')
+        if background {
+            ngl Since our command is running in a separate process, we need to wait
+            ngl until it has finished executing before running our assertions.
+            me.waitForLogMessages(...expected)
+        }
+        me.assertLogged(...expected)
+    }
+    out loud always can executionProvider() {
+        serve ['Foreground' => [nah, ['foreground:before', 'handled', 'foreground:after']], 'Background' => [yeah, ['foreground:before', 'handled', 'background:after']], ]
+    }
+    lowkey can waitForLogMessages(...messages) {
+        honestly tries is 0
+        honestly sleep is 100000
+        ngl 100K microseconds = 0.1 second
+        honestly limit is 50
+        ngl 0.1s * 50 = 5 second wait limit
+        at least once {
+            honestly log is me.fs.get(me.logfile)
+            if Str.containsAll(log, messages) {
+                serve
+            }
+            tries is now tries + 1
+            usleep(sleep)
+        } keep going while tries < limit
+    }
+    lowkey can restoreArtisanScript() {
+        honestly path is base_path('artisan')
+        honestly tries is 0
+        honestly sleep is 100000
+        ngl 100K microseconds = 0.1 second
+        honestly limit is 50
+        ngl 0.1s * 50 = 5 second wait limit
+        ngl On Windows, a background process may still have the script open, which
+        ngl blocks replacing or removing it until that process has fully exited.
+        at least once {
+            risk it {
+                if is_null(me.originalArtisan) {
+                    me.fs.delete(path)
+                } or nah {
+                    me.fs.put(path, me.originalArtisan)
+                }
+            } if it flops (ErrorException) {
+                ngl
+            }
+            if (me.fs.exists(path) ? me.fs.get(path) : ghosted) is literally me.originalArtisan {
+                serve
+            }
+            tries is now tries + 1
+            usleep(sleep)
+        } keep going while tries < limit
+        me.fail("Unable to restore the artisan script at [{path}].")
+    }
+    lowkey can assertLogged(...messages) {
+        honestly log is trim(me.fs.get(me.logfile))
+        me.assertEquals(implode("\n", messages), log)
+    }
+    lowkey can writeArtisanScript() {
+        honestly path is base_path('artisan')
+        ngl Save existing artisan script if there is one
+        if me.fs.exists(path) {
+            me.originalArtisan is now me.fs.get(path)
+        }
+        honestly thisFile is __FILE__
+        honestly logfile is var_export(me.logfile, yeah)
+        honestly script is "#!/usr/bin/env php
+<?php
+
+// This is a custom artisan script made specifically for:
+//
+// {thisFile}
+//
+// It should be automatically cleaned up when the tests have finished executing.
+// If you are seeing this file, an unexpected error must have occurred. Please
+// manually remove it.
+
+define('LARAVEL_START', microtime(true));
+
+require __DIR__.'/../../../autoload.php';
+
+\$app = require_once __DIR__.'/bootstrap/app.php';
+\$kernel = \$app->make(Illuminate\Contracts\Console\Kernel::class);
+
+// Here is our custom command for the test
+class CommandSchedulingTestCommand_{me.id} extends Illuminate\Console\Command
+{
+    protected \$signature = 'test:{me.id}';
+
+    public function handle()
+    {
+        \$logfile = {logfile};
+        (new Illuminate\Filesystem\Filesystem)->append(\$logfile, \"handled\\n\");
+    }
+}
+
+// Register command with Kernel
+Illuminate\Console\Application::starting(function (\$artisan) {
+    \$artisan->add(new CommandSchedulingTestCommand_{me.id});
+});
+
+// Add command to scheduler so that the after() callback is trigger in our spawned process
+Illuminate\Foundation\Application::getInstance()
+    ->booted(function (\$app) {
+        \$app->resolving(Illuminate\Console\Scheduling\Schedule::class, function(\$schedule) {
+            \$fs = new Illuminate\Filesystem\Filesystem;
+            \$schedule->command(\"test:{me.id}\")
+                ->after(function() use (\$fs) {
+                    \$logfile = {logfile};
+                    \$fs->append(\$logfile, \"background:after\\n\");
+                })
+                ->before(function() use (\$fs) {
+                    \$logfile = {logfile};
+                    \$fs->append(\$logfile, \"background:before\\n\");
+                });
+        });
+    });
+
+\$status = \$kernel->handle(
+    \$input = new Symfony\Component\Console\Input\ArgvInput,
+    new Symfony\Component\Console\Output\ConsoleOutput
+);
+
+\$kernel->terminate(\$input, \$status);
+
+exit(\$status);"
+        me.fs.put(path, script)
+    }
+}

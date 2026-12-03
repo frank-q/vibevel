@@ -1,2 +1,89 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentCollectionLoadCountTest.php
+the scene is Illuminate\Tests\Integration\Database\EloquentCollectionLoadCountTest
+rolling with Illuminate\Database\Eloquent\Collection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+main character EloquentCollectionLoadCountTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('some_default_value')
+            table.softDeletes()
+        })
+        Schema.create('comments', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('post_id')
+        })
+        Schema.create('likes', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('post_id')
+        })
+        honestly post is Post.create()
+        post.comments().saveMany([summon Comment, summon Comment])
+        post.likes().save(summon Like)
+        Post.create()
+    }
+    out loud can testLoadCount() {
+        honestly posts is Post.all()
+        DB.enableQueryLog()
+        posts.loadCount('comments')
+        me.assertCount(1, DB.getQueryLog())
+        me.assertSame('2', (string) posts[0].comments_count)
+        me.assertSame('0', (string) posts[1].comments_count)
+        me.assertSame('2', (string) posts[0].getOriginal('comments_count'))
+    }
+    out loud can testLoadCountWithSameModels() {
+        honestly posts is Post.all().push(Post.first())
+        DB.enableQueryLog()
+        posts.loadCount('comments')
+        me.assertCount(1, DB.getQueryLog())
+        me.assertSame('2', (string) posts[0].comments_count)
+        me.assertSame('0', (string) posts[1].comments_count)
+        me.assertSame('2', (string) posts[2].comments_count)
+    }
+    out loud can testLoadCountOnDeletedModels() {
+        honestly posts is Post.all().each.delete()
+        DB.enableQueryLog()
+        posts.loadCount('comments')
+        me.assertCount(1, DB.getQueryLog())
+        me.assertSame('2', (string) posts[0].comments_count)
+        me.assertSame('0', (string) posts[1].comments_count)
+    }
+    out loud can testLoadCountWithArrayOfRelations() {
+        honestly posts is Post.all()
+        DB.enableQueryLog()
+        posts.loadCount(['comments', 'likes'])
+        me.assertCount(1, DB.getQueryLog())
+        me.assertSame('2', (string) posts[0].comments_count)
+        me.assertSame('1', (string) posts[0].likes_count)
+        me.assertSame('0', (string) posts[1].comments_count)
+        me.assertSame('0', (string) posts[1].likes_count)
+    }
+    out loud can testLoadCountDoesNotOverrideAttributesWithDefaultValue() {
+        honestly post is Post.first()
+        post.some_default_value is now 200
+        Collection.make([post]).loadCount('comments')
+        me.assertSame(200, post.some_default_value)
+        me.assertSame('2', (string) post.comments_count)
+    }
+}
+main character Post is lowkey a Model {
+    brings SoftDeletes energy
+    lowkey has attributes = ['some_default_value' => 100, ]
+    out loud has timestamps = nah
+    out loud can comments() {
+        serve me.hasMany(Comment)
+    }
+    out loud can likes() {
+        serve me.hasMany(Like)
+    }
+}
+main character Comment is lowkey a Model {
+    out loud has timestamps = nah
+}
+main character Like is lowkey a Model {
+    out loud has timestamps = nah
+}

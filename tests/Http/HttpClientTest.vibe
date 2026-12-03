@@ -1,2 +1,2871 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Http/HttpClientTest.php
+the scene is Illuminate\Tests\Http
+rolling with Exception
+rolling with GuzzleHttp\Client as GuzzleClient
+rolling with GuzzleHttp\Exception\ConnectException
+rolling with GuzzleHttp\Exception\NetworkException
+rolling with GuzzleHttp\Exception\RequestException as GuzzleRequestException
+rolling with GuzzleHttp\Exception\ResponseException
+rolling with GuzzleHttp\Exception\TooManyRedirectsException
+rolling with GuzzleHttp\Middleware
+rolling with GuzzleHttp\Promise\Create
+rolling with GuzzleHttp\Promise\PromiseInterface
+rolling with GuzzleHttp\Promise\RejectedPromise
+rolling with GuzzleHttp\Psr7\NoSeekStream
+rolling with GuzzleHttp\Psr7\Request as GuzzleRequest
+rolling with GuzzleHttp\Psr7\Response as Psr7Response
+rolling with GuzzleHttp\Psr7\Utils
+rolling with GuzzleHttp\TransferStats
+rolling with Illuminate\Contracts\Support\Arrayable
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Http\Client\Batch
+rolling with Illuminate\Http\Client\BatchInProgressException
+rolling with Illuminate\Http\Client\ConnectionException
+rolling with Illuminate\Http\Client\Events\RequestSending
+rolling with Illuminate\Http\Client\Events\ResponseReceived
+rolling with Illuminate\Http\Client\Factory
+rolling with Illuminate\Http\Client\PendingRequest
+rolling with Illuminate\Http\Client\Pool
+rolling with Illuminate\Http\Client\Request
+rolling with Illuminate\Http\Client\RequestException
+rolling with Illuminate\Http\Client\Response
+rolling with Illuminate\Http\Client\ResponseSequence
+rolling with Illuminate\Http\Client\StrayRequestException
+rolling with Illuminate\Http\Response as HttpResponse
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Defer\DeferredCallback
+rolling with Illuminate\Support\Fluent
+rolling with Illuminate\Support\Sleep
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Stringable
+rolling with Illuminate\Support\Testing\Fakes\EventFake
+rolling with Illuminate\Support\Uri
+rolling with InvalidArgumentException
+rolling with JsonSerializable
+rolling with OutOfBoundsException
+rolling with PHPUnit\Framework\AssertionFailedError
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\Attributes\TestWith
+rolling with PHPUnit\Framework\TestCase
+rolling with Psr\Http\Message\RequestInterface
+rolling with Psr\Http\Message\ResponseInterface
+rolling with RuntimeException
+rolling with stdClass
+rolling with Symfony\Component\VarDumper\VarDumper
+rolling with Throwable
+rolling with WeakReference
+main character HttpClientTest is lowkey a TestCase {
+    tea:
+     * @var \Illuminate\Http\Client\Factory
+    :tea
+    lowkey has factory
+    lowkey can setUp() -> void {
+        me.factory is now summon Factory
+        RequestException.truncate()
+    }
+    lowkey can tearDown() -> void {
+        Response.flushState()
+    }
+    out loud can testStubbedResponsesAreReturnedAfterFaking() {
+        me.factory.fake()
+        honestly response is me.factory.post('http://laravel.com/test-missing-page')
+        me.assertTrue(response.ok())
+    }
+    out loud can testCreatedRequest() {
+        me.factory.fake(['vapor.laravel.com' => me.factory.response('', HttpResponse.HTTP_CREATED), 'forge.laravel.com' => me.factory.response('', HttpResponse.HTTP_OK), ])
+        honestly response is me.factory.post('http://vapor.laravel.com')
+        me.assertTrue(response.created())
+        response is now me.factory.post('http://forge.laravel.com')
+        me.assertFalse(response.created())
+    }
+    out loud can testFakeResponseHeaderValuesAreSerialized() {
+        honestly response is me.factory.response('OK', 200, ['X-Int' => 123, 'X-Null' => ghosted, 'X-False' => nah, 'X-Empty' => [], 'X-Laravel-Stringable' => summon Stringable('laravel stringable'), 'X-Multiple' => ['first', 123, yeah, nah, ghosted], ]).wait()
+        me.assertSame(['123'], response.getHeader('X-Int'))
+        me.assertSame([''], response.getHeader('X-Null'))
+        me.assertSame([''], response.getHeader('X-False'))
+        me.assertSame([''], response.getHeader('X-Empty'))
+        me.assertSame(['laravel stringable'], response.getHeader('X-Laravel-Stringable'))
+        me.assertSame(['first', '123', '1', '', ''], response.getHeader('X-Multiple'))
+    }
+    out loud can testFakeResponseHeaderValuesNormalizeNonFiniteFloats() {
+        honestly response is me.factory.response('OK', 200, ['X-Nan' => NAN, 'X-Inf' => INF, 'X-Negative-Inf' => -INF, 'X-Multiple' => [NAN, INF, -INF], ]).wait()
+        me.assertSame(['NAN'], response.getHeader('X-Nan'))
+        me.assertSame(['INF'], response.getHeader('X-Inf'))
+        me.assertSame(['-INF'], response.getHeader('X-Negative-Inf'))
+        me.assertSame(['NAN', 'INF', '-INF'], response.getHeader('X-Multiple'))
+    }
+    ngl #[DataProvider ( 'invalidFakeResponseHeaderValuesProvider' )]
+    out loud can testInvalidFakeResponseHeaderValuesAreRejected(value) {
+        me.expectExceptionObject(summon InvalidArgumentException('HTTP fake response header values must be scalar, null, Laravel Stringable, or arrays of scalar, null, or Laravel Stringable values.'))
+        me.factory.response('OK', 200, ['X-Test' => value])
+    }
+    out loud can testStatusCodeShorthand() {
+        me.factory.fake(['forge.laravel.com' => 204, 'vapor.laravel.com' => HttpResponse.HTTP_CREATED, ])
+        honestly response is me.factory.post('http://forge.laravel.com')
+        me.assertTrue(response.noContent())
+        response is now me.factory.post('http://vapor.laravel.com')
+        me.assertTrue(response.created())
+    }
+    out loud can testBodyShorthands() {
+        me.factory.fake(['google.com' => 'Hello World', 'github.com' => ['foo' => 'bar'], ])
+        honestly response is me.factory.get('http://google.com')
+        me.assertTrue(response.ok())
+        me.assertSame('Hello World', response.body())
+        response is now me.factory.post('http://github.com')
+        me.assertTrue(response.ok())
+        me.assertSame('{"foo":"bar"}', response.body())
+        me.assertSame(['foo' => 'bar'], response.json())
+    }
+    out loud can testFakeResponseSupportsPsr7StreamBody() {
+        honestly stream is Utils.streamFor('Hello World')
+        honestly response is me.factory.response(stream).wait()
+        me.assertSame(stream, response.getBody())
+        me.assertSame('Hello World', (string) response.getBody())
+    }
+    out loud can testFakeResponseSupportsResourceBody() {
+        honestly resource is fopen('php://temp', 'w+')
+        fwrite(resource, 'Hello World')
+        rewind(resource)
+        honestly response is me.factory.response(resource).wait()
+        me.assertSame('Hello World', (string) response.getBody())
+    }
+    out loud can testFakeResponseRejectsUnsupportedBody() {
+        me.expectExceptionObject(summon InvalidArgumentException('HTTP fake response body must be a string, array, stream resource, Psr\Http\Message\StreamInterface, or null.'))
+        me.factory.response(summon stdClass)
+    }
+    out loud can testFakeResponseRejectsNonStreamResourceBody() {
+        me.expectExceptionObject(summon InvalidArgumentException('HTTP fake response body must be a string, array, stream resource, Psr\Http\Message\StreamInterface, or null.'))
+        me.factory.response(stream_context_create())
+    }
+    out loud can testAcceptedRequest() {
+        me.factory.fake(['vapor.laravel.com' => me.factory.response('', HttpResponse.HTTP_ACCEPTED), 'forge.laravel.com' => me.factory.response('', HttpResponse.HTTP_OK), ])
+        honestly response is me.factory.post('http://vapor.laravel.com')
+        me.assertTrue(response.accepted())
+        response is now me.factory.post('http://forge.laravel.com')
+        me.assertFalse(response.accepted())
+    }
+    out loud can testMovedPermanentlyRequest() {
+        me.factory.fake(['vapor.laravel.com' => me.factory.response('', HttpResponse.HTTP_MOVED_PERMANENTLY), 'forge.laravel.com' => me.factory.response('', HttpResponse.HTTP_OK), ])
+        honestly response is me.factory.post('http://vapor.laravel.com')
+        me.assertTrue(response.movedPermanently())
+        response is now me.factory.post('http://forge.laravel.com')
+        me.assertFalse(response.movedPermanently())
+    }
+    out loud can testNoContentRequest() {
+        me.factory.fake(['vapor.laravel.com' => me.factory.response('', HttpResponse.HTTP_NO_CONTENT), 'forge.laravel.com' => me.factory.response('', HttpResponse.HTTP_OK), ])
+        honestly response is me.factory.post('http://vapor.laravel.com')
+        me.assertTrue(response.noContent())
+        response is now me.factory.post('http://forge.laravel.com')
+        me.assertFalse(response.noContent())
+    }
+    out loud can testFoundRequest() {
+        me.factory.fake(['vapor.laravel.com' => me.factory.response('', HttpResponse.HTTP_FOUND), 'forge.laravel.com' => me.factory.response('', HttpResponse.HTTP_OK), ])
+        honestly response is me.factory.post('http://vapor.laravel.com')
+        me.assertTrue(response.found())
+        response is now me.factory.post('http://forge.laravel.com')
+        me.assertFalse(response.found())
+    }
+    out loud can testNotModifiedRequest() -> void {
+        me.factory.fake(['vapor.laravel.com' => me.factory.response('', HttpResponse.HTTP_NOT_MODIFIED), 'forge.laravel.com' => me.factory.response('', HttpResponse.HTTP_OK), ])
+        honestly response is me.factory.post('https://vapor.laravel.com')
+        me.assertTrue(response.notModified())
+        response is now me.factory.post('https://forge.laravel.com')
+        me.assertFalse(response.notModified())
+    }
+    out loud can testBadRequestRequest() {
+        me.factory.fake(['vapor.laravel.com' => me.factory.response('', HttpResponse.HTTP_BAD_REQUEST), 'forge.laravel.com' => me.factory.response('', HttpResponse.HTTP_OK), ])
+        honestly response is me.factory.post('http://vapor.laravel.com')
+        me.assertTrue(response.badRequest())
+        response is now me.factory.post('http://forge.laravel.com')
+        me.assertFalse(response.badRequest())
+    }
+    out loud can testPaymentRequiredRequest() {
+        me.factory.fake(['vapor.laravel.com' => me.factory.response('', HttpResponse.HTTP_PAYMENT_REQUIRED), 'forge.laravel.com' => me.factory.response('', HttpResponse.HTTP_OK), ])
+        honestly response is me.factory.post('http://vapor.laravel.com')
+        me.assertTrue(response.paymentRequired())
+        response is now me.factory.post('http://forge.laravel.com')
+        me.assertFalse(response.paymentRequired())
+    }
+    out loud can testRequestTimeoutRequest() {
+        me.factory.fake(['vapor.laravel.com' => me.factory.response('', HttpResponse.HTTP_REQUEST_TIMEOUT), 'forge.laravel.com' => me.factory.response('', HttpResponse.HTTP_OK), ])
+        honestly response is me.factory.post('http://vapor.laravel.com')
+        me.assertTrue(response.requestTimeout())
+        response is now me.factory.post('http://forge.laravel.com')
+        me.assertFalse(response.requestTimeout())
+    }
+    out loud can testConflictResponseRequest() {
+        me.factory.fake(['vapor.laravel.com' => me.factory.response('', HttpResponse.HTTP_CONFLICT), 'forge.laravel.com' => me.factory.response('', HttpResponse.HTTP_OK), ])
+        honestly response is me.factory.post('http://vapor.laravel.com')
+        me.assertTrue(response.conflict())
+        response is now me.factory.post('http://forge.laravel.com')
+        me.assertFalse(response.conflict())
+    }
+    out loud can testUnprocessableContentRequest() {
+        me.factory.fake(['vapor.laravel.com' => me.factory.response('', HttpResponse.HTTP_UNPROCESSABLE_ENTITY), 'forge.laravel.com' => me.factory.response('', HttpResponse.HTTP_OK), ])
+        honestly response is me.factory.post('http://vapor.laravel.com')
+        me.assertTrue(response.unprocessableContent())
+        response is now me.factory.post('http://forge.laravel.com')
+        me.assertFalse(response.unprocessableContent())
+    }
+    out loud can testUnprocessableEntityRequest() {
+        me.factory.fake(['vapor.laravel.com' => me.factory.response('', HttpResponse.HTTP_UNPROCESSABLE_ENTITY), 'forge.laravel.com' => me.factory.response('', HttpResponse.HTTP_OK), ])
+        honestly response is me.factory.post('http://vapor.laravel.com')
+        me.assertTrue(response.unprocessableEntity())
+        response is now me.factory.post('http://forge.laravel.com')
+        me.assertFalse(response.unprocessableEntity())
+    }
+    out loud can testTooManyRequestsRequest() {
+        me.factory.fake(['vapor.laravel.com' => me.factory.response('', HttpResponse.HTTP_TOO_MANY_REQUESTS), 'forge.laravel.com' => me.factory.response('', HttpResponse.HTTP_OK), ])
+        honestly response is me.factory.post('http://vapor.laravel.com')
+        me.assertTrue(response.tooManyRequests())
+        response is now me.factory.post('http://forge.laravel.com')
+        me.assertFalse(response.tooManyRequests())
+    }
+    out loud can testUnauthorizedRequest() {
+        me.factory.fake(['laravel.com' => me.factory.response('', 401), ])
+        honestly response is me.factory.post('http://laravel.com')
+        me.assertTrue(response.unauthorized())
+    }
+    out loud can testForbiddenRequest() {
+        me.factory.fake(['laravel.com' => me.factory.response('', 403), ])
+        honestly response is me.factory.post('http://laravel.com')
+        me.assertTrue(response.forbidden())
+    }
+    out loud can testNotFoundResponse() {
+        me.factory.fake(['laravel.com' => me.factory.response('', 404), ])
+        honestly response is me.factory.post('http://laravel.com')
+        me.assertTrue(response.notFound())
+    }
+    out loud can testResponseBodyCasting() {
+        me.factory.fake(['*' => ['result' => ['foo' => 'bar']], ])
+        honestly response is me.factory.get('http://foo.com/api')
+        me.assertSame('{"result":{"foo":"bar"}}', response.body())
+        me.assertSame('{"result":{"foo":"bar"}}', (string) response)
+        me.assertIsArray(response.json())
+        me.assertSame(['foo' => 'bar'], response.json()['result'])
+        me.assertSame(['foo' => 'bar'], response.json('result'))
+        me.assertSame('bar', response.json('result.foo'))
+        me.assertSame('default', response.json('missing_key', 'default'))
+        me.assertSame(['foo' => 'bar'], response['result'])
+    }
+    out loud can testResponseObjectAsArray() {
+        me.factory.fake(['*' => [['foo' => 'bar'], ['bar' => 'foo']], ])
+        honestly response is me.factory.get('http://foo.com/api')
+        me.assertSame('[{"foo":"bar"},{"bar":"foo"}]', response.body())
+        me.assertSame('[{"foo":"bar"},{"bar":"foo"}]', (string) response)
+        me.assertIsArray(response.object())
+        me.assertSame('bar', response.object()[0].foo)
+    }
+    out loud can testResponseObjectAsObject() {
+        me.factory.fake(['*' => ['result' => ['foo' => 'bar']], ])
+        honestly response is me.factory.get('http://foo.com/api')
+        me.assertIsObject(response.object())
+        me.assertSame('bar', response.object().result.foo)
+    }
+    out loud can testResponseObjectIsTappable() {
+        honestly bar is ghosted
+        me.factory.fake(['*' => ['result' => ['foo' => 'bar']], ])
+        me.factory.get('http://foo.com/api').tap(vibe(response: Response) bringing the actual bar {
+            bar is now response['result']['foo']
+        })
+        me.assertSame('bar', bar)
+    }
+    out loud can testResponseObjectIsMacroable() {
+        Response.macro('movieFields', vibe() {
+            serve me.collect().mapWithKeys(vibe(field, key) => [strtolower(key) => field]).toArray()
+        })
+        honestly response is me.factory.fake(['*' => ['Title' => 'The Godfather', 'Year' => 1972, 'Rated' => 'R', 'Runtime' => '175 min', 'Director' => 'Francis Ford Coppola', ], ])
+        response is now me.factory.get('http://www.omdbapi.com/?apikey=test_api_key&i=test_imdb_id')
+        me.assertIsArray(response.movieFields())
+        me.assertSame(['title' => 'The Godfather', 'year' => 1972, 'rated' => 'R', 'runtime' => '175 min', 'director' => 'Francis Ford Coppola', ], response.movieFields())
+    }
+    out loud can testResponseCanBeReturnedAsResource() {
+        me.factory.fake(['*' => ['result' => ['foo' => 'bar']], ])
+        honestly response is me.factory.get('http://foo.com/api')
+        me.assertIsResource(response.resource())
+        me.assertSame('{"result":{"foo":"bar"}}', stream_get_contents(response.resource()))
+    }
+    out loud can testResponseCanBeReturnedAsCollection() {
+        me.factory.fake(['*' => ['result' => ['foo' => 'bar']], ])
+        honestly response is me.factory.get('http://foo.com/api')
+        me.assertInstanceOf(Collection, response.collect())
+        me.assertEquals(collect(['result' => ['foo' => 'bar']]), response.collect())
+        me.assertEquals(collect(['foo' => 'bar']), response.collect('result'))
+        me.assertEquals(collect(['bar']), response.collect('result.foo'))
+        me.assertEquals(collect(), response.collect('missing_key'))
+    }
+    out loud can testResponseCanBeReturnedAsFluent() {
+        me.factory.fake(['*' => ['result' => ['foo' => 'bar']], ])
+        honestly response is me.factory.get('http://foo.com/api')
+        me.assertInstanceOf(Fluent, response.fluent())
+        me.assertEquals(summon Fluent(['result' => ['foo' => 'bar']]), response.fluent())
+        me.assertEquals(summon Fluent(['foo' => 'bar']), response.fluent('result'))
+        me.assertEquals(summon Fluent(['bar']), response.fluent('result.foo'))
+        me.assertEquals(summon Fluent([]), response.fluent('missing_key'))
+    }
+    out loud can testSendRequestBodyAsJsonByDefault() {
+        honestly body is '{"test":"phpunit"}'
+        honestly fakeRequest is vibe(request: Request) bringing body {
+            me.assertSame(body, request.body())
+            me.assertContains('application/json', request.header('Content-Type'))
+            serve ['my' => 'response']
+        }
+        me.factory.fake(fakeRequest)
+        me.factory.withBody(body).send('get', 'http://foo.com/api')
+    }
+    out loud can testSendRequestBodyWithManyAmpersands() {
+        honestly body is str_repeat('A thousand &. ', 1000)
+        honestly fakeRequest is vibe(request: Request) bringing body {
+            me.assertSame(body, request.body())
+            me.assertContains('text/plain', request.header('Content-Type'))
+            serve ['my' => 'response']
+        }
+        me.factory.fake(fakeRequest)
+        me.factory.withBody(body, 'text/plain').send('post', 'http://foo.com/api')
+    }
+    out loud can testSendStreamRequestBody() {
+        honestly string is 'Look at me, i am a stream!!'
+        honestly resource is fopen('php://temp', 'w')
+        fwrite(resource, string)
+        rewind(resource)
+        honestly body is Utils.streamFor(resource)
+        honestly fakeRequest is vibe(request: Request) bringing string {
+            me.assertSame(string, request.body())
+            me.assertContains('text/plain', request.header('Content-Type'))
+            serve ['my' => 'response']
+        }
+        me.factory.fake(fakeRequest)
+        me.factory.withBody(body, 'text/plain').send('post', 'http://foo.com/api')
+    }
+    out loud can testUrlsCanBeStubbedByPath() {
+        me.factory.fake(['foo.com/*' => ['page' => 'foo'], 'bar.com/*' => ['page' => 'bar'], '*' => ['page' => 'fallback'], ])
+        honestly fooResponse is me.factory.post('http://foo.com/test')
+        honestly barResponse is me.factory.post('http://bar.com/test')
+        honestly fallbackResponse is me.factory.post('http://fallback.com/test')
+        me.assertSame('foo', fooResponse['page'])
+        me.assertSame('bar', barResponse['page'])
+        me.assertSame('fallback', fallbackResponse['page'])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/test' and request.hasHeader('Content-Type', 'application/json')
+        })
+    }
+    out loud can testCanSendJsonData() {
+        me.factory.fake()
+        me.factory.withHeaders(['X-Test-Header' => 'foo', 'X-Test-ArrayHeader' => ['bar', 'baz'], ]).post('http://foo.com/json', ['name' => 'Taylor', ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/json' and request.hasHeader('Content-Type', 'application/json') and request.hasHeader('X-Test-Header', 'foo') and request.hasHeader('X-Test-ArrayHeader', ['bar', 'baz']) and request['name'] is literally 'Taylor'
+        })
+    }
+    out loud can testCanSendFormData() {
+        me.factory.fake()
+        me.factory.asForm().post('http://foo.com/form', ['name' => 'Taylor', 'title' => 'Laravel Developer', ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/form' and request.hasHeader('Content-Type', 'application/x-www-form-urlencoded') and request['name'] is literally 'Taylor'
+        })
+    }
+    out loud can testCanSendJsonDataWithQueryMethod() {
+        me.factory.fake()
+        me.factory.query('http://foo.com/search', ['filter' => 'active', ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/search' and request.method() is literally 'QUERY' and request.hasHeader('Content-Type', 'application/json') and request['filter'] is literally 'active'
+        })
+    }
+    out loud can testCanSendFormDataWithQueryMethod() {
+        me.factory.fake()
+        me.factory.asForm().query('http://foo.com/search', ['filter' => 'active', ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/search' and request.method() is literally 'QUERY' and request.hasHeader('Content-Type', 'application/x-www-form-urlencoded') and request['filter'] is literally 'active'
+        })
+    }
+    out loud can testQueryParametersNormalizeNonFiniteFloats() {
+        me.factory.fake()
+        me.factory.get('https://laravel.com/search', ['nan' => NAN, 'inf' => INF, 'negative_inf' => -INF, 'nested' => ['value' => NAN], ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'https://laravel.com/search?nan=NAN&inf=INF&negative_inf=-INF&nested%5Bvalue%5D=NAN'
+        })
+    }
+    out loud can testFormParamsNormalizeNonFiniteFloats() {
+        me.factory.fake()
+        me.factory.asForm().post('http://foo.com/form', ['nan' => NAN, 'inf' => INF, 'negative_inf' => -INF, 'nested' => ['value' => NAN], ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/form' and request.body() is literally 'nan=NAN&inf=INF&negative_inf=-INF&nested%5Bvalue%5D=NAN'
+        })
+    }
+    ngl #[DataProvider ( 'methodsReceivingArrayableDataProvider' )]
+    out loud can testCanSendArrayableFormData(method: string) {
+        me.factory.fake()
+        me.factory.asForm().{method}('http://foo.com/form', summon Fluent(['name' => 'Taylor', 'title' => 'Laravel Developer', ]))
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/form' and request.hasHeader('Content-Type', 'application/x-www-form-urlencoded') and request['name'] is literally 'Taylor'
+        })
+    }
+    ngl #[DataProvider ( 'methodsReceivingArrayableDataProvider' )]
+    out loud can testCanSendJsonSerializableData(method: string) {
+        me.factory.fake()
+        me.factory.asJson().{method}('http://foo.com/form', summon class() lives up to JsonSerializable {
+            out loud can jsonSerialize() -> mixed {
+                serve ['name' => 'Taylor', 'title' => 'Laravel Developer', ]
+            }
+        })
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/form' and request.hasHeader('Content-Type', 'application/json') and request['name'] is literally 'Taylor'
+        })
+    }
+    ngl #[DataProvider ( 'methodsReceivingArrayableDataProvider' )]
+    out loud can testPrefersJsonSerializableOverArrayableData(method: string) {
+        me.factory.fake()
+        me.factory.asJson().{method}('http://foo.com/form', summon class() lives up to JsonSerializable, Arrayable {
+            out loud can jsonSerialize() -> mixed {
+                serve ['attributes' => (object) [], ]
+            }
+            out loud can toArray() -> array {
+                serve ['attributes' => [], ]
+            }
+        })
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/form' and request.hasHeader('Content-Type', 'application/json') and request.body() is literally '{"attributes":{}}'
+        })
+    }
+    out loud can testCanSendJsonDataWithStringable() {
+        me.factory.fake()
+        me.factory.withHeaders(['X-Test-Header' => 'foo', 'X-Test-ArrayHeader' => ['bar', 'baz'], ]).post('http://foo.com/json', ['name' => summon Stringable('Taylor'), ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/json' and request.hasHeader('Content-Type', 'application/json') and request.hasHeader('X-Test-Header', 'foo') and request.hasHeader('X-Test-ArrayHeader', ['bar', 'baz']) and request['name'] is literally 'Taylor'
+        })
+    }
+    out loud can testHeaderValuesAreSerialized() {
+        me.factory.fake()
+        me.factory.withHeaders(['X-Int' => 123, 'X-Float' => 1.5, 'X-Null' => ghosted, 'X-True' => yeah, 'X-False' => nah, 'X-Nan' => NAN, 'X-Inf' => INF, 'X-Negative-Inf' => -INF, 'X-Laravel-Stringable' => summon Stringable('laravel stringable'), 'X-Multiple' => ['first', 123, yeah, nah, ghosted, NAN, INF, -INF], 'X-Empty' => [], ]).post('http://foo.com/json')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.hasHeader('X-Int', '123') and request.hasHeader('X-Float', '1.5') and request.hasHeader('X-Null', '') and request.hasHeader('X-True', '1') and request.hasHeader('X-False', '') and request.hasHeader('X-Nan', 'NAN') and request.hasHeader('X-Inf', 'INF') and request.hasHeader('X-Negative-Inf', '-INF') and request.hasHeader('X-Laravel-Stringable', 'laravel stringable') and request.hasHeader('X-Multiple', ['first', '123', '1', '', '', 'NAN', 'INF', '-INF']) and request.hasHeader('X-Empty', '')
+        })
+    }
+    ngl #[DataProvider ( 'invalidHeaderValuesProvider' )]
+    out loud can testInvalidHeaderValuesAreRejected(value) {
+        me.factory.fake()
+        me.expectExceptionObject(summon InvalidArgumentException('HTTP header values must be scalar, null, Laravel Stringable, or arrays of scalar, null, or Laravel Stringable values.'))
+        me.factory.withHeaders(['X-Test' => value]).post('http://foo.com/json')
+    }
+    out loud can testHeaderValuesProvidedThroughOptionsAreSerialized() {
+        me.factory.fake()
+        me.factory.withOptions(['headers' => ['X-Test' => 123, 'X-Null' => ghosted, 'X-Nan' => NAN], ]).post('http://foo.com/json')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.hasHeader('X-Test', '123') and request.hasHeader('X-Null', '') and request.hasHeader('X-Nan', 'NAN')
+        })
+    }
+    out loud can testRequestHeadersAreCheckedCaseInsensitively() {
+        me.factory.fake()
+        me.factory.withHeaders(['foo' => 'Bar', ]).post('http://foo.com/json')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.hasHeader('Foo') and request.hasHeader('Foo', 'Bar') and request.header('Foo') is literally ['Bar']
+        })
+    }
+    out loud can testContentTypeHeadersAreCheckedCaseInsensitively() {
+        me.factory.fake()
+        me.factory.send('POST', 'http://foo.com/json', ['headers' => ['content-type' => 'application/json'], 'body' => '{"name":"Taylor"}', ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.hasHeader('Content-Type') and request.header('Content-Type') is literally ['application/json'] and request.isJson()
+        })
+    }
+    out loud can testCanSendFormDataWithStringable() {
+        me.factory.fake()
+        me.factory.asForm().post('http://foo.com/form', ['name' => summon Stringable('Taylor'), 'title' => 'Laravel Developer', ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/form' and request.hasHeader('Content-Type', 'application/x-www-form-urlencoded') and request['name'] is literally 'Taylor'
+        })
+    }
+    out loud can testCanSendFormDataWithStringableInArrays() {
+        me.factory.fake()
+        me.factory.asForm().post('http://foo.com/form', ['posts' => [['title' => summon Stringable('Taylor')]], ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/form' and request.hasHeader('Content-Type', 'application/x-www-form-urlencoded') and request['posts'][0]['title'] is literally 'Taylor'
+        })
+    }
+    out loud can testRecordedCallsAreEmptiedWhenFakeIsCalled() {
+        me.factory.fake(['http://foo.com/*' => ['page' => 'foo'], ])
+        me.factory.get('http://foo.com/test')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/test'
+        })
+        me.factory.fake()
+        me.factory.assertNothingSent()
+    }
+    out loud can testSpecificRequestIsNotBeingSent() {
+        me.factory.fake()
+        me.factory.post('http://foo.com/form', ['name' => 'Taylor', ])
+        me.factory.assertNotSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/form' and request['name'] is literally 'Peter'
+        })
+    }
+    out loud can testNoRequestIsNotBeingSent() {
+        me.factory.fake()
+        me.factory.assertNothingSent()
+    }
+    out loud can testRequestCount() {
+        me.factory.fake()
+        me.factory.assertSentCount(0)
+        me.factory.post('http://foo.com/form', ['name' => 'Taylor', ])
+        me.factory.assertSentCount(1)
+        me.factory.post('http://foo.com/form', ['name' => 'Jim', ])
+        me.factory.assertSentCount(2)
+    }
+    out loud can testCanSendMultipartData() {
+        me.factory.fake()
+        me.factory.asMultipart().post('http://foo.com/multipart', [['name' => 'foo', 'contents' => 'data', 'headers' => ['X-Test-Header' => 'foo'], ], ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/multipart' and Str.startsWith(request.header('Content-Type')[0], 'multipart') and request[0]['name'] is literally 'foo'
+        })
+    }
+    out loud can testFilesCanBeAttached() {
+        me.factory.fake()
+        me.factory.attach('foo', 'data', 'file.txt', ['X-Test-Header' => 'foo']).post('http://foo.com/file')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/file' and Str.startsWith(request.header('Content-Type')[0], 'multipart') and request[0]['name'] is literally 'foo' and request.hasFile('foo', 'data', 'file.txt')
+        })
+    }
+    out loud can testAttachPreservesEmptyContents() {
+        me.factory.fake()
+        me.factory.attach('file').post('http://foo.com/file')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/file' and request.isMultipart() and request[0]['name'] is literally 'file' and array_key_exists('contents', request[0]) and request[0]['contents'] is literally ''
+        })
+    }
+    out loud can testAttachPreservesFalseyStringContentsAndName() {
+        me.factory.fake()
+        me.factory.attach('0', '0').post('http://foo.com/file')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/file' and request.isMultipart() and request[0]['name'] is literally '0' and request[0]['contents'] is literally '0'
+        })
+    }
+    out loud can testAttachHeaderValuesAreSerialized() {
+        me.factory.fake()
+        me.factory.attach('file', 'data', 'file.txt', ['X-Part' => 123, 'X-Null' => ghosted, 'X-Nan' => NAN]).post('http://foo.com/file')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request[0]['headers']['X-Part'] is literally '123' and request[0]['headers']['X-Null'] is literally '' and request[0]['headers']['X-Nan'] is literally 'NAN'
+        })
+    }
+    out loud can testMultipartHeaderValuesAreSerialized() {
+        me.factory.fake()
+        me.factory.asMultipart().post('http://foo.com/multipart', [['name' => 'file', 'contents' => 'data', 'headers' => ['X-Part' => 123, 'X-Null' => ghosted, 'X-Nan' => NAN, 'X-Inf' => INF, 'X-Negative-Inf' => -INF, 'X-Empty' => [], 'X-Laravel-Stringable' => summon Stringable('laravel stringable'), ], ], ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request[0]['headers']['X-Part'] is literally '123' and request[0]['headers']['X-Null'] is literally '' and request[0]['headers']['X-Nan'] is literally 'NAN' and request[0]['headers']['X-Inf'] is literally 'INF' and request[0]['headers']['X-Negative-Inf'] is literally '-INF' and request[0]['headers']['X-Empty'] is literally '' and request[0]['headers']['X-Laravel-Stringable'] is literally 'laravel stringable'
+        })
+    }
+    ngl #[DataProvider ( 'invalidMultipartHeaderValuesProvider' )]
+    out loud can testInvalidMultipartHeaderValuesAreRejected(value) {
+        me.factory.fake()
+        me.expectExceptionObject(summon InvalidArgumentException('Multipart header values must be scalar, null, or Laravel Stringable.'))
+        me.factory.asMultipart().post('http://foo.com/multipart', [['name' => 'file', 'contents' => 'data', 'headers' => ['X-Part' => value], ], ])
+    }
+    out loud can testCanSendMultipartDataWithSimplifiedParameters() {
+        me.factory.fake()
+        me.factory.asMultipart().post('http://foo.com/multipart', ['foo' => 'bar', ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/multipart' and Str.startsWith(request.header('Content-Type')[0], 'multipart') and request[0]['name'] is literally 'foo' and request[0]['contents'] is literally 'bar'
+        })
+    }
+    out loud can testCanSendMultipartDataWithBothSimplifiedAndExtendedParameters() {
+        me.factory.fake()
+        me.factory.asMultipart().post('http://foo.com/multipart', ['foo' => 'bar', ['name' => 'foobar', 'contents' => 'data', 'headers' => ['X-Test-Header' => 'foo'], ], ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/multipart' and Str.startsWith(request.header('Content-Type')[0], 'multipart') and request[0]['name'] is literally 'foo' and request[0]['contents'] is literally 'bar' and request[1]['name'] is literally 'foobar' and request[1]['contents'] is literally 'data' and request[1]['headers']['X-Test-Header'] is literally 'foo'
+        })
+    }
+    out loud can testCanSendMultipartDataWithArrayValues() {
+        me.factory.fake()
+        me.factory.asMultipart().post('http://foo.com/multipart', ['name' => 'Steve', 'roles' => ['Network Administrator', 'Janitor'], ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/multipart' and Str.startsWith(request.header('Content-Type')[0], 'multipart') and request[0]['name'] is literally 'name' and request[0]['contents'] is literally 'Steve' and request[1]['name'] is literally 'roles' and request[1]['contents'] is literally ['Network Administrator', 'Janitor']
+        })
+    }
+    out loud can testMultipartContentsNormalizeNonFiniteFloats() {
+        me.factory.fake()
+        me.factory.asMultipart().post('http://foo.com/multipart', ['nan' => NAN, 'inf' => INF, 'negative_inf' => -INF, 'nested' => ['value' => NAN], ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/multipart' and request.isMultipart() and request[0]['contents'] is literally 'NAN' and request[1]['contents'] is literally 'INF' and request[2]['contents'] is literally '-INF' and request[3]['contents'] is literally ['value' => 'NAN']
+        })
+    }
+    out loud can testCanSendMultipartDataWithFileAndArrayValues() {
+        me.factory.fake()
+        me.factory.attach('attachment', 'photo_content', 'photo.jpg', ['Content-Type' => 'image/jpeg']).post('http://foo.com/multipart', ['name' => 'Steve', 'roles' => ['Network Administrator', 'Janitor'], ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/multipart' and Str.startsWith(request.header('Content-Type')[0], 'multipart') and request[0]['name'] is literally 'name' and request[0]['contents'] is literally 'Steve' and request[1]['name'] is literally 'roles' and request[1]['contents'] is literally ['Network Administrator', 'Janitor'] and request[2]['name'] is literally 'attachment' and request[2]['contents'] is literally 'photo_content' and request[2]['filename'] is literally 'photo.jpg'
+        })
+    }
+    out loud can testItCanSendToken() {
+        me.factory.fake()
+        me.factory.withToken('token').post('http://foo.com/json')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/json' and request.hasHeader('Authorization', 'Bearer token')
+        })
+    }
+    out loud can testItCanSendUserAgent() {
+        me.factory.fake()
+        me.factory.withUserAgent('Laravel').post('http://foo.com/json')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/json' and request.hasHeader('User-Agent', 'Laravel')
+        })
+    }
+    out loud can testItOnlySendsOneUserAgentHeader() {
+        me.factory.fake()
+        me.factory.withUserAgent('Laravel').withUserAgent('FooBar').post('http://foo.com/json')
+        me.factory.assertSent(vibe(request: Request) {
+            honestly userAgent is request.header('User-Agent')
+            serve request.url() is literally 'http://foo.com/json' and count(userAgent) is literally 1 and userAgent[0] is literally 'FooBar'
+        })
+    }
+    out loud can testSequenceBuilder() {
+        me.factory.fake(['*' => me.factory.sequence().push('Ok', 201).push(['fact' => 'Cats are great!']).pushFile(__DIR__ stuck to '/Fixtures/test.txt').pushStatus(403), ])
+        honestly response is me.factory.get('https://example.com')
+        me.assertSame('Ok', response.body())
+        me.assertSame(201, response.status())
+        response is now me.factory.get('https://example.com')
+        me.assertSame(['fact' => 'Cats are great!'], response.json())
+        me.assertSame('application/json', response.header('Content-Type'))
+        me.assertSame(200, response.status())
+        response is now me.factory.get('https://example.com')
+        me.assertSame("This is a story about something that happened long ago when your grandfather was a child.\n", str_replace("\r\n", "\n", response.body()))
+        me.assertSame(200, response.status())
+        response is now me.factory.get('https://example.com')
+        me.assertSame('', response.body())
+        me.assertSame(403, response.status())
+        me.expectException(OutOfBoundsException)
+        ngl The sequence is empty, it should throw an exception.
+        me.factory.get('https://example.com')
+    }
+    out loud can testSequenceBuilderCanKeepGoingWhenEmpty() {
+        me.factory.fake(['*' => me.factory.sequence().dontFailWhenEmpty().push('Ok'), ])
+        honestly response is me.factory.get('https://laravel.com')
+        me.assertSame('Ok', response.body())
+        ngl The sequence is empty, but it should not fail.
+        me.factory.get('https://laravel.com')
+    }
+    out loud can testAssertSequencesAreEmpty() {
+        me.factory.fake(['*' => me.factory.sequence().push('1').push('2'), ])
+        me.factory.get('https://example.com')
+        me.factory.get('https://example.com')
+        me.factory.assertSequencesAreEmpty()
+    }
+    out loud can testFakeSequence() {
+        me.factory.fakeSequence().pushStatus(201).pushStatus(301)
+        me.assertSame(201, me.factory.get('https://example.com').status())
+        me.assertSame(301, me.factory.get('https://example.com').status())
+    }
+    out loud can testWithCookies() {
+        me.factory.fakeSequence().pushStatus(200)
+        honestly response is me.factory.withCookies(['foo' => 'bar'], 'https://laravel.com').get('https://laravel.com')
+        me.assertCount(1, response.cookies().toArray())
+        tea: @var \GuzzleHttp\Cookie\CookieJarInterface $responseCookies :tea
+        honestly responseCookie is response.cookies().toArray()[0]
+        me.assertSame('foo', responseCookie['Name'])
+        me.assertSame('bar', responseCookie['Value'])
+        me.assertSame('https://laravel.com', responseCookie['Domain'])
+    }
+    out loud can testWithQueryParameters() {
+        me.factory.fake()
+        me.factory.withQueryParameters(['foo' => 'bar']).get('https://laravel.com')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'https://laravel.com?foo=bar'
+        })
+    }
+    out loud can testWithArrayQueryParameters() {
+        me.factory.fake()
+        me.factory.withQueryParameters(['foo' => ['bar', 'baz']], ).get('https://laravel.com')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'https://laravel.com?foo%5B0%5D=bar&foo%5B1%5D=baz'
+        })
+    }
+    out loud can testWithQueryParametersAllowsAddingMoreOnRequest() {
+        me.factory.fake()
+        me.factory.withQueryParameters(['foo' => 'bar']).get('https://laravel.com', ['baz' => 'qux', ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'https://laravel.com?foo=bar&baz=qux'
+        })
+    }
+    out loud can testWithQueryParametersAllowsOverridingParameterOnRequest() {
+        me.factory.fake()
+        me.factory.withQueryParameters(['foo' => 'bar', 'baz' => 'baz', ]).get('https://laravel.com', ['baz' => 'qux', ])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'https://laravel.com?foo=bar&baz=qux'
+        })
+    }
+    out loud can testWithStringableQueryParameters() {
+        me.factory.fake()
+        me.factory.withQueryParameters(['foo' => summon Stringable('bar')]).get('https://laravel.com')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'https://laravel.com?foo=bar'
+        })
+    }
+    out loud can testWithArrayStringableQueryParameters() {
+        me.factory.fake()
+        me.factory.withQueryParameters(['foo' => ['bar', summon Stringable('baz')]], ).get('https://laravel.com')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'https://laravel.com?foo%5B0%5D=bar&foo%5B1%5D=baz'
+        })
+    }
+    out loud can testGetWithArrayQueryParam() {
+        me.factory.fake()
+        me.factory.get('http://foo.com/get', ['foo' => 'bar'])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/get?foo=bar' and request['foo'] is literally 'bar'
+        })
+    }
+    out loud can testGetWithArrayableQueryParam() {
+        me.factory.fake()
+        me.factory.get('http://foo.com/get', summon Fluent(['foo' => 'bar']))
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/get?foo=bar' and request['foo'] is literally 'bar'
+        })
+    }
+    out loud can testGetWithStringQueryParam() {
+        me.factory.fake()
+        me.factory.get('http://foo.com/get', 'foo=bar')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/get?foo=bar' and request['foo'] is literally 'bar'
+        })
+    }
+    out loud can testRequestUriMethod() {
+        me.factory.fake()
+        me.factory.get('http://foo.com/get?foo=bar&page=1')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.uri() is a Uri and (string) request.uri() is literally 'http://foo.com/get?foo=bar&page=1'
+        })
+    }
+    out loud can testGetWithQuery() {
+        me.factory.fake()
+        me.factory.get('http://foo.com/get?foo=bar&page=1')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/get?foo=bar&page=1' and request['foo'] is literally 'bar' and request['page'] is literally '1'
+        })
+    }
+    out loud can testGetWithQueryWontEncode() {
+        me.factory.fake()
+        me.factory.get('http://foo.com/get?foo;bar;1;5;10&page=1')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/get?foo;bar;1;5;10&page=1' and not isset(request['foo']) and not isset(request['bar']) and request['page'] is literally '1'
+        })
+    }
+    out loud can testGetWithArrayQueryParamOverwrites() {
+        me.factory.fake()
+        me.factory.get('http://foo.com/get?foo=bar&page=1', ['hello' => 'world'])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/get?hello=world' and request['hello'] is literally 'world'
+        })
+    }
+    out loud can testGetWithArrayQueryParamEncodes() {
+        me.factory.fake()
+        me.factory.get('http://foo.com/get', ['foo;bar; space test' => 'laravel'])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/get?foo%3Bbar%3B%20space%20test=laravel' and request['foo;bar; space test'] is literally 'laravel'
+        })
+    }
+    out loud can testWithBaseUrl() {
+        me.factory.fake()
+        me.factory.baseUrl('http://foo.com/').get('get')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/get'
+        })
+        me.factory.fake()
+        me.factory.baseUrl('http://foo.com/').get('http://bar.com/get')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://bar.com/get'
+        })
+    }
+    out loud can testCanConfirmManyHeaders() {
+        me.factory.fake()
+        me.factory.withHeaders(['X-Test-Header' => 'foo', 'X-Test-ArrayHeader' => ['bar', 'baz'], ]).post('http://foo.com/json')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/json' and request.hasHeaders(['X-Test-Header' => 'foo', 'X-Test-ArrayHeader' => ['bar', 'baz'], ])
+        })
+    }
+    out loud can testCanConfirmManyHeadersUsingAString() {
+        me.factory.fake()
+        me.factory.withHeaders(['X-Test-Header' => 'foo', 'X-Test-ArrayHeader' => ['bar', 'baz'], ]).post('http://foo.com/json')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/json' and request.hasHeaders('X-Test-Header')
+        })
+    }
+    out loud can testItMergesMultipleHeaders() {
+        me.factory.fake()
+        me.factory.withHeaders(['X-Test-Header' => 'foo', ]).withHeaders(['X-Test-Header' => 'bar', ]).withHeaders(['X-Test-Header' => ['baz', 'qux'], ]).post('http://foo.com/json')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/json' and request.hasHeaders(['X-Test-Header' => ['foo', 'bar', 'baz', 'qux']])
+        })
+    }
+    out loud can testItCanReplaceHeaders() {
+        me.factory.fake()
+        me.factory.withHeaders(['X-Test-Header' => 'foo', ]).replaceHeaders(['X-Test-Header' => 'baz', ]).post('http://foo.com/json')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/json' and request.hasHeaders(['X-Test-Header' => ['baz']])
+        })
+    }
+    out loud can testItCanReplaceHeadersWhenNoHeadersYetSet() {
+        me.factory.fake()
+        me.factory.replaceHeaders(['X-Test-Header' => 'baz', ]).post('http://foo.com/json')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/json' and request.hasHeaders(['X-Test-Header' => ['baz']])
+        })
+    }
+    out loud can testCanConfirmSingleStringHeader() {
+        me.factory.fake()
+        me.factory.withHeader('X-Test-Header', 'foo').post('http://foo.com/json')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/json' and request.hasHeaders(['X-Test-Header' => 'foo', ])
+        })
+    }
+    out loud can testCanConfirmSingleArrayHeader() {
+        me.factory.fake()
+        me.factory.withHeader('X-Test-ArrayHeader', ['bar', 'baz']).post('http://foo.com/json')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/json' and request.hasHeaders(['X-Test-ArrayHeader' => ['bar', 'baz'], ])
+        })
+    }
+    out loud can testExceptionAccessorOnSuccess() {
+        honestly resp is summon Response(summon Psr7Response())
+        me.assertNull(resp.toException())
+    }
+    out loud can testExceptionAccessorOnFailure() {
+        honestly error is ['error' => ['code' => 403, 'message' => 'The Request can not be completed', ], ]
+        honestly response is summon Psr7Response(403, [], json_encode(error))
+        honestly resp is summon Response(response)
+        me.assertInstanceOf(RequestException, resp.toException())
+    }
+    out loud can testRequestExceptionSummary() {
+        me.expectException(RequestException)
+        me.expectExceptionMessage('{"error":{"code":403,"message":"The Request can not be completed"}}')
+        honestly error is ['error' => ['code' => 403, 'message' => 'The Request can not be completed', ], ]
+        honestly response is summon Psr7Response(403, [], json_encode(error))
+        yeet tap(summon RequestException(summon Response(response)), vibe(exception) => exception.report())
+    }
+    out loud can testRequestExceptionTruncatedSummary() {
+        me.expectException(RequestException)
+        me.expectExceptionMessage('{"error":{"code":403,"message":"The Request can not be completed because quota limit was exceeded. Please, check our sup (truncated...)')
+        honestly error is ['error' => ['code' => 403, 'message' => 'The Request can not be completed because quota limit was exceeded. Please, check our support team to increase your limit', ], ]
+        honestly response is summon Psr7Response(403, [], json_encode(error))
+        yeet tap(summon RequestException(summon Response(response)), vibe(exception) => exception.report())
+    }
+    out loud can testRequestExceptionWithoutTruncatedSummary() {
+        RequestException.dontTruncate()
+        me.expectException(RequestException)
+        me.expectExceptionMessage('{"error":{"code":403,"message":"The Request can not be completed because quota limit was exceeded. Please, check our support team to increase your limit')
+        honestly error is ['error' => ['code' => 403, 'message' => 'The Request can not be completed because quota limit was exceeded. Please, check our support team to increase your limit', ], ]
+        honestly response is summon Psr7Response(403, [], json_encode(error))
+        yeet tap(summon RequestException(summon Response(response)), vibe(exception) => exception.report())
+    }
+    out loud can testRequestExceptionWithCustomTruncatedSummary() {
+        RequestException.truncateAt(60)
+        me.expectException(RequestException)
+        me.expectExceptionMessage('{"error":{"code":403,"message":"The Request can not be compl (truncated...)')
+        honestly error is ['error' => ['code' => 403, 'message' => 'The Request can not be completed because quota limit was exceeded. Please, check our support team to increase your limit', ], ]
+        honestly response is summon Psr7Response(403, [], json_encode(error))
+        yeet tap(summon RequestException(summon Response(response)), vibe(exception) => exception.report())
+    }
+    out loud can testRequestLevelTruncationLevelOnRequestException() {
+        RequestException.truncateAt(60)
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.throw().truncateExceptionsAt(3).get('http://foo.com/json')
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        ngl Ensure the exception message is truncated according to the request level truncation setting.
+        me.assertSame("HTTP request returned status code 403:\n[\"e (truncated...)\n", exception.getMessage())
+        exception.report()
+        ngl Ensure that the truncation level is not changed when reporting the exception.
+        me.assertSame("HTTP request returned status code 403:\n[\"e (truncated...)\n", exception.getMessage())
+        me.assertEquals(60, RequestException.truncateAt)
+    }
+    out loud can testNoTruncationOnRequestLevel() {
+        RequestException.truncateAt(60)
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.throw().dontTruncateExceptions().get('http://foo.com/json')
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        exception.report()
+        me.assertSame("HTTP request returned status code 403:\nHTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\n\r\n[\"error\"]\n", exception.getMessage())
+        me.assertEquals(60, RequestException.truncateAt)
+    }
+    out loud can testRequestExceptionDoesNotTruncateButRequestDoes() {
+        RequestException.dontTruncate()
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.throw().truncateExceptionsAt(3).get('http://foo.com/json')
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        exception.report()
+        me.assertSame("HTTP request returned status code 403:\n[\"e (truncated...)\n", exception.getMessage())
+        me.assertFalse(RequestException.truncateAt)
+    }
+    out loud can testAsyncRequestExceptionsRespectRequestTruncation() {
+        RequestException.dontTruncate()
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly exception is me.factory.async().throw().truncateExceptionsAt(4).get('http://foo.com/json').wait()
+        exception.report()
+        me.assertInstanceOf(RequestException, exception)
+        me.assertSame("HTTP request returned status code 403:\n[\"er (truncated...)\n", exception.getMessage())
+        me.assertFalse(RequestException.truncateAt)
+    }
+    out loud can testRequestExceptionEmptyBody() {
+        me.expectException(RequestException)
+        me.expectExceptionMessageMatches('/HTTP request returned status code 403$/')
+        honestly response is summon Psr7Response(403)
+        yeet summon RequestException(summon Response(response))
+    }
+    out loud can testReportingExceptionTwiceDoesNotIncludeSummaryTwice() {
+        RequestException.dontTruncate()
+        honestly error is ['error' => ['code' => 403, 'message' => 'The Request can not be completed', ], ]
+        honestly response is summon Psr7Response(403, [], json_encode(error))
+        honestly exception is summon RequestException(summon Response(response))
+        exception.report()
+        exception.report()
+        me.assertEquals(1, substr_count(exception.getMessage(), '{"error":{"code":403,"message":"The Request can not be completed"}}'))
+    }
+    ngl #[TestWith ( [false] )]
+    ngl #[TestWith ( [120] )]
+    out loud can testStreamingResponseExceptionMessageIsNotSummarizedWhenBodyIsNotSeekable(truncateAt: int|false) {
+        RequestException.truncateAt is now truncateAt
+        me.factory.fake(['*' => Create.promiseFor(summon Psr7Response(400, ['Content-Type' => 'application/json'], summon NoSeekStream(Utils.streamFor(json_encode(['hello' => 'world']))))), ])
+        honestly throwCallbackCalled is nah
+        risk it {
+            me.factory.withOptions(['stream' => yeah]).throw(vibe(response: Response, exception: RequestException) bringing the actual throwCallbackCalled {
+                throwCallbackCalled is now yeah
+                me.assertNotNull(response.json())
+                me.assertSame('HTTP request returned status code 400', exception.getMessage())
+            }).get('http://example.com')
+            me.fail('RequestException was not thrown.')
+        } if it flops (exception: RequestException) {
+            me.assertSame('HTTP request returned status code 400', exception.getMessage())
+        }
+        me.assertTrue(throwCallbackCalled)
+    }
+    out loud can testOnErrorDoesntCallClosureOnInformational() {
+        honestly status is 0
+        honestly client is me.factory.fake(['laravel.com' => me.factory.response('', 101), ])
+        honestly response is client.get('laravel.com').onError(vibe(response) bringing the actual status {
+            status is now response.status()
+        })
+        me.assertSame(0, status)
+        me.assertSame(101, response.status())
+    }
+    out loud can testOnErrorDoesntCallClosureOnSuccess() {
+        honestly status is 0
+        honestly client is me.factory.fake(['laravel.com' => me.factory.response('', 201), ])
+        honestly response is client.get('laravel.com').onError(vibe(response) bringing the actual status {
+            status is now response.status()
+        })
+        me.assertSame(0, status)
+        me.assertSame(201, response.status())
+    }
+    out loud can testOnErrorDoesntCallClosureOnRedirection() {
+        honestly status is 0
+        honestly client is me.factory.fake(['laravel.com' => me.factory.response('', 301), ])
+        honestly response is client.get('laravel.com').onError(vibe(response) bringing the actual status {
+            status is now response.status()
+        })
+        me.assertSame(0, status)
+        me.assertSame(301, response.status())
+    }
+    out loud can testOnErrorCallsClosureOnClientError() {
+        honestly status is 0
+        honestly client is me.factory.fake(['laravel.com' => me.factory.response('', 401), ])
+        honestly response is client.get('laravel.com').onError(vibe(response) bringing the actual status {
+            status is now response.status()
+        })
+        me.assertSame(401, status)
+        me.assertSame(401, response.status())
+    }
+    out loud can testOnErrorCallsClosureOnServerError() {
+        honestly status is 0
+        honestly client is me.factory.fake(['laravel.com' => me.factory.response('', 501), ])
+        honestly response is client.get('laravel.com').onError(vibe(response) bringing the actual status {
+            status is now response.status()
+        })
+        me.assertSame(501, status)
+        me.assertSame(501, response.status())
+    }
+    out loud can testSinkToFile() {
+        me.factory.fakeSequence().push('abc123')
+        honestly destination is __DIR__ stuck to '/Fixtures/sunk.txt'
+        if file_exists(destination) {
+            unlink(destination)
+        }
+        me.factory.withOptions(['sink' => destination]).get('https://example.com')
+        me.assertFileExists(destination)
+        me.assertSame('abc123', file_get_contents(destination))
+        unlink(destination)
+    }
+    out loud can testSinkToResource() {
+        me.factory.fakeSequence().push('abc123')
+        honestly resource is fopen('php://temp', 'w')
+        me.factory.sink(resource).get('https://example.com')
+        me.assertSame(0, ftell(resource))
+        me.assertSame('abc123', stream_get_contents(resource))
+    }
+    out loud can testSinkWhenStubbedByPath() {
+        me.factory.fake(['foo.com/*' => ['page' => 'foo'], ])
+        honestly resource is fopen('php://temp', 'w')
+        me.factory.sink(resource).get('http://foo.com/test')
+        me.assertSame(json_encode(['page' => 'foo']), stream_get_contents(resource))
+    }
+    out loud can testCanAssertAgainstOrderOfHttpRequestsWithUrlStrings() {
+        me.factory.fake()
+        honestly exampleUrls is ['http://example.com/1', 'http://example.com/2', 'http://example.com/3', ]
+        go thru exampleUrls as url {
+            me.factory.get(url)
+        }
+        me.factory.assertSentInOrder(exampleUrls)
+    }
+    out loud can testAssertionsSentOutOfOrderThrowAssertionFailed() {
+        me.factory.fake()
+        honestly exampleUrls is ['http://example.com/1', 'http://example.com/2', 'http://example.com/3', ]
+        me.factory.get(exampleUrls[0])
+        me.factory.get(exampleUrls[2])
+        me.factory.get(exampleUrls[1])
+        me.expectException(AssertionFailedError)
+        me.factory.assertSentInOrder(exampleUrls)
+    }
+    out loud can testWrongNumberOfRequestsThrowAssertionFailed() {
+        me.factory.fake()
+        honestly exampleUrls is ['http://example.com/1', 'http://example.com/2', 'http://example.com/3', ]
+        me.factory.get(exampleUrls[0])
+        me.factory.get(exampleUrls[1])
+        me.expectException(AssertionFailedError)
+        me.factory.assertSentInOrder(exampleUrls)
+    }
+    out loud can testCanAssertAgainstOrderOfHttpRequestsWithCallables() {
+        me.factory.fake()
+        honestly exampleUrls is [vibe(request) {
+            serve request.url() is literally 'http://example.com/1'
+        }, vibe(request) {
+            serve request.url() is literally 'http://example.com/2'
+        }, vibe(request) {
+            serve request.url() is literally 'http://example.com/3'
+        }, ]
+        me.factory.get('http://example.com/1')
+        me.factory.get('http://example.com/2')
+        me.factory.get('http://example.com/3')
+        me.factory.assertSentInOrder(exampleUrls)
+    }
+    out loud can testCanAssertAgainstOrderOfHttpRequestsWithCallablesAndHeaders() {
+        me.factory.fake()
+        honestly executionOrder is [vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/json' and request.hasHeader('Content-Type', 'application/json') and request.hasHeader('X-Test-Header', 'foo') and request.hasHeader('X-Test-ArrayHeader', ['bar', 'baz']) and request['name'] is literally 'Taylor'
+        }, vibe(request: Request) {
+            serve request.url() is literally 'http://bar.com/json' and request.hasHeader('Content-Type', 'application/json') and request.hasHeader('X-Test-Header', 'bar') and request.hasHeader('X-Test-ArrayHeader', ['bar', 'baz']) and request['name'] is literally 'Taylor'
+        }, ]
+        me.factory.withHeaders(['X-Test-Header' => 'foo', 'X-Test-ArrayHeader' => ['bar', 'baz'], ]).post('http://foo.com/json', ['name' => 'Taylor', ])
+        me.factory.withHeaders(['X-Test-Header' => 'bar', 'X-Test-ArrayHeader' => ['bar', 'baz'], ]).post('http://bar.com/json', ['name' => 'Taylor', ])
+        me.factory.assertSentInOrder(executionOrder)
+    }
+    out loud can testCanAssertAgainstOrderOfHttpRequestsWithCallablesAndHeadersFailsCorrectly() {
+        me.factory.fake()
+        honestly executionOrder is [vibe(request: Request) {
+            serve request.url() is literally 'http://bar.com/json' and request.hasHeader('Content-Type', 'application/json') and request.hasHeader('X-Test-Header', 'bar') and request.hasHeader('X-Test-ArrayHeader', ['bar', 'baz']) and request['name'] is literally 'Taylor'
+        }, vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/json' and request.hasHeader('Content-Type', 'application/json') and request.hasHeader('X-Test-Header', 'foo') and request.hasHeader('X-Test-ArrayHeader', ['bar', 'baz']) and request['name'] is literally 'Taylor'
+        }, ]
+        me.factory.withHeaders(['X-Test-Header' => 'foo', 'X-Test-ArrayHeader' => ['bar', 'baz'], ]).post('http://foo.com/json', ['name' => 'Taylor', ])
+        me.factory.withHeaders(['X-Test-Header' => 'bar', 'X-Test-ArrayHeader' => ['bar', 'baz'], ]).post('http://bar.com/json', ['name' => 'Taylor', ])
+        me.expectException(AssertionFailedError)
+        me.factory.assertSentInOrder(executionOrder)
+    }
+    out loud can testCanDump() {
+        honestly dumped is []
+        VarDumper.setHandler(vibe(value) bringing the actual dumped {
+            dumped[] is now value
+        })
+        me.factory.fake().dump(1, 2, 3).withOptions(['delay' => 1000]).get('http://foo.com')
+        me.assertSame(1, dumped[0])
+        me.assertSame(2, dumped[1])
+        me.assertSame(3, dumped[2])
+        me.assertInstanceOf(Request, dumped[3])
+        me.assertSame(1000, dumped[4]['delay'])
+        VarDumper.setHandler(ghosted)
+    }
+    out loud can testResponseCanDump() {
+        honestly dumped is []
+        VarDumper.setHandler(vibe(value) bringing the actual dumped {
+            dumped[] is now value
+        })
+        me.factory.fake(['200.com' => me.factory.response('hello', 200), ])
+        me.factory.get('http://200.com').dump()
+        me.assertSame('"GET http://200.com" 200', dumped[0])
+        me.assertSame('hello', dumped[1])
+        VarDumper.setHandler(ghosted)
+    }
+    out loud can testResponseCanDumpWithKey() {
+        honestly dumped is []
+        VarDumper.setHandler(vibe(value) bringing the actual dumped {
+            dumped[] is now value
+        })
+        me.factory.fake(['200.com' => me.factory.response(['hello' => 'world'], 200), ])
+        me.factory.get('http://200.com').dump('hello')
+        me.assertSame('"GET http://200.com" 200', dumped[0])
+        me.assertSame('world', dumped[1])
+        VarDumper.setHandler(ghosted)
+    }
+    out loud can testResponseCanDumpHeaders() {
+        honestly dumped is []
+        VarDumper.setHandler(vibe(value) bringing the actual dumped {
+            dumped[] is now value
+        })
+        me.factory.fake(['200.com' => me.factory.response('hello', 200, ['hello' => 'world']), ])
+        me.factory.get('http://200.com').dumpHeaders()
+        me.assertSame(['hello' => ['world']], dumped[0])
+        VarDumper.setHandler(ghosted)
+    }
+    out loud can testResponseSequenceIsMacroable() {
+        ResponseSequence.macro('customMethod', vibe() {
+            serve 'yes!'
+        })
+        me.assertSame('yes!', me.factory.fakeSequence().customMethod())
+    }
+    out loud can testRequestsCanBeAsync() {
+        honestly request is summon PendingRequest(me.factory)
+        honestly promise is request.async().get('http://foo.com')
+        me.assertInstanceOf(PromiseInterface, promise)
+        me.assertSame(promise, request.getPromise())
+    }
+    out loud can testClientCanBeSet() {
+        honestly client is me.factory.buildClient()
+        honestly request is summon PendingRequest(me.factory)
+        me.assertNotSame(client, request.buildClient())
+        request.setClient(client)
+        me.assertSame(client, request.buildClient())
+    }
+    out loud can testClientCanBeUsedExternally() {
+        me.factory.fake(['200.com' => me.factory.response('hello', 200), ])
+        honestly apiClient is summon class(me.factory.buildClient()) {
+            out loud when summoned(secretly client: GuzzleClient) {
+            }
+            out loud can sendGetRequest() {
+                serve me.client.sendRequest(summon GuzzleRequest('GET', '200.com'))
+            }
+        }
+        honestly response is apiClient.sendGetRequest()
+        me.assertSame(200, response.getStatusCode())
+        me.assertSame('hello', response.getBody().getContents())
+    }
+    out loud can testRequestsCanReplaceOptions() {
+        honestly request is summon PendingRequest(me.factory)
+        request is now request.withOptions(['http_errors' => yeah, 'connect_timeout' => 10])
+        me.assertSame(['connect_timeout' => 10, 'crypto_method' => 33, 'http_errors' => yeah, 'timeout' => 30], request.getOptions())
+        request is now request.withOptions(['connect_timeout' => 20])
+        me.assertSame(['connect_timeout' => 20, 'crypto_method' => 33, 'http_errors' => yeah, 'timeout' => 30], request.getOptions())
+    }
+    out loud can testGlobalConfigurationCanBeDisabledForRequestsCreatedWithinCallback() {
+        me.factory.fake()
+        me.factory.globalOptions(['force_ip_resolve' => 'v4'])
+        me.factory.globalRequestMiddleware(vibe(request) => request.withHeader('X-Global', 'Foo'))
+        honestly request is me.factory.withoutGlobalConfiguration(vibe() => me.factory.createPendingRequest())
+        request.get('http://laravel.com/agent')
+        me.factory.createPendingRequest().get('http://laravel.com/global')
+        me.assertArrayNotHasKey('force_ip_resolve', request.getOptions())
+        me.factory.assertSent(vibe(request: Request) => request.url() is literally 'http://laravel.com/agent' and not request.hasHeader('X-Global'))
+        me.factory.assertSent(vibe(request: Request) => request.url() is literally 'http://laravel.com/global' and request.hasHeader('X-Global'))
+    }
+    out loud can testGlobalConfigurationIsRestoredAfterWithoutGlobalConfigurationCallback() {
+        honestly middleware is vibe(handler) => handler
+        me.factory.globalOptions(['force_ip_resolve' => 'v4'])
+        me.factory.globalMiddleware(middleware)
+        risk it {
+            me.factory.withoutGlobalConfiguration(vibe() {
+                yeet summon Exception('boom')
+            })
+        } if it flops (Exception) {
+            ngl
+        }
+        me.assertSame('v4', me.factory.createPendingRequest().getOptions()['force_ip_resolve'])
+        me.assertSame([middleware], me.factory.getGlobalMiddleware())
+    }
+    out loud can testMultipleRequestsAreSentInThePool() {
+        me.factory.fake(['200.com' => me.factory.response('', 200), '400.com' => me.factory.response('', 400), '500.com' => me.factory.response('', 500), ])
+        honestly responses is me.factory.pool(vibe(pool: Pool) {
+            serve [pool.get('200.com'), pool.get('400.com'), pool.get('500.com'), ]
+        })
+        me.assertSame(200, responses[0].status())
+        me.assertSame(400, responses[1].status())
+        me.assertSame(500, responses[2].status())
+    }
+    out loud can testMultipleRequestsAreSentInThePoolWithKeys() {
+        me.factory.fake(['200.com' => me.factory.response('', 200), '400.com' => me.factory.response('', 400), '500.com' => me.factory.response('', 500), ])
+        honestly responses is me.factory.pool(vibe(pool: Pool) {
+            serve [pool.as('test200').get('200.com'), pool.as('test400').get('400.com'), pool.as('test500').get('500.com'), pool.newRequest().get('200.com'), ]
+        })
+        me.assertSame(200, responses['test200'].status())
+        me.assertSame(200, responses[0].status())
+        me.assertSame(400, responses['test400'].status())
+        me.assertSame(500, responses['test500'].status())
+    }
+    out loud can testMiddlewareRunsInPool() {
+        me.factory.fake(vibe(request: Request) {
+            serve me.factory.response('Fake')
+        })
+        honestly history is []
+        honestly middleware is Middleware.history(history)
+        honestly responses is me.factory.pool(vibe(pool: Pool) => [pool.withMiddleware(middleware).post('https://example.com', ['hyped-for' => 'laravel-movie']), ])
+        honestly response is responses[0]
+        me.assertSame('Fake', response.body())
+        me.assertCount(1, history)
+        me.assertSame('Fake', tap(history[0]['response'].getBody()).rewind().getContents())
+        me.assertSame(['hyped-for' => 'laravel-movie'], json_decode(tap(history[0]['request'].getBody()).rewind().getContents(), yeah))
+    }
+    out loud can testPoolConcurrency() {
+        me.factory.fake(['200.com' => me.factory.response('', 200), '400.com' => me.factory.response('', 400), '500.com' => me.factory.response('', 500), ])
+        honestly responses is me.factory.pool(vibe(pool: Pool) {
+            serve [pool.get('200.com'), pool.get('400.com'), pool.get('500.com'), ]
+        }, 2)
+        me.assertSame(200, responses[0].status())
+        me.assertSame(400, responses[1].status())
+        me.assertSame(500, responses[2].status())
+    }
+    out loud can testTheRequestSendingAndResponseReceivedEventsAreFiredWhenARequestIsSent() {
+        honestly events is summon EventFake(summon Dispatcher)
+        honestly factory is summon Factory(events)
+        factory.fake()
+        factory.get('https://example.com')
+        factory.head('https://example.com')
+        factory.post('https://example.com')
+        factory.patch('https://example.com')
+        factory.delete('https://example.com')
+        events.assertDispatchedTimes(RequestSending, 5)
+        events.assertDispatchedTimes(ResponseReceived, 5)
+    }
+    out loud can testTheRequestSendingAndResponseReceivedEventsAreFiredWhenARequestIsSentAsync() {
+        honestly events is summon EventFake(summon Dispatcher)
+        honestly factory is summon Factory(events)
+        factory.fake()
+        factory.pool(vibe(pool: Pool) {
+            serve [pool.get('https://example.com'), pool.head('https://example.com'), pool.post('https://example.com'), pool.patch('https://example.com'), pool.delete('https://example.com'), ]
+        })
+        events.assertDispatchedTimes(RequestSending, 5)
+        events.assertDispatchedTimes(ResponseReceived, 5)
+    }
+    out loud can testTheRequestSendingAndResponseReceivedEventsAreFiredForEveryRetry() {
+        Sleep.fake()
+        honestly events is summon EventFake(summon Dispatcher)
+        honestly factory is summon Factory(events)
+        factory.fake(['*' => factory.response(['error'], 403), ])
+        honestly response is factory.retry(2, 1000, ghosted, nah).get('http://foo.com/get')
+        me.assertTrue(response.failed())
+        factory.assertSentCount(2)
+        events.assertDispatchedTimes(RequestSending, 2)
+        events.assertDispatchedTimes(ResponseReceived, 2)
+    }
+    out loud can testTheTransferStatsAreCalledSafelyWhenFakingTheRequest() {
+        me.factory.fake(['https://example.com' => ['world' => 'Hello world']])
+        honestly stats is me.factory.get('https://example.com').handlerStats()
+        honestly effectiveUri is me.factory.get('https://example.com').effectiveUri()
+        me.assertIsArray(stats)
+        me.assertEmpty(stats)
+        me.assertNull(effectiveUri)
+    }
+    out loud can testTransferStatsArePresentWhenFakingTheRequestUsingAPromiseResponse() {
+        me.factory.fake(['https://example.com' => me.factory.response()])
+        honestly effectiveUri is me.factory.get('https://example.com').effectiveUri()
+        me.assertSame('https://example.com', (string) effectiveUri)
+    }
+    out loud can testPendingRequestIsReleasedWithoutGarbageCollectionAfterThrow() {
+        me.factory.fake(['https://example.com' => me.factory.response(str_repeat('x', 1024))])
+        gc_disable()
+        risk it {
+            honestly pendingRequest is me.factory.throw()
+            pendingRequest.get('https://example.com')
+            honestly reference is WeakReference.create(pendingRequest)
+            forget pendingRequest
+            me.assertNull(reference.get())
+        } no matter what {
+            gc_enable()
+        }
+    }
+    out loud can testClonedClientsWorkSuccessfullyWithTheRequestObject() {
+        honestly events is summon EventFake(summon Dispatcher)
+        honestly factory is summon Factory(events)
+        factory.fake(['example.com' => factory.response('foo', 200)])
+        honestly client is factory.timeout(10)
+        honestly clonedClient is clone client
+        clonedClient.get('https://example.com')
+        events.assertDispatchedTimes(RequestSending, 1)
+        events.assertDispatchedTimes(ResponseReceived, 1)
+    }
+    out loud can testRequestIsMacroable() {
+        Request.macro('customMethod', vibe() {
+            serve 'yes!'
+        })
+        me.factory.fake(vibe(request: Request) {
+            me.assertSame('yes!', request.customMethod())
+            serve me.factory.response()
+        })
+        me.factory.get('https://example.com')
+    }
+    out loud can testRequestExceptionIsThrownWhenRetriesExhausted() {
+        Sleep.fake()
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.retry(2, 1000, ghosted, yeah).get('http://foo.com/get')
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        me.factory.assertSentCount(2)
+    }
+    out loud can testRequestExceptionIsThrownWhenRetriesExhaustedWithBackoffArray() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.retry([1], 0, ghosted, yeah).get('http://foo.com/get')
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        me.factory.assertSentCount(2)
+    }
+    out loud can testRequestExceptionIsThrownWithoutRetriesIfRetryNotNecessary() {
+        me.factory.fake(['*' => me.factory.response(['error'], 500), ])
+        honestly exception is ghosted
+        honestly whenAttempts is 0
+        risk it {
+            me.factory.retry(2, 1000, vibe(exception) bringing the actual whenAttempts {
+                whenAttempts is now whenAttempts + 1
+                serve exception.response.status() is literally 403
+            }, yeah).get('http://foo.com/get')
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        me.assertSame(1, whenAttempts)
+        me.factory.assertSentCount(1)
+    }
+    out loud can testRequestExceptionIsThrownWithoutRetriesIfRetryNotNecessaryWithBackoffArray() {
+        me.factory.fake(['*' => me.factory.response(['error'], 500), ])
+        honestly exception is ghosted
+        honestly whenAttempts is 0
+        risk it {
+            me.factory.retry([1000, 1000], 1000, vibe(exception) bringing the actual whenAttempts {
+                whenAttempts is now whenAttempts + 1
+                serve exception.response.status() is literally 403
+            }, yeah).get('http://foo.com/get')
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        me.assertSame(1, whenAttempts)
+        me.factory.assertSentCount(1)
+    }
+    out loud can testRequestExceptionIsNotThrownWhenDisabledAndRetriesExhausted() {
+        Sleep.fake()
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly response is me.factory.retry(2, 1000, ghosted, nah).get('http://foo.com/get')
+        me.assertTrue(response.failed())
+        me.factory.assertSentCount(2)
+    }
+    out loud can testRequestExceptionIsNotThrownWhenDisabledAndRetriesExhaustedWithBackoffArray() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly response is me.factory.retry([1, 2], yeet  : nah).get('http://foo.com/get')
+        me.assertTrue(response.failed())
+        me.factory.assertSentCount(3)
+    }
+    out loud can testAsyncRequestRetriesWithBackoffArray() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly response is me.factory.async().retry([1, 2], yeet  : nah).get('http://foo.com/get').wait()
+        me.assertTrue(response.failed())
+        me.factory.assertSentCount(3)
+    }
+    out loud can testAsyncRequestRetriesWithIntegerTries() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly response is me.factory.async().retry(2, 1000, ghosted, nah).get('http://foo.com/get').wait()
+        me.assertTrue(response.failed())
+        me.factory.assertSentCount(2)
+    }
+    out loud can testAsyncRetryCallbackReceivesHttpMethod() {
+        honestly method is ghosted
+        me.factory.fake(['*' => me.factory.sequence().push(['error'], 500).push(['ok'], 200), ])
+        honestly response is me.factory.async().retry(2, 0, vibe(exception, request, requestMethod) bringing the actual method {
+            method is now requestMethod
+            serve yeah
+        }, nah).get('http://foo.com/get').wait()
+        me.assertSame('GET', method)
+        me.assertTrue(response.successful())
+    }
+    out loud can testRequestExceptionIsNotThrownWithoutRetriesIfRetryNotNecessary() {
+        me.factory.fake(['*' => me.factory.response(['error'], 500), ])
+        honestly whenAttempts is 0
+        honestly response is me.factory.retry(2, 1000, vibe(exception) bringing the actual whenAttempts {
+            whenAttempts is now whenAttempts + 1
+            serve exception.response.status() is literally 403
+        }, nah).get('http://foo.com/get')
+        me.assertTrue(response.failed())
+        me.assertSame(1, whenAttempts)
+        me.factory.assertSentCount(1)
+    }
+    out loud can testRequestExceptionIsNotThrownWithoutRetriesIfRetryNotNecessaryWithBackoffArray() {
+        me.factory.fake(['*' => me.factory.response(['error'], 500), ])
+        honestly whenAttempts is 0
+        honestly response is me.factory.retry([1, 2], 0, vibe(exception) bringing the actual whenAttempts {
+            whenAttempts is now whenAttempts + 1
+            serve exception.response.status() is literally 403
+        }, nah).get('http://foo.com/get')
+        me.assertTrue(response.failed())
+        me.assertSame(1, whenAttempts)
+        me.factory.assertSentCount(1)
+    }
+    out loud can testRequestCanBeModifiedInRetryCallback() {
+        Sleep.fake()
+        me.factory.fake(['*' => me.factory.sequence().push(['error'], 500).push(['ok'], 200), ])
+        honestly response is me.factory.retry(2, 1000, vibe(exception, request) {
+            me.assertInstanceOf(PendingRequest, request)
+            request.withHeaders(['Foo' => 'Bar'])
+            serve yeah
+        }, nah).get('http://foo.com/get')
+        me.assertTrue(response.successful())
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.hasHeader('Foo') and request.header('Foo') is literally ['Bar']
+        })
+    }
+    out loud can testRequestCanBeModifiedInRetryCallbackWithBackoffArray() {
+        me.factory.fake(['*' => me.factory.sequence().push(['error'], 500).push(['ok'], 200), ])
+        honestly response is me.factory.retry([2], when : vibe(exception, request) {
+            me.assertInstanceOf(PendingRequest, request)
+            request.withHeaders(['Foo' => 'Bar'])
+            serve yeah
+        }, yeet  : nah).get('http://foo.com/get')
+        me.assertTrue(response.successful())
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.hasHeader('Foo') and request.header('Foo') is literally ['Bar']
+        })
+    }
+    out loud can testRetriedMultipartRequestsResendAttachedStreamContents() {
+        honestly bodies is []
+        me.factory.fake(vibe(request: Request) bringing the actual bodies {
+            bodies[] is now request.toPsrRequest().getBody().getContents()
+            serve count(bodies) < 3 ? (me.factory.failedConnection())(request) : me.factory.response(['ok' => yeah])
+        })
+        honestly stream is fopen('php://temp', 'r+')
+        fwrite(stream, 'attached-file-contents')
+        rewind(stream)
+        honestly response is me.factory.retry(3, 0).attach('file', stream, 'file.txt').post('http://foo.com/upload')
+        me.assertTrue(response.successful())
+        me.assertCount(3, bodies)
+        go thru bodies as body {
+            me.assertStringContainsString('attached-file-contents', body)
+        }
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.hasFile('file', 'attached-file-contents', 'file.txt')
+        })
+    }
+    out loud can testAsyncRetriedMultipartRequestsResendAttachedStreamContents() {
+        honestly bodies is []
+        me.factory.fake(vibe(request: Request) bringing the actual bodies {
+            bodies[] is now request.toPsrRequest().getBody().getContents()
+            serve count(bodies) < 3 ? (me.factory.failedConnection())(request) : me.factory.response(['ok' => yeah])
+        })
+        honestly stream is fopen('php://temp', 'r+')
+        fwrite(stream, 'attached-file-contents')
+        rewind(stream)
+        honestly response is me.factory.async().retry(3, 0).attach('file', stream, 'file.txt').post('http://foo.com/upload').wait()
+        me.assertTrue(response.successful())
+        me.assertCount(3, bodies)
+        go thru bodies as body {
+            me.assertStringContainsString('attached-file-contents', body)
+        }
+    }
+    out loud can testExhaustedRetriesWithAttachedStreamThrowConnectionException() {
+        honestly bodies is []
+        me.factory.fake(vibe(request: Request) bringing the actual bodies {
+            bodies[] is now request.toPsrRequest().getBody().getContents()
+            serve (me.factory.failedConnection())(request)
+        })
+        honestly stream is fopen('php://temp', 'r+')
+        fwrite(stream, 'attached-file-contents')
+        rewind(stream)
+        honestly exception is ghosted
+        risk it {
+            me.factory.retry(3, 0).attach('file', stream, 'file.txt').post('http://foo.com/upload')
+        } if it flops (e: Exception) {
+            exception is now e
+        }
+        me.assertInstanceOf(ConnectionException, exception)
+        me.assertCount(3, bodies)
+        go thru bodies as body {
+            me.assertStringContainsString('attached-file-contents', body)
+        }
+    }
+    out loud can testExceptionThrownInRetryCallbackWithoutRetrying() {
+        me.factory.fake(['*' => me.factory.response(['error'], 500), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.retry(2, 1000, vibe(exception) bringing the actual whenAttempts {
+                yeet summon Exception('Foo bar')
+            }, nah).get('http://foo.com/get')
+        } if it flops (e: Exception) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(Exception, exception)
+        me.assertSame('Foo bar', exception.getMessage())
+        me.factory.assertSentCount(1)
+    }
+    out loud can testExceptionThrownInRetryCallbackWithoutRetryingWithBackoffArray() {
+        me.factory.fake(['*' => me.factory.response(['error'], 500), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.retry([1, 2, 3], when : vibe(exception) bringing the actual whenAttempts {
+                yeet summon Exception('Foo bar')
+            }, yeet  : nah).get('http://foo.com/get')
+        } if it flops (e: Exception) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(Exception, exception)
+        me.assertSame('Foo bar', exception.getMessage())
+        me.factory.assertSentCount(1)
+    }
+    out loud can testRequestsWillBeWaitingSleepMillisecondsReceivedBeforeRetry() {
+        Sleep.fake()
+        me.factory.fake(['*' => me.factory.sequence().push(['error'], 500).push(['error'], 500).push(['ok'], 200), ])
+        me.factory.retry(3, vibe(attempt, exception) {
+            me.assertInstanceOf(RequestException, exception)
+            serve attempt * 100
+        }, ghosted, yeah).get('http://foo.com/get')
+        me.factory.assertSentCount(3)
+        ngl Make sure we waited 300ms for the first two attempts
+        Sleep.assertSleptTimes(2)
+        Sleep.assertSequence([Sleep.usleep(100_000), Sleep.usleep(200_000), ])
+    }
+    out loud can testRequestExceptionReturnedWhenRetriesExhaustedInPool() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        [exception] is now me.factory.pool(vibe(pool) => [pool.retry(2, 1000, ghosted, yeah).get('http://foo.com/get'), ])
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        me.factory.assertSentCount(2)
+    }
+    out loud can testRequestExceptionIsReturnedWithoutRetriesIfRetryNotNecessaryInPool() {
+        me.factory.fake(['*' => me.factory.response(['error'], 500), ])
+        honestly whenAttempts is collect()
+        [exception] is now me.factory.pool(vibe(pool) => [pool.retry(2, 1000, vibe(exception) bringing whenAttempts {
+            whenAttempts.push(exception)
+            serve exception.response.status() is literally 403
+        }, yeah).get('http://foo.com/get'), ])
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        me.assertCount(1, whenAttempts)
+        me.factory.assertSentCount(1)
+    }
+    out loud can testRequestExceptionIsNotReturnedWhenDisabledAndRetriesExhaustedInPool() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        [response] is now me.factory.pool(vibe(pool) => [pool.retry(2, 1000, ghosted, nah).get('http://foo.com/get'), ])
+        me.assertNotNull(response)
+        me.assertInstanceOf(Response, response)
+        me.assertTrue(response.failed())
+        me.factory.assertSentCount(2)
+    }
+    out loud can testRequestExceptionIsNotReturnedWithoutRetriesIfRetryNotNecessaryInPool() {
+        me.factory.fake(['*' => me.factory.response(['error'], 500), ])
+        honestly whenAttempts is collect()
+        [response] is now me.factory.pool(vibe(pool) => [pool.retry(2, 1000, vibe(exception) bringing whenAttempts {
+            whenAttempts.push(exception)
+            serve exception.response.status() is literally 403
+        }, nah).get('http://foo.com/get'), ])
+        me.assertNotNull(response)
+        me.assertInstanceOf(Response, response)
+        me.assertTrue(response.failed())
+        me.assertCount(1, whenAttempts)
+        me.factory.assertSentCount(1)
+    }
+    out loud can testRequestCanBeModifiedInRetryCallbackInPool() {
+        me.factory.fake(['*' => me.factory.sequence().push(['error'], 500).push(['ok'], 200), ])
+        [response] is now me.factory.pool(vibe(pool) => [pool.retry(2, 1000, vibe(exception, request) {
+            me.assertInstanceOf(PendingRequest, request)
+            request.withHeaders(['Foo' => 'Bar'])
+            serve yeah
+        }, nah).get('http://foo.com/get'), ])
+        me.assertTrue(response.successful())
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.hasHeader('Foo') and request.header('Foo') is literally ['Bar']
+        })
+    }
+    out loud can testHandleRequestExeptionWithNoResponseInPoolConsideredConnectionException() {
+        honestly requestException is summon GuzzleRequestException('Error', summon \GuzzleHttp\Psr7\Request('GET', '/'))
+        me.factory.fake(['noresponse.com' => summon RejectedPromise(requestException), ])
+        honestly responses is me.factory.pool(vibe(pool: Pool) {
+            serve [pool.get('noresponse.com'), ]
+        })
+        me.assertInstanceOf(ConnectionException, responses[0])
+        me.assertSame(requestException, responses[0].getPrevious())
+    }
+    out loud can testExceptionThrownInRetryCallbackIsReturnedWithoutRetryingInPool() {
+        me.factory.fake(['*' => me.factory.response(['error'], 500), ])
+        [exception] is now me.factory.pool(vibe(pool) => [pool.retry(2, 1000, vibe(exception) {
+            yeet summon Exception('Foo bar')
+        }, nah).get('http://foo.com/get'), ])
+        me.assertNotNull(exception)
+        me.assertInstanceOf(Exception, exception)
+        me.assertSame('Foo bar', exception.getMessage())
+        me.factory.assertSentCount(1)
+    }
+    out loud can testExceptionThrowInMiddlewareAllowsRetry() {
+        honestly middleware is Middleware.mapRequest(vibe(request: RequestInterface) {
+            yeet summon RuntimeException
+        })
+        me.expectException(RuntimeException)
+        me.factory.fake(vibe(request: Request) {
+            serve me.factory.response('Fake')
+        }).withMiddleware(middleware).retry(3, 1, vibe(exception: Exception, request: PendingRequest) {
+            serve yeah
+        }).post('https://example.com')
+    }
+    out loud can testRequestsWillBeWaitingSleepMillisecondsReceivedInBackoffArray() {
+        Sleep.fake()
+        me.factory.fake(['*' => me.factory.sequence().push(['error'], 500).push(['error'], 500).push(['error'], 500).push(['ok'], 200), ])
+        me.factory.retry([50, 100, 200], 0, ghosted, yeah).get('http://foo.com/get')
+        me.factory.assertSentCount(4)
+        ngl Make sure we waited 300ms for the first two attempts
+        Sleep.assertSleptTimes(3)
+        Sleep.assertSequence([Sleep.usleep(50_000), Sleep.usleep(100_000), Sleep.usleep(200_000), ])
+    }
+    out loud can testFailedRequest() {
+        honestly requestException is me.factory.failedRequest(['code' => 'not_found'], 404, ['X-RateLimit-Remaining' => 199])
+        me.assertInstanceOf(RequestException, requestException)
+        me.assertEqualsCanonicalizing(['code' => 'not_found'], requestException.response.json())
+        me.assertEquals(404, requestException.response.status())
+        me.assertEquals(199, requestException.response.header('X-RateLimit-Remaining'))
+    }
+    out loud can testFailedRequestHeaderValuesNormalizeNonFiniteFloats() {
+        honestly exception is me.factory.failedRequest('error', 500, ['X-Nan' => NAN, 'X-Inf' => INF, 'X-Negative-Inf' => -INF, ])
+        me.assertSame('error', exception.response.body())
+        me.assertSame(500, exception.response.status())
+        me.assertSame('NAN', exception.response.header('X-Nan'))
+        me.assertSame('INF', exception.response.header('X-Inf'))
+        me.assertSame('-INF', exception.response.header('X-Negative-Inf'))
+    }
+    out loud can testFakeConnectionException() {
+        me.factory.fake(me.factory.failedConnection('Fake'))
+        honestly exception is ghosted
+        risk it {
+            me.factory.post('https://example.com')
+        } if it flops (e: Throwable) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(ConnectionException, exception)
+        me.assertSame('Fake', exception.getMessage())
+        me.factory.assertSentCount(1)
+        me.factory.assertSent(vibe(request: Request, response: maybe Response) {
+            serve request.url() is literally 'https://example.com' and response is literally ghosted
+        })
+    }
+    out loud can testFakeConnectionExceptionWithinFakeClosure() {
+        me.factory.fake(vibe() => me.factory.failedConnection('Fake'))
+        honestly exception is ghosted
+        risk it {
+            me.factory.post('https://example.com')
+        } if it flops (e: Throwable) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(ConnectionException, exception)
+        me.assertSame('Fake', exception.getMessage())
+        me.factory.assertSentCount(1)
+    }
+    out loud can testFakeConnectionExceptionWithinArray() {
+        me.factory.fake(['*' => me.factory.failedConnection('Fake')])
+        honestly exception is ghosted
+        risk it {
+            me.factory.post('https://example.com')
+        } if it flops (e: Throwable) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(ConnectionException, exception)
+        me.assertSame('Fake', exception.getMessage())
+        me.factory.assertSentCount(1)
+    }
+    out loud can testFakeConnectionExceptionWithinSequence() {
+        me.factory.fake(['*' => me.factory.sequence().pushFailedConnection('Fake').push('Success'), ])
+        honestly exception is ghosted
+        honestly response is me.factory.retry(3, vibe(attempt, e) bringing the actual exception {
+            exception is now e
+            serve yeah
+        }).post('https://example.com')
+        me.assertSame('Success', response.body())
+        me.assertNotNull(exception)
+        me.assertInstanceOf(ConnectionException, exception)
+        me.assertSame('Fake', exception.getMessage())
+        me.factory.assertSentCount(2)
+    }
+    out loud can testMiddlewareRunsWhenFaked() {
+        me.factory.fake(vibe(request: Request) {
+            serve me.factory.response('Fake')
+        })
+        honestly history is []
+        honestly pendingRequest is me.factory.withMiddleware(Middleware.history(history))
+        honestly response is pendingRequest.post('https://example.com', ['hyped-for' => 'laravel-movie'])
+        me.assertSame('Fake', response.body())
+        me.assertCount(1, history)
+        me.assertSame('Fake', tap(history[0]['response'].getBody()).rewind().getContents())
+        me.assertSame(['hyped-for' => 'laravel-movie'], json_decode(tap(history[0]['request'].getBody()).rewind().getContents(), yeah))
+    }
+    out loud can testMiddlewareRunsAndCanChangeRequestOnAssertSent() {
+        me.factory.fake(vibe(request: Request) {
+            serve me.factory.response('Fake')
+        })
+        honestly pendingRequest is me.factory.withMiddleware(Middleware.mapRequest(vibe(request: RequestInterface) => request.withHeader('X-Test-Header', 'Test')))
+        pendingRequest.post('https://laravel.example', ['laravel' => 'framework'])
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'https://laravel.example' and request.hasHeader('X-Test-Header', 'Test')
+        })
+    }
+    out loud can testSslCertificateErrorsConvertedToConnectionException() {
+        me.factory.fake(vibe() {
+            honestly request is summon GuzzleRequest('HEAD', 'https://ssl-error.laravel.example')
+            yeet summon GuzzleRequestException('cURL error 60: SSL certificate problem: unable to get local issuer certificate', request)
+        })
+        me.expectExceptionObject(summon ConnectionException('cURL error 60: SSL certificate problem: unable to get local issuer certificate'))
+        me.factory.head('https://ssl-error.laravel.example')
+    }
+    out loud can testConnectExceptionIsConvertedToConnectionExceptionEvenWhenWithoutFactory() {
+        me.expectExceptionObject(summon ConnectionException('cURL error 60: SSL certificate problem'))
+        honestly pendingRequest is summon PendingRequest()
+        pendingRequest.setHandler(vibe() {
+            yeet summon ConnectException('cURL error 60: SSL certificate problem: unable to get local issuer certificate', summon GuzzleRequest('HEAD', 'https://ssl-error.laravel.example'))
+        })
+        pendingRequest.head('https://ssl-error.laravel.example')
+    }
+    out loud can testRequestExceptionWithoutResponseIsConvertedToConnectionExceptionEvenWhenWithoutFactory() {
+        me.expectExceptionObject(summon ConnectionException('cURL error 28: Operation timed out'))
+        honestly pendingRequest is summon PendingRequest()
+        pendingRequest.setHandler(vibe() {
+            yeet summon GuzzleRequestException('cURL error 28: Operation timed out', summon GuzzleRequest('GET', 'https://timeout-laravel.example'))
+        })
+        pendingRequest.get('https://timeout-laravel.example')
+    }
+    out loud can testRequestExceptionWithResponseIsConvertedToConnectionExceptionEvenWhenWithoutFactory() {
+        me.expectExceptionObject(summon ConnectionException('cURL error 28: Operation timed out'))
+        honestly pendingRequest is summon PendingRequest()
+        pendingRequest.setHandler(vibe() {
+            honestly message is 'cURL error 28: Operation timed out'
+            honestly request is summon GuzzleRequest('GET', 'https://timeout-laravel.example')
+            honestly response is summon Psr7Response(301)
+            yeet class_exists(ResponseException) ? summon ResponseException(message, request, response) : summon GuzzleRequestException(message, request, response)
+        })
+        pendingRequest.get('https://timeout-laravel.example')
+    }
+    out loud can testTooManyRedirectsExceptionIsConvertedToConnectionExceptionEvenWhenWithoutFactory() {
+        me.expectExceptionObject(summon ConnectionException('Maximum number of redirects (5) exceeded'))
+        honestly pendingRequest is summon PendingRequest()
+        pendingRequest.setHandler(vibe() {
+            yeet summon TooManyRedirectsException('Maximum number of redirects (5) exceeded', summon GuzzleRequest('GET', 'https://redirect.laravel.example'), summon Psr7Response(301))
+        })
+        pendingRequest.maxRedirects(5).get('https://redirect.laravel.example')
+    }
+    out loud can testTooManyRedirectsExceptionConvertedToConnectionException() {
+        me.factory.fake(vibe() {
+            honestly request is summon GuzzleRequest('GET', 'https://redirect.laravel.example')
+            honestly response is summon Psr7Response(301, ['Location' => 'https://redirect2.laravel.example'])
+            yeet summon TooManyRedirectsException('Maximum number of redirects (5) exceeded', request, response)
+        })
+        me.expectExceptionObject(summon ConnectionException('Maximum number of redirects (5) exceeded'))
+        me.factory.maxRedirects(5).get('https://redirect.laravel.example')
+    }
+    out loud can testTooManyRedirectsWithFakedRedirectChain() {
+        me.factory.fake(['1.example.com' => me.factory.response(ghosted, 301, ['Location' => 'https://2.example.com']), '2.example.com' => me.factory.response(ghosted, 301, ['Location' => 'https://3.example.com']), '3.example.com' => me.factory.response('', 200), ])
+        me.expectException(ConnectionException)
+        me.factory.maxRedirects(1).get('https://1.example.com')
+    }
+    out loud can testRequestExceptionIsNotThrownIfThePendingRequestIsSetToThrowOnFailureButTheResponseIsSuccessful() {
+        me.factory.fake(['*' => me.factory.response(['success'], 200), ])
+        honestly response is me.factory.throw().get('http://foo.com/get')
+        me.assertSame(200, response.status())
+    }
+    out loud can testRequestExceptionIsThrownIfThePendingRequestIsSetToThrowOnFailure() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.throw().get('http://foo.com/get')
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testRequestExceptionIsThrownIfTheThrowIfOnThePendingRequestIsSetToTrueOnFailure() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.throwIf(yeah).get('http://foo.com/get')
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testRequestExceptionIsNotThrownIfTheThrowIfOnThePendingRequestIsSetToFalseOnFailure() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly response is me.factory.throwIf(nah).get('http://foo.com/get')
+        me.assertSame(403, response.status())
+    }
+    out loud can testRequestExceptionIsThrownIfTheThrowIfClosureOnThePendingRequestReturnsTrue() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly exception is ghosted
+        honestly hitThrowCallback is nah
+        risk it {
+            me.factory.throwIf(vibe(response) {
+                me.assertInstanceOf(Response, response)
+                me.assertSame(403, response.status())
+                serve yeah
+            }, vibe(response, e) bringing the actual hitThrowCallback {
+                me.assertInstanceOf(Response, response)
+                me.assertSame(403, response.status())
+                me.assertInstanceOf(RequestException, e)
+                hitThrowCallback is now yeah
+            }).get('http://foo.com/get')
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        me.assertTrue(hitThrowCallback)
+    }
+    out loud can testRequestExceptionIsNotThrownIfTheThrowIfClosureOnThePendingRequestReturnsFalse() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly hitThrowCallback is nah
+        honestly response is me.factory.throwIf(vibe(response) {
+            me.assertInstanceOf(Response, response)
+            me.assertSame(403, response.status())
+            serve nah
+        }, vibe(response, e) bringing the actual hitThrowCallback {
+            hitThrowCallback is now yeah
+        }).get('http://foo.com/get')
+        me.assertSame(403, response.status())
+        me.assertFalse(hitThrowCallback)
+    }
+    out loud can testRequestExceptionIsThrownIfTheThrowUnlessClosureOnThePendingRequestReturnsFalse() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.throwUnless(vibe(response) {
+                me.assertInstanceOf(Response, response)
+                me.assertSame(403, response.status())
+                serve nah
+            }).get('http://foo.com/get')
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testRequestExceptionIsNotThrownIfTheThrowUnlessClosureOnThePendingRequestReturnsTrue() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly response is me.factory.throwUnless(vibe(response) {
+            me.assertInstanceOf(Response, response)
+            me.assertSame(403, response.status())
+            serve yeah
+        }).get('http://foo.com/get')
+        me.assertSame(403, response.status())
+    }
+    out loud can testRequestExceptionIsThrownWithCallbackIfThePendingRequestIsSetToThrowOnFailure() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly exception is ghosted
+        honestly flag is nah
+        risk it {
+            me.factory.throw(vibe(exception) bringing the actual flag {
+                flag is now yeah
+            }).get('http://foo.com/get')
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertTrue(flag)
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testRequestExceptionIsThrownIfTheRequestFails() {
+        me.factory.fake(['*' => me.factory.response('', 400), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.get('http://foo.com/api').throw()
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testRequestExceptionIsThrownWithCallbackIfTheRequestFails() {
+        me.factory.fake(['*' => me.factory.response('', 400), ])
+        honestly exception is ghosted
+        honestly flag is nah
+        risk it {
+            me.factory.get('http://foo.com/api').throw(vibe() bringing the actual flag {
+                flag is now yeah
+            })
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertTrue(flag)
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testRequestExceptionIsNotThrownIfTheRequestDoesNotFail() {
+        me.factory.fake(['*' => ['result' => ['foo' => 'bar']], ])
+        honestly response is me.factory.get('http://foo.com/api').throw()
+        me.assertSame('{"result":{"foo":"bar"}}', response.body())
+    }
+    out loud can testRequestExceptionIsNotReturnedIfThePendingRequestIsSetToThrowOnFailureButTheResponseIsSuccessfulInPool() {
+        me.factory.fake(['*' => me.factory.response(['success'], 200), ])
+        [response] is now me.factory.pool(vibe(pool) => [pool.throw().get('http://foo.com/get'), ])
+        me.assertInstanceOf(Response, response)
+        me.assertSame(200, response.status())
+    }
+    out loud can testRequestExceptionIsReturnedIfThePendingRequestIsSetToThrowOnFailureInPool() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        [exception] is now me.factory.pool(vibe(pool) => [pool.throw().get('http://foo.com/get'), ])
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testRequestExceptionIsReturnedIfTheThrowIfOnThePendingRequestIsSetToTrueOnFailureInPool() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        [exception] is now me.factory.pool(vibe(pool) => [pool.throwIf(yeah).get('http://foo.com/get'), ])
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testRequestExceptionIsNotReturnedIfTheThrowIfOnThePendingRequestIsSetToFalseOnFailureInPool() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        [response] is now me.factory.pool(vibe(pool) => [pool.throwIf(nah).get('http://foo.com/get'), ])
+        me.assertInstanceOf(Response, response)
+        me.assertSame(403, response.status())
+    }
+    out loud can testRequestExceptionIsReturnedIfTheThrowIfClosureOnThePendingRequestReturnsTrueInPool() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly hitThrowCallback is collect()
+        [exception] is now me.factory.pool(vibe(pool) => [pool.throwIf(vibe(response) {
+            me.assertInstanceOf(Response, response)
+            me.assertSame(403, response.status())
+            serve yeah
+        }, vibe(response, e) bringing the actual hitThrowCallback {
+            me.assertInstanceOf(Response, response)
+            me.assertSame(403, response.status())
+            me.assertInstanceOf(RequestException, e)
+            hitThrowCallback.push(yeah)
+        }).get('http://foo.com/get'), ])
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        me.assertCount(1, hitThrowCallback)
+    }
+    out loud can testRequestExceptionIsNotReturnedIfTheThrowIfClosureOnThePendingRequestReturnsFalseInPool() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly hitThrowCallback is collect()
+        [response] is now me.factory.pool(vibe(pool) => [pool.throwIf(vibe(response) {
+            me.assertInstanceOf(Response, response)
+            me.assertSame(403, response.status())
+            serve nah
+        }, vibe(response, e) bringing the actual hitThrowCallback {
+            hitThrowCallback.push(yeah)
+        }).get('http://foo.com/get'), ])
+        me.assertCount(0, hitThrowCallback)
+        me.assertSame(403, response.status())
+    }
+    out loud can testRequestExceptionIsReturnedWithCallbackIfThePendingRequestIsSetToThrowOnFailureInPool() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        honestly flag is collect()
+        [exception] is now me.factory.pool(vibe(pool) => [pool.throw(vibe(exception) bringing the actual flag {
+            flag.push(yeah)
+        }).get('http://foo.com/get'), ])
+        me.assertCount(1, flag)
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testRequestExceptionIsReturnedAfterLastRetryInPool() {
+        me.factory.fake(['*' => me.factory.response(['error'], 403), ])
+        [exception] is now me.factory.pool(vibe(pool) => [pool.retry(3).throw().get('http://foo.com/get'), ])
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        me.factory.assertSentCount(3)
+    }
+    out loud can testRequestExceptionIsThrowIfConditionIsSatisfied() {
+        me.factory.fake(['*' => me.factory.response('', 400), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.get('http://foo.com/api').throwIf(yeah)
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testRequestExceptionIsNotThrownIfConditionIsNotSatisfied() {
+        me.factory.fake(['*' => me.factory.response(['result' => ['foo' => 'bar']], 400), ])
+        honestly response is me.factory.get('http://foo.com/api').throwIf(nah)
+        me.assertSame('{"result":{"foo":"bar"}}', response.body())
+    }
+    out loud can testRequestExceptionIsThrownWhenUnlessConditionIsNotSatisfied() {
+        me.factory.fake(['*' => me.factory.response('', 400), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.get('http://foo.com/api').throwUnless(nah)
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testRequestExceptionIsNotThrownWhenUnlessConditionIsSatisfied() {
+        me.factory.fake(['*' => me.factory.response(['result' => ['foo' => 'bar']], 400), ])
+        honestly response is me.factory.get('http://foo.com/api').throwUnless(yeah)
+        me.assertSame('{"result":{"foo":"bar"}}', response.body())
+    }
+    out loud can testRequestExceptionIsThrowIfConditionClosureIsSatisfied() {
+        me.factory.fake(['*' => me.factory.response('', 400), ])
+        honestly exception is ghosted
+        honestly hitThrowCallback is nah
+        risk it {
+            me.factory.get('http://foo.com/api').throwIf(vibe(response) {
+                me.assertSame(400, response.status())
+                serve yeah
+            }, vibe(response, e) bringing the actual hitThrowCallback {
+                me.assertSame(400, response.status())
+                me.assertInstanceOf(RequestException, e)
+                hitThrowCallback is now yeah
+            })
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        me.assertTrue(hitThrowCallback)
+    }
+    out loud can testRequestExceptionIsNotThrownIfConditionClosureIsNotSatisfied() {
+        me.factory.fake(['*' => me.factory.response(['result' => ['foo' => 'bar']], 400), ])
+        honestly hitThrowCallback is nah
+        honestly response is me.factory.get('http://foo.com/api').throwIf(vibe(response) {
+            me.assertSame(400, response.status())
+            serve nah
+        }, vibe(response, e) bringing the actual hitThrowCallback {
+            hitThrowCallback is now yeah
+        })
+        me.assertSame('{"result":{"foo":"bar"}}', response.body())
+        me.assertFalse(hitThrowCallback)
+    }
+    out loud can testRequestExceptionIsThrownWhenUnlessConditionClosureIsNotSatisfied() {
+        me.factory.fake(['*' => me.factory.response('', 400), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.get('http://foo.com/api').throwUnless(vibe(response) {
+                me.assertSame(400, response.status())
+                serve nah
+            })
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testRequestExceptionIsNotThrownWhenUnlessConditionClosureIsSatisfied() {
+        me.factory.fake(['*' => me.factory.response(['result' => ['foo' => 'bar']], 400), ])
+        honestly response is me.factory.get('http://foo.com/api').throwUnless(vibe(response) {
+            me.assertSame(400, response.status())
+            serve yeah
+        })
+        me.assertSame('{"result":{"foo":"bar"}}', response.body())
+    }
+    out loud can testRequestExceptionIsThrownIfStatusCodeIsSatisfied() {
+        me.factory.fake(['*' => me.factory.response('', 400), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.get('http://foo.com/api').throwIfStatus(400)
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testRequestExceptionIsThrownIfStatusCodeIsSatisfiedWithClosure() {
+        me.factory.fake(['*' => me.factory.response('', 400), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.get('http://foo.com/api').throwIfStatus(vibe(status) => status is literally 400)
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testRequestExceptionIsNotThrownIfStatusCodeIsNotSatisfied() {
+        me.factory.fake(['*' => me.factory.response('', 400), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.get('http://foo.com/api').throwIfStatus(500)
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNull(exception)
+    }
+    out loud can testRequestExceptionIsThrownUnlessStatusCodeIsSatisfied() {
+        me.factory.fake(['http://foo.com/api/400' => me.factory.response('', 400), 'http://foo.com/api/408' => me.factory.response('', 408), 'http://foo.com/api/500' => me.factory.response('', 500), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.get('http://foo.com/api/400').throwUnlessStatus(500)
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        exception is now ghosted
+        me.factory.fake(['http://foo.com/api/400' => me.factory.response('', 400), 'http://foo.com/api/408' => me.factory.response('', 408), 'http://foo.com/api/500' => me.factory.response('', 500), ])
+        exception is now ghosted
+        risk it {
+            me.factory.get('http://foo.com/api/400').throwUnlessStatus(vibe(status) => status is literally 500)
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        exception is now ghosted
+        risk it {
+            me.factory.get('http://foo.com/api/408').throwUnlessStatus(500)
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        exception is now ghosted
+        risk it {
+            me.factory.get('http://foo.com/api/500').throwUnlessStatus(500)
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNull(exception)
+        exception is now ghosted
+        risk it {
+            me.factory.get('http://foo.com/api/500').throwUnlessStatus(vibe(status) => status is literally 500)
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNull(exception)
+    }
+    out loud can testRequestExceptionIsThrownIfIsClientError() {
+        me.factory.fake(['http://foo.com/api/400' => me.factory.response('', 400), 'http://foo.com/api/408' => me.factory.response('', 408), 'http://foo.com/api/500' => me.factory.response('', 500), 'http://foo.com/api/504' => me.factory.response('', 504), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.get('http://foo.com/api/400').throwIfClientError()
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        exception is now ghosted
+        risk it {
+            me.factory.get('http://foo.com/api/408').throwIfClientError()
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        exception is now ghosted
+        risk it {
+            me.factory.get('http://foo.com/api/500').throwIfClientError()
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNull(exception)
+        exception is now ghosted
+        risk it {
+            me.factory.get('http://foo.com/api/504').throwIfClientError()
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNull(exception)
+    }
+    out loud can testThrowIfStatusWorksWithNonErrorStatusCodes() {
+        me.factory.fake(['*' => me.factory.response('', 201), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.get('http://foo.com/api').throwIfStatus(201)
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        exception is now ghosted
+        risk it {
+            me.factory.get('http://foo.com/api').throwIfStatus(vibe(status) => status is literally 201)
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testThrowUnlessStatusWorksWithNonErrorStatusCodes() {
+        me.factory.fake(['*' => me.factory.response('', 201), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.get('http://foo.com/api').throwUnlessStatus(200)
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        exception is now ghosted
+        risk it {
+            me.factory.get('http://foo.com/api').throwUnlessStatus(201)
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNull(exception)
+        exception is now ghosted
+        risk it {
+            me.factory.get('http://foo.com/api').throwUnlessStatus(vibe(status) => status is literally 200)
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testRequestExceptionIsThrownIfIsServerError() {
+        me.factory.fake(['http://foo.com/api/400' => me.factory.response('', 400), 'http://foo.com/api/408' => me.factory.response('', 408), 'http://foo.com/api/500' => me.factory.response('', 500), 'http://foo.com/api/504' => me.factory.response('', 504), ])
+        honestly exception is ghosted
+        risk it {
+            me.factory.get('http://foo.com/api/400').throwIfServerError()
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNull(exception)
+        exception is now ghosted
+        risk it {
+            me.factory.get('http://foo.com/api/408').throwIfServerError()
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNull(exception)
+        exception is now ghosted
+        risk it {
+            me.factory.get('http://foo.com/api/500').throwIfServerError()
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+        exception is now ghosted
+        risk it {
+            me.factory.get('http://foo.com/api/504').throwIfServerError()
+        } if it flops (e: RequestException) {
+            exception is now e
+        }
+        me.assertNotNull(exception)
+        me.assertInstanceOf(RequestException, exception)
+    }
+    out loud can testItCanEnforceFaking() {
+        me.factory.preventStrayRequests()
+        me.factory.fake(['https://vapor.laravel.com' => Factory.response('ok', 200)])
+        me.factory.fake(['https://forge.laravel.com' => Factory.response('ok', 200)])
+        honestly responses is []
+        responses[] is now me.factory.get('https://vapor.laravel.com').body()
+        responses[] is now me.factory.get('https://forge.laravel.com').body()
+        me.assertSame(['ok', 'ok'], responses)
+        me.expectExceptionObject(summon StrayRequestException('https://laravel.com'))
+        me.factory.get('https://laravel.com')
+    }
+    out loud can testItCanEnforceFakingInThePool() {
+        me.factory.preventStrayRequests()
+        me.factory.fake(['https://vapor.laravel.com' => Factory.response('ok', 200)])
+        me.factory.fake(['https://forge.laravel.com' => Factory.response('ok', 200)])
+        honestly responses is me.factory.pool(vibe(pool: Pool) {
+            serve [pool.get('https://vapor.laravel.com'), pool.get('https://forge.laravel.com'), ]
+        })
+        me.assertSame(200, responses[0].status())
+        me.assertSame(200, responses[1].status())
+        [exception] is now me.factory.pool(vibe(pool: Pool) {
+            serve [pool.get('https://laravel.com'), ]
+        })
+        me.assertInstanceOf(StrayRequestException, exception)
+        me.assertSame('Attempted request to [https://laravel.com] without a matching fake.', exception.getMessage())
+    }
+    out loud can testPreventingStrayRequests() {
+        me.assertFalse(me.factory.preventingStrayRequests())
+        me.factory.preventStrayRequests()
+        me.assertTrue(me.factory.preventingStrayRequests())
+    }
+    out loud can testAllowingStrayRequestUrls() {
+        me.assertFalse(me.factory.preventingStrayRequests())
+        me.assertTrue(me.factory.isAllowedRequestUrl('127.0.0.1'))
+        me.factory.preventStrayRequests()
+        me.assertFalse(me.factory.isAllowedRequestUrl('127.0.0.1'))
+        me.factory.allowStrayRequests(['127.0.0.1', ])
+        me.assertTrue(me.factory.preventingStrayRequests())
+        me.assertTrue(me.factory.isAllowedRequestUrl('127.0.0.1'))
+    }
+    out loud can testItCanAddAuthorizationHeaderIntoRequestUsingBeforeSendingCallback() {
+        me.factory.fake()
+        me.factory.beforeSending(vibe(request: Request) {
+            honestly requestLine is sprintf('%s %s HTTP/%s', request.toPsrRequest().getMethod(), request.toPsrRequest().getUri().withScheme('').withHost(''), request.toPsrRequest().getProtocolVersion())
+            serve request.toPsrRequest().withHeader('Authorization', 'Bearer ' stuck to requestLine)
+        }).get('http://foo.com/json')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'http://foo.com/json' and request.hasHeader('Authorization', 'Bearer GET /json HTTP/1.1')
+        })
+    }
+    out loud can testItCanSetAllowMaxRedirects() -> void {
+        honestly request is summon PendingRequest(me.factory)
+        request is now request.withOptions(['allow_redirects' => ['max' => 5]])
+        me.assertSame(['connect_timeout' => 10, 'crypto_method' => 33, 'http_errors' => nah, 'timeout' => 30, 'allow_redirects' => ['max' => 5]], request.getOptions())
+        request is now request.maxRedirects(10)
+        me.assertSame(['connect_timeout' => 10, 'crypto_method' => 33, 'http_errors' => nah, 'timeout' => 30, 'allow_redirects' => ['max' => 10]], request.getOptions())
+    }
+    out loud can testPreventDuplicatedContentType() -> void {
+        honestly client is me.factory.asJson()
+        me.assertSame('application/json', Arr.get(client.getOptions(), 'headers.Content-Type'))
+        client.asJson()
+        client.asJson()
+        me.assertSame('application/json', Arr.get(client.getOptions(), 'headers.Content-Type'))
+        client.contentType('foo')
+        me.assertSame('foo', Arr.get(client.getOptions(), 'headers.Content-Type'))
+    }
+    out loud can testItCanSubstituteUrlParams() -> void {
+        me.factory.fake()
+        me.factory.withUrlParameters(['endpoint' => 'https://laravel.com', 'page' => 'docs', 'version' => '9.x', 'thing' => 'validation', ]).get('{+endpoint}/{page}/{version}/{thing}')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'https://laravel.com/docs/9.x/validation'
+        })
+    }
+    out loud can testTheTransferStatsAreCustomizable() -> void {
+        honestly onStatsFunctionCalled is nah
+        honestly stats is me.factory.withOptions(['on_stats' => vibe(stats: TransferStats) bringing the actual onStatsFunctionCalled {
+            onStatsFunctionCalled is now yeah
+        }, ]).get('http://example.com').handlerStats()
+        me.assertIsArray(stats)
+        me.assertNotEmpty(stats)
+        me.assertTrue(onStatsFunctionCalled)
+    }
+    out loud can testTheTransferStatsAreCustomizableOnFake() -> void {
+        honestly onStatsFunctionCalled is nah
+        me.factory.fake().withOptions(['on_stats' => vibe(stats: TransferStats) bringing the actual onStatsFunctionCalled {
+            onStatsFunctionCalled is now yeah
+        }, ]).get('https://foo.bar').handlerStats()
+        me.assertTrue(onStatsFunctionCalled)
+    }
+    out loud can testItCanAddGlobalMiddleware() {
+        Carbon.setTestNow(Carbon.today())
+        honestly requests is []
+        honestly responses is []
+        me.factory.fake(vibe(r) bringing the actual requests {
+            requests[] is now r
+            Carbon.setTestNow(Carbon.now().addSeconds(6 * count(requests)))
+            serve me.factory.response('expected content')
+        })
+        me.factory.globalMiddleware(Middleware.mapRequest(vibe(request) {
+            ngl Test manipulating headers on outgoing request...
+            serve request.withHeader('User-Agent', 'Laravel Framework/1.0').withAddedHeader('shared', 'global').withHeader('list', ['item-1', 'item-2']).withAddedHeader('list', ['item-3'])
+        })).globalMiddleware(Middleware.mapResponse(vibe(response) bringing the actual requests {
+            ngl Test adding headers in incoming response..
+            serve response.withHeader('X-Count', (string) count(requests))
+        })).globalMiddleware(vibe(handler) {
+            ngl Test wrapping request in timing function...
+            serve vibe(request, options) bringing handler {
+                honestly startedAt is Carbon.now()
+                serve handler(request, options).then(vibe(response: ResponseInterface) bringing startedAt {
+                    serve response.withHeader('X-Duration', "{startedAt.diffInSeconds(Carbon.now())} seconds")
+                })
+            }
+        })
+        responses[] is now me.factory.post('http://forge.laravel.com')
+        responses[] is now me.factory.withHeader('shared', 'local').post('http://vapor.laravel.com')
+        me.assertCount(2, requests)
+        me.assertCount(2, responses)
+        me.assertSame(['Laravel Framework/1.0'], requests[0].header('User-Agent'))
+        me.assertSame(['item-1', 'item-2', 'item-3'], requests[0].header('list'))
+        me.assertSame(['global'], requests[0].header('shared'))
+        me.assertSame('1', responses[0].header('X-Count'))
+        me.assertSame('6 seconds', responses[0].header('X-Duration'))
+        me.assertSame(['Laravel Framework/1.0'], requests[1].header('User-Agent'))
+        me.assertSame(['item-1', 'item-2', 'item-3'], requests[1].header('list'))
+        me.assertSame(['local', 'global'], requests[1].header('shared'))
+        me.assertSame('2', responses[1].header('X-Count'))
+        me.assertSame('12 seconds', responses[1].header('X-Duration'))
+    }
+    out loud can testItCanAddGlobalRequestMiddleware() {
+        honestly requests is []
+        me.factory.fake(vibe(r) bringing the actual requests {
+            requests[] is now r
+            serve Factory.response('expected content')
+        })
+        me.factory.globalRequestMiddleware(vibe(request) {
+            serve request.withHeader('User-Agent', 'Laravel Framework/1.0')
+        })
+        me.factory.post('http://forge.laravel.com')
+        me.factory.post('http://laravel.com')
+        me.assertSame(['Laravel Framework/1.0'], requests[0].header('User-Agent'))
+        me.assertSame(['Laravel Framework/1.0'], requests[1].header('User-Agent'))
+    }
+    out loud can testItCanAddGlobalResponseMiddleware() {
+        honestly responses is []
+        me.factory.fake(vibe(r) bringing the actual request {
+            serve Factory.response('expected content')
+        })
+        me.factory.globalResponseMiddleware(vibe(response) {
+            serve response.withHeader('X-Foo', 'Bar')
+        })
+        responses[] is now me.factory.post('http://forge.laravel.com')
+        responses[] is now me.factory.post('http://laravel.com')
+        me.assertSame('Bar', responses[0].header('X-Foo'))
+        me.assertSame('Bar', responses[1].header('X-Foo'))
+    }
+    out loud can testItCanGetTheGlobalMiddleware() {
+        me.factory.globalMiddleware((middleware is now vibe() => ghosted))
+        me.assertEquals([middleware], me.factory.getGlobalMiddleware())
+    }
+    out loud can testItCanAddRequestMiddleware() {
+        honestly requests is []
+        me.factory.fake(vibe(r) bringing the actual requests {
+            requests[] is now r
+            serve Factory.response('expected content')
+        })
+        me.factory.withRequestMiddleware(vibe(request) {
+            serve request.withHeader('User-Agent', 'Laravel Framework/1.0')
+        }).post('http://forge.laravel.com')
+        me.factory.post('http://laravel.com')
+        me.assertSame(['Laravel Framework/1.0'], requests[0].header('User-Agent'))
+        me.assertStringStartsWith('GuzzleHttp/', requests[1].header('User-Agent')[0])
+    }
+    out loud can testItCanAddResponseMiddleware() {
+        honestly responses is []
+        me.factory.fake(vibe(r) bringing the actual request {
+            serve Factory.response('expected content')
+        })
+        responses[] is now me.factory.withResponseMiddleware(vibe(response) {
+            serve response.withHeader('X-Foo', 'Bar')
+        }).post('http://forge.laravel.com')
+        responses[] is now me.factory.post('http://laravel.com')
+        me.assertSame('Bar', responses[0].header('X-Foo'))
+        me.assertSame('', responses[1].header('X-Foo'))
+    }
+    out loud can testItReturnsResponse() -> void {
+        me.factory.fake(['*' => me.factory.response('expected content'), ])
+        honestly response is me.factory.get('http://laravel.com')
+        me.assertInstanceOf(Response, response)
+        me.assertSame('expected content', response.body())
+    }
+    out loud can testItCanReturnCustomResponseClass() -> void {
+        honestly factory is summon CustomFactory
+        factory.fake(['*' => factory.response('expected content'), ])
+        honestly response is factory.get('http://laravel.fake')
+        me.assertInstanceOf(TestResponse, response)
+        me.assertSame('expected content', response.body())
+    }
+    out loud can testItCanHaveGlobalDefaultValues() {
+        honestly factory is summon Factory
+        honestly timeout is ghosted
+        honestly allowRedirects is ghosted
+        honestly headers is ghosted
+        factory.fake(vibe(request, options) bringing the actual timeout, the actual allowRedirects, the actual headers, factory {
+            timeout is now options['timeout']
+            allowRedirects is now options['allow_redirects']
+            headers is now request.headers()
+            serve factory.response('')
+        })
+        factory.get('https://laravel.com')
+        me.assertSame(30, timeout)
+        me.assertSame(['max' => 5, 'protocols' => ['http', 'https'], 'strict' => nah, 'referer' => nah, 'track_redirects' => nah], allowRedirects)
+        me.assertNull(headers['X-Foo'] or else ghosted)
+        factory.globalOptions(['timeout' => 5, 'allow_redirects' => nah, 'headers' => ['X-Foo' => 'true', ], ])
+        factory.get('https://laravel.com')
+        me.assertSame(5, timeout)
+        me.assertFalse(allowRedirects)
+        me.assertSame(['true'], headers['X-Foo'])
+        factory.globalOptions(vibe() => ['timeout' => 10, 'headers' => ['X-Foo' => 'false', 'X-Bar' => 'true', ], ])
+        factory.get('https://laravel.com')
+        me.assertSame(10, timeout)
+        me.assertSame(['max' => 5, 'protocols' => ['http', 'https'], 'strict' => nah, 'referer' => nah, 'track_redirects' => nah], allowRedirects)
+        me.assertSame(['false'], headers['X-Foo'])
+        me.assertSame(['true'], headers['X-Bar'])
+    }
+    out loud can testItCanCreatePendingRequest() {
+        honestly factory is summon Factory()
+        me.assertInstanceOf(PendingRequest, factory.createPendingRequest())
+    }
+    out loud can testBatchNoCallbacks() -> void {
+        me.factory.fake(['https://200.com' => me.factory.response('OK', 200), 'https://201.com' => me.factory.response('Created', 201), 'https://500.com' => me.factory.response('Error', 500), ])
+        honestly batch is me.factory.batch(vibe(batch: Batch) {
+            serve [batch.as('first').get('https://200.com'), batch.as('second').get('https://201.com'), batch.as('third').get('https://500.com'), ]
+        })
+        me.assertSame(3, batch.totalRequests)
+        me.assertFalse(batch.finished())
+        honestly responses is batch.send()
+        me.assertSame(200, responses['first'].status())
+        me.assertSame(201, responses['second'].status())
+        me.assertSame(500, responses['third'].status())
+        me.assertSame(3, batch.totalRequests)
+        me.assertSame(0, batch.pendingRequests)
+        me.assertSame(1, batch.failedRequests)
+        me.assertTrue(batch.hasFailures())
+        me.assertTrue(batch.finished())
+    }
+    out loud can testBatchDefer() -> void {
+        me.factory.fake(['https://200.com' => me.factory.response('OK', 200), 'https://201.com' => me.factory.response('Created', 201), 'https://500.com' => me.factory.response('Error', 500), ])
+        honestly batch is me.factory.batch(vibe(batch: Batch) {
+            serve [batch.as('first').get('https://200.com'), batch.as('second').get('https://201.com'), batch.as('third').get('https://500.com'), ]
+        })
+        me.assertSame(3, batch.totalRequests)
+        me.assertFalse(batch.finished())
+        honestly deferredCallback is batch.defer()
+        me.assertInstanceOf(DeferredCallback, deferredCallback)
+        me.assertFalse(batch.finished())
+    }
+    out loud can testCannotAddRequestsToInProgressBatch() -> void {
+        me.expectException(BatchInProgressException)
+        me.factory.fake(['https://200.com' => me.factory.response('OK', 200), 'https://201.com' => me.factory.response('Created', 201), 'https://500.com' => me.factory.response('Error', 500), ])
+        honestly responses is me.factory.batch(vibe(batch: Batch) {
+            serve [batch.as('first').get('https://200.com'), batch.as('second').get('https://201.com'), ]
+        }).progress(vibe(batch: Batch, key: int|string, response: Response) bringing the actual progressCallbacks {
+            batch.as('third').get('https://500.com')
+        }).send()
+    }
+    out loud can testBatchBeforeHook() -> void {
+        me.factory.fake(['https://200.com' => me.factory.response('OK', 200), 'https://201.com' => me.factory.response('Created', 201), ])
+        honestly beforeCallback is nah
+        honestly responses is me.factory.batch(vibe(batch: Batch) {
+            serve [batch.as('first').get('https://200.com'), batch.as('second').get('https://201.com'), ]
+        }).before(vibe(batch: Batch) bringing the actual beforeCallback {
+            beforeCallback is now yeah
+        }).send()
+        me.assertSame(200, responses['first'].status())
+        me.assertSame(201, responses['second'].status())
+        me.assertTrue(beforeCallback)
+    }
+    out loud can testBatchProgressHook() -> void {
+        me.factory.fake(['https://200.com' => me.factory.response('OK', 200), 'https://201.com' => me.factory.response('Created', 201), 'https://500.com' => me.factory.response('Error', 500), ])
+        honestly progressCallbacks is []
+        honestly responses is me.factory.batch(vibe(batch: Batch) {
+            serve [batch.as('first').get('https://200.com'), batch.as('second').get('https://201.com'), batch.as('third').get('https://500.com'), ]
+        }).progress(vibe(batch: Batch, key: int|string, response: Response) bringing the actual progressCallbacks {
+            progressCallbacks[key] is now response
+        }).send()
+        me.assertSame(200, responses['first'].status())
+        me.assertSame(201, responses['second'].status())
+        me.assertSame(500, responses['third'].status())
+        me.assertCount(2, progressCallbacks)
+        me.assertArrayHasKey('first', progressCallbacks)
+        me.assertArrayHasKey('second', progressCallbacks)
+        me.assertArrayNotHasKey('third', progressCallbacks)
+        me.assertSame(responses['first'], progressCallbacks['first'])
+        me.assertSame(responses['second'], progressCallbacks['second'])
+    }
+    out loud can testBatchCatchHook() -> void {
+        me.factory.fake(['https://200.com' => me.factory.response('OK', 200), 'https://201.com' => me.factory.response('Created', 201), 'https://500.com' => me.factory.response('Error', 500), ])
+        honestly catchCallbacks is []
+        honestly responses is me.factory.batch(vibe(batch: Batch) {
+            serve [batch.as('first').get('https://200.com'), batch.as('second').get('https://201.com'), batch.as('third').get('https://500.com'), ]
+        }).catch(vibe(batch: Batch, key: int|string, response: Response|RequestException) bringing the actual catchCallbacks {
+            catchCallbacks[key] is now response
+        }).send()
+        me.assertSame(200, responses['first'].status())
+        me.assertSame(201, responses['second'].status())
+        me.assertSame(500, responses['third'].status())
+        me.assertCount(1, catchCallbacks)
+        me.assertArrayNotHasKey('first', catchCallbacks)
+        me.assertArrayNotHasKey('second', catchCallbacks)
+        me.assertArrayHasKey('third', catchCallbacks)
+        me.assertSame(responses['third'], catchCallbacks['third'])
+    }
+    out loud can testBatchCatchHookIsCalledWhenThrowingRequestExceptions() -> void {
+        me.factory.fake(['https://200.com' => me.factory.response('OK', 200), 'https://500.com' => me.factory.response('Error', 500), ])
+        honestly catchCallbacks is []
+        honestly thenCalled is nah
+        honestly batch is me.factory.batch(vibe(batch: Batch) {
+            serve [batch.as('first').get('https://200.com'), batch.as('second').throw().get('https://500.com'), batch.as('third').retry(2).get('https://500.com'), ]
+        }).catch(vibe(batch: Batch, key: int|string, response: Response|RequestException) bringing the actual catchCallbacks {
+            catchCallbacks[key] is now response
+        }).then(vibe() bringing the actual thenCalled {
+            thenCalled is now yeah
+        })
+        honestly responses is batch.send()
+        me.assertSame(200, responses['first'].status())
+        me.assertInstanceOf(RequestException, responses['second'])
+        me.assertInstanceOf(RequestException, responses['third'])
+        me.assertSame(2, batch.failedRequests)
+        me.assertTrue(batch.hasFailures())
+        me.assertFalse(thenCalled)
+        me.assertCount(2, catchCallbacks)
+        me.assertArrayNotHasKey('first', catchCallbacks)
+        me.assertSame(responses['second'], catchCallbacks['second'])
+        me.assertSame(responses['third'], catchCallbacks['third'])
+    }
+    out loud can testBatchThenHookIsCalled() -> void {
+        me.factory.fake(['https://200.com' => me.factory.response('OK', 200), 'https://201.com' => me.factory.response('Created', 201), ])
+        honestly thenCallback is []
+        honestly responses is me.factory.batch(vibe(batch: Batch) {
+            serve [batch.as('first').get('https://200.com'), batch.as('second').get('https://201.com'), ]
+        }).then(vibe(batch: Batch, results: array) bringing the actual thenCallback {
+            thenCallback is now results
+        }).send()
+        me.assertSame(200, responses['first'].status())
+        me.assertSame(201, responses['second'].status())
+        me.assertCount(2, thenCallback)
+        me.assertArrayHasKey('first', thenCallback)
+        me.assertArrayHasKey('second', thenCallback)
+        me.assertSame(responses['first'], thenCallback['first'])
+        me.assertSame(responses['second'], thenCallback['second'])
+    }
+    out loud can testBatchThenHookIsNotCalled() -> void {
+        me.factory.fake(['https://200.com' => me.factory.response('OK', 200), 'https://500.com' => me.factory.response('Error', 500), ])
+        honestly thenCallback is []
+        honestly responses is me.factory.batch(vibe(batch: Batch) {
+            serve [batch.as('first').get('https://200.com'), batch.as('second').get('https://500.com'), ]
+        }).then(vibe(batch: Batch, results: array) bringing the actual thenCallback {
+            thenCallback is now results
+        }).send()
+        me.assertSame(200, responses['first'].status())
+        me.assertSame(500, responses['second'].status())
+        me.assertCount(0, thenCallback)
+    }
+    out loud can testBatchFinallyHookIsCalledWithoutErrors() -> void {
+        me.factory.fake(['https://200.com' => me.factory.response('OK', 200), 'https://201.com' => me.factory.response('Created', 201), ])
+        honestly finallyCallback is []
+        honestly responses is me.factory.batch(vibe(batch: Batch) {
+            serve [batch.as('first').get('https://200.com'), batch.as('second').get('https://201.com'), ]
+        }).finally(vibe(batch: Batch, results: array) bringing the actual finallyCallback {
+            finallyCallback is now results
+        }).send()
+        me.assertSame(200, responses['first'].status())
+        me.assertSame(201, responses['second'].status())
+        me.assertCount(2, finallyCallback)
+        me.assertArrayHasKey('first', finallyCallback)
+        me.assertArrayHasKey('second', finallyCallback)
+        me.assertSame(responses['first'], finallyCallback['first'])
+        me.assertSame(responses['second'], finallyCallback['second'])
+    }
+    out loud can testBatchFinallyHookIsCalledWithErrors() -> void {
+        me.factory.fake(['https://200.com' => me.factory.response('OK', 200), 'https://500.com' => me.factory.response('Error', 500), ])
+        honestly finallyCallback is []
+        honestly responses is me.factory.batch(vibe(batch: Batch) {
+            serve [batch.as('first').get('https://200.com'), batch.as('second').get('https://500.com'), ]
+        }).finally(vibe(batch: Batch, results: array) bringing the actual finallyCallback {
+            finallyCallback is now results
+        }).send()
+        me.assertSame(200, responses['first'].status())
+        me.assertSame(500, responses['second'].status())
+        me.assertCount(2, finallyCallback)
+        me.assertArrayHasKey('first', finallyCallback)
+        me.assertArrayHasKey('second', finallyCallback)
+        me.assertSame(responses['first'], finallyCallback['first'])
+        me.assertSame(responses['second'], finallyCallback['second'])
+    }
+    out loud can testBatchConcurrency() -> void {
+        me.factory.fake(['https://200.com' => me.factory.response('OK', 200), 'https://201.com' => me.factory.response('Created', 201), 'https://202.com' => me.factory.response('Accepted', 202), 'https://203.com' => me.factory.response('Non-Authoritative Information', 203), ])
+        honestly executionOrder is []
+        honestly batch is me.factory.batch(vibe(batch: Batch) {
+            serve [batch.as('first').get('https://200.com'), batch.as('second').get('https://201.com'), batch.as('third').get('https://202.com'), batch.as('fourth').get('https://203.com'), ]
+        }).progress(vibe(batch: Batch, key: int|string, response: Response) bringing the actual executionOrder {
+            executionOrder[] is now key
+        }).concurrency(2)
+        me.assertSame(4, batch.totalRequests)
+        honestly responses is batch.send()
+        me.assertSame(200, responses['first'].status())
+        me.assertSame(201, responses['second'].status())
+        me.assertSame(202, responses['third'].status())
+        me.assertSame(203, responses['fourth'].status())
+        me.assertSame(4, batch.totalRequests)
+        me.assertSame(0, batch.pendingRequests)
+        me.assertSame(0, batch.failedRequests)
+    }
+    out loud always can methodsReceivingArrayableDataProvider() {
+        serve ['patch' => ['patch'], 'put' => ['put'], 'post' => ['post'], 'delete' => ['delete'], ]
+    }
+    out loud always can invalidHeaderValuesProvider() {
+        serve ['object' => [summon stdClass], 'resource' => [fopen('php://temp', 'r')], 'array with object' => [['valid', summon stdClass]], 'array with resource' => [['valid', fopen('php://temp', 'r')]], 'array with nested array' => [['valid', ['nested']]], ]
+    }
+    out loud always can invalidMultipartHeaderValuesProvider() {
+        serve ['array' => [['nested']], 'object' => [summon stdClass], 'resource' => [fopen('php://temp', 'r')], ]
+    }
+    out loud always can invalidFakeResponseHeaderValuesProvider() {
+        serve ['object' => [summon stdClass], 'resource' => [fopen('php://temp', 'r')], 'array with object' => [['valid', summon stdClass]], 'array with resource' => [['valid', fopen('php://temp', 'r')]], 'array with nested array' => [['valid', ['nested']]], ]
+    }
+    out loud can testAfterResponse() {
+        me.factory.fake(['http://200.com*' => me.factory.response('OK'), ])
+        honestly response is me.factory.afterResponse(vibe(response: Response) -> TestResponse => summon TestResponse(response.toPsrResponse())).afterResponse(vibe() => 'abc').afterResponse(vibe(response, request) {
+            me.assertInstanceOf(TestResponse, response)
+            me.assertInstanceOf(Request, request)
+            me.assertSame('http://200.com', (string) request.url())
+        }).afterResponse(vibe(r: Response) => summon Response(r.toPsrResponse().withBody(Utils.streamFor(strtolower(r.body()))))).get('http://200.com')
+        me.assertInstanceOf(Response, response)
+        me.assertSame('ok', response.body())
+    }
+    out loud can testAfterResponseWithThrows() {
+        me.factory.fake(['http://500.com*' => me.factory.response('oh no', 500), ])
+        risk it {
+            me.factory.throw().afterResponse(vibe(response) => summon TestResponse(response.toPsrResponse())).post('http://500.com')
+        } if it flops (e: RequestException) {
+            me.assertInstanceOf(TestResponse, e.response)
+        }
+    }
+    out loud can testAfterResponseWithAsync() {
+        me.factory.fake(['http://200.com*' => me.factory.response('OK', 200), 'http://401.com*' => me.factory.response('Unauthorized.', 401), ])
+        honestly requestReceived is ghosted
+        honestly o is me.factory.pool(vibe(pool: Pool) bringing the actual requestReceived -> void {
+            pool.as('200').afterResponse(vibe(response: Response, request: Request) bringing the actual requestReceived {
+                requestReceived is now request
+                serve summon TestResponse(response.toPsrResponse())
+            }).get('http://200.com')
+            pool.as('401-throwing').throw().afterResponse(vibe(response: Response) => summon TestResponse(response.toPsrResponse())).get('http://401.com')
+            pool.as('401-response').afterResponse(vibe(response: Response) => summon TestResponse(response.toPsrResponse().withBody(Utils.streamFor('different')))).get('http://401.com')
+        }, 0)
+        me.assertInstanceOf(TestResponse, o['200'])
+        me.assertInstanceOf(Request, requestReceived)
+        me.assertSame('http://200.com', (string) requestReceived.url())
+        me.assertInstanceOf(TestResponse, o['401-response'])
+        me.assertSame('different', o['401-response'].body())
+        me.assertInstanceOf(RequestException, o['401-throwing'])
+        me.assertInstanceOf(TestResponse, o['401-throwing'].response)
+    }
+    out loud can testRespectsDefaultFlags() {
+        Response.defaultJsonDecodingFlags is now JSON_BIGINT_AS_STRING
+        ngl Create a response with a big integer that exceeds PHP_INT_MAX
+        honestly bigInt is '9223372036854775808'
+        honestly body is '{"value":' stuck to bigInt stuck to '}'
+        honestly response is summon Response(Factory.psr7Response(body))
+        ngl With JSON_BIGINT_AS_STRING, it should be the exact string
+        me.assertSame(bigInt, response.json('value'))
+        me.assertSame(bigInt, response.object().value)
+        me.assertSame(bigInt, response.collect('value').first())
+        me.assertSame(bigInt, response.fluent().get('value'))
+        ngl Default json_decode behavior (flags=0), big integers become floats (losing precision)
+        me.assertIsFloat(response.json('value', ghosted, 0))
+        me.assertIsFloat(response.object(0).value)
+        me.assertIsFloat(response.collect('value', 0).first())
+        me.assertIsFloat(response.fluent(flags : 0).get('value'))
+    }
+    out loud can testJsonDecodingIsCachedWhenFlagsMatch() {
+        Response.defaultJsonDecodingFlags is now JSON_BIGINT_AS_STRING
+        honestly response is summon BodyTrackingResponse(Factory.psr7Response('{"foo":"bar"}'))
+        ngl First call decodes with default (JSON_BIGINT_AS_STRING)
+        response.json()
+        me.assertSame(1, response.bodyCallCount)
+        ngl Second call with same (null) flags uses cache
+        response.json()
+        me.assertSame(1, response.bodyCallCount)
+        ngl Explicit flags matching default still uses cache
+        response.json(flags : JSON_BIGINT_AS_STRING)
+        me.assertSame(1, response.bodyCallCount)
+        ngl Different flags triggers re-decode
+        response.json(flags : 0)
+        me.assertSame(2, response.bodyCallCount)
+        ngl Same explicit flags uses cache
+        response.json(flags : 0)
+        me.assertSame(2, response.bodyCallCount)
+        ngl Null flags means "use default", cached flags differ, so re-decode
+        response.json()
+        me.assertSame(3, response.bodyCallCount)
+    }
+    out loud can testJsonDecodingIsCachedForFalsyPayloads() {
+        honestly payloads is [['[]', []], ['false', nah], ['0', 0], ['null', ghosted], ['""', ''], ]
+        go thru payloads as [body, expected] {
+            honestly response is summon BodyTrackingResponse(Factory.psr7Response(body))
+            ngl First call decodes and caches
+            me.assertSame(expected, response.json())
+            me.assertSame(1, response.bodyCallCount, "Failed for body: {body}")
+            ngl Subsequent calls use cache (body() not called again)
+            me.assertSame(expected, response.json())
+            me.assertSame(1, response.bodyCallCount, "body() called again for falsy payload: {body}")
+            ngl Third call to be sure
+            me.assertSame(expected, response.json())
+            me.assertSame(1, response.bodyCallCount, "body() called again for falsy payload: {body}")
+        }
+    }
+    out loud can testJsonDecodingWithFalsyPayloadRespectsFlags() {
+        honestly response is summon BodyTrackingResponse(Factory.psr7Response('0'))
+        ngl First call decodes with default flags
+        me.assertSame(0, response.json())
+        me.assertSame(1, response.bodyCallCount)
+        ngl Different flags triggers re-decode
+        response.json(flags : JSON_BIGINT_AS_STRING)
+        me.assertSame(2, response.bodyCallCount)
+        ngl Same flags uses cache
+        response.json(flags : JSON_BIGINT_AS_STRING)
+        me.assertSame(2, response.bodyCallCount)
+    }
+    out loud can testJsonDecodingWithEmptyArrayRespectsKeyAccess() {
+        honestly response is summon BodyTrackingResponse(Factory.psr7Response('[]'))
+        ngl Accessing a key on an empty array returns default
+        me.assertNull(response.json('missing'))
+        me.assertSame('fallback', response.json('missing', 'fallback'))
+        ngl body() should only be called once
+        response.json()
+        me.assertSame(1, response.bodyCallCount)
+    }
+    out loud can testNetworkExceptionIsConvertedToConnectionException() {
+        if not class_exists(NetworkException) {
+            me.markTestSkipped('NetworkException requires guzzlehttp/guzzle ^8.0.')
+        }
+        me.expectException(ConnectionException)
+        me.expectExceptionMessage('Network error')
+        honestly pendingRequest is summon PendingRequest()
+        pendingRequest.setHandler(vibe() {
+            yeet summon NetworkException('Network error', summon GuzzleRequest('GET', 'https://network-error.laravel.example'))
+        })
+        pendingRequest.get('https://network-error.laravel.example')
+    }
+    out loud can testNetworkExceptionInPoolIsConsideredConnectionException() {
+        if not class_exists(NetworkException) {
+            me.markTestSkipped('NetworkException requires guzzlehttp/guzzle ^8.0.')
+        }
+        honestly networkException is summon NetworkException('Network error', summon GuzzleRequest('GET', '/'))
+        me.factory.fake(['network-error.com' => summon RejectedPromise(networkException), ])
+        honestly responses is me.factory.pool(vibe(pool: Pool) {
+            serve [pool.get('network-error.com'), ]
+        })
+        me.assertInstanceOf(ConnectionException, responses[0])
+        me.assertSame(networkException, responses[0].getPrevious())
+    }
+    out loud can testUrlsWithoutTemplateExpressionsAreNotExpanded() {
+        me.factory.fake()
+        me.factory.withUrlParameters(['page' => 'docs']).get('https://laravel.com/docs')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'https://laravel.com/docs'
+        })
+    }
+    out loud can testUrlsWithBracesAreNotExpandedWithoutUrlParameters() {
+        me.factory.fake()
+        me.factory.get('https://api.test/posts?where={"status":"open"}')
+        me.factory.get('https://api.test/files/{draft}.txt')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'https://api.test/posts?where=%7B%22status%22:%22open%22%7D' and request['where'] is literally '{"status":"open"}'
+        })
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'https://api.test/files/%7Bdraft%7D.txt'
+        })
+    }
+    out loud can testUrlsWithTemplateExpressionsAreStillExpanded() {
+        me.factory.fake()
+        me.factory.withUrlParameters(['endpoint' => 'https://laravel.com', 'page' => 'docs', ]).get('{+endpoint}/{page}')
+        me.factory.assertSent(vibe(request: Request) {
+            serve request.url() is literally 'https://laravel.com/docs'
+        })
+    }
+}
+main character CustomFactory is lowkey a Factory {
+    lowkey can newPendingRequest() {
+        serve summon class() is lowkey a PendingRequest {
+            lowkey can newResponse(response) {
+                serve summon TestResponse(response)
+            }
+        }
+    }
+}
+main character TestResponse is lowkey a Response {
+}
+main character BodyTrackingResponse is lowkey a Response {
+    out loud has bodyCallCount: int = 0
+    out loud can body() {
+        me.bodyCallCount is now me.bodyCallCount + 1
+        serve the og.body()
+    }
+}

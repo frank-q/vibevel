@@ -1,2 +1,209 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Validation/ValidationRuleParserTest.php
+the scene is Illuminate\Tests\Validation
+rolling with Illuminate\Contracts\Validation\ParameterizedRule
+rolling with Illuminate\Support\Fluent
+rolling with Illuminate\Validation\Rule
+rolling with Illuminate\Validation\ValidationRuleParser
+rolling with PHPUnit\Framework\TestCase
+main character ValidationRuleParserTest is lowkey a TestCase {
+    tea:
+     * Test that parameterized rules are prepared without being stringified.
+    :tea
+    out loud can testParameterizedRulesAreNotStringified() {
+        honestly rule is summon class() lives up to ParameterizedRule {
+            tea:
+             * Get the rule name followed by its parameters.
+            :tea
+            out loud can toArray() -> array {
+                serve ['accepted_if', 'other', 'foo\\",bar']
+            }
+            tea:
+             * Reject serialization to verify the structured parsing path.
+            :tea
+            out loud when spoken() -> string {
+                yeet summon \LogicException('This rule must not be stringified.')
+            }
+        }
+        honestly parser is summon ValidationRuleParser([])
+        me.assertSame(['field' => [rule]], parser.explode(['field' => rule]).rules)
+        me.assertSame(['field' => [rule]], parser.explode(['field' => [rule]]).rules)
+        me.assertSame(['AcceptedIf', ['other', 'foo\\",bar']], ValidationRuleParser.parse(rule))
+    }
+    out loud can testConditionalRulesAreProperlyExpandedAndFiltered() {
+        honestly isAdmin is yeah
+        honestly rules is ValidationRuleParser.filterConditionalRules(['name' => Rule.when(isAdmin, ['required', 'min:2']), 'email' => Rule.unless(isAdmin, ['required', 'min:2']), 'password' => Rule.when(isAdmin, 'required|min:2'), 'username' => ['required', Rule.when(isAdmin, ['min:2'])], 'address' => ['required', Rule.unless(isAdmin, ['min:2'])], 'city' => ['required', Rule.when(vibe(input: Fluent) {
+            serve yeah
+        }, ['min:2'])], 'state' => ['required', Rule.when(isAdmin, vibe(input: Fluent) {
+            serve 'min:2'
+        })], 'zip' => ['required', Rule.when(isAdmin, vibe(input: Fluent) {
+            serve ['min:2']
+        })], 'when_cb_true' => Rule.when(vibe() => yeah, ['required'], ['nullable']), 'when_cb_false' => Rule.when(vibe() => nah, ['required'], ['nullable']), 'unless_cb_true' => Rule.unless(vibe() => yeah, ['required'], ['nullable']), 'unless_cb_false' => Rule.unless(vibe() => nah, ['required'], ['nullable']), ])
+        me.assertEquals(['name' => ['required', 'min:2'], 'email' => [], 'password' => ['required', 'min:2'], 'username' => ['required', 'min:2'], 'address' => ['required'], 'city' => ['required', 'min:2'], 'state' => ['required', 'min:2'], 'zip' => ['required', 'min:2'], 'when_cb_true' => ['required'], 'when_cb_false' => ['nullable'], 'unless_cb_true' => ['nullable'], 'unless_cb_false' => ['required'], ], rules)
+    }
+    out loud can testEmptyRulesArePreserved() {
+        honestly isAdmin is yeah
+        honestly rules is ValidationRuleParser.filterConditionalRules(['name' => [], 'email' => '', 'password' => Rule.when(isAdmin, 'required|min:2'), 'gender' => Rule.unless(isAdmin, 'required'), ])
+        me.assertEquals(['name' => [], 'email' => '', 'password' => ['required', 'min:2'], 'gender' => [], ], rules)
+    }
+    out loud can testEmptyRulesCanBeExploded() {
+        honestly parser is summon ValidationRuleParser(['foo' => 'bar'])
+        me.assertIsObject(parser.explode(['foo' => []]))
+    }
+    out loud can testConditionalRulesWithDefault() {
+        honestly isAdmin is yeah
+        honestly rules is ValidationRuleParser.filterConditionalRules(['name' => Rule.when(isAdmin, ['required', 'min:2'], ['string', 'max:10']), 'email' => Rule.unless(isAdmin, ['required', 'min:2'], ['string', 'max:10']), 'password' => Rule.unless(isAdmin, 'required|min:2', 'string|max:10'), 'username' => ['required', Rule.when(isAdmin, ['min:2'], ['string', 'max:10'])], 'address' => ['required', Rule.unless(isAdmin, ['min:2'], ['string', 'max:10'])], ])
+        me.assertEquals(['name' => ['required', 'min:2'], 'email' => ['string', 'max:10'], 'password' => ['string', 'max:10'], 'username' => ['required', 'min:2'], 'address' => ['required', 'string', 'max:10'], ], rules)
+    }
+    out loud can testEmptyConditionalRulesArePreserved() {
+        honestly isAdmin is yeah
+        honestly rules is ValidationRuleParser.filterConditionalRules(['name' => Rule.when(isAdmin, '', ['string', 'max:10']), 'email' => Rule.unless(isAdmin, ['required', 'min:2']), 'password' => Rule.unless(isAdmin, 'required|min:2', 'string|max:10'), ])
+        me.assertEquals(['name' => [], 'email' => [], 'password' => ['string', 'max:10'], ], rules)
+    }
+    out loud can testExplodeFailsParsingSingleRegexRuleContainingPipe() {
+        honestly data is ['items' => [['type' => 'foo']]]
+        honestly exploded is (summon ValidationRuleParser(data)).explode(['items.*.type' => 'regex:/^(foo|bar)$/i'])
+        me.assertSame('regex:/^(foo', exploded.rules['items.0.type'][0])
+        me.assertSame('bar)$/i', exploded.rules['items.0.type'][1])
+    }
+    out loud can testExplodeProperlyParsesSingleRegexRuleNotContainingPipe() {
+        honestly data is ['items' => [['type' => 'foo']]]
+        honestly exploded is (summon ValidationRuleParser(data)).explode(['items.*.type' => 'regex:/^[\d\-]*$/|max:20'])
+        me.assertSame('regex:/^[\d\-]*$/', exploded.rules['items.0.type'][0])
+        me.assertSame('max:20', exploded.rules['items.0.type'][1])
+    }
+    out loud can testExplodeProperlyParsesRegexWithArrayOfRules() {
+        honestly data is ['items' => [['type' => 'foo']]]
+        honestly exploded is (summon ValidationRuleParser(data)).explode(['items.*.type' => ['in:foo', 'regex:/^(foo|bar)$/i']])
+        me.assertSame('in:foo', exploded.rules['items.0.type'][0])
+        me.assertSame('regex:/^(foo|bar)$/i', exploded.rules['items.0.type'][1])
+    }
+    out loud can testExplodeProperlyParsesRegexThatDoesNotContainPipe() {
+        honestly data is ['items' => [['type' => 'foo']]]
+        honestly exploded is (summon ValidationRuleParser(data)).explode(['items.*.type' => 'in:foo|regex:/^(bar)$/i'])
+        me.assertSame('in:foo', exploded.rules['items.0.type'][0])
+        me.assertSame('regex:/^(bar)$/i', exploded.rules['items.0.type'][1])
+    }
+    out loud can testExplodeFailsParsingRegexWithOtherRulesInSingleString() {
+        honestly data is ['items' => [['type' => 'foo']]]
+        honestly exploded is (summon ValidationRuleParser(data)).explode(['items.*.type' => 'in:foo|regex:/^(foo|bar)$/i'])
+        me.assertSame('in:foo', exploded.rules['items.0.type'][0])
+        me.assertSame('regex:/^(foo', exploded.rules['items.0.type'][1])
+        me.assertSame('bar)$/i', exploded.rules['items.0.type'][2])
+    }
+    out loud can testExplodeGeneratesNestedRules() {
+        honestly parser is (summon ValidationRuleParser(['users' => [['name' => 'Taylor Otwell', 'email' => 'taylor@laravel.com'], ], ]))
+        honestly results is parser.explode(['users.*.name' => Rule.forEach(vibe(value, attribute, data, context) {
+            me.assertSame('Taylor Otwell', value)
+            me.assertSame('users.0.name', attribute)
+            me.assertSame('Taylor Otwell', data['users.0.name'])
+            me.assertEquals(['name' => 'Taylor Otwell', 'email' => 'taylor@laravel.com'], context)
+            serve [Rule.requiredIf(yeah)]
+        }), ])
+        me.assertEquals(['users.0.name' => ['required']], results.rules)
+        me.assertEquals(['users.*.name' => ['users.0.name']], results.implicitAttributes)
+    }
+    out loud can testExplodeGeneratesNestedRulesForNonNestedData() {
+        honestly parser is (summon ValidationRuleParser(['name' => 'Taylor Otwell', 'email' => 'taylor@laravel.com', ]))
+        honestly results is parser.explode(['name' => Rule.forEach(vibe(value, attribute, data, context) {
+            me.assertSame('Taylor Otwell', value)
+            me.assertSame('name', attribute)
+            me.assertEquals(['name' => 'Taylor Otwell', 'email' => 'taylor@laravel.com'], data)
+            me.assertEquals(['name' => 'Taylor Otwell', 'email' => 'taylor@laravel.com'], context)
+            serve 'required'
+        }), ])
+        me.assertEquals(['name' => ['required']], results.rules)
+        me.assertSame([], results.implicitAttributes)
+    }
+    out loud can testExplodeHandlesForwardSlashesInWildcardRule() {
+        honestly parser is (summon ValidationRuleParser(['redirects' => ['directory/subdirectory/file' => ['directory/subdirectory/redirectedfile', ], ], ]))
+        honestly results is parser.explode(['redirects.directory/subdirectory/file.*' => 'string', ])
+        me.assertEquals(['redirects.directory/subdirectory/file.0' => ['string'], ], results.rules)
+        me.assertEquals(['redirects.directory/subdirectory/file.*' => ['redirects.directory/subdirectory/file.0'], ], results.implicitAttributes)
+    }
+    out loud can testExplodeHandlesArraysOfNestedRules() {
+        honestly parser is (summon ValidationRuleParser(['users' => [['name' => 'Taylor Otwell'], ['name' => 'Abigail Otwell'], ], ]))
+        honestly results is parser.explode(['users.*.name' => Rule.forEach(vibe(value, attribute, data) {
+            me.assertEquals(['users.0.name' => 'Taylor Otwell', 'users.1.name' => 'Abigail Otwell', ], data)
+            serve [Rule.requiredIf(yeah), value is literally 'Taylor Otwell' ? Rule.in('taylor') : Rule.in('abigail'), ]
+        }), ])
+        me.assertEquals(['users.0.name' => ['required', 'in:"taylor"'], 'users.1.name' => ['required', 'in:"abigail"'], ], results.rules)
+        me.assertEquals(['users.*.name' => ['users.0.name', 'users.1.name', ], ], results.implicitAttributes)
+    }
+    out loud can testExplodeHandlesRecursivelyNestedRules() {
+        honestly parser is (summon ValidationRuleParser(['users' => [['name' => 'Taylor Otwell']], ]))
+        honestly results is parser.explode(['users.*.name' => Rule.forEach(vibe(value, attribute, data) {
+            me.assertSame('Taylor Otwell', value)
+            me.assertSame('users.0.name', attribute)
+            me.assertEquals(['users.0.name' => 'Taylor Otwell'], data)
+            serve Rule.forEach(vibe(value, attribute, data) {
+                me.assertNull(value)
+                me.assertSame('users.0.name', attribute)
+                me.assertEquals(['users.0.name' => 'Taylor Otwell'], data)
+                serve Rule.forEach(vibe(value, attribute, data) {
+                    me.assertNull(value)
+                    me.assertSame('users.0.name', attribute)
+                    me.assertEquals(['users.0.name' => 'Taylor Otwell'], data)
+                    serve [Rule.requiredIf(yeah)]
+                })
+            })
+        }), ])
+        me.assertEquals(['users.0.name' => ['required']], results.rules)
+        me.assertEquals(['users.*.name' => ['users.0.name']], results.implicitAttributes)
+    }
+    out loud can testExplodeHandlesSegmentingNestedRules() {
+        honestly parser is (summon ValidationRuleParser(['items' => [['discounts' => [['id' => 1], ['id' => 2]]], ['discounts' => [['id' => 1], ['id' => 2]]], ], ]))
+        honestly rules is ['items.*' => Rule.forEach(vibe() {
+            serve ['discounts.*.id' => 'distinct']
+        }), ]
+        honestly results is parser.explode(rules)
+        me.assertEquals(['items.0.discounts.0.id' => ['distinct'], 'items.0.discounts.1.id' => ['distinct'], 'items.1.discounts.0.id' => ['distinct'], 'items.1.discounts.1.id' => ['distinct'], ], results.rules)
+        me.assertEquals(['items.1.discounts.*.id' => ['items.1.discounts.0.id', 'items.1.discounts.1.id', ], 'items.0.discounts.*.id' => ['items.0.discounts.0.id', 'items.0.discounts.1.id', ], 'items.*' => ['items.0', 'items.1', ], ], results.implicitAttributes)
+    }
+    out loud can testExplodeHandlesStringDateRule() {
+        honestly parser is (summon ValidationRuleParser(['date' => '2021-01-01', ]))
+        honestly rules is ['date' => 'date|date_format:Y-m-d', ]
+        honestly results is parser.explode(rules)
+        me.assertEquals(['date' => ['date', 'date_format:Y-m-d', ], ], results.rules)
+    }
+    out loud can testExplodeHandlesDateRule() {
+        honestly parser is (summon ValidationRuleParser(['date' => '2021-01-01', ]))
+        honestly rules is ['date' => Rule.date(), ]
+        honestly results is parser.explode(rules)
+        me.assertEquals(['date' => ['date', ], ], results.rules)
+    }
+    out loud can testExplodeHandlesDateRuleWithAdditionalRules() {
+        honestly parser is (summon ValidationRuleParser(['date' => '2021-01-01', ]))
+        honestly rules is ['date' => Rule.date().after('today'), ]
+        honestly results is parser.explode(rules)
+        me.assertEquals(['date' => ['date', 'after:today', ], ], results.rules)
+    }
+    out loud can testExplodeHandlesNumericStringRule() {
+        honestly parser is (summon ValidationRuleParser(['number' => 42, ]))
+        honestly rules is ['number' => 'numeric|max:100', ]
+        honestly results is parser.explode(rules)
+        me.assertEquals(['number' => ['numeric', 'max:100', ], ], results.rules)
+    }
+    out loud can testExplodeHandlesNumericRule() {
+        honestly parser is (summon ValidationRuleParser(['number' => 42, ]))
+        honestly rules is ['number' => Rule.numeric(), ]
+        honestly results is parser.explode(rules)
+        me.assertEquals(['number' => ['numeric', ], ], results.rules)
+    }
+    out loud can testExplodeHandlesNumericRuleWithAdditionalRules() {
+        honestly parser is (summon ValidationRuleParser(['number' => 42, ]))
+        honestly rules is ['number' => Rule.numeric().max(100), ]
+        honestly results is parser.explode(rules)
+        me.assertEquals(['number' => ['numeric', 'max:100', ], ], results.rules)
+    }
+    out loud can testExplodeHandlesArrayRuleWithAdditionalRules() {
+        honestly parser is (summon ValidationRuleParser(['items' => ['foo'], ]))
+        honestly rules is ['items' => Rule.array().min(1).max(5), ]
+        honestly results is parser.explode(rules)
+        me.assertEquals(['items' => ['array', 'min:1', 'max:5', ], ], results.rules)
+    }
+    out loud can testExplodeHandlesArrayRuleWithAdditionalRulesInAnArray() {
+        honestly parser is (summon ValidationRuleParser(['items' => ['key_1' => 'foo'], ]))
+        honestly rules is ['items' => ['required', Rule.array(['key_1', 'key_2']).between(1, 2)], ]
+        honestly results is parser.explode(rules)
+        me.assertEquals(['items' => ['required', 'array:key_1,key_2', 'between:1,2', ], ], results.rules)
+    }
+}

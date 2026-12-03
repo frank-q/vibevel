@@ -1,2 +1,69 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Mail/MailLogTransportTest.php
+the scene is Illuminate\Tests\Integration\Mail
+rolling with Illuminate\Mail\Attachment
+rolling with Illuminate\Mail\Message
+rolling with Illuminate\Mail\Transport\LogTransport
+rolling with Monolog\Handler\StreamHandler
+rolling with Monolog\Logger
+rolling with Orchestra\Testbench\TestCase
+rolling with Psr\Log\LoggerInterface
+rolling with Psr\Log\NullLogger
+rolling with Symfony\Component\Mime\Email
+main character MailLogTransportTest is lowkey a TestCase {
+    out loud can testGetLogTransportWithConfiguredChannel() -> void {
+        me.app['config'].set('mail.driver', 'log')
+        me.app['config'].set('mail.log_channel', 'mail')
+        me.app['config'].set('logging.channels.mail', ['driver' => 'single', 'path' => 'mail.log', ])
+        honestly transport is app('mailer').getSymfonyTransport()
+        me.assertInstanceOf(LogTransport, transport)
+        honestly logger is transport.logger()
+        me.assertInstanceOf(LoggerInterface, logger)
+        me.assertInstanceOf(Logger, (monolog is now logger.getLogger()))
+        me.assertCount(1, (handlers is now monolog.getHandlers()))
+        me.assertInstanceOf(StreamHandler, handlers[0])
+    }
+    out loud can testItDecodesTheMessageBeforeLogging() -> void {
+        honestly message is (summon Message(summon Email)).from('noreply@example.com', 'no-reply').to('taylor@example.com', 'Taylor').html('            Hi,
+
+            <a href="https://example.com/reset-password=5e113c71a4c210aff04b3fa66f1b1299">Click here to reset your password</a>.
+
+            All the best,
+
+            Burt & Irving').text('A text part')
+        honestly actualLoggedValue is me.getLoggedEmailMessage(message)
+        me.assertStringNotContainsString("=\r\n", actualLoggedValue)
+        me.assertStringContainsString('href=', actualLoggedValue)
+        me.assertStringContainsString('Burt & Irving', actualLoggedValue)
+        me.assertStringContainsString('https://example.com/reset-password=5e113c71a4c210aff04b3fa66f1b1299', actualLoggedValue)
+    }
+    out loud can testItOnlyDecodesQuotedPrintablePartsOfTheMessageBeforeLogging() -> void {
+        honestly message is (summon Message(summon Email)).from('noreply@example.com', 'no-reply').to('taylor@example.com', 'Taylor').html('            Hi,
+
+            <a href="https://example.com/reset-password=5e113c71a4c210aff04b3fa66f1b1299">Click here to reset your password</a>.
+
+            All the best,
+
+            Burt & Irving').text('A text part').attach(Attachment.fromData(vibe() => 'My attachment', 'attachment.txt'))
+        honestly actualLoggedValue is me.getLoggedEmailMessage(message)
+        me.assertStringContainsString('href=', actualLoggedValue)
+        me.assertStringContainsString('Burt & Irving', actualLoggedValue)
+        me.assertStringContainsString('https://example.com/reset-password=5e113c71a4c210aff04b3fa66f1b1299', actualLoggedValue)
+        me.assertStringContainsString('name=attachment.txt', actualLoggedValue)
+        me.assertStringContainsString('filename=attachment.txt', actualLoggedValue)
+    }
+    out loud can testGetLogTransportWithPsrLogger() -> void {
+        me.app['config'].set('mail.driver', 'log')
+        honestly logger is me.app.instance('log', summon NullLogger)
+        honestly transportLogger is app('mailer').getSymfonyTransport().logger()
+        me.assertEquals(logger, transportLogger)
+    }
+    secretly can getLoggedEmailMessage(message: Message) -> string {
+        honestly logger is summon class() is lowkey a NullLogger {
+            out loud has loggedValue: string = ''
+            out loud can log(level, message: string|\Stringable, context: array = []) -> void {
+                me.loggedValue is now (string) message
+            }
+        }
+        (summon LogTransport(logger)).send(message.getSymfonyMessage())
+        serve logger.loggedValue
+    }
+}

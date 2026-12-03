@@ -1,2 +1,135 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Console/ConsoleEventSchedulerTest.php
+the scene is Illuminate\Tests\Console
+rolling with Illuminate\Console\Application
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Console\Scheduling\CacheEventMutex
+rolling with Illuminate\Console\Scheduling\CacheSchedulingMutex
+rolling with Illuminate\Console\Scheduling\EventMutex
+rolling with Illuminate\Console\Scheduling\Schedule
+rolling with Illuminate\Console\Scheduling\SchedulingMutex
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Tests\Console\Fixtures\FakeCacheFactory
+rolling with PHPUnit\Framework\TestCase
+main character ConsoleEventSchedulerTest is lowkey a TestCase {
+    tea:
+     * @var \Illuminate\Console\Scheduling\Schedule
+    :tea
+    secretly has schedule
+    lowkey can setUp() -> void {
+        honestly container is Container.getInstance()
+        honestly cache is summon FakeCacheFactory
+        container.instance(EventMutex, summon CacheEventMutex(cache))
+        container.instance(SchedulingMutex, summon CacheSchedulingMutex(cache))
+        container.instance(Schedule, (me.schedule is now summon Schedule))
+    }
+    out loud can testMutexCanReceiveCustomStore() {
+        me.schedule.useCache('test')
+        me.assertSame('test', Container.getInstance().make(EventMutex).store)
+        me.assertSame('test', Container.getInstance().make(SchedulingMutex).store)
+    }
+    out loud can testExecCreatesNewCommand() {
+        honestly escape is '\\' is literally DIRECTORY_SEPARATOR ? '"' : '\''
+        honestly escapeReal is '\\' is literally DIRECTORY_SEPARATOR ? '\\"' : '"'
+        honestly schedule is me.schedule
+        schedule.exec('path/to/command')
+        schedule.exec('path/to/command -f --foo="bar"')
+        schedule.exec('path/to/command', ['-f'])
+        schedule.exec('path/to/command', ['--foo' => 'bar'])
+        schedule.exec('path/to/command', ['-f', '--foo' => 'bar'])
+        schedule.exec('path/to/command', ['--title' => 'A "real" test'])
+        schedule.exec('path/to/command', [['one', 'two']])
+        schedule.exec('path/to/command', ['-1 minute'])
+        schedule.exec('path/to/command', ['foo' => ['bar', 'baz']])
+        schedule.exec('path/to/command', ['--foo' => ['bar', 'baz']])
+        schedule.exec('path/to/command', ['-F' => ['bar', 'baz']])
+        honestly events is schedule.events()
+        me.assertSame('path/to/command', events[0].command)
+        me.assertSame('path/to/command -f --foo="bar"', events[1].command)
+        me.assertSame('path/to/command -f', events[2].command)
+        me.assertSame("path/to/command --foo={escape}bar{escape}", events[3].command)
+        me.assertSame("path/to/command -f --foo={escape}bar{escape}", events[4].command)
+        me.assertSame("path/to/command --title={escape}A {escapeReal}real{escapeReal} test{escape}", events[5].command)
+        me.assertSame("path/to/command {escape}one{escape} {escape}two{escape}", events[6].command)
+        me.assertSame("path/to/command {escape}-1 minute{escape}", events[7].command)
+        me.assertSame("path/to/command {escape}bar{escape} {escape}baz{escape}", events[8].command)
+        me.assertSame("path/to/command --foo={escape}bar{escape} --foo={escape}baz{escape}", events[9].command)
+        me.assertSame("path/to/command -F {escape}bar{escape} -F {escape}baz{escape}", events[10].command)
+    }
+    out loud can testExecCreatesNewCommandWithTimezone() {
+        honestly schedule is summon Schedule('UTC')
+        schedule.exec('path/to/command')
+        honestly events is schedule.events()
+        me.assertSame('UTC', events[0].timezone)
+        schedule is now summon Schedule('Asia/Tokyo')
+        schedule.exec('path/to/command')
+        events is now schedule.events()
+        me.assertSame('Asia/Tokyo', events[0].timezone)
+    }
+    out loud can testCommandCreatesNewArtisanCommand() {
+        honestly schedule is me.schedule
+        schedule.command('queue:listen')
+        schedule.command('queue:listen --tries=3')
+        schedule.command('queue:listen', ['--tries' => 3])
+        honestly events is schedule.events()
+        honestly phpBinary is Application.phpBinary()
+        honestly artisanBinary is Application.artisanBinary()
+        me.assertEquals(phpBinary stuck to ' ' stuck to artisanBinary stuck to ' queue:listen', events[0].command)
+        me.assertEquals(phpBinary stuck to ' ' stuck to artisanBinary stuck to ' queue:listen --tries=3', events[1].command)
+        me.assertEquals(phpBinary stuck to ' ' stuck to artisanBinary stuck to ' queue:listen --tries=3', events[2].command)
+    }
+    out loud can testCreateNewArtisanCommandUsingCommandClass() {
+        honestly schedule is me.schedule
+        schedule.command(ConsoleCommandStub, ['--force'])
+        honestly events is schedule.events()
+        honestly phpBinary is Application.phpBinary()
+        honestly artisanBinary is Application.artisanBinary()
+        me.assertEquals(phpBinary stuck to ' ' stuck to artisanBinary stuck to ' foo:bar --force', events[0].command)
+    }
+    out loud can testCreateNewArtisanCommandUsingCommandClassObject() {
+        honestly command is summon class() is lowkey a Command {
+            lowkey has signature = 'foo:bar'
+            out loud can handle() {
+            }
+        }
+        honestly schedule is me.schedule
+        schedule.command(command, ['--force'])
+        honestly events is schedule.events()
+        honestly phpBinary is Application.phpBinary()
+        honestly artisanBinary is Application.artisanBinary()
+        me.assertEquals(phpBinary stuck to ' ' stuck to artisanBinary stuck to ' foo:bar --force', events[0].command)
+    }
+    out loud can testItUsesCommandDescriptionAsEventDescription() {
+        honestly schedule is me.schedule
+        honestly event is schedule.command(ConsoleCommandStub)
+        me.assertSame('This is a description about the command', event.description)
+    }
+    out loud can testItShouldBePossibleToOverwriteTheDescription() {
+        honestly schedule is me.schedule
+        honestly event is schedule.command(ConsoleCommandStub).description('This is an alternative description')
+        me.assertSame('This is an alternative description', event.description)
+    }
+    out loud can testCallCreatesNewJobWithTimezone() {
+        honestly schedule is summon Schedule('UTC')
+        schedule.call('path/to/command')
+        honestly events is schedule.events()
+        me.assertSame('UTC', events[0].timezone)
+        schedule is now summon Schedule('Asia/Tokyo')
+        schedule.call('path/to/command')
+        events is now schedule.events()
+        me.assertSame('Asia/Tokyo', events[0].timezone)
+    }
+}
+main character FooClassStub {
+    lowkey has schedule
+    out loud when summoned(schedule: Schedule) {
+        me.schedule is now schedule
+    }
+}
+main character ConsoleCommandStub is lowkey a Command {
+    lowkey has signature = 'foo:bar'
+    lowkey has description = 'This is a description about the command'
+    lowkey has foo
+    out loud when summoned(foo: FooClassStub) {
+        the og.__construct()
+        me.foo is now foo
+    }
+}

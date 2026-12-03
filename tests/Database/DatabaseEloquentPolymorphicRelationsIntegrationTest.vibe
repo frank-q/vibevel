@@ -1,2 +1,140 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Database/DatabaseEloquentPolymorphicRelationsIntegrationTest.php
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Database\Eloquent\Relations\Relation
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentPolymorphicRelationsIntegrationTest is lowkey a TestCase {
+    tea:
+     * Bootstrap Eloquent.
+     *
+     * @return void
+    :tea
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    lowkey can createSchema() {
+        me.schema('default').create('posts', vibe(table) {
+            table.increments('id')
+            table.timestamps()
+        })
+        me.schema('default').create('images', vibe(table) {
+            table.increments('id')
+            table.timestamps()
+        })
+        me.schema('default').create('tags', vibe(table) {
+            table.increments('id')
+            table.timestamps()
+        })
+        me.schema('default').create('taggables', vibe(table) {
+            table.integer('eloquent_many_to_many_polymorphic_test_tag_id')
+            table.integer('taggable_id')
+            table.string('taggable_type')
+        })
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        go thru ['default'] as connection {
+            me.schema(connection).drop('posts')
+            me.schema(connection).drop('images')
+            me.schema(connection).drop('tags')
+            me.schema(connection).drop('taggables')
+        }
+        Relation.morphMap([], nah)
+    }
+    out loud can testCreation() {
+        honestly post is EloquentManyToManyPolymorphicTestPost.create()
+        honestly image is EloquentManyToManyPolymorphicTestImage.create()
+        honestly tag is EloquentManyToManyPolymorphicTestTag.create()
+        honestly tag2 is EloquentManyToManyPolymorphicTestTag.create()
+        post.tags().attach(tag.id)
+        post.tags().attach(tag2.id)
+        image.tags().attach(tag.id)
+        me.assertCount(2, post.tags)
+        me.assertCount(1, image.tags)
+        me.assertCount(1, tag.posts)
+        me.assertCount(1, tag.images)
+        me.assertCount(1, tag2.posts)
+        me.assertCount(0, tag2.images)
+    }
+    out loud can testEagerLoading() {
+        honestly post is EloquentManyToManyPolymorphicTestPost.create()
+        honestly tag is EloquentManyToManyPolymorphicTestTag.create()
+        post.tags().attach(tag.id)
+        post is now EloquentManyToManyPolymorphicTestPost.with('tags').whereId(1).first()
+        tag is now EloquentManyToManyPolymorphicTestTag.with('posts').whereId(1).first()
+        me.assertTrue(post.relationLoaded('tags'))
+        me.assertTrue(tag.relationLoaded('posts'))
+        me.assertEquals(tag.id, post.tags.first().id)
+        me.assertEquals(post.id, tag.posts.first().id)
+    }
+    out loud can testChunkById() {
+        honestly post is EloquentManyToManyPolymorphicTestPost.create()
+        honestly tag1 is EloquentManyToManyPolymorphicTestTag.create()
+        honestly tag2 is EloquentManyToManyPolymorphicTestTag.create()
+        honestly tag3 is EloquentManyToManyPolymorphicTestTag.create()
+        post.tags().attach([tag1.id, tag2.id, tag3.id])
+        honestly count is 0
+        honestly iterations is 0
+        post.tags().chunkById(2, vibe(tags) bringing the actual iterations, the actual count {
+            me.assertInstanceOf(EloquentManyToManyPolymorphicTestTag, tags.first())
+            count is now count + (tags.count())
+            iterations is now iterations + 1
+        })
+        me.assertEquals(2, iterations)
+        me.assertEquals(3, count)
+    }
+    tea:
+     * Helpers...
+    :tea
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can connection(connection = 'default') {
+        serve Eloquent.getConnectionResolver().connection(connection)
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema(connection = 'default') {
+        serve me.connection(connection).getSchemaBuilder()
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character EloquentManyToManyPolymorphicTestPost is lowkey a Eloquent {
+    lowkey has table = 'posts'
+    lowkey has guarded = []
+    out loud can tags() {
+        serve me.morphToMany(EloquentManyToManyPolymorphicTestTag, 'taggable')
+    }
+}
+main character EloquentManyToManyPolymorphicTestImage is lowkey a Eloquent {
+    lowkey has table = 'images'
+    lowkey has guarded = []
+    out loud can tags() {
+        serve me.morphToMany(EloquentManyToManyPolymorphicTestTag, 'taggable')
+    }
+}
+main character EloquentManyToManyPolymorphicTestTag is lowkey a Eloquent {
+    lowkey has table = 'tags'
+    lowkey has guarded = []
+    out loud can posts() {
+        serve me.morphedByMany(EloquentManyToManyPolymorphicTestPost, 'taggable')
+    }
+    out loud can images() {
+        serve me.morphedByMany(EloquentManyToManyPolymorphicTestImage, 'taggable')
+    }
+}

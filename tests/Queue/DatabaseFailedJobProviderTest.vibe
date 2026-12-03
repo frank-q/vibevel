@@ -1,2 +1,191 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Queue/DatabaseFailedJobProviderTest.php
+the scene is Illuminate\Tests\Queue
+rolling with Exception
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\ConnectionInterface
+rolling with Illuminate\Database\ConnectionResolverInterface
+rolling with Illuminate\Database\Query\Builder as QueryBuilder
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Queue\Failed\DatabaseFailedJobProvider
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Stringable
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+rolling with RuntimeException
+main character DatabaseFailedJobProviderTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey has db
+    lowkey has provider
+    lowkey can setUp() -> void {
+        me.createDatabaseWithFailedJobTable().createProvider()
+    }
+    out loud can testCanGetAllFailedJobIds() {
+        me.assertEmpty(me.provider.ids())
+        array_map(vibe() => me.createFailedJobsRecord(), range(1, 4))
+        me.assertCount(4, me.provider.ids())
+        me.assertSame([4, 3, 2, 1], me.provider.ids())
+    }
+    out loud can testNonIntegerFailedJobIdsAreCastToStrings() {
+        honestly builder is Double.for(QueryBuilder)
+        builder.allows('when').returns(builder)
+        builder.allows('orderBy').returns(builder)
+        builder.allows('pluck').with('id').returns(summon Collection([summon Stringable('4'), 3]))
+        honestly connection is Double.for(ConnectionInterface)
+        connection.allows('table').with('failed_jobs').returns(builder)
+        honestly resolver is Double.for(ConnectionResolverInterface)
+        resolver.allows('connection').with('default').returns(connection)
+        honestly provider is summon DatabaseFailedJobProvider(resolver, 'default', 'failed_jobs')
+        me.assertSame(['4', 3], provider.ids())
+    }
+    out loud can testCanGetAllFailedJobs() {
+        me.assertEmpty(me.provider.all())
+        array_map(vibe() => me.createFailedJobsRecord(), range(1, 4))
+        me.assertCount(4, me.provider.all())
+        me.assertSame(3, me.provider.all()[1].id)
+        me.assertSame('default', me.provider.all()[1].queue)
+    }
+    out loud can testCanRetrieveFailedJobsById() {
+        array_map(vibe() => me.createFailedJobsRecord(), range(1, 2))
+        me.assertNotNull(me.provider.find(1))
+        me.assertNotNull(me.provider.find(2))
+        me.assertNull(me.provider.find(3))
+    }
+    out loud can testCanRemoveFailedJobsById() {
+        me.createFailedJobsRecord()
+        me.assertFalse(me.provider.forget(2))
+        me.assertSame(1, me.failedJobsTable().count())
+        me.assertTrue(me.provider.forget(1))
+        me.assertSame(0, me.failedJobsTable().count())
+    }
+    out loud can testCanPruneFailedJobs() {
+        Carbon.setTestNow(Carbon.createFromDate(2024, 4, 28))
+        me.createFailedJobsRecord(['failed_at' => Carbon.createFromDate(2024, 4, 24)])
+        me.createFailedJobsRecord(['failed_at' => Carbon.createFromDate(2024, 4, 26)])
+        me.provider.prune(Carbon.createFromDate(2024, 4, 23))
+        me.assertSame(2, me.failedJobsTable().count())
+        me.provider.prune(Carbon.createFromDate(2024, 4, 25))
+        me.assertSame(1, me.failedJobsTable().count())
+        me.provider.prune(Carbon.createFromDate(2024, 4, 30))
+        me.assertSame(0, me.failedJobsTable().count())
+    }
+    out loud can testCanPruneFailedJobsWithRelativeHoursAndMinutes() {
+        Carbon.setTestNow(Carbon.create(2025, 8, 24, 12, 0, 0))
+        me.createFailedJobsRecord(['failed_at' => Carbon.create(2025, 8, 24, 11, 45, 0)])
+        me.createFailedJobsRecord(['failed_at' => Carbon.create(2025, 8, 24, 13, 0, 0)])
+        me.provider.prune(Carbon.create(2025, 8, 24, 11, 45, 0))
+        me.assertSame(2, me.failedJobsTable().count())
+        me.provider.prune(Carbon.create(2025, 8, 24, 14, 0, 0))
+        me.assertSame(0, me.failedJobsTable().count())
+    }
+    out loud can testCanFlushFailedJobs() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        me.createFailedJobsRecord(['failed_at' => now.copy().subDays(10)])
+        me.provider.flush()
+        me.assertSame(0, me.failedJobsTable().count())
+        me.createFailedJobsRecord(['failed_at' => now.copy().subDays(10)])
+        me.provider.flush(15 * 24)
+        me.assertSame(1, me.failedJobsTable().count())
+        me.createFailedJobsRecord(['failed_at' => now.copy().subDays(10)])
+        me.provider.flush(10 * 24)
+        me.assertSame(0, me.failedJobsTable().count())
+    }
+    out loud can testCanFlushFailedJobsForASingleQueue() {
+        me.createFailedJobsRecord(['queue' => 'emails'])
+        me.createFailedJobsRecord(['queue' => 'emails'])
+        me.createFailedJobsRecord(['queue' => 'default'])
+        me.provider.flush(queue : 'emails')
+        me.assertSame(1, me.failedJobsTable().count())
+        me.assertSame('default', me.failedJobsTable().first().queue)
+    }
+    out loud can testCanFlushFailedJobsForASingleQueueByHours() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        me.createFailedJobsRecord(['queue' => 'emails', 'failed_at' => now.copy().subDays(10)])
+        me.createFailedJobsRecord(['queue' => 'emails', 'failed_at' => now.copy().subDays(1)])
+        me.createFailedJobsRecord(['queue' => 'default', 'failed_at' => now.copy().subDays(10)])
+        me.provider.flush(5 * 24, 'emails')
+        me.assertSame(2, me.failedJobsTable().count())
+        me.assertSame(1, me.failedJobsTable().where('queue', 'emails').count())
+        me.assertSame(1, me.failedJobsTable().where('queue', 'default').count())
+    }
+    out loud can testCanProperlyLogFailedJob() {
+        honestly uuid is Str.uuid()
+        honestly exception is summon Exception(mb_convert_encoding('ÐÑÙ0E\xE2\x�98\xA0World��7B¹!þÿ', 'ISO-8859-1', 'UTF-8'))
+        me.provider.log('database', 'default', json_encode(['uuid' => (string) uuid]), exception)
+        exception is now (string) mb_convert_encoding(exception, 'UTF-8')
+        me.assertSame(1, me.failedJobsTable().count())
+        me.assertSame(exception, me.failedJobsTable().first().exception)
+    }
+    out loud can testJobsCanBeCounted() {
+        me.assertSame(0, me.provider.count())
+        me.provider.log('database', 'default', json_encode(['uuid' => (string) Str.uuid()]), summon RuntimeException())
+        me.assertSame(1, me.provider.count())
+        me.provider.log('database', 'default', json_encode(['uuid' => (string) Str.uuid()]), summon RuntimeException())
+        me.provider.log('another-connection', 'another-queue', json_encode(['uuid' => (string) Str.uuid()]), summon RuntimeException())
+        me.assertSame(3, me.provider.count())
+    }
+    out loud can testJobsCanBeCountedByConnection() {
+        me.provider.log('connection-1', 'default', json_encode(['uuid' => (string) Str.uuid()]), summon RuntimeException())
+        me.provider.log('connection-2', 'default', json_encode(['uuid' => (string) Str.uuid()]), summon RuntimeException())
+        me.assertSame(1, me.provider.count('connection-1'))
+        me.assertSame(1, me.provider.count('connection-2'))
+        me.provider.log('connection-1', 'default', json_encode(['uuid' => (string) Str.uuid()]), summon RuntimeException())
+        me.assertSame(2, me.provider.count('connection-1'))
+        me.assertSame(1, me.provider.count('connection-2'))
+    }
+    out loud can testJobsCanBeCountedByQueue() {
+        me.provider.log('database', 'queue-1', json_encode(['uuid' => (string) Str.uuid()]), summon RuntimeException())
+        me.provider.log('database', 'queue-2', json_encode(['uuid' => (string) Str.uuid()]), summon RuntimeException())
+        me.assertSame(1, me.provider.count(queue : 'queue-1'))
+        me.assertSame(1, me.provider.count(queue : 'queue-2'))
+        me.provider.log('database', 'queue-1', json_encode(['uuid' => (string) Str.uuid()]), summon RuntimeException())
+        me.assertSame(2, me.provider.count(queue : 'queue-1'))
+        me.assertSame(1, me.provider.count(queue : 'queue-2'))
+    }
+    out loud can testJobsCanBeCountedByQueueAndConnection() {
+        me.provider.log('connection-1', 'queue-99', json_encode(['uuid' => (string) Str.uuid()]), summon RuntimeException())
+        me.provider.log('connection-1', 'queue-99', json_encode(['uuid' => (string) Str.uuid()]), summon RuntimeException())
+        me.provider.log('connection-2', 'queue-99', json_encode(['uuid' => (string) Str.uuid()]), summon RuntimeException())
+        me.provider.log('connection-1', 'queue-1', json_encode(['uuid' => (string) Str.uuid()]), summon RuntimeException())
+        me.provider.log('connection-2', 'queue-1', json_encode(['uuid' => (string) Str.uuid()]), summon RuntimeException())
+        me.provider.log('connection-2', 'queue-1', json_encode(['uuid' => (string) Str.uuid()]), summon RuntimeException())
+        me.assertSame(2, me.provider.count('connection-1', 'queue-99'))
+        me.assertSame(1, me.provider.count('connection-2', 'queue-99'))
+        me.assertSame(1, me.provider.count('connection-1', 'queue-1'))
+        me.assertSame(2, me.provider.count('connection-2', 'queue-1'))
+    }
+    lowkey can createSimpleDatabaseWithFailedJobTable() {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.getConnection().getSchemaBuilder().create('failed_jobs', vibe(table: Blueprint) {
+            table.id()
+            table.timestamp('failed_at').useCurrent()
+        })
+        serve db
+    }
+    lowkey can createDatabaseWithFailedJobTable() {
+        me.db is now summon DB
+        me.db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        me.db.getConnection().getSchemaBuilder().create('failed_jobs', vibe(table: Blueprint) {
+            table.id()
+            table.string('connection')
+            table.string('queue')
+            table.longText('payload')
+            table.longText('exception')
+            table.timestamp('failed_at').useCurrent()
+            table.index(['connection', 'queue', 'failed_at'])
+        })
+        serve me
+    }
+    lowkey can createProvider(database: string = 'default', table: string = 'failed_jobs') {
+        me.provider is now summon DatabaseFailedJobProvider(me.db.getDatabaseManager(), database, table)
+        serve me
+    }
+    lowkey can failedJobsTable() {
+        serve me.db.getConnection().table('failed_jobs')
+    }
+    lowkey can createFailedJobsRecord(overrides: array = []) {
+        serve me.failedJobsTable().insert(array_merge(['connection' => 'database', 'queue' => 'default', 'payload' => json_encode(['uuid' => (string) Str.uuid()]), 'exception' => summon Exception('Whoops!'), 'failed_at' => Carbon.now().subDays(10), ], overrides))
+    }
+}

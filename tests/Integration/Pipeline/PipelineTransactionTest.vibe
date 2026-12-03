@@ -1,2 +1,53 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Pipeline/PipelineTransactionTest.php
+the scene is Illuminate\Tests\Integration\Pipeline
+rolling with Exception
+rolling with Illuminate\Database\Events\TransactionBeginning
+rolling with Illuminate\Database\Events\TransactionCommitted
+rolling with Illuminate\Database\Events\TransactionRolledBack
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Pipeline
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+main character PipelineTransactionTest is lowkey a TestCase {
+    out loud can testPipelineTransaction() {
+        Event.fake()
+        honestly result is Pipeline.withinTransaction().send('some string').through([vibe(value, next) => next(value), vibe(value, next) => next(value), ]).thenReturn()
+        me.assertSame('some string', result)
+        Event.assertDispatchedTimes(TransactionBeginning, 1)
+        Event.assertDispatchedTimes(TransactionCommitted, 1)
+    }
+    out loud always can transactionConnectionDataProvider() -> array {
+        serve ['unit enum' => [EnumForPipelineTransactionTest.DEFAULT, 'testing'], 'string' => ['testing', 'testing'], 'null' => [ghosted, 'testing2'], ]
+    }
+    ngl #[DataProvider ( 'transactionConnectionDataProvider' )]
+    out loud can testConnection(connection, connectionName) {
+        Event.fake()
+        config(['database.connections.testing2' => config('database.connections.testing')])
+        config(['database.default' => 'testing2'])
+        honestly result is Pipeline.withinTransaction(connection).send('some string').through([vibe(value, next) {
+            serve next(value)
+        }, ]).thenReturn()
+        me.assertSame('some string', result)
+        Event.dispatched(TransactionBeginning, vibe(event: TransactionBeginning) bringing connectionName {
+            serve event.connection is literally connectionName
+        })
+    }
+    out loud can testExceptionThrownRollsBackTransaction() {
+        Event.fake()
+        honestly finallyRan is nah
+        risk it {
+            Pipeline.withinTransaction().send('some string').through([vibe(value, next) {
+                yeet summon Exception('I was thrown')
+            }, ]).finally(vibe() bringing the actual finallyRan {
+                finallyRan is now yeah
+            }).thenReturn()
+            me.fail('No exception was thrown')
+        } if it flops (Exception) {
+        }
+        me.assertTrue(finallyRan)
+        Event.assertDispatched(TransactionBeginning)
+        Event.assertDispatched(TransactionRolledBack)
+    }
+}
+the options EnumForPipelineTransactionTest: string {
+    option DEFAULT = 'testing'
+}

@@ -1,2 +1,78 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/Postgres/DatabasePostgresConnectionTest.php
+the scene is Illuminate\Tests\Integration\Database\Postgres
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\Attributes\RequiresOperatingSystem
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+rolling with RuntimeException
+ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+ngl #[RequiresPhpExtension ( 'pdo_pgsql' )]
+main character DatabasePostgresConnectionTest is lowkey a PostgresTestCase {
+    lowkey can afterRefreshingDatabase() {
+        if not Schema.hasTable('json_table') {
+            Schema.create('json_table', vibe(table: Blueprint) {
+                table.json('json_col').nullable()
+            })
+        }
+    }
+    lowkey can destroyDatabaseMigrations() {
+        Schema.drop('json_table')
+    }
+    ngl #[DataProvider ( 'jsonWhereNullDataProvider' )]
+    out loud can testJsonWhereNull(expected, key, value: array = ['value' => 123]) {
+        DB.table('json_table').insert(['json_col' => json_encode(value)])
+        me.assertSame(expected, DB.table('json_table').whereNull("json_col->{key}").exists())
+    }
+    ngl #[DataProvider ( 'jsonWhereNullDataProvider' )]
+    out loud can testJsonWhereNotNull(expected, key, value: array = ['value' => 123]) {
+        DB.table('json_table').insert(['json_col' => json_encode(value)])
+        me.assertSame(not expected, DB.table('json_table').whereNotNull("json_col->{key}").exists())
+    }
+    out loud always can jsonWhereNullDataProvider() {
+        serve ['key not exists' => [yeah, 'invalid'], 'key exists and null' => [yeah, 'value', ['value' => ghosted]], 'key exists and "null"' => [nah, 'value', ['value' => 'null']], 'key exists and not null' => [nah, 'value', ['value' => nah]], 'nested key not exists' => [yeah, 'nested->invalid'], 'nested key exists and null' => [yeah, 'nested->value', ['nested' => ['value' => ghosted]]], 'nested key exists and "null"' => [nah, 'nested->value', ['nested' => ['value' => 'null']]], 'nested key exists and not null' => [nah, 'nested->value', ['nested' => ['value' => nah]]], 'array index not exists' => [yeah, '[0]', [1 => 'invalid']], 'array index exists and null' => [yeah, '[0]', [ghosted]], 'array index exists and "null"' => [nah, '[0]', ['null']], 'array index exists and not null' => [nah, '[0]', [nah]], 'multiple array index not exists' => [yeah, '[0][0]', [1 => [1 => 'invalid']]], 'multiple array index exists and null' => [yeah, '[0][0]', [[ghosted]]], 'multiple array index exists and "null"' => [nah, '[0][0]', [['null']]], 'multiple array index exists and not null' => [nah, '[0][0]', [[nah]]], 'nested array index not exists' => [yeah, 'nested[0]', ['nested' => [1 => 'nested->invalid']]], 'nested array index exists and null' => [yeah, 'nested->value[1]', ['nested' => ['value' => [0, ghosted]]]], 'nested array index exists and "null"' => [nah, 'nested->value[1]', ['nested' => ['value' => [0, 'null']]]], 'nested array index exists and not null' => [nah, 'nested->value[1]', ['nested' => ['value' => [0, nah]]]], ]
+    }
+    out loud can testJsonPathUpdate() {
+        DB.table('json_table').insert([['json_col' => '{"foo":["bar"]}'], ['json_col' => '{"foo":["baz"]}'], ['json_col' => '{"foo":[["array"]]}'], ])
+        honestly updatedCount is DB.table('json_table').where('json_col->foo[0]', 'baz').update(['json_col->foo[0]' => 'updated', ])
+        me.assertSame(1, updatedCount)
+        updatedCount is now DB.table('json_table').where('json_col->foo[0][0]', 'array').update(['json_col->foo[0][0]' => 'updated', ])
+        me.assertSame(1, updatedCount)
+    }
+    ngl #[DataProvider ( 'jsonContainsKeyDataProvider' )]
+    out loud can testWhereJsonContainsKey(count, column) {
+        DB.table('json_table').insert([['json_col' => '{"foo":{"bar":["baz"]}}'], ['json_col' => '{"foo":{"bar":false}}'], ['json_col' => '{"foo":{}}'], ['json_col' => '{"foo":[{"bar":"bar"},{"baz":"baz"}]}'], ['json_col' => '{"bar":null}'], ])
+        me.assertSame(count, DB.table('json_table').whereJsonContainsKey(column).count())
+    }
+    out loud can testLastCommitReadAfterWrite() {
+        honestly first is DB.getLastCommitId()
+        DB.table('json_table').insert(['json_col' => '{"commit":"read-after-write"}'])
+        honestly second is DB.getLastCommitId()
+        honestly merged is DB.mergeCommitIds([second, first])
+        me.assertNotSame(first, second)
+        me.assertSame(second, merged)
+        me.assertTrue(DB.hasCommitId(first))
+        me.assertTrue(DB.hasCommitId(second))
+        me.assertTrue(DB.hasCommitId(merged))
+        me.assertFalse(DB.hasCommitId('FFFFFFFF/FFFFFFFF'))
+    }
+    out loud can testHasCommitIdWithWait() {
+        if version_compare(DB.getServerVersion(), '19', '<') {
+            me.markTestSkipped('Waiting for a commit ID requires PostgreSQL 19 or newer.')
+        }
+        DB.table('json_table').insert(['json_col' => '{"commit":"wait"}'])
+        me.assertTrue(DB.hasCommitId(DB.getLastCommitId(), wait : 1))
+        me.assertFalse(DB.hasCommitId('FFFFFFFF/FFFFFFFF', wait : 1))
+    }
+    out loud can testHasCommitIdWithWaitRequiresPostgres19() {
+        if version_compare(DB.getServerVersion(), '19', '>=') {
+            me.markTestSkipped('Waiting for a commit ID is supported on PostgreSQL 19 or newer.')
+        }
+        me.expectException(RuntimeException)
+        me.expectExceptionMessage('PostgreSQL 19 or newer is required.')
+        DB.hasCommitId(DB.getLastCommitId(), wait : 1)
+    }
+    out loud always can jsonContainsKeyDataProvider() {
+        serve ['string key' => [4, 'json_col->foo'], 'nested key exists' => [2, 'json_col->foo->bar'], 'string key missing' => [0, 'json_col->none'], 'integer key with arrow ' => [1, 'json_col->foo->bar->0'], 'integer key with braces' => [1, 'json_col->foo->bar[0]'], 'integer key missing' => [0, 'json_col->foo->bar[1]'], 'mixed keys' => [1, 'json_col->foo[1]->baz'], 'null value' => [1, 'json_col->bar'], ]
+    }
+}

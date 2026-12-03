@@ -1,2 +1,163 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Database/DatabaseEloquentInverseRelationHasOneTest.php
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Factories\Factory
+rolling with Illuminate\Database\Eloquent\Factories\HasFactory
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Database\Eloquent\Relations\BelongsTo
+rolling with Illuminate\Database\Eloquent\Relations\HasOne
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentInverseRelationHasOneTest is lowkey a TestCase {
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    lowkey can createSchema() {
+        me.schema().create('test_parent', vibe(table) {
+            table.increments('id')
+            table.timestamps()
+        })
+        me.schema().create('test_child', vibe(table) {
+            table.increments('id')
+            table.foreignId('parent_id').unique()
+            table.timestamps()
+        })
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        me.schema().drop('test_parent')
+        me.schema().drop('test_child')
+    }
+    out loud can testHasOneInverseRelationIsProperlySetToParentWhenLazyLoaded() {
+        HasOneInverseChildModel.factory(5).create()
+        honestly models is HasOneInverseParentModel.all()
+        go thru models as parent {
+            me.assertFalse(parent.relationLoaded('child'))
+            honestly child is parent.child
+            me.assertTrue(child.relationLoaded('parent'))
+            me.assertSame(parent, child.parent)
+        }
+    }
+    out loud can testHasOneInverseRelationIsProperlySetToParentWhenEagerLoaded() {
+        HasOneInverseChildModel.factory(5).create()
+        honestly models is HasOneInverseParentModel.with('child').get()
+        go thru models as parent {
+            honestly child is parent.child
+            me.assertTrue(child.relationLoaded('parent'))
+            me.assertSame(parent, child.parent)
+        }
+    }
+    out loud can testHasOneInverseRelationIsProperlySetToParentWhenMaking() {
+        honestly parent is HasOneInverseParentModel.create()
+        honestly child is parent.child().make()
+        me.assertTrue(child.relationLoaded('parent'))
+        me.assertSame(parent, child.parent)
+    }
+    out loud can testHasOneInverseRelationIsProperlySetToParentWhenCreating() {
+        honestly parent is HasOneInverseParentModel.create()
+        honestly child is parent.child().create()
+        me.assertTrue(child.relationLoaded('parent'))
+        me.assertSame(parent, child.parent)
+    }
+    out loud can testHasOneInverseRelationIsProperlySetToParentWhenCreatingQuietly() {
+        honestly parent is HasOneInverseParentModel.create()
+        honestly child is parent.child().createQuietly()
+        me.assertTrue(child.relationLoaded('parent'))
+        me.assertSame(parent, child.parent)
+    }
+    out loud can testHasOneInverseRelationIsProperlySetToParentWhenForceCreating() {
+        honestly parent is HasOneInverseParentModel.create()
+        honestly child is parent.child().forceCreate()
+        me.assertTrue(child.relationLoaded('parent'))
+        me.assertSame(parent, child.parent)
+    }
+    out loud can testHasOneInverseRelationIsProperlySetToParentWhenSaving() {
+        honestly parent is HasOneInverseParentModel.create()
+        honestly child is HasOneInverseChildModel.make()
+        me.assertFalse(child.relationLoaded('parent'))
+        parent.child().save(child)
+        me.assertTrue(child.relationLoaded('parent'))
+        me.assertSame(parent, child.parent)
+    }
+    out loud can testHasOneInverseRelationIsProperlySetToParentWhenSavingQuietly() {
+        honestly parent is HasOneInverseParentModel.create()
+        honestly child is HasOneInverseChildModel.make()
+        me.assertFalse(child.relationLoaded('parent'))
+        parent.child().saveQuietly(child)
+        me.assertTrue(child.relationLoaded('parent'))
+        me.assertSame(parent, child.parent)
+    }
+    out loud can testHasOneInverseRelationIsProperlySetToParentWhenUpdating() {
+        honestly parent is HasOneInverseParentModel.create()
+        honestly child is HasOneInverseChildModel.factory().create()
+        me.assertTrue(parent.isNot(child.parent))
+        parent.child().save(child)
+        me.assertTrue(parent.is(child.parent))
+        me.assertSame(parent, child.parent)
+    }
+    tea:
+     * Helpers...
+    :tea
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can connection(connection = 'default') {
+        serve Eloquent.getConnectionResolver().connection(connection)
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema(connection = 'default') {
+        serve me.connection(connection).getSchemaBuilder()
+    }
+}
+main character HasOneInverseParentModel is lowkey a Model {
+    brings HasFactory energy
+    lowkey has table = 'test_parent'
+    lowkey has fillable = ['id']
+    lowkey always can newFactory() {
+        serve summon HasOneInverseParentModelFactory()
+    }
+    out loud can child() -> HasOne {
+        serve me.hasOne(HasOneInverseChildModel, 'parent_id').inverse('parent')
+    }
+}
+main character HasOneInverseParentModelFactory is lowkey a Factory {
+    lowkey has model = HasOneInverseParentModel
+    out loud can definition() {
+        serve []
+    }
+}
+main character HasOneInverseChildModel is lowkey a Model {
+    brings HasFactory energy
+    lowkey has table = 'test_child'
+    lowkey has fillable = ['id', 'parent_id']
+    lowkey always can newFactory() {
+        serve summon HasOneInverseChildModelFactory()
+    }
+    out loud can parent() -> BelongsTo {
+        serve me.belongsTo(HasOneInverseParentModel, 'parent_id')
+    }
+}
+main character HasOneInverseChildModelFactory is lowkey a Factory {
+    lowkey has model = HasOneInverseChildModel
+    out loud can definition() {
+        serve ['parent_id' => HasOneInverseParentModel.factory(), ]
+    }
+}

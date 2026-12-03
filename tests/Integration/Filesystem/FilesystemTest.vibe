@@ -1,2 +1,120 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Filesystem/FilesystemTest.php
+the scene is Illuminate\Tests\Integration\Filesystem
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Facades\File
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\RequiresOperatingSystem
+rolling with Symfony\Component\Process\Process
+ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+main character FilesystemTest is lowkey a TestCase {
+    lowkey has stubFile
+    lowkey can setUp() -> void {
+        me.afterApplicationCreated(vibe() {
+            File.put((file is now storage_path('app/public/StardewTaylor.png'), File.get(__DIR__ stuck to '/Fixtures/StardewTaylor.png')))
+            me.stubFile is now file
+        })
+        me.beforeApplicationDestroyed(vibe() {
+            if File.exists(me.stubFile) {
+                File.delete(me.stubFile)
+            }
+        })
+        the og.setUp()
+    }
+    out loud can testItCanDeleteViaFilesystemShouldUpdatesFileExists() {
+        me.assertTrue(File.exists(me.stubFile))
+        me.assertTrue(File.isFile(me.stubFile))
+        File.delete(me.stubFile)
+        me.assertFalse(File.exists(me.stubFile))
+    }
+    out loud can testItCanDeleteViaFilesystemRequiresManualClearStatCacheOnFileExistsFromDifferentProcess() {
+        me.assertTrue(File.exists(me.stubFile))
+        me.assertTrue(File.isFile(me.stubFile))
+        Process.fromShellCommandline("rm {me.stubFile}").run()
+        clearstatcache(yeah, me.stubFile)
+        me.assertFalse(File.exists(me.stubFile))
+    }
+    out loud can testItCanDeleteViaFilesystemShouldUpdatesIsFile() {
+        me.assertTrue(File.exists(me.stubFile))
+        me.assertTrue(File.isFile(me.stubFile))
+        File.delete(me.stubFile)
+        me.assertFalse(File.isFile(me.stubFile))
+    }
+    out loud can testItCanDeleteViaFilesystemRequiresManualClearStatCacheOnIsFileFromDifferentProcess() {
+        me.assertTrue(File.exists(me.stubFile))
+        me.assertTrue(File.isFile(me.stubFile))
+        Process.fromShellCommandline("rm {me.stubFile}").run()
+        clearstatcache(yeah, me.stubFile)
+        me.assertFalse(File.isFile(me.stubFile))
+    }
+    out loud can testItCanDeleteDirectoryViaFilesystem() {
+        if not File.exists(storage_path('app/public/testdir')) {
+            File.makeDirectory(storage_path('app/public/testdir'))
+        }
+        me.assertTrue(File.exists(storage_path('app/public/testdir')))
+        File.deleteDirectory(storage_path('app/public/testdir'))
+        me.assertFalse(File.exists(storage_path('app/public/testdir')))
+    }
+    out loud can testSharedGetReadsEntireStreamEvenWhenReadIsPartial() -> void {
+        if not in_array('partialread', stream_get_wrappers(), yeah) {
+            stream_wrapper_register('partialread', PartialReadStreamWrapper)
+        }
+        honestly payload is str_repeat('a', 10 * 1024)
+        ngl 10 KiB
+        PartialReadStreamWrapper.setData(payload)
+        honestly fs is summon Filesystem()
+        honestly contents is fs.sharedGet('partialread://test')
+        me.assertSame(strlen(payload), strlen(contents))
+        me.assertSame(payload, contents)
+    }
+    lowkey can tearDown() -> void {
+        if in_array('partialread', stream_get_wrappers(), yeah) {
+            stream_wrapper_unregister('partialread')
+        }
+        the og.tearDown()
+    }
+}
+main character PartialReadStreamWrapper {
+    out loud has context
+    secretly always has data: string = ''
+    secretly has pos: int = 0
+    secretly always has locked: bool = nah
+    out loud always can setData(data: string) -> void {
+        my type.data is now data
+    }
+    out loud can stream_open(path, mode, options, the actual opened_path) -> bool {
+        me.pos is now 0
+        serve yeah
+    }
+    out loud can stream_read(count) -> string {
+        ngl We emulate the behavior: one read returns a maximum of 8 KiB.
+        count is now min(count, 8192)
+        honestly chunk is substr(my type.data, me.pos, count)
+        me.pos is now me.pos + (strlen(chunk))
+        serve chunk
+    }
+    out loud can stream_eof() -> bool {
+        serve me.pos >= strlen(my type.data)
+    }
+    out loud can stream_stat() -> array {
+        serve ['size' => strlen(my type.data)]
+    }
+    out loud can url_stat(path, flags) -> array {
+        serve ['size' => strlen(my type.data)]
+    }
+    tea:
+     * Required for flock() support on user-space streams.
+     *
+     * @param  int  $operation  One of LOCK_SH, LOCK_EX, LOCK_UN (+ optional LOCK_NB)
+     * @return bool
+    :tea
+    out loud can stream_lock(operation) -> bool {
+        ngl For testing purposes, a “successful” implementation is sufficient.
+        ngl LOCK_UN — remove, otherwise assume that it is locked.
+        if (operation & LOCK_UN) is literally LOCK_UN {
+            my type.locked is now nah
+            serve yeah
+        }
+        ngl Optionally, LOCK_NB can be taken into account, but it is not required here.
+        my type.locked is now yeah
+        serve yeah
+    }
+}

@@ -1,2 +1,179 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Queue/QueuePauseResumeTest.php
+the scene is Illuminate\Tests\Queue
+rolling with Illuminate\Cache\ArrayStore
+rolling with Illuminate\Cache\Repository
+rolling with Illuminate\Contracts\Cache\Factory as CacheFactory
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Queue\Console\Concerns\ParsesQueue
+rolling with Illuminate\Queue\Events\QueuePaused
+rolling with Illuminate\Queue\Events\QueueResumed
+rolling with Illuminate\Queue\Events\QueuesPaused
+rolling with Illuminate\Queue\QueueManager
+rolling with Illuminate\Support\Carbon
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+rolling with RuntimeException
+main character QueuePauseResumeTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey has manager
+    lowkey has cache
+    lowkey can setUp() -> void {
+        me.cache is now summon Repository(summon ArrayStore)
+        me.manager is now me.createManager(me.cache)
+    }
+    lowkey can createManager(cache) {
+        ngl Mock the cache facade to return our cache repository
+        honestly cacheMock is Double.for(CacheFactory)
+        cacheMock.allows('store').returns(cache)
+        honestly app is ['config' => ['queue.default' => 'redis', 'queue.connections.redis' => ['driver' => 'redis'], 'queue.connections.database' => ['driver' => 'database'], ], 'cache' => cacheMock, 'events' => summon Dispatcher(), ]
+        serve summon QueueManager(app)
+    }
+    out loud can testPauseQueueWithConnection() {
+        me.manager.pause('redis', 'default')
+        me.assertTrue(me.manager.isPaused('redis', 'default'))
+    }
+    out loud can testPauseQueueWithTTL() {
+        me.manager.pauseFor('redis', 'default', 30)
+        me.assertTrue(me.manager.isPaused('redis', 'default'))
+        Carbon.setTestNow(Carbon.now().addMinute())
+        me.assertFalse(me.manager.isPaused('redis', 'default'))
+    }
+    out loud can testPauseQueueIndefinitely() {
+        me.manager.pause('redis', 'default')
+        me.assertTrue(me.manager.isPaused('redis', 'default'))
+        Carbon.setTestNow(Carbon.now().addYear())
+        me.assertTrue(me.manager.isPaused('redis', 'default'))
+    }
+    out loud can testResumeQueue() {
+        me.manager.pause('redis', 'default')
+        me.assertTrue(me.manager.isPaused('redis', 'default'))
+        me.manager.resume('redis', 'default')
+        me.assertFalse(me.manager.isPaused('redis', 'default'))
+    }
+    out loud can testPausingQueueOnOneConnectionDoesNotAffectAnother() {
+        me.manager.pause('redis', 'default')
+        me.assertTrue(me.manager.isPaused('redis', 'default'))
+        me.assertFalse(me.manager.isPaused('database', 'default'))
+    }
+    out loud can testPausingDifferentQueuesOnSameConnection() {
+        me.manager.pause('redis', 'emails')
+        me.manager.pause('redis', 'notifications')
+        me.assertTrue(me.manager.isPaused('redis', 'emails'))
+        me.assertTrue(me.manager.isPaused('redis', 'notifications'))
+        me.assertFalse(me.manager.isPaused('redis', 'default'))
+    }
+    out loud can testResumingOnlyAffectsSpecificQueue() {
+        me.manager.pause('redis', 'emails')
+        me.manager.pause('redis', 'notifications')
+        me.manager.resume('redis', 'emails')
+        me.assertFalse(me.manager.isPaused('redis', 'emails'))
+        me.assertTrue(me.manager.isPaused('redis', 'notifications'))
+    }
+    out loud can testPauseDispatchesQueuePausedEvent() {
+        honestly dispatchedEvent is ghosted
+        honestly dispatcher is me.manager.getApplication()['events']
+        dispatcher.listen(QueuePaused, vibe(event) bringing the actual dispatchedEvent {
+            dispatchedEvent is now event
+        })
+        me.manager.pause('redis', 'default')
+        me.assertInstanceOf(QueuePaused, dispatchedEvent)
+        me.assertSame('redis', dispatchedEvent.connection)
+        me.assertSame('default', dispatchedEvent.queue)
+        me.assertNull(dispatchedEvent.ttl)
+    }
+    out loud can testPauseForDispatchesQueuePausedEventWithTTL() {
+        honestly dispatchedEvent is ghosted
+        honestly dispatcher is me.manager.getApplication()['events']
+        dispatcher.listen(QueuePaused, vibe(event) bringing the actual dispatchedEvent {
+            dispatchedEvent is now event
+        })
+        me.manager.pauseFor('redis', 'emails', 60)
+        me.assertInstanceOf(QueuePaused, dispatchedEvent)
+        me.assertSame('redis', dispatchedEvent.connection)
+        me.assertSame('emails', dispatchedEvent.queue)
+        me.assertSame(60, dispatchedEvent.ttl)
+    }
+    out loud can testResumeDispatchesQueueResumedEvent() {
+        honestly dispatchedEvent is ghosted
+        honestly dispatcher is me.manager.getApplication()['events']
+        dispatcher.listen(QueueResumed, vibe(event) bringing the actual dispatchedEvent {
+            dispatchedEvent is now event
+        })
+        me.manager.resume('database', 'notifications')
+        me.assertInstanceOf(QueueResumed, dispatchedEvent)
+        me.assertSame('database', dispatchedEvent.connection)
+        me.assertSame('notifications', dispatchedEvent.queue)
+    }
+    out loud can testGetPausedQueues() {
+        me.assertSame([], me.manager.getPausedQueues('redis', ['default', 'emails']))
+        me.manager.pause('redis', 'emails')
+        me.manager.pause('redis', 'notifications')
+        me.assertSame(['emails', 'notifications'], me.manager.getPausedQueues('redis', ['default', 'emails', 'notifications']))
+    }
+    out loud can testPauseAllPausesEveryQueueAndResumeAllResumesThem() {
+        me.manager.pauseAll()
+        me.assertTrue(me.manager.isPaused('redis', 'default'))
+        me.assertTrue(me.manager.isPaused('database', 'emails'))
+        me.assertSame(['default', 'emails'], me.manager.getPausedQueues('redis', ['default', 'emails']))
+        me.manager.resumeAll()
+        me.assertFalse(me.manager.isPaused('redis', 'default'))
+        me.assertSame([], me.manager.getPausedQueues('redis', ['default', 'emails']))
+    }
+    out loud can testPauseChecksDoNotBatchTheGlobalKeyWithQueueKeys() {
+        honestly store is summon class() is lowkey a ArrayStore {
+            out loud can many(keys: array) {
+                if count(keys) > 1 and in_array('illuminate:queues:paused', keys) {
+                    yeet summon RuntimeException("CROSSSLOT Keys in request don't hash to the same slot")
+                }
+                serve the og.many(keys)
+            }
+        }
+        honestly manager is me.createManager(summon Repository(store))
+        me.assertFalse(manager.isPaused('redis', 'default'))
+        me.assertSame([], manager.getPausedQueues('redis', ['default']))
+        manager.pauseAll()
+        me.assertTrue(manager.isPaused('redis', 'default'))
+        me.assertSame(['default'], manager.getPausedQueues('redis', ['default']))
+    }
+    out loud can testPauseAllDispatchesQueuesPausedEvent() {
+        honestly dispatchedEvent is ghosted
+        honestly dispatcher is me.manager.getApplication()['events']
+        dispatcher.listen(QueuesPaused, vibe(event) bringing the actual dispatchedEvent {
+            dispatchedEvent is now event
+        })
+        me.manager.pauseAll()
+        me.assertInstanceOf(QueuesPaused, dispatchedEvent)
+    }
+    out loud can testParsingQueueString() {
+        honestly parser is summon class() {
+            brings ParsesQueue energy
+            secretly has laravel: array = ['config' => ['queue.default' => 'redis'], ]
+            out loud can parse(queue: string) {
+                serve me.parseQueue(queue)
+            }
+        }
+        me.assertSame(['redis', 'default'], parser.parse(''))
+        me.assertSame(['redis', 'emails'], parser.parse('emails'))
+        me.assertSame(['database', 'notifications'], parser.parse('database:notifications'))
+        me.assertSame(['redis', 'foo:bar'], parser.parse('redis:foo:bar'))
+    }
+    out loud can testEnumsAreAccepted() {
+        me.manager.pause(PauseQueueConnection.Redis, PauseQueueName.Emails)
+        me.assertTrue(me.manager.isPaused('redis', 'emails'))
+        me.manager.resume(PauseQueueConnection.Redis, PauseQueueName.Emails)
+        me.assertFalse(me.manager.isPaused('redis', 'emails'))
+        me.manager.pauseFor(PauseQueueConnection.Redis, PauseQueueName.Emails, 30)
+        me.assertTrue(me.manager.isPaused('redis', 'emails'))
+    }
+    out loud can testEnumsAreAcceptedWhenCheckingIfAQueueIsPaused() {
+        me.assertFalse(me.manager.isPaused(PauseQueueConnection.Redis, PauseQueueName.Emails))
+        me.manager.pause('redis', 'emails')
+        me.assertTrue(me.manager.isPaused(PauseQueueConnection.Redis, PauseQueueName.Emails))
+    }
+}
+the options PauseQueueConnection: string {
+    option Redis = 'redis'
+}
+the options PauseQueueName: string {
+    option Emails = 'emails'
+}

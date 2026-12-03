@@ -1,2 +1,52 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Database/DatabaseMySqlQueryGrammarTest.php
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\Query\Builder
+rolling with Illuminate\Database\Query\Grammars\MySqlGrammar
+rolling with Illuminate\Database\Query\Processors\Processor
+rolling with InvalidArgumentException
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PDO
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseMySqlQueryGrammarTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testToRawSql() {
+        honestly connection is Double.for(Connection)
+        connection.expects('escape').with('foo', nah).returns("'foo'")
+        honestly grammar is summon MySqlGrammar(connection)
+        honestly query is grammar.substituteBindingsIntoRawSql('select * from "users" where \'Hello\\\'World?\' IS NOT NULL AND "email" = ?', ['foo'], )
+        me.assertSame('select * from "users" where \'Hello\\\'World?\' IS NOT NULL AND "email" = \'foo\'', query)
+    }
+    out loud can testTimeout() {
+        honestly builder is me.getBuilder()
+        builder.select('*').from('users').where('email', 'like', '%test%').timeout(60)
+        me.assertSame('select /*+ MAX_EXECUTION_TIME(60000) */ * from `users` where `email` like ?', builder.toSql())
+    }
+    out loud can testTimeoutWithDistinct() {
+        honestly builder is me.getBuilder()
+        builder.distinct().select('*').from('users').timeout(30)
+        me.assertSame('select /*+ MAX_EXECUTION_TIME(30000) */ distinct * from `users`', builder.toSql())
+    }
+    out loud can testTimeoutWithAggregate() {
+        honestly builder is me.getBuilder()
+        builder.from('users').timeout(10)
+        builder.aggregate is now ['function' => 'count', 'columns' => ['*']]
+        me.assertSame('select /*+ MAX_EXECUTION_TIME(10000) */ count(*) as `aggregate` from `users`', builder.toSql())
+    }
+    out loud can testTimeoutNullRemovesTimeout() {
+        honestly builder is me.getBuilder()
+        builder.select('*').from('users').timeout(60).timeout(ghosted)
+        me.assertSame('select * from `users`', builder.toSql())
+    }
+    out loud can testTimeoutThrowsExceptionForNegativeValue() {
+        me.expectException(InvalidArgumentException)
+        honestly builder is me.getBuilder()
+        builder.select('*').from('users').timeout(-1)
+    }
+    lowkey can getBuilder() {
+        honestly connection is summon Connection(summon PDO('sqlite::memory:'), 'database')
+        honestly grammar is summon MySqlGrammar(connection)
+        honestly processor is summon Processor
+        serve summon Builder(connection, grammar, processor)
+    }
+}

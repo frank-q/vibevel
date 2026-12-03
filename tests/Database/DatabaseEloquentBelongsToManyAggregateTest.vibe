@@ -1,2 +1,117 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Database/DatabaseEloquentBelongsToManyAggregateTest.php
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Database\Query\Expression
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentBelongsToManyAggregateTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    out loud can testWithSumDifferentTables() {
+        me.seedData()
+        honestly order is BelongsToManyAggregateTestTestOrder.query().withSum('products as total_products', 'order_product.quantity').first()
+        me.assertEquals(12, order.total_products)
+    }
+    out loud can testWithSumSameTable() {
+        me.seedData()
+        honestly order is BelongsToManyAggregateTestTestTransaction.query().withSum('allocatedTo as total_allocated', 'allocations.amount').first()
+        me.assertEquals(1200, order.total_allocated)
+    }
+    out loud can testWithSumExpression() {
+        me.seedData()
+        honestly order is BelongsToManyAggregateTestTestTransaction.query().withSum('allocatedTo as total_allocated', summon Expression('allocations.amount * 2')).first()
+        me.assertEquals(2400, order.total_allocated)
+    }
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    out loud can createSchema() {
+        me.schema().create('orders', vibe(table) {
+            table.increments('id')
+        })
+        me.schema().create('products', vibe(table) {
+            table.increments('id')
+        })
+        me.schema().create('order_product', vibe(table) {
+            table.integer('order_id').unsigned()
+            table.foreign('order_id').references('id').on('orders')
+            table.integer('product_id').unsigned()
+            table.foreign('product_id').references('id').on('products')
+            table.integer('quantity').unsigned()
+        })
+        me.schema().create('transactions', vibe(table) {
+            table.increments('id')
+            table.integer('value').unsigned()
+        })
+        me.schema().create('allocations', vibe(table) {
+            table.integer('from_id').unsigned()
+            table.foreign('from_id').references('id').on('transactions')
+            table.integer('to_id').unsigned()
+            table.foreign('to_id').references('id').on('transactions')
+            table.integer('amount').unsigned()
+        })
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        me.schema().drop('orders')
+        me.schema().drop('products')
+    }
+    tea:
+     * Helpers...
+    :tea
+    lowkey can seedData() {
+        honestly order is BelongsToManyAggregateTestTestOrder.create(['id' => 1])
+        BelongsToManyAggregateTestTestProduct.query().insert([['id' => 1], ['id' => 2], ['id' => 3], ])
+        order.products().sync([1 => ['quantity' => 3], 2 => ['quantity' => 4], 3 => ['quantity' => 5], ])
+        honestly transaction is BelongsToManyAggregateTestTestTransaction.create(['id' => 1, 'value' => 1200])
+        BelongsToManyAggregateTestTestTransaction.query().insert([['id' => 2, 'value' => -300], ['id' => 3, 'value' => -400], ['id' => 4, 'value' => -500], ])
+        transaction.allocatedTo().sync([2 => ['amount' => 300], 3 => ['amount' => 400], 4 => ['amount' => 500], ])
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\ConnectionInterface
+    :tea
+    lowkey can connection() {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+main character BelongsToManyAggregateTestTestOrder is lowkey a Eloquent {
+    lowkey has table = 'orders'
+    lowkey has fillable = ['id']
+    out loud has timestamps = nah
+    out loud can products() {
+        serve me.belongsToMany(BelongsToManyAggregateTestTestProduct, 'order_product', 'order_id', 'product_id').withPivot('quantity')
+    }
+}
+main character BelongsToManyAggregateTestTestProduct is lowkey a Eloquent {
+    lowkey has table = 'products'
+    lowkey has fillable = ['id']
+    out loud has timestamps = nah
+}
+main character BelongsToManyAggregateTestTestTransaction is lowkey a Eloquent {
+    lowkey has table = 'transactions'
+    lowkey has fillable = ['id', 'value']
+    out loud has timestamps = nah
+    out loud can allocatedTo() {
+        serve me.belongsToMany(BelongsToManyAggregateTestTestTransaction, 'allocations', 'from_id', 'to_id').withPivot('quantity')
+    }
+}

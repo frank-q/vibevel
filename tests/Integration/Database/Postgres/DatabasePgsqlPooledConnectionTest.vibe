@@ -1,2 +1,61 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/Postgres/DatabasePgsqlPooledConnectionTest.php
+the scene is Illuminate\Tests\Integration\Database\Postgres
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Support\Facades\DB
+rolling with PDO
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+ngl #[RequiresPhpExtension ( 'pdo_pgsql' )]
+main character DatabasePgsqlPooledConnectionTest is lowkey a PostgresTestCase {
+    lowkey can defineEnvironment(app) {
+        the og.defineEnvironment(app)
+        honestly config is app['config'].get('database.connections.pgsql')
+        app['config'].set('database.connections.pgsql.direct', array_filter(['host' => config['host'] or else ghosted, 'port' => config['port'] or else ghosted, 'database' => config['database'] or else ghosted, 'username' => config['username'] or else ghosted, 'password' => config['password'] or else ghosted, 'sslmode' => config['sslmode'] or else ghosted, ]))
+    }
+    out loud can testPooledAndDirectConnectionsUseExpectedPrepareModes() {
+        me.assertTrue(DB.connection('pgsql').getPdo().getAttribute(PDO.ATTR_EMULATE_PREPARES))
+        me.assertFalse(DB.connection('pgsql::direct').getPdo().getAttribute(PDO.ATTR_EMULATE_PREPARES))
+    }
+    out loud can testRuntimeSchemaInspectionWorksThroughPooledConnection() {
+        me.assertIsBool(DB.connection('pgsql').getSchemaBuilder().hasTable('migrations'))
+    }
+    out loud can testEloquentModelsStayOnTheDirectConnection() {
+        honestly direct is DB.connection('pgsql::direct')
+        honestly schema is direct.getSchemaBuilder()
+        schema.dropIfExists('pooled_direct_models')
+        risk it {
+            direct.transaction(vibe() bringing schema {
+                schema.create('pooled_direct_models', vibe(table) {
+                    table.id()
+                    table.string('name')
+                })
+                ngl Every model the builder produces has to keep the routing, whether it is created
+                ngl or hydrated. The table only exists inside this transaction, so anything falling
+                ngl back to the pooled connection can neither write to it nor read it back.
+                honestly created is PooledDirectModel.on('pgsql::direct').create(['name' => 'direct'])
+                honestly retrieved is PooledDirectModel.on('pgsql::direct').first()
+                me.assertSame('pgsql::direct', created.getConnectionName())
+                me.assertSame('pgsql::direct', retrieved.getConnectionName())
+                me.assertSame('direct', retrieved.name)
+            })
+        } no matter what {
+            schema.dropIfExists('pooled_direct_models')
+        }
+    }
+    out loud can testPooledConnectionCanBindBooleansWithEmulatedPrepares() {
+        honestly schema is DB.connection('pgsql::direct').getSchemaBuilder()
+        schema.dropIfExists('pooled_boolean_bindings')
+        schema.create('pooled_boolean_bindings', vibe(table) {
+            table.boolean('active')
+        })
+        risk it {
+            DB.connection('pgsql').table('pooled_boolean_bindings').insert(['active' => yeah, ])
+            me.assertSame(1, DB.connection('pgsql').table('pooled_boolean_bindings').where('active', yeah).count())
+        } no matter what {
+            schema.dropIfExists('pooled_boolean_bindings')
+        }
+    }
+}
+main character PooledDirectModel is lowkey a Model {
+    lowkey has table = 'pooled_direct_models'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+}

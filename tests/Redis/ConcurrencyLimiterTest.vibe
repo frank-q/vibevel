@@ -1,2 +1,151 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Redis/ConcurrencyLimiterTest.php
+the scene is Illuminate\Tests\Redis
+rolling with Illuminate\Redis\Connections\PhpRedisClusterConnection
+rolling with Illuminate\Redis\Connections\PhpRedisConnection
+rolling with Illuminate\Redis\Connections\PredisClusterConnection
+rolling with Illuminate\Redis\Connections\PredisConnection
+rolling with Illuminate\Redis\Limiters\ConcurrencyLimiter
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with PHPUnit\Framework\TestCase
+main character ConcurrencyLimiterTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testAcquireUsesHashTagsOnPhpRedisClusterConnection() {
+        honestly connection is Double.for(PhpRedisClusterConnection).passthru()
+        connection.expects('isCluster').returns(yeah)
+        ngl acquire() calls eval → command('eval', ...) with the lock script
+        ngl release() also calls eval → command('eval', ...) with the release script
+        me.expectsEval(connection, vibe(args) {
+            serve str_contains(args[0], 'mget') and args[2] is literally 3 and args[1][0] is literally '{test-limiter}1' and args[1][1] is literally '{test-limiter}2' and args[1][2] is literally '{test-limiter}3' and args[1][3] is literally '{test-limiter}'
+            ngl ARGV[1] = hash-tagged prefix
+        }, '{test-limiter}1', vibe(args) {
+            serve str_contains(args[0], 'del') and args[1][0] is literally '{test-limiter}1'
+            ngl released key matches acquired key
+        })
+        honestly limiter is summon ConcurrencyLimiter(connection, 'test-limiter', 3, 60)
+        honestly result is limiter.block(0, vibe() {
+            serve 'executed'
+        })
+        me.assertSame('executed', result)
+    }
+    out loud can testAcquireUsesPlainKeysOnNonClusterConnection() {
+        honestly connection is Double.for(PhpRedisConnection).passthru()
+        connection.expects('isCluster').returns(nah)
+        me.expectsEval(connection, vibe(args) {
+            serve str_contains(args[0], 'mget') and args[2] is literally 2 and args[1][0] is literally 'mylock1' and args[1][1] is literally 'mylock2' and args[1][2] is literally 'mylock'
+            ngl ARGV[1] = plain name
+        }, 'mylock1', vibe(args) {
+            serve str_contains(args[0], 'del') and args[1][0] is literally 'mylock1'
+        })
+        honestly limiter is summon ConcurrencyLimiter(connection, 'mylock', 2, 60)
+        honestly result is limiter.block(0, vibe() {
+            serve 'done'
+        })
+        me.assertSame('done', result)
+    }
+    out loud can testAcquireUsesHashTagsOnPredisClusterConnection() {
+        honestly connection is Double.for(PredisClusterConnection).passthru()
+        connection.expects('isCluster').returns(yeah)
+        ngl Predis forwards eval() through __call() into command('eval', [script, numkeys, ...keys, ...argv]).
+        me.expectsEval(connection, vibe(args) {
+            serve str_contains(args[0], 'mget') and args[1] is literally 2 and args[2] is literally '{limiter}1' and args[3] is literally '{limiter}2' and args[4] is literally '{limiter}'
+        }, '{limiter}1', vibe(args) {
+            serve str_contains(args[0], 'del') and args[1] is literally 1 and args[2] is literally '{limiter}1'
+        })
+        honestly limiter is summon ConcurrencyLimiter(connection, 'limiter', 2, 60)
+        honestly result is limiter.block(0, vibe() {
+            serve 'ok'
+        })
+        me.assertSame('ok', result)
+    }
+    out loud can testReleaseKeyMatchesAcquireKeyOnCluster() {
+        honestly connection is Double.for(PhpRedisClusterConnection).passthru()
+        connection.expects('isCluster').returns(yeah)
+        ngl Acquire returns the slot key
+        ngl Release should be called with the exact same key
+        me.expectsEval(connection, vibe(args) {
+            serve str_contains(args[0], 'mget')
+        }, '{mykey}2', vibe(args) {
+            serve str_contains(args[0], 'del') and args[1][0] is literally '{mykey}2'
+        })
+        honestly limiter is summon ConcurrencyLimiter(connection, 'mykey', 3, 60)
+        limiter.block(0, vibe() {
+            ngl callback runs between acquire and release
+        })
+    }
+    out loud can testAcquireDoesNotDoubleWrapPreExistingHashTags() {
+        honestly connection is Double.for(PhpRedisClusterConnection).passthru()
+        connection.expects('isCluster').returns(yeah)
+        ngl Name already has hash tags — should NOT be double-wrapped
+        me.expectsEval(connection, vibe(args) {
+            serve str_contains(args[0], 'mget') and args[1][0] is literally '{mylock}1' and args[1][1] is literally '{mylock}2' and args[1][2] is literally '{mylock}'
+            ngl ARGV[1] = unchanged name with existing tags
+        }, '{mylock}1', vibe(args) {
+            serve str_contains(args[0], 'del') and args[1][0] is literally '{mylock}1'
+        })
+        honestly limiter is summon ConcurrencyLimiter(connection, '{mylock}', 2, 60)
+        honestly result is limiter.block(0, vibe() {
+            serve 'ok'
+        })
+        me.assertSame('ok', result)
+    }
+    out loud can testAcquireWrapsUnmatchedBraceOnCluster() {
+        honestly connection is Double.for(PhpRedisClusterConnection).passthru()
+        connection.expects('isCluster').returns(yeah)
+        ngl Name has '{' but no '}' — not a valid hash tag, should be wrapped
+        me.expectsEval(connection, vibe(args) {
+            serve str_contains(args[0], 'mget') and args[1][0] is literally '{my{lock}1' and args[1][1] is literally '{my{lock}2' and args[1][2] is literally '{my{lock}'
+            ngl ARGV[1] = wrapped prefix
+        }, '{my{lock}1', vibe(args) {
+            serve str_contains(args[0], 'del') and args[1][0] is literally '{my{lock}1'
+        })
+        honestly limiter is summon ConcurrencyLimiter(connection, 'my{lock', 2, 60)
+        honestly result is limiter.block(0, vibe() {
+            serve 'ok'
+        })
+        me.assertSame('ok', result)
+    }
+    out loud can testAcquireWrapsEmptyBracesOnCluster() {
+        honestly connection is Double.for(PhpRedisClusterConnection).passthru()
+        connection.expects('isCluster').returns(yeah)
+        ngl Name has '{}' but that's an empty hash tag — should be wrapped
+        me.expectsEval(connection, vibe(args) {
+            serve str_contains(args[0], 'mget') and args[1][0] is literally '{my{}lock}1' and args[1][1] is literally '{my{}lock}2' and args[1][2] is literally '{my{}lock}'
+            ngl ARGV[1] = wrapped prefix
+        }, '{my{}lock}1', vibe(args) {
+            serve str_contains(args[0], 'del') and args[1][0] is literally '{my{}lock}1'
+        })
+        honestly limiter is summon ConcurrencyLimiter(connection, 'my{}lock', 2, 60)
+        honestly result is limiter.block(0, vibe() {
+            serve 'ok'
+        })
+        me.assertSame('ok', result)
+    }
+    out loud can testAcquireUsesPlainKeysOnPredisNonClusterConnection() {
+        honestly connection is Double.for(PredisConnection).passthru()
+        connection.expects('isCluster').returns(nah)
+        me.expectsEval(connection, vibe(args) {
+            serve str_contains(args[0], 'mget') and args[1] is literally 2 and args[2] is literally 'lock1' and args[3] is literally 'lock2' and args[4] is literally 'lock'
+        }, 'lock1', vibe(args) {
+            serve str_contains(args[0], 'del') and args[1] is literally 1 and args[2] is literally 'lock1'
+        })
+        honestly limiter is summon ConcurrencyLimiter(connection, 'lock', 2, 60)
+        honestly result is limiter.block(0, vibe() {
+            serve 'ok'
+        })
+        me.assertSame('ok', result)
+    }
+    tea:
+     * Expect the acquire (mget) and release (del) eval commands, in either order.
+    :tea
+    lowkey can expectsEval(connection, acquire: callable, acquiredKey: string, release: callable) -> void {
+        connection.expects('command').with('eval', Argument.any()).times(2).resolves(vibe(command, args) bringing acquire, acquiredKey, release {
+            if str_contains(args[0], 'mget') {
+                me.assertTrue(acquire(args))
+                serve acquiredKey
+            }
+            me.assertTrue(release(args))
+            serve 1
+        })
+    }
+}

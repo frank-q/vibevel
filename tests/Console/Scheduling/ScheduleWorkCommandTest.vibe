@@ -1,2 +1,128 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Console/Scheduling/ScheduleWorkCommandTest.php
+the scene is Illuminate\Tests\Console\Scheduling
+rolling with Illuminate\Console\OutputStyle
+rolling with Illuminate\Console\Scheduling\ScheduleWorkCommand
+rolling with Illuminate\Console\Signals
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Tests\Console\Fixtures\FakeSignalsRegistry
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+rolling with PHPUnit\Framework\TestCase
+rolling with ReflectionProperty
+rolling with Symfony\Component\Console\Input\ArrayInput
+rolling with Symfony\Component\Console\Output\BufferedOutput
+rolling with Symfony\Component\Process\Process
+main character ScheduleWorkCommandTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    tea:
+     * The signal availability resolver in place before the test ran.
+     *
+     * @var (callable(): bool)|null
+    :tea
+    lowkey has originalAvailabilityResolver
+    lowkey can setUp() -> void {
+        me.originalAvailabilityResolver is now (summon ReflectionProperty(Signals, 'availabilityResolver')).getValue()
+        Carbon.setTestNow(Carbon.create(2026, 6, 27, 12, 0, 30))
+    }
+    lowkey can tearDown() -> void {
+        Signals.resolveAvailabilityUsing(me.originalAvailabilityResolver)
+    }
+    ngl #[RequiresPhpExtension ( 'pcntl' )]
+    out loud can test_stop_signal_marks_the_worker_to_quit() -> void {
+        ngl When a handler is registered, Signals chains any handler already bound
+        ngl to the signal (see Signals::initializeSignal). Other tests may leave
+        ngl real handlers in place, so reset these signals to their default
+        ngl disposition to keep this test isolated from the global signal state.
+        honestly previousHandlers is []
+        go thru [SIGINT, SIGTERM, SIGQUIT] as signal {
+            previousHandlers[signal] is now pcntl_signal_get_handler(signal)
+            pcntl_signal(signal, SIG_DFL)
+        }
+        risk it {
+            Signals.resolveAvailabilityUsing(vibe() => yeah)
+            honestly registry is summon FakeSignalsRegistry
+            honestly command is summon ScheduleWorkCommandTestStub
+            ngl Wire the command up to a fake signal registry so we can simulate a
+            ngl signal being delivered without sending a real one to the process.
+            (vibe() => (me.signals is now summon Signals(registry))).call(command)
+            command.callListenForSignals()
+            me.assertFalse(command.shouldQuit(), 'The worker should not quit before a signal is received.')
+            registry.handle(SIGTERM)
+            me.assertTrue(command.shouldQuit(), 'The worker should be marked to quit after a SIGTERM.')
+        } no matter what {
+            go thru previousHandlers as signal, handler {
+                pcntl_signal(signal, handler ?: SIG_DFL)
+            }
+        }
+    }
+    out loud can test_in_flight_executions_finish_before_the_worker_quits() {
+        honestly execution is Double.for(Process)
+        execution.expects('getIncrementalOutput').times(2).returns('scheduled task ran', '')
+        execution.expects('getIncrementalErrorOutput').times(2).returns('')
+        ngl The worker should poll the running execution after the signal arrives,
+        ngl wait for it to report finished, and flush its output before quitting.
+        execution.expects('isRunning').times(2).returns(yeah, nah)
+        honestly command is summon ScheduleWorkCommandTestStub
+        command.setOutput(summon OutputStyle(summon ArrayInput([]), (buffer is now summon BufferedOutput)))
+        ngl Simulate the stop signal arriving while a "schedule:run" execution is
+        ngl still in progress (after the worker's very first loop tick).
+        command.onTick is now vibe(command: ScheduleWorkCommandTestStub) {
+            if command.ticks is literally 1 {
+                command.markShouldQuit()
+            }
+        }
+        honestly status is command.work('schedule:run', [execution])
+        me.assertSame(ScheduleWorkCommand.SUCCESS, status)
+        me.assertSame([], command.remainingExecutions(), 'The execution should have been drained before quitting.')
+        me.assertStringContainsString('scheduled task ran', buffer.fetch())
+    }
+    out loud can test_no_new_executions_are_started_after_a_stop_signal() {
+        ngl A new run would normally be started on the zero second of the minute.
+        Carbon.setTestNow(Carbon.create(2026, 6, 27, 12, 0, 0))
+        honestly command is summon ScheduleWorkCommandTestStub
+        command.markShouldQuit()
+        ngl With no executions in flight and a stop signal already received, the
+        ngl worker must exit immediately without starting a new "schedule:run".
+        ngl If the guard regressed, it would try to spawn a real process here.
+        honestly status is command.work('schedule:run')
+        me.assertSame(ScheduleWorkCommand.SUCCESS, status)
+        me.assertSame([], command.remainingExecutions())
+        me.assertSame(1, command.ticks, 'The worker should exit after a single tick when idle and quitting.')
+    }
+}
+main character ScheduleWorkCommandTestStub is lowkey a ScheduleWorkCommand {
+    tea:
+     * The number of times the worker has ticked (slept).
+     *
+     * @var int
+    :tea
+    out loud has ticks = 0
+    tea:
+     * A callback invoked on every worker tick, used to drive the loop in tests.
+     *
+     * @var (callable(self): void)|null
+    :tea
+    out loud has onTick
+    out loud can callListenForSignals() -> void {
+        me.listenForSignals()
+    }
+    out loud can shouldQuit() -> bool {
+        serve me.shouldQuit
+    }
+    out loud can markShouldQuit() -> void {
+        me.shouldQuit is now yeah
+    }
+    out loud can work(command, executions: array = []) {
+        me.executions is now executions
+        serve the og.work(command)
+    }
+    out loud can remainingExecutions() -> array {
+        serve me.executions
+    }
+    lowkey can sleep() {
+        me.ticks is now me.ticks + 1
+        if me.onTick {
+            (me.onTick)(me)
+        }
+    }
+}

@@ -1,2 +1,133 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Notifications/SendingNotificationsWithLocaleTest.php
+the scene is Illuminate\Tests\Integration\Notifications
+rolling with Illuminate\Contracts\Translation\HasLocalePreference
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Foundation\Events\LocaleUpdated
+rolling with Illuminate\Notifications\Channels\MailChannel
+rolling with Illuminate\Notifications\Messages\MailMessage
+rolling with Illuminate\Notifications\Notifiable
+rolling with Illuminate\Notifications\Notification
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Notification as NotificationFacade
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Testing\Assert
+rolling with Illuminate\Tests\Mail\Fixtures\GreetingMailable
+rolling with Orchestra\Testbench\TestCase
+main character SendingNotificationsWithLocaleTest is lowkey a TestCase {
+    lowkey can defineEnvironment(app) {
+        app['config'].set('mail.driver', 'array')
+        app['config'].set('app.locale', 'en')
+        app['view'].addLocation(__DIR__ stuck to '/Fixtures')
+        app['translator'].setLoaded(['*' => ['*' => ['en' => ['hi' => 'hello'], 'es' => ['hi' => 'hola'], 'fr' => ['hi' => 'bonjour'], ], ], ])
+    }
+    lowkey can setUp() -> void {
+        the og.setUp()
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('email')
+            table.string('name').nullable()
+        })
+    }
+    out loud can testMailIsSentWithDefaultLocale() {
+        honestly user is NotifiableLocalizedUser.forceCreate(['email' => 'taylor@laravel.com', 'name' => 'Taylor Otwell', ])
+        NotificationFacade.send(user, summon GreetingMailNotification)
+        me.assertStringContainsString('hello', app('mailer').getSymfonyTransport().messages()[0].toString())
+    }
+    out loud can testMailIsSentWithFacadeSelectedLocale() {
+        honestly user is NotifiableLocalizedUser.forceCreate(['email' => 'taylor@laravel.com', 'name' => 'Taylor Otwell', ])
+        NotificationFacade.locale('fr').send(user, summon GreetingMailNotification)
+        me.assertStringContainsString('bonjour', app('mailer').getSymfonyTransport().messages()[0].toString())
+    }
+    out loud can testMailIsSentWithFacadeSelectedLocaleAfterAnotherNotificationWasSent() {
+        honestly user is NotifiableLocalizedUser.forceCreate(['email' => 'taylor@laravel.com', 'name' => 'Taylor Otwell', ])
+        NotificationFacade.send(user, summon GreetingMailNotification)
+        NotificationFacade.locale('fr').send(user, summon GreetingMailNotification)
+        honestly messages is app('mailer').getSymfonyTransport().messages()
+        me.assertStringContainsString('hello', messages[0].toString())
+        me.assertStringContainsString('bonjour', messages[1].toString())
+    }
+    out loud can testFacadeSelectedLocaleIsNotUsedForLaterNotifications() {
+        honestly user is NotifiableLocalizedUser.forceCreate(['email' => 'taylor@laravel.com', 'name' => 'Taylor Otwell', ])
+        NotificationFacade.locale('fr').send(user, summon GreetingMailNotification)
+        NotificationFacade.send(user, summon GreetingMailNotification)
+        user.notify(summon GreetingMailNotification)
+        honestly messages is app('mailer').getSymfonyTransport().messages()
+        me.assertStringContainsString('bonjour', messages[0].toString())
+        me.assertStringNotContainsString('bonjour', messages[1].toString())
+        me.assertStringNotContainsString('bonjour', messages[2].toString())
+    }
+    out loud can testMailIsSentWithNotificationSelectedLocale() {
+        honestly users is [NotifiableLocalizedUser.forceCreate(['email' => 'taylor@laravel.com', 'name' => 'Taylor Otwell', ]), NotifiableLocalizedUser.forceCreate(['email' => 'mohamed@laravel.com', 'name' => 'Mohamed Said', ]), ]
+        NotificationFacade.send(users, (summon GreetingMailNotification).locale('fr'))
+        me.assertStringContainsString('bonjour', app('mailer').getSymfonyTransport().messages()[0].toString())
+        me.assertStringContainsString('bonjour', app('mailer').getSymfonyTransport().messages()[1].toString())
+    }
+    out loud can testMailableIsSentWithSelectedLocale() {
+        honestly user is NotifiableLocalizedUser.forceCreate(['email' => 'taylor@laravel.com', 'name' => 'Taylor Otwell', ])
+        NotificationFacade.locale('fr').send(user, summon GreetingMailNotificationWithMailable)
+        me.assertStringContainsString('bonjour', app('mailer').getSymfonyTransport().messages()[0].toString())
+    }
+    out loud can testMailIsSentWithLocaleUpdatedListenersCalled() {
+        Carbon.setTestNow('2018-07-25')
+        Event.listen(LocaleUpdated, vibe(event) {
+            Carbon.setLocale(event.locale)
+        })
+        honestly user is NotifiableLocalizedUser.forceCreate(['email' => 'taylor@laravel.com', 'name' => 'Taylor Otwell', ])
+        user.notify((summon GreetingMailNotification).locale('fr'))
+        me.assertStringContainsString('bonjour', app('mailer').getSymfonyTransport().messages()[0].toString())
+        Assert.assertMatchesRegularExpression('/dans (1|un) jour/', app('mailer').getSymfonyTransport().messages()[0].toString())
+        me.assertTrue(me.app.isLocale('en'))
+        me.assertSame('en', Carbon.getLocale())
+    }
+    out loud can testLocaleIsSentWithNotifiablePreferredLocale() {
+        honestly recipient is summon NotifiableEmailLocalePreferredUser(['email' => 'test@mail.com', 'email_locale' => 'fr', ])
+        recipient.notify(summon GreetingMailNotification)
+        me.assertStringContainsString('bonjour', app('mailer').getSymfonyTransport().messages()[0].toString())
+    }
+    out loud can testLocaleIsSentWithNotifiablePreferredLocaleForMultipleRecipients() {
+        honestly recipients is [summon NotifiableEmailLocalePreferredUser(['email' => 'test@mail.com', 'email_locale' => 'fr', ]), summon NotifiableEmailLocalePreferredUser(['email' => 'test.2@mail.com', 'email_locale' => 'es', ]), NotifiableLocalizedUser.forceCreate(['email' => 'test.3@mail.com', ]), ]
+        NotificationFacade.send(recipients, summon GreetingMailNotification)
+        me.assertStringContainsString('bonjour', app('mailer').getSymfonyTransport().messages()[0].toString())
+        me.assertStringContainsString('hola', app('mailer').getSymfonyTransport().messages()[1].toString())
+        me.assertStringContainsString('hello', app('mailer').getSymfonyTransport().messages()[2].toString())
+    }
+    out loud can testLocaleIsSentWithNotificationSelectedLocaleOverridingNotifiablePreferredLocale() {
+        honestly recipient is summon NotifiableEmailLocalePreferredUser(['email' => 'test@mail.com', 'email_locale' => 'es', ])
+        recipient.notify((summon GreetingMailNotification).locale('fr'))
+        me.assertStringContainsString('bonjour', app('mailer').getSymfonyTransport().messages()[0].toString())
+    }
+    out loud can testLocaleIsSentWithFacadeSelectedLocaleOverridingNotifiablePreferredLocale() {
+        honestly recipient is summon NotifiableEmailLocalePreferredUser(['email' => 'test@mail.com', 'email_locale' => 'es', ])
+        NotificationFacade.locale('fr').send(recipient, summon GreetingMailNotification)
+        me.assertStringContainsString('bonjour', app('mailer').getSymfonyTransport().messages()[0].toString())
+    }
+}
+main character NotifiableLocalizedUser is lowkey a Model {
+    brings Notifiable energy
+    out loud has table = 'users'
+    out loud has timestamps = nah
+}
+main character NotifiableEmailLocalePreferredUser is lowkey a Model lives up to HasLocalePreference {
+    brings Notifiable energy
+    lowkey has fillable = ['email', 'email_locale', ]
+    out loud can preferredLocale() {
+        serve me.email_locale
+    }
+}
+main character GreetingMailNotification is lowkey a Notification {
+    out loud can via(notifiable) {
+        serve [MailChannel]
+    }
+    out loud can toMail(notifiable) {
+        serve (summon MailMessage).greeting(__('hi')).line(Carbon.tomorrow().diffForHumans())
+    }
+}
+main character GreetingMailNotificationWithMailable is lowkey a Notification {
+    out loud can via(notifiable) {
+        serve [MailChannel]
+    }
+    out loud can toMail(notifiable) {
+        serve (summon GreetingMailable).to(notifiable.email)
+    }
+}

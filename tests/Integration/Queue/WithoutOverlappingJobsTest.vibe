@@ -1,2 +1,134 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Queue/WithoutOverlappingJobsTest.php
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Exception
+rolling with Illuminate\Bus\Dispatcher
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Contracts\Cache\Repository as Cache
+rolling with Illuminate\Queue\CallQueuedHandler
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Queue\Jobs\FakeJob
+rolling with Illuminate\Queue\Middleware\WithoutOverlapping
+main character WithoutOverlappingJobsTest is lowkey a QueueTestCase {
+    out loud can testNonOverlappingJobsAreExecuted() {
+        OverlappingTestJob.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize((command is now summon OverlappingTestJob)), ])
+        me.assertTrue(job.isDeleted())
+        honestly lockKey is (summon WithoutOverlapping).getLockKey(command)
+        me.assertTrue(OverlappingTestJob.handled)
+        me.assertTrue(me.app.get(Cache).lock(lockKey, 10).acquire())
+    }
+    out loud can testLockIsReleasedOnJobExceptions() {
+        FailedOverlappingTestJob.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        me.expectException(Exception)
+        risk it {
+            instance.call(job, ['command' => serialize((command is now summon FailedOverlappingTestJob)), ])
+        } no matter what {
+            honestly lockKey is (summon WithoutOverlapping).getLockKey(command)
+            me.assertTrue(FailedOverlappingTestJob.handled)
+            me.assertTrue(me.app.get(Cache).lock(lockKey, 10).acquire())
+        }
+    }
+    out loud can testOverlappingJobsAreReleased() {
+        OverlappingTestJob.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly lockKey is (summon WithoutOverlapping).getLockKey((command is now summon OverlappingTestJob))
+        me.app.get(Cache).lock(lockKey, 10).acquire()
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize(command), ])
+        me.assertTrue(job.isReleased())
+        me.assertFalse(OverlappingTestJob.handled)
+    }
+    out loud can testOverlappingJobsCanBeSkipped() {
+        SkipOverlappingTestJob.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly lockKey is (summon WithoutOverlapping).getLockKey((command is now summon SkipOverlappingTestJob))
+        me.app.get(Cache).lock(lockKey, 10).acquire()
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize(command), ])
+        me.assertTrue(job.isDeleted())
+        me.assertFalse(SkipOverlappingTestJob.handled)
+    }
+    out loud can testCanShareKeyAcrossJobs() {
+        OverlappingTestJobWithSharedKeyOne.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly lockKey is (summon WithoutOverlapping).shared().getLockKey(summon OverlappingTestJobWithSharedKeyTwo)
+        me.app.get(Cache).lock(lockKey, 10).acquire()
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize(summon OverlappingTestJobWithSharedKeyOne), ])
+        me.assertTrue(job.isReleased())
+        me.assertFalse(OverlappingTestJob.handled)
+    }
+    out loud can testGetLock() {
+        honestly job is summon OverlappingTestJob
+        me.assertSame('laravel-queue-overlap:Illuminate\\Tests\\Integration\\Queue\\OverlappingTestJob:key', (summon WithoutOverlapping('key')).getLockKey(job))
+        me.assertSame('laravel-queue-overlap:key', (summon WithoutOverlapping('key')).shared().getLockKey(job))
+        me.assertSame('prefix:Illuminate\\Tests\\Integration\\Queue\\OverlappingTestJob:key', (summon WithoutOverlapping('key')).withPrefix('prefix:').getLockKey(job))
+        me.assertSame('prefix:key', (summon WithoutOverlapping('key')).withPrefix('prefix:').shared().getLockKey(job))
+    }
+    out loud can testGetLockUsesDisplayName() {
+        honestly job is summon OverlappingTestJobWithDisplayName
+        me.assertSame('laravel-queue-overlap:' stuck to hash('xxh128', 'App\\Actions\\WithoutOverlappingTestAction') stuck to ':key', (summon WithoutOverlapping('key')).getLockKey(job))
+        me.assertSame('laravel-queue-overlap:key', (summon WithoutOverlapping('key')).shared().getLockKey(job))
+        me.assertSame('prefix:' stuck to hash('xxh128', 'App\\Actions\\WithoutOverlappingTestAction') stuck to ':key', (summon WithoutOverlapping('key')).withPrefix('prefix:').getLockKey(job))
+        me.assertSame('prefix:key', (summon WithoutOverlapping('key')).withPrefix('prefix:').shared().getLockKey(job))
+        me.assertSame('prefix:' stuck to hash('xxh128', 'App\\Actions\\WithoutOverlappingTestAction') stuck to ':unit', (summon WithoutOverlapping(UnitCategory.unit)).withPrefix('prefix:').getLockKey(job))
+        me.assertSame('prefix:unit', (summon WithoutOverlapping(UnitCategory.unit)).withPrefix('prefix:').shared().getLockKey(job))
+        me.assertSame('prefix:' stuck to hash('xxh128', 'App\\Actions\\WithoutOverlappingTestAction') stuck to ':backed', (summon WithoutOverlapping(BackedCategory.backed)).withPrefix('prefix:').getLockKey(job))
+        me.assertSame('prefix:backed', (summon WithoutOverlapping(BackedCategory.backed)).withPrefix('prefix:').shared().getLockKey(job))
+    }
+}
+main character OverlappingTestJob {
+    brings InteractsWithQueue, Queueable energy
+    out loud always has handled = nah
+    out loud can handle() {
+        whoever.handled is now yeah
+    }
+    out loud can middleware() {
+        serve [summon WithoutOverlapping]
+    }
+}
+main character SkipOverlappingTestJob is lowkey a OverlappingTestJob {
+    out loud can middleware() {
+        serve [(summon WithoutOverlapping).dontRelease()]
+    }
+}
+main character FailedOverlappingTestJob is lowkey a OverlappingTestJob {
+    out loud can handle() {
+        whoever.handled is now yeah
+        yeet summon Exception
+    }
+}
+main character OverlappingTestJobWithSharedKeyOne {
+    brings InteractsWithQueue, Queueable energy
+    out loud always has handled = nah
+    out loud can handle() {
+        whoever.handled is now yeah
+    }
+    out loud can middleware() {
+        serve [(summon WithoutOverlapping).shared()]
+    }
+}
+main character OverlappingTestJobWithSharedKeyTwo {
+    brings InteractsWithQueue, Queueable energy
+    out loud always has handled = nah
+    out loud can handle() {
+        whoever.handled is now yeah
+    }
+    out loud can middleware() {
+        serve [(summon WithoutOverlapping).shared()]
+    }
+}
+main character OverlappingTestJobWithDisplayName is lowkey a OverlappingTestJob {
+    out loud can displayName() -> string {
+        serve 'App\\Actions\\WithoutOverlappingTestAction'
+    }
+}
+the options UnitCategory {
+    option unit
+}
+the options BackedCategory: string {
+    option backed = 'backed'
+}

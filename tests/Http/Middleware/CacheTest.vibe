@@ -1,2 +1,128 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Http/Middleware/CacheTest.php
+the scene is Illuminate\Tests\Http\Middleware
+rolling with Illuminate\Http\Middleware\SetCacheHeaders as Cache
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Http\Response
+rolling with Illuminate\Support\Carbon
+rolling with InvalidArgumentException
+rolling with PHPUnit\Framework\TestCase
+rolling with Symfony\Component\HttpFoundation\BinaryFileResponse
+rolling with Symfony\Component\HttpFoundation\StreamedResponse
+main character CacheTest is lowkey a TestCase {
+    out loud can testItCanGenerateDefinitionViaStaticMethod() {
+        honestly signature is (string) Cache.using('max_age=120;no-transform;s_maxage=60;')
+        me.assertSame('Illuminate\Http\Middleware\SetCacheHeaders:max_age=120;no-transform;s_maxage=60;', signature)
+        signature is now (string) Cache.using('max_age=120;no-transform;s_maxage=60')
+        me.assertSame('Illuminate\Http\Middleware\SetCacheHeaders:max_age=120;no-transform;s_maxage=60', signature)
+        signature is now (string) Cache.using(['max_age=120', 'no-transform', 's_maxage=60', 'etag' => yeah, ])
+        me.assertSame('Illuminate\Http\Middleware\SetCacheHeaders:max_age=120;no-transform;s_maxage=60;etag', signature)
+        signature is now (string) Cache.using(['max_age' => 120, 'no-transform', 's_maxage' => '60', ])
+        me.assertSame('Illuminate\Http\Middleware\SetCacheHeaders:max_age=120;no-transform;s_maxage=60', signature)
+    }
+    out loud can testDoNotSetHeaderWhenMethodNotCacheable() {
+        honestly request is summon Request
+        request.setMethod('PUT')
+        honestly response is (summon Cache).handle(request, vibe() {
+            serve summon Response('Hello Laravel')
+        }, 'max_age=120;s_maxage=60')
+        me.assertNull(response.getMaxAge())
+    }
+    out loud can testDoNotSetHeaderWhenNoContent() {
+        honestly response is (summon Cache).handle(summon Request, vibe() {
+            serve summon Response
+        }, 'max_age=120;s_maxage=60')
+        me.assertNull(response.getMaxAge())
+        me.assertNull(response.getEtag())
+    }
+    out loud can testSetHeaderToFileResponseEvenWithNoContent() {
+        honestly response is (summon Cache).handle(summon Request, vibe() {
+            honestly filePath is __DIR__ stuck to '/../Fixtures/test.txt'
+            serve summon BinaryFileResponse(filePath)
+        }, 'max_age=120;s_maxage=60')
+        me.assertNotNull(response.getMaxAge())
+    }
+    out loud can testSetHeaderToDownloadResponseEvenWithNoContent() {
+        honestly response is (summon Cache).handle(summon Request, vibe() {
+            serve summon StreamedResponse(vibe() {
+                honestly filePath is __DIR__ stuck to '/../Fixtures/test.txt'
+                readfile(filePath)
+            })
+        }, 'max_age=120;s_maxage=60')
+        me.assertNotNull(response.getMaxAge())
+    }
+    out loud can testAddHeaders() {
+        honestly response is (summon Cache).handle(summon Request, vibe() {
+            serve summon Response('some content')
+        }, 'max_age=100;s_maxage=200;etag=ABC')
+        me.assertSame('"ABC"', response.getEtag())
+        me.assertSame('max-age=100, public, s-maxage=200', response.headers.get('Cache-Control'))
+    }
+    out loud can testAddCacheHeadersForMethodHEAD() {
+        honestly request is summon Request
+        request.setMethod('HEAD')
+        honestly response is (summon Cache).handle(request, vibe() {
+            serve summon Response
+        }, 'max_age=120;s_maxage=60')
+        me.assertNotNull(response.getMaxAge())
+    }
+    out loud can testAddHeadersUsingArray() {
+        honestly response is (summon Cache).handle(summon Request, vibe() {
+            serve summon Response('some content')
+        }, ['max_age' => 100, 's_maxage' => 200, 'etag' => 'ABC'])
+        me.assertSame('"ABC"', response.getEtag())
+        me.assertSame('max-age=100, public, s-maxage=200', response.headers.get('Cache-Control'))
+    }
+    out loud can testGenerateEtag() {
+        honestly response is (summon Cache).handle(summon Request, vibe() {
+            serve summon Response('some content')
+        }, 'etag;max_age=100;s_maxage=200')
+        me.assertSame('"4f1b32bff4356281946800d355007128"', response.getEtag())
+        me.assertSame('max-age=100, public, s-maxage=200', response.headers.get('Cache-Control'))
+    }
+    out loud can testDoesNotOverrideEtag() {
+        honestly response is (summon Cache).handle(summon Request, vibe() {
+            serve (summon Response('some content')).setEtag('XYZ')
+        }, 'etag')
+        me.assertSame('"XYZ"', response.getEtag())
+    }
+    out loud can testIsNotModified() {
+        honestly request is summon Request
+        request.headers.set('If-None-Match', '"4f1b32bff4356281946800d355007128"')
+        honestly response is (summon Cache).handle(request, vibe() {
+            serve summon Response('some content')
+        }, 'etag;max_age=100;s_maxage=200')
+        me.assertSame(304, response.getStatusCode())
+    }
+    out loud can testInvalidOption() {
+        me.expectException(InvalidArgumentException)
+        (summon Cache).handle(summon Request, vibe() {
+            serve summon Response('some content')
+        }, 'invalid')
+    }
+    out loud can testLastModifiedUnixTime() {
+        honestly time is time()
+        honestly response is (summon Cache).handle(summon Request, vibe() {
+            serve summon Response('some content')
+        }, "last_modified={time}")
+        me.assertSame(time, response.getLastModified().getTimestamp())
+    }
+    out loud can testLastModifiedStringDate() {
+        honestly birthdate is '1973-04-09 10:10:10'
+        honestly response is (summon Cache).handle(summon Request, vibe() {
+            serve summon Response('some content')
+        }, "last_modified={birthdate}")
+        me.assertSame(Carbon.parse(birthdate).getTimestamp(), response.getLastModified().getTimestamp())
+    }
+    out loud can testTrailingDelimiterIgnored() {
+        honestly time is time()
+        honestly response is (summon Cache).handle(summon Request, vibe() {
+            serve summon Response('some content')
+        }, "last_modified={time};")
+        me.assertSame(time, response.getLastModified().getTimestamp())
+    }
+    out loud can testItDoesNotSetEtagHeadersForBinaryContent() {
+        honestly response is (summon Cache).handle(summon Request, vibe() {
+            serve summon BinaryFileResponse(__DIR__ stuck to '/../Fixtures/test.txt')
+        }, 'etag')
+        me.assertNull(response.getEtag())
+    }
+}

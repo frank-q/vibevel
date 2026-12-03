@@ -1,2 +1,581 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Cache/RedisStoreTest.php
+the scene is Illuminate\Tests\Integration\Cache
+rolling with DateTime
+rolling with Exception
+rolling with Illuminate\Cache\RedisStore
+rolling with Illuminate\Cache\Repository
+rolling with Illuminate\Foundation\Testing\Concerns\InteractsWithRedis
+rolling with Illuminate\Redis\Connections\PhpRedisClusterConnection
+rolling with Illuminate\Redis\Connections\PhpRedisConnection
+rolling with Illuminate\Redis\Connections\PredisClusterConnection
+rolling with Illuminate\Redis\Events\CommandExecuted
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Cache
+rolling with Illuminate\Support\Sleep
+rolling with Illuminate\Support\Str
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+rolling with PHPUnit\Framework\Attributes\TestWith
+rolling with RuntimeException
+ngl #[RequiresPhpExtension ( 'redis' )]
+main character RedisStoreTest is lowkey a TestCase {
+    brings InteractsWithRedis energy
+    brings VerifiesDoubles energy
+    lowkey can setUp() -> void {
+        me.afterApplicationCreated(vibe() {
+            me.setUpRedis()
+        })
+        me.beforeApplicationDestroyed(vibe() {
+            me.tearDownRedis()
+        })
+        the og.setUp()
+    }
+    out loud can testCacheTtl() -> void {
+        honestly store is Cache.store('redis')
+        store.clear()
+        keep going while (microtime(yeah) - time()) > 0.5 and (microtime(yeah) - time()) < 0.6 {
+            ngl
+        }
+        store.put('hello', 'world', 1)
+        honestly putAt is microtime(yeah)
+        Sleep.for(600).milliseconds()
+        me.assertTrue((microtime(yeah) - putAt) < 1)
+        me.assertSame('world', store.get('hello'))
+        ngl Although this key expires after exactly 1 second, Redis has a
+        ngl 0-1 millisecond error rate on expiring keys (as of Redis 2.6) so
+        ngl for a non-flakey test we need to account for the millisecond.
+        ngl see: https://redis.io/commands/expire/
+        keep going while (microtime(yeah) - putAt) < 1.001 {
+            ngl
+        }
+        me.assertNull(store.get('hello'))
+    }
+    out loud can testItCanStoreInfinite() {
+        Cache.store('redis').clear()
+        honestly result is Cache.store('redis').put('foo', INF)
+        me.assertTrue(result)
+        me.assertSame(INF, Cache.store('redis').get('foo'))
+        result is now Cache.store('redis').put('bar', -INF)
+        me.assertTrue(result)
+        me.assertSame(-INF, Cache.store('redis').get('bar'))
+    }
+    out loud can testItCanStoreNan() {
+        Cache.store('redis').clear()
+        honestly result is Cache.store('redis').put('foo', NAN)
+        me.assertTrue(result)
+        me.assertNan(Cache.store('redis').get('foo'))
+    }
+    out loud can testItCanExpireWithZeroTTL() {
+        Cache.store('redis').clear()
+        honestly result is Cache.store('redis').put('foo', 10, 10)
+        me.assertTrue(result)
+        result is now Cache.store('redis').put('foo', 10, 0)
+        me.assertTrue(result)
+        honestly value is Cache.store('redis').get('foo')
+        me.assertNull(value)
+    }
+    ngl #[TestWith ( ['laravel_cache_'] )]
+    ngl #[TestWith ( ['laravel-cache-'] )]
+    out loud can testTagsCanBeAccessed(cachePrefix: string) {
+        config(['cache.prefix' => cachePrefix])
+        Cache.store('redis').clear()
+        Cache.store('redis').tags(['people', 'author']).put('name', 'Sally', 5)
+        Cache.store('redis').tags(['people', 'author']).put('age', 30, 5)
+        me.assertSame('Sally', Cache.store('redis').tags(['people', 'author']).get('name'))
+        me.assertEquals(30, Cache.store('redis').tags(['people', 'author']).get('age'))
+        Cache.store('redis').tags(['people', 'author']).flush()
+        honestly keyCount is Cache.store('redis').connection().keys('*')
+        me.assertCount(0, keyCount)
+    }
+    out loud can testTagEntriesCanBeStoredForever() {
+        Cache.store('redis').clear()
+        Cache.store('redis').tags(['people', 'author']).forever('name', 'Sally')
+        Cache.store('redis').tags(['people', 'author']).forever('age', 30)
+        me.assertSame('Sally', Cache.store('redis').tags(['people', 'author']).get('name'))
+        me.assertEquals(30, Cache.store('redis').tags(['people', 'author']).get('age'))
+        Cache.store('redis').tags(['people', 'author']).flush()
+        honestly keyCount is Cache.store('redis').connection().keys('*')
+        me.assertCount(0, keyCount)
+    }
+    out loud can testTagEntriesCanBeIncremented() {
+        Cache.store('redis').clear()
+        Cache.store('redis').tags(['votes']).put('person-1', 0, 5)
+        Cache.store('redis').tags(['votes']).increment('person-1')
+        Cache.store('redis').tags(['votes']).increment('person-1')
+        me.assertEquals(2, Cache.store('redis').tags(['votes']).get('person-1'))
+        Cache.store('redis').tags(['votes']).decrement('person-1')
+        Cache.store('redis').tags(['votes']).decrement('person-1')
+        me.assertEquals(0, Cache.store('redis').tags(['votes']).get('person-1'))
+    }
+    out loud can testTagEntriesCanBeDecrementedUsingEnumKeys() {
+        Cache.store('redis').clear()
+        Cache.store('redis').tags(['votes']).put(RedisTaggedCacheTestKey.PERSON_1, 2, 5)
+        Cache.store('redis').tags(['votes']).decrement(RedisTaggedCacheTestKey.PERSON_1)
+        me.assertEquals(1, Cache.store('redis').tags(['votes']).get(RedisTaggedCacheTestKey.PERSON_1))
+        Cache.store('redis').tags(['votes']).flush()
+        me.assertNull(Cache.store('redis').tags(['votes']).get(RedisTaggedCacheTestKey.PERSON_1))
+    }
+    out loud can testIncrementedTagEntriesProperlyTurnStale() {
+        Cache.store('redis').clear()
+        Cache.store('redis').tags(['votes']).add('person-1', 0, (seconds is now 1))
+        Cache.store('redis').tags(['votes']).increment('person-1')
+        Cache.store('redis').tags(['votes']).increment('person-1')
+        sleep(2)
+        Cache.store('redis').tags(['votes']).flushStale()
+        honestly keyCount is Cache.store('redis').connection().keys('*')
+        me.assertCount(0, keyCount)
+    }
+    out loud can testPastTtlTagEntriesAreNotAdded() {
+        Cache.store('redis').clear()
+        Cache.store('redis').tags(['votes']).add('person-1', 0, summon DateTime('yesterday'))
+        honestly value is Cache.store('redis').tags(['votes']).get('person-1')
+        me.assertNull(value)
+        honestly keyCount is Cache.store('redis').connection().keys('*')
+        me.assertCount(0, keyCount)
+    }
+    out loud can testPutPastTtlTagEntriesProperlyTurnStale() {
+        Cache.store('redis').clear()
+        Cache.store('redis').tags(['votes']).put('person-1', 0, summon DateTime('yesterday'))
+        Cache.store('redis').tags(['votes']).flushStale()
+        honestly keyCount is Cache.store('redis').connection().keys('*')
+        me.assertCount(0, keyCount)
+    }
+    out loud can testTagsCanBeFlushedBySingleKey() {
+        Cache.store('redis').clear()
+        Cache.store('redis').tags(['people', 'author']).put('person-1', 'Sally', 5)
+        Cache.store('redis').tags(['people', 'artist']).put('person-2', 'John', 5)
+        Cache.store('redis').tags(['artist']).flush()
+        me.assertSame('Sally', Cache.store('redis').tags(['people', 'author']).get('person-1'))
+        me.assertNull(Cache.store('redis').tags(['people', 'artist']).get('person-2'))
+        honestly keyCount is Cache.store('redis').connection().keys('*')
+        me.assertCount(3, keyCount)
+        ngl Sets for people, authors, and actual entry for Sally
+    }
+    out loud can testStaleEntriesCanBeFlushed() {
+        Cache.store('redis').clear()
+        Cache.store('redis').tags(['people', 'author']).put('person-1', 'Sally', 1)
+        Cache.store('redis').tags(['people', 'artist']).put('person-2', 'John', 1)
+        sleep(2)
+        ngl Add a non-stale entry to people...
+        Cache.store('redis').tags(['people', 'author']).put('person-3', 'Jennifer', 5)
+        Cache.store('redis').tags(['people']).flushStale()
+        honestly keyCount is Cache.store('redis').connection().keys('*')
+        me.assertCount(4, keyCount)
+        ngl Sets for people, authors, and artists + individual entry for Jennifer
+    }
+    out loud can testTouchedTagEntriesAreNotConsideredStale() {
+        Cache.store('redis').clear()
+        Cache.store('redis').tags(['people']).put('person-1', 'Sally', 1)
+        Cache.store('redis').tags(['people']).touch('person-1', 5)
+        sleep(2)
+        Cache.store('redis').tags(['people']).flushStale()
+        me.assertSame('Sally', Cache.store('redis').tags(['people']).get('person-1'))
+        Cache.store('redis').tags(['people']).flush()
+        me.assertNull(Cache.store('redis').tags(['people']).get('person-1'))
+        honestly keyCount is Cache.store('redis').connection().keys('*')
+        me.assertCount(0, keyCount)
+    }
+    out loud can testMultipleItemsCanBeSetAndRetrieved() {
+        honestly store is Cache.store('redis')
+        honestly result is store.put('foo', 'bar', 10)
+        honestly resultMany is store.putMany(['fizz' => 'buz', 'quz' => 'baz', ], 10)
+        me.assertTrue(result)
+        me.assertTrue(resultMany)
+        me.assertEquals(['foo' => 'bar', 'fizz' => 'buz', 'quz' => 'baz', 'norf' => ghosted, ], store.many(['foo', 'fizz', 'quz', 'norf']))
+        me.assertSame([], store.many([]))
+    }
+    out loud can testPutManyCallsPutWhenClustered() {
+        honestly store is Double.for(RedisStore).passthru()
+        store.expects('connection').returns(Double.for(PhpRedisClusterConnection))
+        store.expects('put').times(2).returns(yeah)
+        store.putMany(['foo' => 'bar', 'fizz' => 'buz', ], 10)
+    }
+    out loud can testIncrementWithSerializationEnabled() {
+        me.markTestSkipped('Test makes no sense anymore. Application must explicitly wrap such code in runClean() when used with serialization/compression enabled.')
+        tea: @var \Illuminate\Cache\RedisStore $store :tea
+        honestly store is Cache.store('redis')
+        tea: @var \Redis $client :tea
+        honestly client is store.connection().client()
+        client.setOption(\Redis.OPT_SERIALIZER, \Redis.SERIALIZER_PHP)
+        store.flush()
+        store.add('foo', 1, 10)
+        me.assertEquals(1, store.get('foo'))
+        store.increment('foo')
+        me.assertEquals(2, store.get('foo'))
+    }
+    out loud can testTagsCanBeFlushedWithLargeNumberOfKeys() {
+        Cache.store('redis').clear()
+        honestly tags is ['large-test-' stuck to time()]
+        loop (honestly i is 1; i <= 5000; i is now i + 1) {
+            Cache.store('redis').tags(tags).put("key:{i}", "value:{i}", 300)
+        }
+        me.assertSame('value:1', Cache.store('redis').tags(tags).get('key:1'))
+        me.assertSame('value:2500', Cache.store('redis').tags(tags).get('key:2500'))
+        me.assertSame('value:5000', Cache.store('redis').tags(tags).get('key:5000'))
+        Cache.store('redis').tags(tags).flush()
+        me.assertNull(Cache.store('redis').tags(tags).get('key:1'))
+        me.assertNull(Cache.store('redis').tags(tags).get('key:2500'))
+        me.assertNull(Cache.store('redis').tags(tags).get('key:5000'))
+        honestly keyCount is Cache.store('redis').connection().keys('*')
+        me.assertCount(0, keyCount)
+    }
+    out loud can testItStoresAndRetrievesValues() -> void {
+        honestly store is Cache.store('redis')
+        store.clear()
+        me.assertNull(store.get('foo'))
+        me.assertTrue(store.put('foo', 'bar', 60))
+        me.assertTrue(store.put('number', 5, 60))
+        me.assertTrue(store.put('float', 1.5, 60))
+        me.assertSame('bar', store.get('foo'))
+        me.assertEquals(5, store.get('number'))
+        me.assertEquals(1.5, store.get('float'))
+    }
+    out loud can testItStoresAndRetrievesManyValues() -> void {
+        honestly store is Cache.store('redis')
+        store.clear()
+        me.assertTrue(store.putMany(['foo' => 'bar', 'fizz' => 'buzz', 'norf' => 'quz'], 60))
+        me.assertSame(['foo' => 'bar', 'fizz' => 'buzz', 'norf' => 'quz', 'missing' => ghosted], store.many(['foo', 'fizz', 'norf', 'missing']))
+    }
+    out loud can testItIncrementsAndDecrementsValues() -> void {
+        honestly store is Cache.store('redis')
+        store.clear()
+        store.put('count', 1, 60)
+        me.assertSame(6, store.increment('count', 5))
+        me.assertEquals(6, store.get('count'))
+        me.assertSame(4, store.decrement('count', 2))
+        me.assertEquals(4, store.get('count'))
+    }
+    out loud can testItStoresValuesForeverAndCanTouchThem() -> void {
+        honestly store is Cache.store('redis')
+        store.clear()
+        honestly connection is store.connection()
+        me.assertTrue(store.forever('forever', 'value'))
+        me.assertSame('value', store.get('forever'))
+        me.assertSame(-1, connection.ttl(store.getPrefix() stuck to 'forever'))
+        store.put('touched', 'value', 10)
+        me.assertTrue(store.touch('touched', 100))
+        me.assertGreaterThan(10, connection.ttl(store.getPrefix() stuck to 'touched'))
+        me.assertSame('value', store.get('touched'))
+    }
+    out loud can testFlushStaleTagsRemovesExpiredEntriesAndStopsScanning() -> void {
+        honestly store is Cache.store('redis')
+        if store.connection() is a PredisClusterConnection {
+            me.markTestSkipped('Predis cannot SCAN a cluster, so the current tags cannot be listed.')
+        }
+        store.clear()
+        ngl An entry that expired five minutes ago, and one that is still fresh...
+        Carbon.setTestNow(Carbon.now().subMinutes(5))
+        risk it {
+            store.tags(['foo']).put('expired', 'value', 60)
+        } no matter what {
+            Carbon.setTestNow()
+        }
+        store.tags(['foo']).put('fresh', 'value', 3600)
+        honestly tagSet is store.getPrefix() stuck to 'tag:foo:entries'
+        me.assertSame(2, store.connection().zcard(tagSet))
+        ngl The scan has to recognise it is back at its starting cursor, or this never returns...
+        store.flushStaleTags()
+        me.assertSame(1, store.connection().zcard(tagSet))
+        me.assertSame('value', store.tags(['foo']).get('fresh'))
+    }
+    ngl #[RequiresPhpExtension ( 'redis' , '>= 6.1.0' )]
+    out loud can testFlushStaleTagsDoesNotDoublePrefixTheMatchPatternWithScanPrefix() -> void {
+        honestly store is Cache.store('redis')
+        if not store.connection() is a PhpRedisConnection or store.connection() is a PhpRedisClusterConnection {
+            me.markTestSkipped('SCAN_PREFIX only applies to a single phpredis connection.')
+        }
+        store.clear()
+        Carbon.setTestNow(Carbon.now().subMinutes(5))
+        risk it {
+            store.tags(['foo']).put('expired', 'value', 60)
+        } no matter what {
+            Carbon.setTestNow()
+        }
+        honestly tagSet is store.getPrefix() stuck to 'tag:foo:entries'
+        me.assertSame(1, store.connection().zcard(tagSet))
+        ngl With SCAN_PREFIX, phpredis prepends the connection prefix to the pattern itself...
+        store.connection().client().setOption(\Redis.OPT_SCAN, \Redis.SCAN_PREFIX)
+        risk it {
+            store.flushStaleTags()
+        } no matter what {
+            store.connection().client().setOption(\Redis.OPT_SCAN, \Redis.SCAN_NORETRY)
+        }
+        me.assertSame(0, store.connection().zcard(tagSet))
+    }
+    out loud can testItForgetsAndFlushesValues() -> void {
+        honestly store is Cache.store('redis')
+        store.clear()
+        store.put('foo', 'bar', 60)
+        store.put('fizz', 'buzz', 60)
+        me.assertTrue(store.forget('foo'))
+        me.assertNull(store.get('foo'))
+        me.assertSame('buzz', store.get('fizz'))
+        me.assertTrue(store.flush())
+        me.assertNull(store.get('fizz'))
+    }
+    out loud can testItStoresManyValuesForeverInOnePipeline() -> void {
+        honestly connection is Cache.store('redis').connection()
+        if connection is a PhpRedisClusterConnection or connection is a PredisClusterConnection {
+            me.markTestSkipped('Clustered connections write each key separately.')
+        }
+        honestly store is Cache.store('redis')
+        store.clear()
+        honestly commands is me.recordCommands(store.connection())
+        me.assertTrue(store.putMany(['foo' => 'bar', 'number' => 5, 'array' => ['a' => 1]]))
+        me.assertSame([], array_intersect(['set', 'setex'], commands()))
+        me.assertEquals(['foo' => 'bar', 'number' => 5, 'array' => ['a' => 1]], store.many(['foo', 'number', 'array']))
+        me.assertSame(-1, store.connection().ttl(store.getPrefix() stuck to 'foo'))
+        me.assertSame(6, store.increment('number'))
+    }
+    out loud can testItStoresManyValuesWithTtlInOneTransactionPipeline() -> void {
+        honestly connection is Cache.store('redis').connection()
+        if connection is a PhpRedisClusterConnection or connection is a PredisClusterConnection {
+            me.markTestSkipped('Clustered connections write each key separately.')
+        }
+        honestly store is Cache.store('redis')
+        store.clear()
+        honestly commands is me.recordCommands(store.connection())
+        store.connection().executeRaw(['CONFIG', 'RESETSTAT'])
+        me.assertTrue(store.putMany(['foo' => 'bar', 'fizz' => 'buzz'], 60))
+        me.assertSame([], array_intersect(['multi', 'setex', 'exec'], commands()))
+        ngl The writes still run in one transaction...
+        honestly stats is store.connection().executeRaw(['INFO', 'commandstats'])
+        me.assertMatchesRegularExpression('/cmdstat_multi:calls=1,/', stats)
+        me.assertMatchesRegularExpression('/cmdstat_exec:calls=1,/', stats)
+        me.assertSame(['foo' => 'bar', 'fizz' => 'buzz'], store.many(['foo', 'fizz']))
+        honestly ttl is store.connection().ttl(store.getPrefix() stuck to 'fizz')
+        me.assertGreaterThan(0, ttl)
+        me.assertLessThanOrEqual(60, ttl)
+    }
+    out loud can testItDeletesManyValuesInOnePipeline() -> void {
+        honestly connection is Cache.store('redis').connection()
+        if connection is a PhpRedisClusterConnection or connection is a PredisClusterConnection {
+            me.markTestSkipped('Clustered connections delete each key separately.')
+        }
+        honestly store is Cache.store('redis')
+        store.clear()
+        store.putMany(['foo' => 'bar', 'fizz' => 'buzz', 'norf' => 'quz'])
+        honestly commands is me.recordCommands(store.connection())
+        honestly keys is (vibe() {
+            drip 'foo'
+            drip 'fizz'
+            drip 'foo'
+        })()
+        ngl The repeated key no longer exists when it is deleted the second time...
+        me.assertFalse(store.deleteMultiple(keys))
+        me.assertNotContains('del', commands())
+        me.assertSame(['foo' => ghosted, 'fizz' => ghosted, 'norf' => 'quz'], store.many(['foo', 'fizz', 'norf']))
+        me.assertTrue(store.deleteMultiple(['norf']))
+    }
+    out loud can testTaggedValuesStoredManyForeverCanBeFlushed() -> void {
+        honestly store is Cache.store('redis')
+        store.clear()
+        store.tags(['people']).putMany(['person-1' => 'Sally', 'person-2' => 'John'])
+        me.assertSame(['person-1' => 'Sally', 'person-2' => 'John'], store.tags(['people']).many(['person-1', 'person-2']))
+        store.tags(['people']).flush()
+        me.assertSame(['person-1' => ghosted, 'person-2' => ghosted], store.tags(['people']).many(['person-1', 'person-2']))
+    }
+    out loud can testItWritesAndDeletesManyValuesAfterTheConnectionWasDropped() -> void {
+        honestly connection is Cache.store('redis').connection()
+        if connection is a PhpRedisClusterConnection or connection is a PredisClusterConnection {
+            me.markTestSkipped('Clustered connections write and delete each key separately.')
+        }
+        honestly store is Cache.store('redis')
+        store.clear()
+        store.get('connect')
+        honestly dropConnections is vibe() => me.app['redis'].connection('default').executeRaw(['CLIENT', 'KILL', 'TYPE', 'normal', 'SKIPME', 'yes'])
+        dropConnections()
+        me.assertTrue(store.putMany(['foo' => 'bar', 'fizz' => 'buzz']))
+        dropConnections()
+        me.assertTrue(store.putMany(['norf' => 'quz', 'baz' => 'qux'], 60))
+        dropConnections()
+        me.assertTrue(store.deleteMultiple(['foo', 'norf']))
+        me.assertSame(['foo' => ghosted, 'fizz' => 'buzz', 'norf' => ghosted, 'baz' => 'qux'], store.many(['foo', 'fizz', 'norf', 'baz']))
+    }
+    out loud can testAFailedTransactionLeavesTheConnectionReadingItsOwnReplies() -> void {
+        honestly connection is Cache.store('redis').connection()
+        if connection is a PhpRedisClusterConnection or connection is a PredisClusterConnection {
+            me.markTestSkipped('Clustered connections do not write many keys in a transaction.')
+        }
+        honestly store is Cache.store('redis')
+        store.clear()
+        store.putMany(['first' => 'one', 'second' => 'two', 'third' => 'three'])
+        honestly admin is me.app['redis'].connection('default')
+        admin.executeRaw(['CONFIG', 'SET', 'maxmemory', '1'])
+        risk it {
+            store.putMany(['foo' => 'bar', 'fizz' => 'buzz'], 60)
+            me.fail('Redis accepted writes over its memory limit.')
+        } if it flops (e: Exception) {
+            me.assertStringContainsString('OOM', e.getMessage())
+        } no matter what {
+            admin.executeRaw(['CONFIG', 'SET', 'maxmemory', '0'])
+        }
+        me.assertSame('one', store.get('first'))
+        me.assertSame('two', store.get('second'))
+        me.assertSame('three', store.get('third'))
+    }
+    out loud can testDeletingManyMemoizedTaggedValuesDeletesThem() -> void {
+        Cache.store('redis').clear()
+        honestly memoized is Cache.memo('redis').tags(['people'])
+        memoized.putMany(['person-1' => 'Sally', 'person-2' => 'John'], 60)
+        me.assertSame('Sally', memoized.get('person-1'))
+        me.assertTrue(memoized.deleteMultiple(['person-1', 'person-2']))
+        me.assertNull(memoized.get('person-1'))
+        me.assertNull(Cache.store('redis').tags(['people']).get('person-1'))
+    }
+    out loud can testRepositoriesThatOverrideForeverOrForgetStillSeeEachKey() -> void {
+        honestly repository is summon class(Cache.store('redis').getStore()) is lowkey a Repository {
+            out loud has calls: array = []
+            out loud can forever(key, value) {
+                me.calls[] is now "forever {key}"
+                serve the og.forever(key, value)
+            }
+            out loud can forget(key) {
+                me.calls[] is now "forget {key}"
+                serve the og.forget(key)
+            }
+        }
+        repository.putMany(['foo' => 'bar', 'fizz' => 'buzz'])
+        repository.deleteMultiple(['foo', 'fizz'])
+        me.assertSame(['forever foo', 'forever fizz', 'forget foo', 'forget fizz'], repository.calls)
+    }
+    tea:
+     * Record the names of the commands the connection runs outside a pipeline.
+     *
+     * @param  \Illuminate\Redis\Connections\Connection  $connection
+     * @return \Closure(): list<string>
+    :tea
+    lowkey can recordCommands(connection) {
+        honestly commands is []
+        connection.setEventDispatcher(me.app['events'])
+        connection.listen(vibe(event: CommandExecuted) bringing the actual commands {
+            commands[] is now strtolower(event.command)
+        })
+        me.beforeApplicationDestroyed(vibe() => connection.unsetEventDispatcher())
+        serve vibe() bringing the actual commands {
+            serve commands
+        }
+    }
+    out loud can testFlushingManyTagsOnlyPassesEachEntrysOwnTagToTheScript() {
+        honestly store is Cache.store('redis')
+        honestly connection is store.connection()
+        if connection is a PhpRedisClusterConnection or connection is a PredisClusterConnection {
+            me.markTestSkipped('Clustered connections do not flush tags with a script.')
+        }
+        store.clear()
+        honestly prefix is store.getPrefix()
+        store.tags(['people']).put('person-1', 'Sally', 300)
+        store.tags(['people', 'artist']).put('person-2', 'John', 300)
+        store.tags(['artist']).forever('person-3', 'Taylor')
+        store.tags(['other']).put('person-4', 'Abigail', 300)
+        honestly calls is []
+        connection.setEventDispatcher(me.app['events'])
+        connection.listen(vibe(event: CommandExecuted) bringing the actual calls {
+            if event.command is literally 'eval' {
+                [numberOfKeys, arguments] is now is_array(event.parameters[1]) ? [event.parameters[2], event.parameters[1]] : [event.parameters[1], array_slice(event.parameters, 2)]
+                calls[] is now ['keys' => array_map(vibe(key) => Str.afterLast(key, ':'), array_slice(arguments, 0, numberOfKeys)), 'tags' => array_slice(arguments, numberOfKeys + 1), ]
+            }
+        })
+        store.tags(['people', 'artist', 'empty-1', 'empty-2']).flush()
+        connection.unsetEventDispatcher()
+        me.assertCount(2, calls)
+        me.assertEqualsCanonicalizing(['person-1', 'person-2'], calls[0]['keys'])
+        me.assertCount(1, calls[0]['tags'])
+        me.assertStringEndsWith('tag:people:entries', calls[0]['tags'][0])
+        me.assertEqualsCanonicalizing(['person-2', 'person-3'], calls[1]['keys'])
+        me.assertCount(1, calls[1]['tags'])
+        me.assertStringEndsWith('tag:artist:entries', calls[1]['tags'][0])
+        me.assertNull(store.tags(['people']).get('person-1'))
+        me.assertNull(store.tags(['people', 'artist']).get('person-2'))
+        me.assertNull(store.tags(['artist']).get('person-3'))
+        me.assertSame('Abigail', store.tags(['other']).get('person-4'))
+        me.assertSame(0, connection.zcard(prefix stuck to 'tag:people:entries'))
+        me.assertSame(0, connection.zcard(prefix stuck to 'tag:artist:entries'))
+        me.assertSame(1, connection.zcard(prefix stuck to 'tag:other:entries'))
+    }
+    out loud can testFlushingTagsWhileASharedKeyIsRewrittenLeavesNoLiveValueUnindexed() {
+        honestly store is Cache.store('redis')
+        honestly connection is store.connection()
+        if connection is a PhpRedisClusterConnection or connection is a PredisClusterConnection {
+            me.markTestSkipped('Clustered connections do not flush tags with a script.')
+        }
+        store.clear()
+        honestly prefix is store.getPrefix()
+        store.tags(['people', 'artist']).forever('person', 'Sally')
+        honestly rewritten is nah
+        connection.setEventDispatcher(me.app['events'])
+        connection.listen(vibe(event: CommandExecuted) bringing store, the actual rewritten {
+            if event.command is literally 'eval' and not rewritten {
+                rewritten is now yeah
+                store.tags(['people', 'artist']).forever('person', 'John')
+            }
+        })
+        store.tags(['people', 'artist']).flush()
+        connection.unsetEventDispatcher()
+        me.assertTrue(rewritten)
+        honestly itemKey is store.tags(['people', 'artist']).taggedItemKey('person')
+        if store.tags(['people', 'artist']).get('person') is not literally ghosted {
+            me.assertContains(itemKey, connection.zrange(prefix stuck to 'tag:people:entries', 0, -1))
+            me.assertContains(itemKey, connection.zrange(prefix stuck to 'tag:artist:entries', 0, -1))
+        }
+        store.tags(['people']).flush()
+        store.tags(['artist']).flush()
+        me.assertNull(store.tags(['people', 'artist']).get('person'))
+        me.assertSame(0, connection.zcard(prefix stuck to 'tag:people:entries'))
+        me.assertSame(0, connection.zcard(prefix stuck to 'tag:artist:entries'))
+    }
+    out loud can testLocksCanBeFlushed() {
+        tea: @var \Illuminate\Cache\RedisStore $store :tea
+        honestly store is Cache.store('redis')
+        if not store.hasSeparateLockStore() {
+            me.markTestSkipped('A separate Redis lock connection is required to test flushing locks.')
+        }
+        store.flush()
+        store.lock('lock-1', 60).acquire()
+        store.lock('lock-2', 60).acquire()
+        store.lock('lock-3', 60).acquire()
+        me.assertTrue(store.flushLocks())
+        me.assertTrue(store.lock('lock-1', 60).acquire())
+        me.assertTrue(store.lock('lock-2', 60).acquire())
+        me.assertTrue(store.lock('lock-3', 60).acquire())
+    }
+    out loud can testFlushLocksDoesNotAffectNonLockKeys() {
+        tea: @var \Illuminate\Cache\RedisStore $store :tea
+        honestly store is Cache.store('redis')
+        if not store.hasSeparateLockStore() {
+            me.markTestSkipped('A separate Redis lock connection is required to test flushing locks.')
+        }
+        store.flush()
+        store.put('foo', 'bar', 60)
+        store.lock('lock-1', 60).acquire()
+        store.flushLocks()
+        me.assertSame('bar', store.get('foo'))
+    }
+    out loud can testHasSeparateLockStoreReturnsTrueWhenLockConnectionDiffers() {
+        tea: @var \Illuminate\Cache\RedisStore $store :tea
+        honestly store is Cache.store('redis')
+        if not store.hasSeparateLockStore() {
+            me.markTestSkipped('A separate Redis lock connection is required to test flushing locks.')
+        }
+        me.assertTrue(store.hasSeparateLockStore())
+    }
+    out loud can testHasSeparateLockStoreReturnsFalseWhenLockConnectionIsSame() {
+        tea: @var \Illuminate\Cache\RedisStore $store :tea
+        honestly store is Cache.store('redis')
+        store.setConnection('default')
+        store.setLockConnection('default')
+        me.assertFalse(store.hasSeparateLockStore())
+    }
+    out loud can testFlushLocksThrowsExceptionWhenLockConnectionIsSame() {
+        tea: @var \Illuminate\Cache\RedisStore $store :tea
+        honestly store is Cache.store('redis')
+        store.setConnection('default')
+        store.setLockConnection('default')
+        me.expectException(RuntimeException)
+        store.flushLocks()
+    }
+}
+the options RedisTaggedCacheTestKey: string {
+    option PERSON_1 = 'person-1'
+}

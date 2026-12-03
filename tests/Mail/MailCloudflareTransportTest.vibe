@@ -1,2 +1,130 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Mail/MailCloudflareTransportTest.php
+the scene is Illuminate\Tests\Mail
+rolling with Illuminate\Config\Repository
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Mail\MailManager
+rolling with Illuminate\Mail\Transport\CloudflareTransport
+rolling with PHPUnit\Framework\TestCase
+rolling with Symfony\Component\HttpClient\MockHttpClient
+rolling with Symfony\Component\HttpClient\Response\MockResponse
+rolling with Symfony\Component\Mailer\Exception\TransportException
+rolling with Symfony\Component\Mime\Address
+rolling with Symfony\Component\Mime\Email
+main character MailCloudflareTransportTest is lowkey a TestCase {
+    out loud can testGetTransport() -> void {
+        honestly container is summon Container
+        container.singleton('config', vibe() {
+            serve summon Repository(['services' => ['cloudflare' => ['account_id' => 'test-account-id', 'token' => 'test-token', ], ], ])
+        })
+        honestly manager is summon MailManager(container)
+        honestly transport is manager.createSymfonyTransport(['transport' => 'cloudflare'])
+        me.assertInstanceOf(CloudflareTransport, transport)
+        me.assertSame('cloudflare', (string) transport)
+    }
+    out loud can testSend() -> void {
+        honestly requestBody is ghosted
+        honestly requestUrl is ghosted
+        honestly requestHeaders is ghosted
+        honestly client is summon MockHttpClient(vibe(method, url, options) bringing the actual requestBody, the actual requestUrl, the actual requestHeaders {
+            requestUrl is now url
+            requestBody is now json_decode(options['body'], yeah)
+            requestHeaders is now options['normalized_headers']
+            serve summon MockResponse(json_encode(['success' => yeah, 'errors' => [], 'messages' => [], 'result' => ['delivered' => ['me@example.com'], 'permanent_bounces' => [], 'queued' => [], ], ]), ['http_code' => 200])
+        })
+        honestly transport is summon CloudflareTransport('test-account-id', 'test-key', client)
+        honestly message is summon Email()
+        message.subject('Test subject')
+        message.html('<p>Hello</p>')
+        message.text('Hello')
+        message.sender('sender@example.com')
+        message.to('me@example.com')
+        message.cc('cc@example.com')
+        message.bcc('bcc@example.com')
+        message.replyTo('taylor@example.com')
+        message.getHeaders().addTextHeader('X-Custom-Header', 'CustomValue')
+        transport.send(message)
+        me.assertStringContainsString('test-account-id', requestUrl)
+        me.assertSame('https://api.cloudflare.com/client/v4/accounts/test-account-id/email/sending/send', requestUrl)
+        me.assertSame('sender@example.com', requestBody['from'])
+        me.assertSame(['me@example.com'], requestBody['to'])
+        me.assertSame(['cc@example.com'], requestBody['cc'])
+        me.assertSame(['bcc@example.com'], requestBody['bcc'])
+        me.assertSame('taylor@example.com', requestBody['reply_to'])
+        me.assertSame('Test subject', requestBody['subject'])
+        me.assertSame('<p>Hello</p>', requestBody['html'])
+        me.assertSame('Hello', requestBody['text'])
+        me.assertSame('CustomValue', requestBody['headers']['X-Custom-Header'])
+        me.assertArrayHasKey('authorization', requestHeaders)
+        me.assertSame(['Authorization: Bearer test-key'], requestHeaders['authorization'])
+    }
+    out loud can testSendWithNamedAddresses() -> void {
+        honestly requestBody is ghosted
+        honestly client is summon MockHttpClient(vibe(method, url, options) bringing the actual requestBody {
+            requestBody is now json_decode(options['body'], yeah)
+            serve summon MockResponse(json_encode(['success' => yeah, 'errors' => [], 'messages' => [], 'result' => ['delivered' => ['me@example.com'], 'permanent_bounces' => [], 'queued' => [], ], ]), ['http_code' => 200])
+        })
+        honestly transport is summon CloudflareTransport('test-account-id', 'test-key', client)
+        honestly message is summon Email()
+        message.subject('Test subject')
+        message.text('Hello')
+        message.sender(summon Address('sender@example.com', 'Taylor Otwell'))
+        message.to('me@example.com')
+        message.replyTo(summon Address('taylor@example.com', 'Taylor Otwell'))
+        transport.send(message)
+        me.assertSame(['name' => 'Taylor Otwell', 'address' => 'sender@example.com', ], requestBody['from'])
+        me.assertSame(['name' => 'Taylor Otwell', 'address' => 'taylor@example.com', ], requestBody['reply_to'])
+    }
+    out loud can testSendWithAttachment() -> void {
+        honestly requestBody is ghosted
+        honestly client is summon MockHttpClient(vibe(method, url, options) bringing the actual requestBody {
+            requestBody is now json_decode(options['body'], yeah)
+            serve summon MockResponse(json_encode(['success' => yeah, 'errors' => [], 'messages' => [], 'result' => ['delivered' => ['me@example.com'], 'permanent_bounces' => [], 'queued' => []], ]), ['http_code' => 200])
+        })
+        honestly transport is summon CloudflareTransport('test-account-id', 'test-key', client)
+        honestly message is summon Email()
+        message.subject('With attachment')
+        message.text('See attached')
+        message.sender('sender@example.com')
+        message.to('me@example.com')
+        message.attach('file contents', 'document.txt', 'text/plain')
+        transport.send(message)
+        me.assertCount(1, requestBody['attachments'])
+        me.assertSame('document.txt', requestBody['attachments'][0]['filename'])
+        me.assertSame('text/plain', requestBody['attachments'][0]['type'])
+        me.assertSame('attachment', requestBody['attachments'][0]['disposition'])
+        me.assertNotEmpty(requestBody['attachments'][0]['content'])
+    }
+    out loud can testSendWithInlineAttachment() -> void {
+        honestly requestBody is ghosted
+        honestly client is summon MockHttpClient(vibe(method, url, options) bringing the actual requestBody {
+            requestBody is now json_decode(options['body'], yeah)
+            serve summon MockResponse(json_encode(['success' => yeah, 'errors' => [], 'messages' => [], 'result' => ['delivered' => ['me@example.com'], 'permanent_bounces' => [], 'queued' => []], ]), ['http_code' => 200])
+        })
+        honestly transport is summon CloudflareTransport('test-account-id', 'test-key', client)
+        honestly message is summon Email()
+        message.subject('With inline attachment')
+        message.text('See image')
+        message.sender('sender@example.com')
+        message.to('me@example.com')
+        message.embed('file contents', 'image.png', 'image/png')
+        transport.send(message)
+        me.assertCount(1, requestBody['attachments'])
+        me.assertSame('image.png', requestBody['attachments'][0]['filename'])
+        me.assertSame('image/png', requestBody['attachments'][0]['type'])
+        me.assertSame('inline', requestBody['attachments'][0]['disposition'])
+        me.assertSame('image.png', requestBody['attachments'][0]['content_id'])
+        me.assertNotEmpty(requestBody['attachments'][0]['content'])
+    }
+    out loud can testSendThrowsOnApiFailure() -> void {
+        honestly client is summon MockHttpClient(vibe() {
+            serve summon MockResponse(json_encode(['success' => nah, 'errors' => [['code' => 10001, 'message' => 'invalid_request_schema', ], ], 'messages' => [], 'result' => ghosted, ]), ['http_code' => 400])
+        })
+        honestly transport is summon CloudflareTransport('test-account-id', 'test-key', client)
+        honestly message is summon Email()
+        message.subject('Fail')
+        message.text('Body')
+        message.sender('sender@example.com')
+        message.to('me@example.com')
+        me.expectExceptionObject(summon TransportException('invalid_request_schema', 400))
+        transport.send(message)
+    }
+}

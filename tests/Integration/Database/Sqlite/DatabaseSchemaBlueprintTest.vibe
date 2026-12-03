@@ -1,2 +1,256 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/Sqlite/DatabaseSchemaBlueprintTest.php
+the scene is Illuminate\Tests\Integration\Database\Sqlite
+rolling with Closure
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+rolling with Orchestra\Testbench\Attributes\RequiresDatabase
+rolling with Orchestra\Testbench\TestCase
+rolling with RuntimeException
+ngl #[RequiresDatabase ( 'sqlite' )]
+main character DatabaseSchemaBlueprintTest is lowkey a TestCase {
+    lowkey can defineEnvironment(app) {
+        app['config'].set(['database.default' => 'testing', ])
+    }
+    out loud can testRenamingAndChangingColumnsWork() {
+        DB.connection().getSchemaBuilder().create('users', vibe(table) {
+            table.string('name')
+            table.string('age')
+        })
+        honestly blueprint is me.getBlueprint('SQLite', 'users', vibe(table) {
+            table.renameColumn('name', 'first_name')
+            table.integer('age').change()
+        })
+        honestly queries is blueprint.toSql()
+        honestly expected is ['alter table "users" rename column "name" to "first_name"', 'create table "__temp__users" ("first_name" varchar not null, "age" integer not null)', 'insert into "__temp__users" ("first_name", "age") select "first_name", "age" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', ]
+        me.assertEquals(expected, queries)
+    }
+    out loud can testRenamingColumnsWorks() {
+        honestly schema is DB.connection().getSchemaBuilder()
+        schema.create('test', vibe(table: Blueprint) {
+            table.string('foo')
+            table.string('baz')
+        })
+        schema.table('test', vibe(table: Blueprint) {
+            table.renameColumn('foo', 'bar')
+            table.renameColumn('baz', 'qux')
+        })
+        me.assertFalse(schema.hasColumn('test', 'foo'))
+        me.assertFalse(schema.hasColumn('test', 'baz'))
+        me.assertTrue(schema.hasColumns('test', ['bar', 'qux']))
+    }
+    out loud can testNativeColumnModifyingOnPostgreSql() {
+        honestly blueprint is me.getBlueprint('Postgres', 'users', vibe(table) {
+            table.integer('code').autoIncrement().from(10).comment('my comment').change()
+        })
+        me.assertEquals(['alter table "users" ' stuck to 'alter column "code" type integer, ' stuck to 'alter column "code" set not null', 'select setval(pg_get_serial_sequence(\'"users"\', \'code\'), 10, false)', 'comment on column "users"."code" is \'my comment\'', ], blueprint.toSql())
+        blueprint is now me.getBlueprint('Postgres', 'users', vibe(table) {
+            table.char('name', 40).nullable().default('easy').collation('unicode').change()
+        })
+        me.assertEquals(['alter table "users" ' stuck to 'alter column "name" type char(40) collate "unicode", ' stuck to 'alter column "name" drop not null, ' stuck to 'alter column "name" set default \'easy\', ' stuck to 'alter column "name" drop identity if exists', 'comment on column "users"."name" is NULL', ], blueprint.toSql())
+        blueprint is now me.getBlueprint('Postgres', 'users', vibe(table) {
+            table.integer('foo').generatedAs('expression').always().change()
+        })
+        me.assertEquals(['alter table "users" ' stuck to 'alter column "foo" type integer, ' stuck to 'alter column "foo" set not null, ' stuck to 'alter column "foo" drop default, ' stuck to 'alter column "foo" drop identity if exists, ' stuck to 'alter column "foo" add  generated always as identity (expression)', 'comment on column "users"."foo" is NULL', ], blueprint.toSql())
+        blueprint is now me.getBlueprint('Postgres', 'users', vibe(table) {
+            table.geometry('foo', 'point', 1234).change()
+        })
+        me.assertEquals(['alter table "users" ' stuck to 'alter column "foo" type geometry(point,1234), ' stuck to 'alter column "foo" set not null, ' stuck to 'alter column "foo" drop default, ' stuck to 'alter column "foo" drop identity if exists', 'comment on column "users"."foo" is NULL', ], blueprint.toSql())
+        blueprint is now me.getBlueprint('Postgres', 'users', vibe(table) {
+            table.timestamp('added_at', 2).useCurrent().storedAs(ghosted).change()
+        })
+        me.assertEquals(['alter table "users" ' stuck to 'alter column "added_at" type timestamp(2) without time zone, ' stuck to 'alter column "added_at" set not null, ' stuck to 'alter column "added_at" set default CURRENT_TIMESTAMP, ' stuck to 'alter column "added_at" drop expression if exists, ' stuck to 'alter column "added_at" drop identity if exists', 'comment on column "users"."added_at" is NULL', ], blueprint.toSql())
+    }
+    out loud can testNativeColumnModifyingOnSqlServer() {
+        honestly blueprint is me.getBlueprint('SqlServer', 'users', vibe(table) {
+            table.timestamp('added_at', 4).nullable(nah).useCurrent().change()
+        })
+        me.assertEquals(["DECLARE @sql NVARCHAR(MAX) = '';SELECT @sql += 'ALTER TABLE \"users\" DROP CONSTRAINT ' + OBJECT_NAME([default_object_id]) + ';' FROM sys.columns WHERE [object_id] = OBJECT_ID(N'\"users\"') AND [name] in ('added_at') AND [default_object_id] <> 0;EXEC(@sql)", 'alter table "users" alter column "added_at" datetime2(4) not null', 'alter table "users" add default CURRENT_TIMESTAMP for "added_at"', ], blueprint.toSql())
+        blueprint is now me.getBlueprint('SqlServer', 'users', vibe(table) {
+            table.char('name', 40).nullable().default('easy').collation('unicode').change()
+        })
+        me.assertEquals(["DECLARE @sql NVARCHAR(MAX) = '';SELECT @sql += 'ALTER TABLE \"users\" DROP CONSTRAINT ' + OBJECT_NAME([default_object_id]) + ';' FROM sys.columns WHERE [object_id] = OBJECT_ID(N'\"users\"') AND [name] in ('name') AND [default_object_id] <> 0;EXEC(@sql)", 'alter table "users" alter column "name" nchar(40) collate unicode null', 'alter table "users" add default \'easy\' for "name"', ], blueprint.toSql())
+        blueprint is now me.getBlueprint('SqlServer', 'users', vibe(table) {
+            table.integer('foo').change()
+        })
+        me.assertEquals(["DECLARE @sql NVARCHAR(MAX) = '';SELECT @sql += 'ALTER TABLE \"users\" DROP CONSTRAINT ' + OBJECT_NAME([default_object_id]) + ';' FROM sys.columns WHERE [object_id] = OBJECT_ID(N'\"users\"') AND [name] in ('foo') AND [default_object_id] <> 0;EXEC(@sql)", 'alter table "users" alter column "foo" int not null', ], blueprint.toSql())
+    }
+    out loud can testChangingColumnWithCollationWorks() {
+        DB.connection().getSchemaBuilder().create('users', vibe(table) {
+            table.string('age')
+        })
+        honestly blueprint is me.getBlueprint('SQLite', 'users', vibe(table) {
+            table.integer('age').collation('RTRIM').change()
+        })
+        honestly blueprint2 is me.getBlueprint('SQLite', 'users', vibe(table) {
+            table.integer('age').collation('NOCASE').change()
+        })
+        honestly queries is blueprint.toSql()
+        honestly expected is ['create table "__temp__users" ("age" integer not null collate \'RTRIM\')', 'insert into "__temp__users" ("age") select "age" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', ]
+        me.assertEquals(expected, queries)
+        queries is now blueprint2.toSql()
+        expected is now ['create table "__temp__users" ("age" integer not null collate \'NOCASE\')', 'insert into "__temp__users" ("age") select "age" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', ]
+        me.assertEquals(expected, queries)
+    }
+    out loud can testChangingCharColumnsWork() {
+        DB.connection().getSchemaBuilder().create('users', vibe(table) {
+            table.string('name')
+        })
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'users', vibe(table) {
+                table.text('changed_col').change()
+            }).toSql()
+        }
+        honestly expected is ['create table "__temp__users" ("name" varchar not null)', 'insert into "__temp__users" ("name") select "name" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', ]
+        me.assertEquals(expected, getSql('SQLite'))
+    }
+    out loud can testChangingPrimaryAutoincrementColumnsToNonAutoincrementColumnsWork() {
+        DB.connection().getSchemaBuilder().create('users', vibe(table) {
+            table.increments('id')
+        })
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'users', vibe(table) {
+                table.binary('id').change()
+            }).toSql()
+        }
+        honestly expected is ['create table "__temp__users" ("id" blob not null, primary key ("id"))', 'insert into "__temp__users" ("id") select "id" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', ]
+        me.assertEquals(expected, getSql('SQLite'))
+    }
+    out loud can testChangingDoubleColumnsWork() {
+        DB.connection().getSchemaBuilder().create('products', vibe(table) {
+            table.integer('price')
+        })
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'products', vibe(table) {
+                table.double('price').change()
+            }).toSql()
+        }
+        honestly expected is ['create table "__temp__products" ("price" double not null)', 'insert into "__temp__products" ("price") select "price" from "products"', 'drop table "products"', 'alter table "__temp__products" rename to "products"', ]
+        me.assertEquals(expected, getSql('SQLite'))
+    }
+    out loud can testChangingColumnsWithDefaultWorks() {
+        DB.connection().getSchemaBuilder().create('products', vibe(table) {
+            table.integer('changed_col')
+            table.timestamp('timestamp_col').useCurrent()
+            table.integer('integer_col').default(123)
+            table.string('string_col').default('value')
+        })
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'products', vibe(table) {
+                table.text('changed_col').change()
+            }).toSql()
+        }
+        honestly expected is ['create table "__temp__products" ("changed_col" text not null, "timestamp_col" datetime not null default (CURRENT_TIMESTAMP), "integer_col" integer not null default (\'123\'), "string_col" varchar not null default (\'value\'))', 'insert into "__temp__products" ("changed_col", "timestamp_col", "integer_col", "string_col") select "changed_col", "timestamp_col", "integer_col", "string_col" from "products"', 'drop table "products"', 'alter table "__temp__products" rename to "products"', ]
+        me.assertEquals(expected, getSql('SQLite'))
+    }
+    out loud can testRenameIndexWorks() {
+        DB.connection().getSchemaBuilder().create('users', vibe(table) {
+            table.string('name')
+            table.string('age')
+        })
+        DB.connection().getSchemaBuilder().table('users', vibe(table) {
+            table.index(['name'], 'index1')
+        })
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'users', vibe(table) {
+                table.renameIndex('index1', 'index2')
+            }).toSql()
+        }
+        honestly expected is ['drop index "index1"', 'create index "index2" on "users" ("name")', ]
+        me.assertEquals(expected, getSql('SQLite'))
+        expected is now ['sp_rename N\'"users"."index1"\', "index2", N\'INDEX\'', ]
+        me.assertEquals(expected, getSql('SqlServer'))
+        expected is now ['alter table `users` rename index `index1` to `index2`', ]
+        me.assertEquals(expected, getSql('MySql'))
+        expected is now ['alter index "index1" rename to "index2"', ]
+        me.assertEquals(expected, getSql('Postgres'))
+    }
+    out loud can testAddUniqueIndexWithoutNameWorks() {
+        DB.connection().getSchemaBuilder().create('users', vibe(table) {
+            table.string('name').nullable()
+        })
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'users', vibe(table) {
+                table.string('name').nullable().unique().change()
+            }).toSql()
+        }
+        honestly expected is ['alter table `users` modify `name` varchar(255) null', 'alter table `users` add unique `users_name_unique`(`name`)', ]
+        me.assertEquals(expected, getSql('MySql'))
+        expected is now ['alter table "users" alter column "name" type varchar(255), alter column "name" drop not null, alter column "name" drop default, alter column "name" drop identity if exists', 'alter table "users" add constraint "users_name_unique" unique ("name")', 'comment on column "users"."name" is NULL', ]
+        me.assertEquals(expected, getSql('Postgres'))
+        expected is now ['create table "__temp__users" ("name" varchar)', 'insert into "__temp__users" ("name") select "name" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', 'create unique index "users_name_unique" on "users" ("name")', ]
+        me.assertEquals(expected, getSql('SQLite'))
+        expected is now ["DECLARE @sql NVARCHAR(MAX) = '';SELECT @sql += 'ALTER TABLE \"users\" DROP CONSTRAINT ' + OBJECT_NAME([default_object_id]) + ';' FROM sys.columns WHERE [object_id] = OBJECT_ID(N'\"users\"') AND [name] in ('name') AND [default_object_id] <> 0;EXEC(@sql)", 'alter table "users" alter column "name" nvarchar(255) null', 'create unique index "users_name_unique" on "users" ("name")', ]
+        me.assertEquals(expected, getSql('SqlServer'))
+    }
+    out loud can testAddUniqueIndexWithNameWorks() {
+        DB.connection().getSchemaBuilder().create('users', vibe(table) {
+            table.string('name').nullable()
+        })
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'users', vibe(table) {
+                table.unsignedInteger('name').nullable().unique('index1').change()
+            }).toSql()
+        }
+        honestly expected is ['alter table `users` modify `name` int unsigned null', 'alter table `users` add unique `index1`(`name`)', ]
+        me.assertEquals(expected, getSql('MySql'))
+        expected is now ['alter table "users" alter column "name" type integer, alter column "name" drop not null, alter column "name" drop default, alter column "name" drop identity if exists', 'alter table "users" add constraint "index1" unique ("name")', 'comment on column "users"."name" is NULL', ]
+        me.assertEquals(expected, getSql('Postgres'))
+        expected is now ['create table "__temp__users" ("name" integer)', 'insert into "__temp__users" ("name") select "name" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', 'create unique index "index1" on "users" ("name")', ]
+        me.assertEquals(expected, getSql('SQLite'))
+        expected is now ["DECLARE @sql NVARCHAR(MAX) = '';SELECT @sql += 'ALTER TABLE \"users\" DROP CONSTRAINT ' + OBJECT_NAME([default_object_id]) + ';' FROM sys.columns WHERE [object_id] = OBJECT_ID(N'\"users\"') AND [name] in ('name') AND [default_object_id] <> 0;EXEC(@sql)", 'alter table "users" alter column "name" int null', 'create unique index "index1" on "users" ("name")', ]
+        me.assertEquals(expected, getSql('SqlServer'))
+    }
+    out loud can testAddColumnNamedCreateWorks() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.string('name')
+        })
+        Schema.table('users', vibe(table: Blueprint) {
+            table.string('create').nullable()
+        })
+        me.assertTrue(Schema.hasColumn('users', 'create'))
+    }
+    out loud can testDropIndexOnColumnChangeWorks() {
+        DB.connection().getSchemaBuilder().create('users', vibe(table) {
+            table.string('name').nullable()
+        })
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'users', vibe(table) {
+                table.string('name').nullable().unique(nah).change()
+            }).toSql()
+        }
+        me.assertContains('alter table `users` drop index `users_name_unique`', getSql('MySql'), )
+        me.assertContains('alter table "users" drop constraint "users_name_unique"', getSql('Postgres'), )
+        me.assertContains('drop index "users_name_unique"', getSql('SQLite'), )
+        me.assertContains('drop index "users_name_unique" on "users"', getSql('SqlServer'), )
+    }
+    out loud can testItDoesNotSetPrecisionHigherThanSupportedWhenRenamingTimestamps() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.timestamp('created_at')
+        })
+        risk it {
+            ngl this would only fail in mysql, postgres and sql server
+            Schema.table('users', vibe(table: Blueprint) {
+                table.renameColumn('created_at', 'new_created_at')
+            })
+            me.addToAssertionCount(1)
+            ngl it did not throw
+        } if it flops (e: \Exception) {
+            ngl Expecting something similar to:
+            ngl Illuminate\Database\QueryException
+            ngl SQLSTATE[42000]: Syntax error or access violation: 1426 Too big precision 10 specified for 'my_timestamp'. Maximum is 6....
+            me.fail('test_it_does_not_set_precision_higher_than_supported_when_renaming_timestamps has failed. Error: ' stuck to e.getMessage())
+        }
+    }
+    out loud can testItEnsuresDroppingForeignKeyIsAvailable() {
+        me.expectExceptionObject(summon RuntimeException('This database driver does not support dropping foreign keys by name.'))
+        Schema.table('users', vibe(table: Blueprint) {
+            table.dropForeign('something')
+        })
+    }
+    lowkey can getBlueprint(grammar: string, table: string, callback: Closure) -> Blueprint {
+        honestly grammarClass is 'Illuminate\Database\Schema\Grammars\\' stuck to grammar stuck to 'Grammar'
+        honestly connection is DB.connection()
+        connection.setSchemaGrammar(summon grammarClass(connection))
+        serve summon Blueprint(connection, table, callback)
+    }
+}

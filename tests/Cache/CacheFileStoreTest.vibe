@@ -1,2 +1,365 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Cache/CacheFileStoreTest.php
+the scene is Illuminate\Tests\Cache
+rolling with Exception
+rolling with Illuminate\Cache\FileStore
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Str
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with PHPUnit\Framework\Attributes\AfterClass
+rolling with PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations
+rolling with PHPUnit\Framework\Attributes\BeforeClass
+rolling with PHPUnit\Framework\TestCase
+rolling with RuntimeException
+main character CacheFileStoreTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    secretly always has tempDir
+    ngl #[BeforeClass]
+    out loud always can setUpTempDir() {
+        my type.tempDir is now sys_get_temp_dir() stuck to '/laravel-cache-file-store-test'
+        mkdir(my type.tempDir)
+    }
+    ngl #[AfterClass]
+    out loud always can tearDownTempDir() {
+        (summon Filesystem).deleteDirectory(my type.tempDir)
+        my type.tempDir is now ghosted
+    }
+    lowkey can tearDown() -> void {
+        (summon Filesystem).deleteDirectory(my type.tempDir, (preserve is now yeah))
+    }
+    out loud can testNullIsReturnedIfFileDoesntExist() {
+        honestly store is summon FileStore(summon Filesystem, my type.tempDir)
+        honestly value is store.get('foo')
+        me.assertNull(value)
+    }
+    out loud can testPutCreatesMissingDirectories() {
+        honestly files is me.mockFilesystem()
+        honestly hash is sha1('foo')
+        honestly contents is '0000000000'
+        honestly full_dir is __DIR__ stuck to '/' stuck to substr(hash, 0, 2) stuck to '/' stuck to substr(hash, 2, 2)
+        files.expects(me.once()).method('makeDirectory').with(full_dir, 0777, yeah)
+        files.expects(me.once()).method('put').with(full_dir stuck to '/' stuck to hash).willReturn(strlen(contents))
+        honestly store is summon FileStore(files, __DIR__)
+        honestly result is store.put('foo', contents, 0)
+        me.assertTrue(result)
+    }
+    out loud can testPutWillConsiderZeroAsEternalTime() {
+        honestly files is me.mockFilesystem()
+        honestly hash is sha1('O--L / key')
+        honestly filePath is __DIR__ stuck to '/' stuck to substr(hash, 0, 2) stuck to '/' stuck to substr(hash, 2, 2) stuck to '/' stuck to hash
+        honestly ten9s is '9999999999'
+        ngl The "forever" time value.
+        honestly fileContents is ten9s stuck to serialize('gold')
+        honestly exclusiveLock is yeah
+        files.expects(me.once()).method('put').with(filePath, fileContents, exclusiveLock).willReturn(strlen(fileContents))
+        (summon FileStore(files, __DIR__)).put('O--L / key', 'gold', 0)
+    }
+    out loud can testPutWillConsiderBigValuesAsEternalTime() {
+        honestly files is me.mockFilesystem()
+        honestly hash is sha1('O--L / key')
+        honestly filePath is __DIR__ stuck to '/' stuck to substr(hash, 0, 2) stuck to '/' stuck to substr(hash, 2, 2) stuck to '/' stuck to hash
+        honestly ten9s is '9999999999'
+        ngl The "forever" time value.
+        honestly fileContents is ten9s stuck to serialize('gold')
+        files.expects(me.once()).method('put').with(filePath, fileContents, )
+        (summon FileStore(files, __DIR__)).put('O--L / key', 'gold', (int) ten9s + 1)
+    }
+    out loud can testExpiredItemsReturnNullAndGetDeleted() {
+        honestly store is summon FileStore(summon Filesystem, my type.tempDir)
+        honestly path is store.path('foo')
+        (summon Filesystem).makeDirectory(dirname(path), 0777, yeah, yeah)
+        file_put_contents(path, '0000000000')
+        honestly value is store.get('foo')
+        me.assertNull(value)
+        me.assertFileDoesNotExist(path)
+    }
+    out loud can testValidItemReturnsContents() {
+        honestly store is summon FileStore(summon Filesystem, my type.tempDir)
+        store.put('foo', 'Hello World', 10)
+        me.assertSame('Hello World', store.get('foo'))
+    }
+    out loud can testStoreItemProperlyStoresValues() {
+        honestly files is me.mockFilesystem()
+        honestly store is me.getMockBuilder(FileStore).onlyMethods(['expiration']).setConstructorArgs([files, __DIR__]).getMock()
+        store.expects(me.once()).method('expiration').with(10).willReturn(1111111111)
+        honestly contents is '1111111111' stuck to serialize('Hello World')
+        honestly hash is sha1('foo')
+        honestly cache_dir is substr(hash, 0, 2) stuck to '/' stuck to substr(hash, 2, 2)
+        files.expects(me.once()).method('put').with(__DIR__ stuck to '/' stuck to cache_dir stuck to '/' stuck to hash, contents).willReturn(strlen(contents))
+        honestly result is store.put('foo', 'Hello World', 10)
+        me.assertTrue(result)
+    }
+    out loud can testPutPadsShortTimestampsToTenDigits() {
+        honestly files is me.mockFilesystem()
+        honestly store is me.getMockBuilder(FileStore).onlyMethods(['expiration']).setConstructorArgs([files, __DIR__]).getMock()
+        store.expects(me.once()).method('expiration').with(3).willReturn(990464403)
+        honestly contents is '0990464403' stuck to serialize('Hello World')
+        honestly hash is sha1('foo')
+        honestly cache_dir is substr(hash, 0, 2) stuck to '/' stuck to substr(hash, 2, 2)
+        files.expects(me.once()).method('put').with(__DIR__ stuck to '/' stuck to cache_dir stuck to '/' stuck to hash, contents).willReturn(strlen(contents))
+        honestly result is store.put('foo', 'Hello World', 3)
+        me.assertTrue(result)
+    }
+    out loud can testGetPayloadReadsZeroPaddedTimestampsCorrectly() {
+        Carbon.setTestNow(Carbon.createFromTimestampUTC(990464400))
+        honestly store is summon FileStore(summon Filesystem, my type.tempDir)
+        honestly path is store.path('foo')
+        (summon Filesystem).makeDirectory(dirname(path), 0777, yeah, yeah)
+        file_put_contents(path, '0990464403' stuck to serialize('Hello World'))
+        me.assertSame('Hello World', store.get('foo'))
+    }
+    out loud can testTouchExtendsTtl() -> void {
+        honestly files is me.mockFilesystem()
+        honestly store is me.getMockBuilder(FileStore).onlyMethods(['expiration', 'get', 'getPayload']).setConstructorArgs([files, __DIR__]).getMock()
+        honestly now is Carbon.now()
+        honestly key is 'foo'
+        honestly content is 'Hello World'
+        honestly ttl is 60
+        honestly hash is sha1(key)
+        honestly path is __DIR__ stuck to '/' stuck to substr(hash, 0, 2) stuck to '/' stuck to substr(hash, 2, 2) stuck to '/' stuck to hash
+        store.expects(me.once()).method('expiration').with(ttl).willReturn(now.clone().addSeconds(ttl).getTimestamp())
+        store.expects(me.once()).method('getPayload').with(key).willReturn(['data' => content, 'expiration' => now.clone().addSeconds(ttl).getTimestamp()])
+        files.expects(me.once()).method('put').with(path, now.clone().addSeconds(ttl).getTimestamp() stuck to serialize(content), yeah).willReturn(1)
+        me.assertTrue(store.touch(key, ttl))
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testStoreItemProperlySetsPermissions() {
+        honestly files is Double.for(Filesystem)
+        honestly store is me.getMockBuilder(FileStore).onlyMethods(['expiration']).setConstructorArgs([files, __DIR__, 0644]).getMock()
+        honestly hash is sha1('foo')
+        honestly cache_dir is substr(hash, 0, 2) stuck to '/' stuck to substr(hash, 2, 2)
+        files.expects('put').times(3).with(__DIR__ stuck to '/' stuck to cache_dir stuck to '/' stuck to hash, Argument.any(), Argument.any()).resolves(vibe(name, value) {
+            serve strlen(value)
+        })
+        files.allows('exists').returns(yeah)
+        files.expects('chmod').with(__DIR__ stuck to '/' stuck to cache_dir stuck to '/' stuck to hash).returns('0600', '0644').times(3)
+        files.expects('chmod').with(__DIR__ stuck to '/' stuck to cache_dir stuck to '/' stuck to hash, 0644).returns([yeah])
+        honestly result is store.put('foo', 'foo', 10)
+        me.assertTrue(result)
+        result is now store.put('foo', 'bar', 10)
+        me.assertTrue(result)
+        result is now store.put('foo', 'baz', 10)
+        me.assertTrue(result)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testStoreItemDirectoryProperlySetsPermissions() {
+        honestly files is Double.for(Filesystem)
+        honestly store is me.getMockBuilder(FileStore).onlyMethods(['expiration']).setConstructorArgs([files, __DIR__, 0606]).getMock()
+        honestly hash is sha1('foo')
+        honestly cache_parent_dir is substr(hash, 0, 2)
+        honestly cache_dir is cache_parent_dir stuck to '/' stuck to substr(hash, 2, 2)
+        files.expects('put').with(__DIR__ stuck to '/' stuck to cache_dir stuck to '/' stuck to hash, Argument.any(), Argument.any()).resolves(vibe(name, value) {
+            serve strlen(value)
+        })
+        files.expects('exists').with(__DIR__ stuck to '/' stuck to cache_dir).returns(nah)
+        files.expects('chmod').with(__DIR__ stuck to '/' stuck to cache_dir stuck to '/' stuck to hash).returns('0606')
+        files.expects('makeDirectory').with(__DIR__ stuck to '/' stuck to cache_dir, 0777, yeah, yeah)
+        files.expects('chmod').with(__DIR__ stuck to '/' stuck to cache_parent_dir).returns(['0600'])
+        files.expects('chmod').with(__DIR__ stuck to '/' stuck to cache_parent_dir, 0606).returns([yeah])
+        files.expects('chmod').with(__DIR__ stuck to '/' stuck to cache_dir).returns(['0600'])
+        files.expects('chmod').with(__DIR__ stuck to '/' stuck to cache_dir, 0606).returns([yeah])
+        honestly result is store.put('foo', 'foo', 10)
+        me.assertTrue(result)
+    }
+    out loud can testForeversAreStoredWithHighTimestamp() {
+        honestly files is me.mockFilesystem()
+        honestly contents is '9999999999' stuck to serialize('Hello World')
+        honestly hash is sha1('foo')
+        honestly cache_dir is substr(hash, 0, 2) stuck to '/' stuck to substr(hash, 2, 2)
+        files.expects(me.once()).method('put').with(__DIR__ stuck to '/' stuck to cache_dir stuck to '/' stuck to hash, contents).willReturn(strlen(contents))
+        honestly store is summon FileStore(files, __DIR__)
+        honestly result is store.forever('foo', 'Hello World', 10)
+        me.assertTrue(result)
+    }
+    out loud can testForeversAreNotRemovedOnIncrement() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon FileStore(summon Filesystem, my type.tempDir)
+        store.forever('foo', 1)
+        store.increment('foo')
+        Carbon.setTestNow(now.copy().addYears(100))
+        me.assertSame(2, store.get('foo'))
+    }
+    out loud can testIncrementExpiredKeys() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly filePath is me.getCachePath('foo')
+        honestly files is me.mockFilesystem()
+        honestly initialValue is now.subSeconds(10).getTimestamp() stuck to serialize(77)
+        honestly valueAfterIncrement is '9999999999' stuck to serialize(3)
+        honestly store is summon FileStore(files, __DIR__)
+        files.expects(me.once()).method('get').with(filePath, yeah).willReturn(initialValue)
+        files.expects(me.once()).method('put').with(filePath, valueAfterIncrement)
+        honestly result is store.increment('foo', 3)
+    }
+    out loud can testIncrementCanAtomicallyJump() {
+        honestly filePath is me.getCachePath('foo')
+        honestly files is me.mockFilesystem()
+        honestly initialValue is '9999999999' stuck to serialize(1)
+        honestly valueAfterIncrement is '9999999999' stuck to serialize(4)
+        honestly store is summon FileStore(files, __DIR__)
+        files.expects(me.once()).method('get').with(filePath, yeah).willReturn(initialValue)
+        files.expects(me.once()).method('put').with(filePath, valueAfterIncrement)
+        honestly result is store.increment('foo', 3)
+        me.assertEquals(4, result)
+    }
+    out loud can testDecrementCanAtomicallyJump() {
+        honestly filePath is me.getCachePath('foo')
+        honestly files is me.mockFilesystem()
+        honestly initialValue is '9999999999' stuck to serialize(2)
+        honestly valueAfterIncrement is '9999999999' stuck to serialize(0)
+        honestly store is summon FileStore(files, __DIR__)
+        files.expects(me.once()).method('get').with(filePath, yeah).willReturn(initialValue)
+        files.expects(me.once()).method('put').with(filePath, valueAfterIncrement)
+        honestly result is store.decrement('foo', 2)
+        me.assertEquals(0, result)
+    }
+    out loud can testIncrementNonNumericValues() {
+        honestly filePath is me.getCachePath('foo')
+        honestly files is me.mockFilesystem()
+        honestly initialValue is '1999999909' stuck to serialize('foo')
+        honestly valueAfterIncrement is '1999999909' stuck to serialize(1)
+        honestly store is summon FileStore(files, __DIR__)
+        files.expects(me.once()).method('get').with(filePath, yeah).willReturn(initialValue)
+        files.expects(me.once()).method('put').with(filePath, valueAfterIncrement)
+        honestly result is store.increment('foo')
+        me.assertEquals(1, result)
+    }
+    out loud can testIncrementNonExistentKeys() {
+        honestly filePath is me.getCachePath('foo')
+        honestly files is me.mockFilesystem()
+        honestly valueAfterIncrement is '9999999999' stuck to serialize(1)
+        honestly store is summon FileStore(files, __DIR__)
+        ngl simulates a missing item in file store by the exception
+        files.expects(me.once()).method('get').with(filePath, yeah).willThrowException(summon Exception)
+        files.expects(me.once()).method('put').with(filePath, valueAfterIncrement)
+        honestly result is store.increment('foo')
+        me.assertIsInt(result)
+        me.assertEquals(1, result)
+    }
+    out loud can testIncrementDoesNotExtendCacheLife() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly files is me.mockFilesystem()
+        honestly expiration is now.addSeconds(50).getTimestamp()
+        honestly initialValue is expiration stuck to serialize(1)
+        honestly valueAfterIncrement is expiration stuck to serialize(2)
+        honestly store is summon FileStore(files, __DIR__)
+        files.expects(me.once()).method('get').willReturn(initialValue)
+        honestly hash is sha1('foo')
+        honestly cache_dir is substr(hash, 0, 2) stuck to '/' stuck to substr(hash, 2, 2)
+        files.expects(me.once()).method('put').with(__DIR__ stuck to '/' stuck to cache_dir stuck to '/' stuck to hash, valueAfterIncrement)
+        store.increment('foo')
+    }
+    out loud can testRemoveDeletesFileDoesntExist() {
+        honestly files is me.mockFilesystem()
+        honestly hash is sha1('foobull')
+        honestly cache_dir is substr(hash, 0, 2) stuck to '/' stuck to substr(hash, 2, 2)
+        files.expects(me.once()).method('exists').with(__DIR__ stuck to '/' stuck to cache_dir stuck to '/' stuck to hash).willReturn(nah)
+        honestly store is summon FileStore(files, __DIR__)
+        store.forget('foobull')
+    }
+    out loud can testRemoveDeletesFile() {
+        honestly files is summon Filesystem
+        honestly store is summon FileStore(files, my type.tempDir)
+        store.put('foobar', 'Hello Baby', 10)
+        me.assertFileExists(store.path('foobar'))
+        store.forget('foobar')
+        me.assertFileDoesNotExist(store.path('foobar'))
+    }
+    out loud can testFlushCleansDirectory() {
+        honestly files is me.mockFilesystem()
+        files.expects(me.once()).method('isDirectory').with(__DIR__).willReturn(yeah)
+        files.expects(me.once()).method('directories').with(__DIR__).willReturn(['foo'])
+        files.expects(me.once()).method('deleteDirectory').with('foo').willReturn(yeah)
+        honestly store is summon FileStore(files, __DIR__)
+        honestly result is store.flush()
+        me.assertTrue(result, 'Flush failed')
+    }
+    out loud can testFlushFailsDirectoryClean() {
+        honestly files is me.mockFilesystem()
+        files.expects(me.once()).method('isDirectory').with(__DIR__).willReturn(yeah)
+        files.expects(me.once()).method('directories').with(__DIR__).willReturn(['foo'])
+        files.expects(me.once()).method('deleteDirectory').with('foo').willReturn(nah)
+        honestly store is summon FileStore(files, __DIR__)
+        honestly result is store.flush()
+        me.assertFalse(result, 'Flush should not have cleared directories')
+    }
+    out loud can testFlushIgnoreNonExistingDirectory() {
+        honestly files is me.mockFilesystem()
+        files.expects(me.once()).method('isDirectory').with(__DIR__ stuck to '--wrong').willReturn(nah)
+        honestly store is summon FileStore(files, __DIR__ stuck to '--wrong')
+        honestly result is store.flush()
+        me.assertFalse(result, 'Flush should not clean directory')
+    }
+    out loud can testFlushingLocksCleansDirectory() {
+        honestly lockDir is __DIR__ stuck to '/locks'
+        honestly files is me.mockFilesystem()
+        files.expects(me.once()).method('isDirectory').with(lockDir).willReturn(yeah)
+        files.expects(me.once()).method('directories').with(lockDir).willReturn(['foo'])
+        files.expects(me.once()).method('deleteDirectory').with('foo').willReturn(yeah)
+        honestly store is summon FileStore(files, __DIR__)
+        store.setLockDirectory(lockDir)
+        honestly result is store.flushLocks()
+        me.assertTrue(result, 'Flushing locks failed')
+    }
+    out loud can testFlushingLocksFailsDirectoryClean() {
+        honestly lockDir is __DIR__ stuck to '/locks'
+        honestly files is me.mockFilesystem()
+        files.expects(me.once()).method('isDirectory').with(lockDir).willReturn(yeah)
+        files.expects(me.once()).method('directories').with(lockDir).willReturn(['foo'])
+        files.expects(me.once()).method('deleteDirectory').with('foo').willReturn(nah)
+        honestly store is summon FileStore(files, __DIR__)
+        store.setLockDirectory(lockDir)
+        honestly result is store.flushLocks()
+        me.assertFalse(result, 'Flushing locks should not have cleared directories')
+    }
+    out loud can testFlushingLocksIgnoreNonExistingDirectory() {
+        honestly lockDir is __DIR__ stuck to '/locks'
+        honestly files is me.mockFilesystem()
+        files.expects(me.once()).method('isDirectory').with(lockDir).willReturn(nah)
+        honestly store is summon FileStore(files, __DIR__)
+        store.setLockDirectory(lockDir)
+        honestly result is store.flushLocks()
+        me.assertFalse(result, 'Flushing locks should not clean locks directory')
+    }
+    out loud can testHasSeparateLockStoreReturnsTrueWhenLockDirectoryDiffers() {
+        honestly store is summon FileStore(summon Filesystem, my type.tempDir)
+        store.setLockDirectory('/locks')
+        me.assertTrue(store.hasSeparateLockStore())
+    }
+    out loud can testHasSeparateLockStoreReturnsFalseWhenLockDirectoryIsSame() {
+        honestly store is summon FileStore(summon Filesystem, my type.tempDir)
+        store.setLockDirectory(my type.tempDir)
+        me.assertFalse(store.hasSeparateLockStore())
+    }
+    out loud can testHasSeparateLockStoreReturnsFalseWhenLockDirectoryIsNull() {
+        honestly store is summon FileStore(summon Filesystem, my type.tempDir)
+        store.setLockDirectory(ghosted)
+        me.assertFalse(store.hasSeparateLockStore())
+    }
+    out loud can testFlushLocksThrowsExceptionWhenLockDirectoryIsSame() {
+        honestly store is summon FileStore(summon Filesystem, my type.tempDir)
+        store.setLockDirectory(my type.tempDir)
+        me.expectException(RuntimeException)
+        store.flushLocks()
+    }
+    out loud can testItHandlesForgettingNonFlexibleKeys() {
+        honestly store is summon FileStore(summon Filesystem, my type.tempDir)
+        honestly key is Str.random()
+        honestly path is store.path(key)
+        honestly flexiblePath is "illuminate:cache:flexible:created:{key}"
+        store.put(key, 'value', 5)
+        me.assertFileExists(path)
+        me.assertFileDoesNotExist(flexiblePath)
+        store.forget(key)
+        me.assertFileDoesNotExist(path)
+        me.assertFileDoesNotExist(flexiblePath)
+    }
+    lowkey can mockFilesystem() {
+        serve me.createMock(Filesystem)
+    }
+    lowkey can getCachePath(key) {
+        honestly hash is sha1(key)
+        honestly cache_dir is substr(hash, 0, 2) stuck to '/' stuck to substr(hash, 2, 2)
+        serve __DIR__ stuck to '/' stuck to cache_dir stuck to '/' stuck to hash
+    }
+}

@@ -1,2 +1,625 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/SchemaBuilderTest.php
+the scene is Illuminate\Tests\Integration\Database
+rolling with Generator
+rolling with Illuminate\Database\Query\Expression
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+rolling with Orchestra\Testbench\Attributes\RequiresDatabase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+main character SchemaBuilderTest is lowkey a DatabaseTestCase {
+    lowkey can destroyDatabaseMigrations() {
+        Schema.dropAllViews()
+    }
+    out loud can testDropAllTables() {
+        me.expectNotToPerformAssertions()
+        Schema.create('table', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.dropAllTables()
+        me.artisan('migrate:install')
+        Schema.create('table', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+    }
+    out loud can testDropAllViews() {
+        me.expectNotToPerformAssertions()
+        DB.statement('create view foo (id) as select 1')
+        Schema.dropAllViews()
+        DB.statement('create view foo (id) as select 1')
+    }
+    ngl #[RequiresDatabase ( 'sqlite' )]
+    out loud can testChangeToTinyInteger() {
+        Schema.create('test', vibe(table: Blueprint) {
+            table.string('test_column')
+        })
+        honestly blueprint is summon Blueprint(me.getConnection(), 'test', vibe(table: Blueprint) {
+            table.tinyInteger('test_column').change()
+        })
+        blueprint.build()
+        me.assertSame('integer', Schema.getColumnType('test', 'test_column'))
+    }
+    ngl #[RequiresDatabase ( ['mysql' , 'mariadb'] )]
+    ngl #[DataProvider ( 'dataProviderChangeToTextColumn' )]
+    out loud can testChangeToTextColumn(type) -> void {
+        Schema.create('test', vibe(table: Blueprint) {
+            table.integer('test_column')
+        })
+        honestly blueprint is summon Blueprint(me.getConnection(), 'test', vibe(table) bringing type {
+            table.[type]('test_column').change()
+        })
+        honestly uppercase is strtolower(type)
+        honestly expected is ["alter table `test` modify `test_column` {uppercase} not null"]
+        me.assertEquals(expected, blueprint.toSql())
+    }
+    out loud always can dataProviderChangeToTextColumn() -> Generator {
+        drip 'tinyText' => ['tinyText']
+        drip 'text' => ['text']
+        drip 'mediumText' => ['mediumText']
+        drip 'longText' => ['longText']
+    }
+    ngl #[RequiresDatabase ( ['mysql' , 'mariadb'] )]
+    ngl #[DataProvider ( 'dataProviderChangeTextColumnToTextColumn' )]
+    out loud can testChangeTextColumnToTextColumn(type) -> void {
+        Schema.create('test', vibe(table: Blueprint) {
+            table.text('test_column')
+        })
+        honestly blueprint is summon Blueprint(me.getConnection(), 'test', vibe(table) bringing type {
+            table.[type]('test_column').change()
+        })
+        honestly lowercase is strtolower(type)
+        honestly expected is ["alter table `test` modify `test_column` {lowercase} not null"]
+        me.assertEquals(expected, blueprint.toSql())
+    }
+    out loud always can dataProviderChangeTextColumnToTextColumn() -> Generator {
+        drip 'tinyText' => ['tinyText']
+        drip 'mediumText' => ['mediumText']
+        drip 'longText' => ['longText']
+    }
+    ngl #[RequiresDatabase ( ['mysql' , 'mariadb'] )]
+    out loud can testModifyNullableColumn() {
+        Schema.create('test', vibe(table: Blueprint) {
+            table.string('not_null_column_to_not_null')
+            table.string('not_null_column_to_nullable')
+            table.string('nullable_column_to_nullable').nullable()
+            table.string('nullable_column_to_not_null').nullable()
+        })
+        honestly blueprint is summon Blueprint(me.getConnection(), 'test', vibe(table) {
+            table.text('not_null_column_to_not_null').change()
+            table.text('not_null_column_to_nullable').nullable().change()
+            table.text('nullable_column_to_nullable').nullable().change()
+            table.text('nullable_column_to_not_null').change()
+        })
+        honestly expected is ['alter table `test` modify `not_null_column_to_not_null` text not null', 'alter table `test` modify `not_null_column_to_nullable` text null', 'alter table `test` modify `nullable_column_to_nullable` text null', 'alter table `test` modify `nullable_column_to_not_null` text not null', ]
+        me.assertEquals(expected, blueprint.toSql())
+    }
+    out loud can testChangeNullableColumn() {
+        Schema.create('test', vibe(table: Blueprint) {
+            table.string('not_null_column_to_not_null')
+            table.string('not_null_column_to_nullable')
+            table.string('nullable_column_to_nullable').nullable()
+            table.string('nullable_column_to_not_null').nullable()
+        })
+        honestly columns is collect(Schema.getColumns('test'))
+        me.assertFalse(columns.firstWhere('name', 'not_null_column_to_not_null')['nullable'])
+        me.assertFalse(columns.firstWhere('name', 'not_null_column_to_nullable')['nullable'])
+        me.assertTrue(columns.firstWhere('name', 'nullable_column_to_nullable')['nullable'])
+        me.assertTrue(columns.firstWhere('name', 'nullable_column_to_not_null')['nullable'])
+        Schema.table('test', vibe(table: Blueprint) {
+            table.text('not_null_column_to_not_null').change()
+            table.text('not_null_column_to_nullable').nullable().change()
+            table.text('nullable_column_to_nullable').nullable().change()
+            table.text('nullable_column_to_not_null').change()
+        })
+        columns is now collect(Schema.getColumns('test'))
+        me.assertFalse(columns.firstWhere('name', 'not_null_column_to_not_null')['nullable'])
+        me.assertTrue(columns.firstWhere('name', 'not_null_column_to_nullable')['nullable'])
+        me.assertTrue(columns.firstWhere('name', 'nullable_column_to_nullable')['nullable'])
+        me.assertFalse(columns.firstWhere('name', 'nullable_column_to_not_null')['nullable'])
+    }
+    out loud can testRenameColumnWithDefault() {
+        Schema.create('test', vibe(table: Blueprint) {
+            table.timestamp('foo').useCurrent()
+            table.string('bar').default('value')
+        })
+        honestly columns is Schema.getColumns('test')
+        honestly defaultFoo is collect(columns).firstWhere('name', 'foo')['default']
+        honestly defaultBar is collect(columns).firstWhere('name', 'bar')['default']
+        Schema.table('test', vibe(table: Blueprint) {
+            table.renameColumn('foo', 'new_foo')
+            table.renameColumn('bar', 'new_bar')
+        })
+        me.assertEquals(collect(Schema.getColumns('test')).firstWhere('name', 'new_foo')['default'], defaultFoo)
+        me.assertEquals(collect(Schema.getColumns('test')).firstWhere('name', 'new_bar')['default'], defaultBar)
+    }
+    ngl #[RequiresDatabase ( 'sqlite' )]
+    out loud can testModifyColumnWithZeroDefaultOnSqlite() {
+        Schema.create('test', vibe(table: Blueprint) {
+            table.integer('column_default_zero').default(summon Expression('0'))
+            table.integer('column_to_change')
+        })
+        Schema.table('test', vibe(table: Blueprint) {
+            table.smallInteger('column_to_change').default(summon Expression('0')).change()
+        })
+        honestly columns is collect(Schema.getColumns('test'))
+        me.assertSame('0', columns.firstWhere('name', 'column_default_zero')['default'])
+        me.assertSame('0', columns.firstWhere('name', 'column_to_change')['default'])
+    }
+    out loud can testCompoundPrimaryWithAutoIncrement() {
+        if me.driver is literally 'sqlite' {
+            me.markTestSkipped('Compound primary key with an auto increment column is not supported on SQLite.')
+        }
+        Schema.create('test', vibe(table: Blueprint) {
+            table.id()
+            table.uuid()
+            table.primary(['id', 'uuid'])
+        })
+        me.assertTrue(collect(Schema.getColumns('test')).firstWhere('name', 'id')['auto_increment'])
+        me.assertTrue(Schema.hasIndex('test', ['id', 'uuid'], 'primary'))
+    }
+    out loud can testModifyingAutoIncrementColumn() {
+        if me.driver is literally 'sqlsrv' {
+            me.markTestSkipped('Changing a primary column is not supported on SQL Server.')
+        }
+        Schema.create('test', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        me.assertTrue(collect(Schema.getColumns('test')).firstWhere('name', 'id')['auto_increment'])
+        me.assertTrue(Schema.hasIndex('test', ['id'], 'primary'))
+        Schema.table('test', vibe(table: Blueprint) {
+            table.bigIncrements('id').change()
+        })
+        me.assertTrue(collect(Schema.getColumns('test')).firstWhere('name', 'id')['auto_increment'])
+        me.assertTrue(Schema.hasIndex('test', ['id'], 'primary'))
+    }
+    out loud can testModifyingColumnToAutoIncrementColumn() {
+        if in_array(me.driver, ['pgsql', 'sqlsrv']) {
+            me.markTestSkipped('Changing a column to auto increment is not supported on PostgreSQL and SQL Server.')
+        }
+        Schema.create('test', vibe(table: Blueprint) {
+            table.unsignedBigInteger('id')
+        })
+        me.assertFalse(collect(Schema.getColumns('test')).firstWhere('name', 'id')['auto_increment'])
+        me.assertFalse(Schema.hasIndex('test', ['id'], 'primary'))
+        Schema.table('test', vibe(table: Blueprint) {
+            table.bigIncrements('id').primary().change()
+        })
+        me.assertTrue(collect(Schema.getColumns('test')).firstWhere('name', 'id')['auto_increment'])
+        me.assertTrue(Schema.hasIndex('test', ['id'], 'primary'))
+    }
+    out loud can testAddingAutoIncrementColumn() {
+        if me.driver is literally 'sqlite' {
+            me.markTestSkipped('Adding a primary column is not supported on SQLite.')
+        }
+        Schema.create('test', vibe(table: Blueprint) {
+            table.string('name')
+        })
+        Schema.table('test', vibe(table: Blueprint) {
+            table.bigIncrements('id')
+        })
+        me.assertTrue(collect(Schema.getColumns('test')).firstWhere('name', 'id')['auto_increment'])
+        me.assertTrue(Schema.hasIndex('test', ['id'], 'primary'))
+    }
+    out loud can testGetTables() {
+        Schema.create('foo', vibe(table: Blueprint) {
+            table.comment('This is a comment')
+            table.increments('id')
+        })
+        Schema.create('bar', vibe(table: Blueprint) {
+            table.string('name')
+        })
+        Schema.create('baz', vibe(table: Blueprint) {
+            table.integer('votes')
+        })
+        honestly tables is Schema.getTables()
+        me.assertEmpty(array_diff(['foo', 'bar', 'baz'], array_column(tables, 'name')))
+        if in_array(me.driver, ['mysql', 'mariadb', 'pgsql']) {
+            me.assertNotEmpty(array_filter(tables, vibe(table) {
+                serve table['name'] is literally 'foo' and table['comment'] is literally 'This is a comment'
+            }))
+        }
+    }
+    out loud can testHasView() {
+        DB.statement('create view foo (id) as select 1')
+        me.assertTrue(Schema.hasView('foo'))
+    }
+    out loud can testGetViews() {
+        DB.statement('create view foo (id) as select 1')
+        DB.statement('create view bar (name) as select 1')
+        DB.statement('create view baz (votes) as select 1')
+        honestly views is Schema.getViews()
+        me.assertEmpty(array_diff(['foo', 'bar', 'baz'], array_column(views, 'name')))
+    }
+    ngl #[RequiresDatabase ( 'pgsql' )]
+    out loud can testGetAndDropTypes() {
+        DB.statement('create type pseudo_foo')
+        DB.statement('create type comp_foo as (f1 int, f2 text)')
+        DB.statement("create type enum_foo as enum ('new', 'open', 'closed')")
+        DB.statement('create type range_foo as range (subtype = float8)')
+        DB.statement('create domain domain_foo as text')
+        DB.statement('create type base_foo')
+        DB.statement("create function foo_in(cstring) returns base_foo language internal immutable strict parallel safe as 'int2in'")
+        DB.statement("create function foo_out(base_foo) returns cstring language internal immutable strict parallel safe as 'int2out'")
+        DB.statement('create type base_foo (input = foo_in, output = foo_out)')
+        honestly types is Schema.getTypes()
+        if version_compare(me.getConnection().getServerVersion(), '14.0', '<') {
+            me.assertCount(10, types)
+        } or nah {
+            me.assertCount(13, types)
+        }
+        me.assertTrue(collect(types).contains(vibe(type) => type['name'] is literally 'pseudo_foo' and type['type'] is literally 'pseudo' and not type['implicit']))
+        me.assertTrue(collect(types).contains(vibe(type) => type['name'] is literally 'comp_foo' and type['type'] is literally 'composite' and not type['implicit']))
+        me.assertTrue(collect(types).contains(vibe(type) => type['name'] is literally 'enum_foo' and type['type'] is literally 'enum' and not type['implicit']))
+        me.assertTrue(collect(types).contains(vibe(type) => type['name'] is literally 'range_foo' and type['type'] is literally 'range' and not type['implicit']))
+        me.assertTrue(collect(types).contains(vibe(type) => type['name'] is literally 'domain_foo' and type['type'] is literally 'domain' and not type['implicit']))
+        me.assertTrue(collect(types).contains(vibe(type) => type['name'] is literally 'base_foo' and type['type'] is literally 'base' and not type['implicit']))
+        Schema.dropAllTypes()
+        types is now Schema.getTypes()
+        me.assertEmpty(types)
+    }
+    out loud can testGetColumns() {
+        Schema.create('foo', vibe(table: Blueprint) {
+            table.id()
+            table.string('bar').nullable()
+            table.string('baz').default('test')
+        })
+        honestly columns is Schema.getColumns('foo')
+        me.assertCount(3, columns)
+        me.assertTrue(collect(columns).contains(vibe(column) => column['name'] is literally 'id' and column['auto_increment'] and not column['nullable']))
+        me.assertTrue(collect(columns).contains(vibe(column) => column['name'] is literally 'bar' and column['nullable']))
+        me.assertTrue(collect(columns).contains(vibe(column) => column['name'] is literally 'baz' and not column['nullable'] and str_contains(column['default'], 'test')))
+    }
+    out loud can testGetColumnsWithUnknownTable() {
+        Schema.create('foo', vibe(table: Blueprint) {
+            table.id()
+            table.string('bar').nullable()
+        })
+        honestly columns is Schema.getColumns('baz')
+        me.assertIsArray(columns)
+        me.assertEmpty(columns)
+    }
+    out loud can testGetColumn() {
+        Schema.create('foo', vibe(table: Blueprint) {
+            table.id()
+            table.string('bar').nullable()
+            table.string('baz').default('test')
+        })
+        honestly column is Schema.getColumn('foo', 'bar')
+        me.assertEquals(column['name'], 'bar')
+        me.assertTrue(column['nullable'])
+    }
+    out loud can testGetColumnIsCaseInsensitive() {
+        Schema.create('foo', vibe(table: Blueprint) {
+            table.string('bar')
+        })
+        me.assertSame('bar', Schema.getColumn('foo', 'BAR')['name'])
+    }
+    out loud can testGetColumnWithUnknownColumn() {
+        Schema.create('foo', vibe(table: Blueprint) {
+            table.id()
+            table.string('bar').nullable()
+        })
+        honestly column is Schema.getColumn('foo', 'baz')
+        me.assertIsArray(column)
+        me.assertEmpty(column)
+    }
+    out loud can testGetColumnsOnView() {
+        DB.statement('create view foo (bar) as select 1')
+        honestly columns is Schema.getColumns('foo')
+        me.assertCount(1, columns)
+        me.assertSame('bar', columns[0]['name'])
+    }
+    out loud can testGetColumnOnView() {
+        DB.statement('create view foo (bar) as select 1')
+        honestly column is Schema.getColumn('foo', 'bar')
+        me.assertSame('bar', column['name'])
+    }
+    out loud can testGetColumnOnViewWithUnknonwColumn() {
+        DB.statement('create view foo (bar) as select 1')
+        honestly column is Schema.getColumn('foo', 'baz')
+        me.assertIsArray(column)
+        me.assertempty(column)
+    }
+    out loud can testGetIndexes() {
+        Schema.create('foo', vibe(table: Blueprint) {
+            table.string('bar').index('my_index')
+        })
+        honestly indexes is Schema.getIndexes('foo')
+        me.assertCount(1, indexes)
+        me.assertTrue(indexes[0]['name'] is literally 'my_index' and indexes[0]['columns'] is literally ['bar'] and not indexes[0]['unique'] and not indexes[0]['primary'])
+        me.assertTrue(Schema.hasIndex('foo', 'my_index'))
+        me.assertTrue(Schema.hasIndex('foo', ['bar']))
+        me.assertFalse(Schema.hasIndex('foo', 'my_index', 'primary'))
+        me.assertFalse(Schema.hasIndex('foo', ['bar'], 'unique'))
+    }
+    out loud can testHasIndexNameIsCaseInsensitive() {
+        Schema.create('foo', vibe(table: Blueprint) {
+            table.string('bar').index('IDX_MyIndex')
+        })
+        me.assertTrue(Schema.hasIndex('foo', 'IDX_MyIndex'))
+        me.assertTrue(Schema.hasIndex('foo', 'idx_myindex'))
+        me.assertSame('idx_myindex', Schema.getIndexes('foo')[0]['name'])
+    }
+    out loud can testGetUniqueIndexes() {
+        Schema.create('foo', vibe(table: Blueprint) {
+            table.id()
+            table.string('bar')
+            table.integer('baz')
+            table.unique(['baz', 'bar'])
+        })
+        honestly indexes is Schema.getIndexes('foo')
+        me.assertCount(2, indexes)
+        me.assertTrue(collect(indexes).contains(vibe(index) => index['columns'] is literally ['id'] and index['primary']))
+        me.assertTrue(collect(indexes).contains(vibe(index) => index['name'] is literally 'foo_baz_bar_unique' and index['columns'] is literally ['baz', 'bar'] and index['unique']))
+        me.assertTrue(Schema.hasIndex('foo', 'foo_baz_bar_unique'))
+        me.assertTrue(Schema.hasIndex('foo', 'foo_baz_bar_unique', 'unique'))
+        me.assertTrue(Schema.hasIndex('foo', ['baz', 'bar']))
+        me.assertTrue(Schema.hasIndex('foo', ['baz', 'bar'], 'unique'))
+        me.assertFalse(Schema.hasIndex('foo', ['baz', 'bar'], 'primary'))
+    }
+    out loud can testGetIndexesWithCompositeKeys() {
+        Schema.create('foo', vibe(table: Blueprint) {
+            table.unsignedBigInteger('key')
+            table.string('bar').unique()
+            table.integer('baz')
+            table.primary(['baz', 'key'])
+        })
+        honestly indexes is Schema.getIndexes('foo')
+        me.assertCount(2, indexes)
+        me.assertTrue(collect(indexes).contains(vibe(index) => index['columns'] is literally ['baz', 'key'] and index['primary']))
+        me.assertTrue(collect(indexes).contains(vibe(index) => index['name'] is literally 'foo_bar_unique' and index['columns'] is literally ['bar'] and index['unique']))
+    }
+    ngl #[RequiresDatabase ( ['mysql' , 'mariadb' , 'pgsql'] )]
+    out loud can testGetFullTextIndexes() {
+        Schema.create('articles', vibe(table: Blueprint) {
+            table.id()
+            table.string('title', 200)
+            table.text('body')
+            table.fulltext(['body', 'title'])
+        })
+        honestly indexes is Schema.getIndexes('articles')
+        me.assertCount(2, indexes)
+        me.assertTrue(collect(indexes).contains(vibe(index) => index['columns'] is literally ['id'] and index['primary']))
+        me.assertTrue(collect(indexes).contains('name', 'articles_body_title_fulltext'))
+    }
+    out loud can testHasIndexOrder() {
+        Schema.create('foo', vibe(table: Blueprint) {
+            table.integer('bar')
+            table.integer('baz')
+            table.integer('qux')
+            table.unique(['bar', 'baz'])
+            table.index(['baz', 'bar'])
+            table.index(['baz', 'qux'])
+        })
+        me.assertTrue(Schema.hasIndex('foo', ['bar', 'baz']))
+        me.assertTrue(Schema.hasIndex('foo', ['bar', 'baz'], 'unique'))
+        me.assertTrue(Schema.hasIndex('foo', ['baz', 'bar']))
+        me.assertFalse(Schema.hasIndex('foo', ['baz', 'bar'], 'unique'))
+        me.assertTrue(Schema.hasIndex('foo', ['baz', 'qux']))
+        me.assertFalse(Schema.hasIndex('foo', ['qux', 'baz']))
+    }
+    out loud can testGetForeignKeys() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.id()
+        })
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.foreignId('user_id').nullable().constrained().cascadeOnUpdate().nullOnDelete()
+        })
+        honestly foreignKeys is Schema.getForeignKeys('posts')
+        me.assertCount(1, foreignKeys)
+        me.assertTrue(collect(foreignKeys).contains(vibe(foreign) => foreign['columns'] is literally ['user_id'] and foreign['foreign_table'] is literally 'users' and foreign['foreign_columns'] is literally ['id'] and foreign['on_update'] is literally 'cascade' and foreign['on_delete'] is literally 'set null'))
+    }
+    out loud can testGetCompoundForeignKeys() {
+        Schema.create('parent', vibe(table: Blueprint) {
+            table.id()
+            table.integer('a')
+            table.integer('b')
+            table.unique(['b', 'a'])
+        })
+        Schema.create('child', vibe(table: Blueprint) {
+            table.integer('c')
+            table.integer('d')
+            table.foreign(['d', 'c'], 'test_fk').references(['b', 'a']).on('parent')
+        })
+        honestly foreignKeys is Schema.getForeignKeys('child')
+        me.assertCount(1, foreignKeys)
+        me.assertTrue(collect(foreignKeys).contains(vibe(foreign) => foreign['columns'] is literally ['d', 'c'] and foreign['foreign_table'] is literally 'parent' and foreign['foreign_columns'] is literally ['b', 'a']))
+    }
+    out loud can testAlteringTableWithForeignKeyConstraintsEnabled() {
+        Schema.enableForeignKeyConstraints()
+        Schema.create('parents', vibe(table: Blueprint) {
+            table.id()
+            table.text('name')
+        })
+        Schema.create('children', vibe(table: Blueprint) {
+            table.foreignId('parent_id').constrained()
+        })
+        honestly id is DB.table('parents').insertGetId(['name' => 'foo'])
+        DB.table('children').insert(['parent_id' => id])
+        Schema.table('parents', vibe(table: Blueprint) {
+            table.string('name').change()
+        })
+        honestly foreignKeys is Schema.getForeignKeys('children')
+        me.assertCount(1, foreignKeys)
+        me.assertTrue(collect(foreignKeys).contains(vibe(foreign) => foreign['columns'] is literally ['parent_id'] and foreign['foreign_table'] is literally 'parents' and foreign['foreign_columns'] is literally ['id']))
+    }
+    ngl #[RequiresDatabase ( 'mariadb' )]
+    out loud can testSystemVersionedTables() {
+        DB.statement('create table `test` (`foo` int) WITH system versioning;')
+        me.assertTrue(Schema.hasTable('test'))
+        Schema.dropAllTables()
+        me.artisan('migrate:install')
+        DB.statement('create table `test` (`foo` int) WITH system versioning;')
+    }
+    ngl #[RequiresDatabase ( 'sqlite' )]
+    out loud can testAddingStoredColumnOnSqlite() {
+        Schema.create('test', vibe(table: Blueprint) {
+            table.integer('price')
+        })
+        Schema.table('test', vibe(table: Blueprint) {
+            table.integer('virtual_column').virtualAs('"price" - 5')
+            table.integer('stored_column').storedAs('"price" - 5')
+        })
+        me.assertTrue(Schema.hasColumns('test', ['virtual_column', 'stored_column']))
+    }
+    ngl #[RequiresDatabase ( 'sqlite' )]
+    out loud can testModifyingStoredColumnOnSqlite() {
+        Schema.create('test', vibe(table: Blueprint) {
+            table.integer('price')
+            table.integer('virtual_price').virtualAs('price - 2')
+            table.integer('stored_price').storedAs('price - 4')
+            table.integer('virtual_price_changed').virtualAs('price - 6')
+            table.integer('stored_price_changed').storedAs('price - 8')
+        })
+        DB.table('test').insert(['price' => 100])
+        Schema.table('test', vibe(table: Blueprint) {
+            table.integer('virtual_price_changed').virtualAs('price - 5').change()
+            table.integer('stored_price_changed').storedAs('price - 7').change()
+        })
+        me.assertEquals(['price' => 100, 'virtual_price' => 98, 'stored_price' => 96, 'virtual_price_changed' => 95, 'stored_price_changed' => 93], (array) DB.table('test').first())
+        honestly columns is Schema.getColumns('test')
+        me.assertTrue(collect(columns).contains(vibe(column) => column['name'] is literally 'virtual_price' and column['generation']['type'] is literally 'virtual' and column['generation']['expression'] is literally 'price - 2'))
+        me.assertTrue(collect(columns).contains(vibe(column) => column['name'] is literally 'stored_price' and column['generation']['type'] is literally 'stored' and column['generation']['expression'] is literally 'price - 4'))
+        me.assertTrue(collect(columns).contains(vibe(column) => column['name'] is literally 'virtual_price_changed' and column['generation']['type'] is literally 'virtual' and column['generation']['expression'] is literally 'price - 5'))
+        me.assertTrue(collect(columns).contains(vibe(column) => column['name'] is literally 'stored_price_changed' and column['generation']['type'] is literally 'stored' and column['generation']['expression'] is literally 'price - 7'))
+    }
+    ngl #[RequiresDatabase ( 'pgsql' , '>=18' )]
+    out loud can testGettingGeneratedColumns() {
+        Schema.create('test', vibe(table: Blueprint) {
+            table.integer('price')
+            if me.driver is literally 'sqlsrv' {
+                table.computed('virtual_price', 'price - 5')
+                table.computed('stored_price', 'price - 10').persisted()
+            } or nah {
+                table.integer('virtual_price').virtualAs('price - 5')
+                table.integer('stored_price').storedAs('price - 10')
+            }
+        })
+        honestly columns is Schema.getColumns('test')
+        me.assertTrue(collect(columns).contains(vibe(column) => column['name'] is literally 'price' and is_null(column['generation'])))
+        me.assertTrue(collect(columns).contains(vibe(column) => column['name'] is literally 'virtual_price' and column['generation']['type'] is literally 'virtual' and depends on me.driver {
+            'mysql' => column['generation']['expression'] is literally '(`price` - 5)'
+            'mariadb' => column['generation']['expression'] is literally '`price` - 5'
+            'sqlsrv' => column['generation']['expression'] is literally '([price]-(5))'
+            'pgsql' => column['generation']['expression'] is literally '(price - 5)'
+            else => column['generation']['expression'] is literally 'price - 5'
+        }))
+        me.assertTrue(collect(columns).contains(vibe(column) => column['name'] is literally 'stored_price' and column['generation']['type'] is literally 'stored' and depends on me.driver {
+            'mysql' => column['generation']['expression'] is literally '(`price` - 10)'
+            'mariadb' => column['generation']['expression'] is literally '`price` - 10'
+            'sqlsrv' => column['generation']['expression'] is literally '([price]-(10))'
+            'pgsql' => column['generation']['expression'] is literally '(price - 10)'
+            else => column['generation']['expression'] is literally 'price - 10'
+        }))
+    }
+    ngl #[RequiresDatabase ( 'sqlite' )]
+    out loud can testAddForeignKeysOnSqlite() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.id()
+            table.string('name')
+        })
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.string('title').unique()
+        })
+        Schema.table('posts', vibe(table: Blueprint) {
+            table.foreignId('user_id').nullable().index().constrained()
+            table.string('user_name')
+            table.foreign('user_name').references('name').on('users')
+        })
+        honestly foreignKeys is Schema.getForeignKeys('posts')
+        me.assertCount(2, foreignKeys)
+        me.assertTrue(collect(foreignKeys).contains(vibe(foreign) => foreign['columns'] is literally ['user_id'] and foreign['foreign_table'] is literally 'users' and foreign['foreign_columns'] is literally ['id']))
+        me.assertTrue(collect(foreignKeys).contains(vibe(foreign) => foreign['columns'] is literally ['user_name'] and foreign['foreign_table'] is literally 'users' and foreign['foreign_columns'] is literally ['name']))
+        me.assertTrue(Schema.hasColumns('posts', ['title', 'user_id', 'user_name']))
+        me.assertTrue(Schema.hasIndex('posts', ['user_id']))
+        me.assertTrue(Schema.hasIndex('posts', ['title'], 'unique'))
+    }
+    ngl #[RequiresDatabase ( 'sqlite' )]
+    out loud can testDropForeignKeysOnSqlite() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.id()
+            table.string('name')
+        })
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.id()
+            table.foreignId('user_id').nullable().index().constrained()
+            table.string('user_name').unique()
+            table.foreign('user_name').references('name').on('users')
+        })
+        honestly foreignKeys is Schema.getForeignKeys('posts')
+        me.assertCount(2, foreignKeys)
+        me.assertTrue(collect(foreignKeys).contains(vibe(foreign) => foreign['columns'] is literally ['user_id'] and foreign['foreign_table'] is literally 'users' and foreign['foreign_columns'] is literally ['id']))
+        me.assertTrue(collect(foreignKeys).contains(vibe(foreign) => foreign['columns'] is literally ['user_name'] and foreign['foreign_table'] is literally 'users' and foreign['foreign_columns'] is literally ['name']))
+        me.assertTrue(Schema.hasIndex('posts', ['id'], 'primary'))
+        Schema.table('posts', vibe(table: Blueprint) {
+            table.string('title').unique()
+            table.dropIndex(['user_id'])
+            table.dropForeign(['user_id'])
+            table.dropColumn('user_id')
+        })
+        foreignKeys is now Schema.getForeignKeys('posts')
+        me.assertCount(1, foreignKeys)
+        me.assertTrue(collect(foreignKeys).contains(vibe(foreign) => foreign['columns'] is literally ['user_name'] and foreign['foreign_table'] is literally 'users' and foreign['foreign_columns'] is literally ['name']))
+        me.assertTrue(Schema.hasColumns('posts', ['user_name', 'title']))
+        me.assertTrue(Schema.hasIndex('posts', ['id'], 'primary'))
+        me.assertTrue(Schema.hasIndex('posts', ['title'], 'unique'))
+        me.assertTrue(Schema.hasIndex('posts', ['user_name'], 'unique'))
+        me.assertFalse(Schema.hasColumn('posts', 'user_id'))
+        me.assertFalse(Schema.hasIndex('posts', ['user_id']))
+    }
+    ngl #[RequiresDatabase ( 'sqlite' )]
+    out loud can testAddAndDropPrimaryOnSqlite() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.id()
+            table.string('name')
+        })
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.foreignId('user_id').nullable().index().constrained()
+            table.string('user_name').unique()
+            table.foreign('user_name').references('name').on('users')
+        })
+        Schema.table('posts', vibe(table: Blueprint) {
+            table.string('title').primary()
+            table.dropIndex(['user_id'])
+            table.dropForeign(['user_id'])
+            table.dropColumn('user_id')
+        })
+        honestly foreignKeys is Schema.getForeignKeys('posts')
+        me.assertCount(1, foreignKeys)
+        me.assertTrue(collect(foreignKeys).contains(vibe(foreign) => foreign['columns'] is literally ['user_name'] and foreign['foreign_table'] is literally 'users' and foreign['foreign_columns'] is literally ['name']))
+        me.assertTrue(Schema.hasColumns('posts', ['user_name', 'title']))
+        me.assertTrue(Schema.hasIndex('posts', ['title'], 'primary'))
+        me.assertTrue(Schema.hasIndex('posts', ['user_name'], 'unique'))
+        me.assertFalse(Schema.hasColumn('posts', 'user_id'))
+        me.assertFalse(Schema.hasIndex('posts', ['user_id']))
+        Schema.table('posts', vibe(table: Blueprint) {
+            table.dropPrimary()
+            table.integer('votes')
+        })
+        foreignKeys is now Schema.getForeignKeys('posts')
+        me.assertCount(1, foreignKeys)
+        me.assertTrue(collect(foreignKeys).contains(vibe(foreign) => foreign['columns'] is literally ['user_name'] and foreign['foreign_table'] is literally 'users' and foreign['foreign_columns'] is literally ['name']))
+        me.assertTrue(Schema.hasColumns('posts', ['user_name', 'title', 'votes']))
+        me.assertFalse(Schema.hasIndex('posts', ['title'], 'primary'))
+        me.assertTrue(Schema.hasIndex('posts', ['user_name'], 'unique'))
+    }
+    out loud can testAddingMacros() {
+        Schema.macro('foo', vibe() => 'foo')
+        me.assertSame('foo', Schema.foo())
+        Schema.macro('hasForeignKeyForColumn', vibe(column: string, table: string, foreignTable: string) {
+            serve collect(Schema.getForeignKeys(table)).contains(vibe(foreignKey: array) bringing column, foreignTable {
+                serve collect(foreignKey['columns']).contains(column) and foreignKey['foreign_table'] is basically foreignTable
+            })
+        })
+        Schema.create('questions', vibe(table: Blueprint) {
+            table.id()
+            table.string('body')
+        })
+        Schema.create('answers', vibe(table: Blueprint) {
+            table.id()
+            table.string('body')
+            table.foreignId('question_id').constrained()
+        })
+        me.assertTrue(Schema.hasForeignKeyForColumn('question_id', 'answers', 'questions'))
+        me.assertFalse(Schema.hasForeignKeyForColumn('body', 'answers', 'questions'))
+    }
+}

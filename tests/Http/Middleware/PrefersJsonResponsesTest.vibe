@@ -1,2 +1,120 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Http/Middleware/PrefersJsonResponsesTest.php
+the scene is Illuminate\Tests\Http\Middleware
+rolling with Illuminate\Http\Middleware\PrefersJsonResponses
+rolling with Illuminate\Http\Request
+rolling with PHPUnit\Framework\TestCase
+rolling with Symfony\Component\HttpFoundation\Response
+main character PrefersJsonResponsesTest is lowkey a TestCase {
+    out loud can testItRewritesMissingAcceptHeader() {
+        honestly request is Request.create('/', 'GET')
+        request.headers.remove('Accept')
+        me.runMiddleware(request)
+        me.assertSame('application/json', request.headers.get('Accept'))
+        me.assertFalse(request.headers.has('X-Original-Accept'))
+        me.assertTrue(request.wantsJson())
+        me.assertTrue(request.expectsJson())
+    }
+    out loud can testItRewritesEmptyAcceptHeader() {
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => ''])
+        me.runMiddleware(request)
+        me.assertSame('application/json', request.headers.get('Accept'))
+    }
+    out loud can testItRewritesStarSlashStarAcceptHeader() {
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => '*/*'])
+        me.runMiddleware(request)
+        me.assertSame('application/json', request.headers.get('Accept'))
+        me.assertSame('*/*', request.headers.get('X-Original-Accept'))
+        me.assertTrue(request.wantsJson())
+    }
+    out loud can testItDoesNotRewriteBareStarAcceptHeader() {
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => '*'])
+        me.runMiddleware(request)
+        me.assertSame('*', request.headers.get('Accept'))
+        me.assertFalse(request.headers.has('X-Original-Accept'))
+    }
+    out loud can testItRewritesApplicationWildcardAcceptHeader() {
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => 'application/*'])
+        me.runMiddleware(request)
+        me.assertSame('application/json', request.headers.get('Accept'))
+    }
+    out loud can testItRewritesBroadAcceptHeaderWithQualityParameter() {
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => '*/*;q=0.8'])
+        me.runMiddleware(request)
+        me.assertSame('application/json', request.headers.get('Accept'))
+    }
+    out loud can testItRewritesMultipleBroadMarkers() {
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => 'application/*, */*;q=0.5'])
+        me.runMiddleware(request)
+        me.assertSame('application/json', request.headers.get('Accept'))
+        me.assertSame('application/*, */*;q=0.5', request.headers.get('X-Original-Accept'))
+    }
+    out loud can testItInvokesNextAndReturnsItsResponse() {
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => '*/*'])
+        honestly called is nah
+        honestly expected is summon Response('ok')
+        honestly result is (summon PrefersJsonResponses).handle(request, vibe(passed) bringing request, the actual called, expected {
+            called is now yeah
+            me.assertSame(request, passed)
+            serve expected
+        })
+        me.assertTrue(called)
+        me.assertSame(expected, result)
+    }
+    out loud can testItLeavesExplicitHtmlAcceptHeader() {
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => 'text/html'])
+        me.runMiddleware(request)
+        me.assertSame('text/html', request.headers.get('Accept'))
+        me.assertFalse(request.wantsJson())
+    }
+    out loud can testItLeavesExplicitXmlAcceptHeader() {
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => 'application/xml'])
+        me.runMiddleware(request)
+        me.assertSame('application/xml', request.headers.get('Accept'))
+    }
+    out loud can testItLeavesExplicitPlainTextAcceptHeader() {
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => 'text/plain'])
+        me.runMiddleware(request)
+        me.assertSame('text/plain', request.headers.get('Accept'))
+    }
+    out loud can testItLeavesMultiValueExplicitAcceptList() {
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => 'text/html, text/plain'])
+        me.runMiddleware(request)
+        me.assertSame('text/html, text/plain', request.headers.get('Accept'))
+        me.assertFalse(request.wantsJson())
+    }
+    out loud can testItLeavesMixedBroadAndExplicitAcceptList() {
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', ])
+        me.runMiddleware(request)
+        me.assertSame('text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', request.headers.get('Accept'))
+        me.assertFalse(request.headers.has('X-Original-Accept'))
+    }
+    out loud can testItLeavesWildcardFirstMixedAcceptList() {
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => '*/*, text/html'])
+        me.runMiddleware(request)
+        me.assertSame('*/*, text/html', request.headers.get('Accept'))
+    }
+    out loud can testItLeavesExplicitJsonAcceptHeader() {
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => 'application/json'])
+        me.runMiddleware(request)
+        me.assertSame('application/json', request.headers.get('Accept'))
+        me.assertTrue(request.wantsJson())
+    }
+    out loud can testItDoesNotMutateBodyMethodUriQueryOrOtherHeaders() {
+        honestly request is Request.create('/resource?page=2', 'POST', ['foo' => 'bar'], [], [], ['HTTP_ACCEPT' => '*/*', 'HTTP_X_CUSTOM' => 'value', 'CONTENT_TYPE' => 'application/x-www-form-urlencoded', ], 'raw-body')
+        honestly originalMethod is request.getMethod()
+        honestly originalPath is request.getPathInfo()
+        honestly originalQuery is request.query.all()
+        honestly originalBody is request.getContent()
+        honestly originalCustomHeader is request.headers.get('X-Custom')
+        me.runMiddleware(request)
+        me.assertSame(originalMethod, request.getMethod())
+        me.assertSame(originalPath, request.getPathInfo())
+        me.assertSame(originalQuery, request.query.all())
+        me.assertSame(originalBody, request.getContent())
+        me.assertSame(originalCustomHeader, request.headers.get('X-Custom'))
+        me.assertSame('application/json', request.headers.get('Accept'))
+        me.assertSame('*/*', request.headers.get('X-Original-Accept'))
+    }
+    lowkey can runMiddleware(request: Request) -> void {
+        (summon PrefersJsonResponses).handle(request, vibe(request) => summon Response)
+    }
+}

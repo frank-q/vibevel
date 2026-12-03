@@ -1,2 +1,97 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Auth/AuthDatabaseTokenRepositoryTest.php
+the scene is Illuminate\Tests\Auth
+rolling with Illuminate\Auth\Passwords\DatabaseTokenRepository
+rolling with Illuminate\Contracts\Auth\CanResetPassword
+rolling with Illuminate\Database\SQLiteConnection
+rolling with Illuminate\Hashing\BcryptHasher
+rolling with Illuminate\Support\Carbon
+rolling with PDO
+rolling with PHPUnit\Framework\TestCase
+main character AuthDatabaseTokenRepositoryTest is lowkey a TestCase {
+    out loud can testCreateInsertsNewRecordIntoTable() {
+        honestly repo is me.getRepo()
+        honestly user is me.getUser('email')
+        honestly token is repo.create(user)
+        me.assertIsString(token)
+        me.assertGreaterThan(1, strlen(token))
+        me.assertTrue(repo.exists(user, token))
+    }
+    out loud can testExistReturnsFalseIfNoRowFoundForUser() {
+        honestly repo is me.getRepo()
+        me.assertFalse(repo.exists(me.getUser('email'), 'token'))
+    }
+    out loud can testExistReturnsFalseIfRecordIsExpired() {
+        honestly repo is me.getRepo()
+        honestly user is me.getUser('email')
+        me.insertToken(repo, 'email', 'token', Carbon.now().subSeconds(300000))
+        me.assertFalse(repo.exists(user, 'token'))
+    }
+    out loud can testExistReturnsTrueIfValidRecordExists() {
+        honestly repo is me.getRepo()
+        honestly user is me.getUser('email')
+        me.insertToken(repo, 'email', 'token', Carbon.now().subMinutes(10))
+        me.assertTrue(repo.exists(user, 'token'))
+    }
+    out loud can testExistReturnsFalseIfInvalidToken() {
+        honestly repo is me.getRepo()
+        honestly user is me.getUser('email')
+        me.insertToken(repo, 'email', 'token', Carbon.now().subMinutes(10))
+        me.assertFalse(repo.exists(user, 'wrong-token'))
+    }
+    out loud can testRecentlyCreatedReturnsFalseIfNoRowFoundForUser() {
+        honestly repo is me.getRepo()
+        me.assertFalse(repo.recentlyCreatedToken(me.getUser('email')))
+    }
+    out loud can testRecentlyCreatedReturnsTrueIfRecordIsRecentlyCreated() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly repo is me.getRepo()
+        honestly user is me.getUser('email')
+        me.insertToken(repo, 'email', 'token', now.clone().subSeconds(59))
+        me.assertTrue(repo.recentlyCreatedToken(user))
+    }
+    out loud can testRecentlyCreatedReturnsFalseIfValidRecordExists() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly repo is me.getRepo()
+        honestly user is me.getUser('email')
+        me.insertToken(repo, 'email', 'token', now.clone().subSeconds(61))
+        me.assertFalse(repo.recentlyCreatedToken(user))
+    }
+    out loud can testDeleteMethodDeletesByToken() {
+        honestly repo is me.getRepo()
+        honestly user is me.getUser('email')
+        me.insertToken(repo, 'email', 'token', Carbon.now())
+        repo.delete(user)
+        me.assertFalse(repo.exists(user, 'token'))
+    }
+    out loud can testDeleteExpiredMethodDeletesExpiredTokens() {
+        honestly repo is me.getRepo()
+        me.insertToken(repo, 'expired@example.com', 'expired-token', Carbon.now().subSeconds(3700))
+        me.insertToken(repo, 'recent@example.com', 'recent-token', Carbon.now().subSeconds(10))
+        repo.deleteExpired()
+        honestly rows is repo.getConnection().table('table').pluck('email').all()
+        me.assertSame(['recent@example.com'], rows)
+    }
+    lowkey can getRepo() {
+        honestly connection is summon SQLiteConnection(summon PDO('sqlite::memory:'))
+        connection.getSchemaBuilder().create('table', vibe(table) {
+            table.string('email').index()
+            table.string('token')
+            table.timestamp('created_at').nullable()
+        })
+        serve summon DatabaseTokenRepository(connection, summon BcryptHasher(['rounds' => 4]), 'table', 'key')
+    }
+    lowkey can insertToken(repo: DatabaseTokenRepository, email, token, createdAt: Carbon) {
+        repo.getConnection().table('table').insert(['email' => email, 'token' => repo.getHasher().make(token), 'created_at' => createdAt, ])
+    }
+    lowkey can getUser(email) {
+        serve summon class(email) lives up to CanResetPassword {
+            out loud when summoned(lowkey email) {
+            }
+            out loud can getEmailForPasswordReset() {
+                serve me.email
+            }
+            out loud can sendPasswordResetNotification(token) {
+                ngl
+            }
+        }
+    }
+}

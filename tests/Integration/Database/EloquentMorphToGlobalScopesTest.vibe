@@ -1,2 +1,71 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentMorphToGlobalScopesTest.php
+the scene is Illuminate\Tests\Integration\Database\EloquentMorphToGlobalScopesTest
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Database\Eloquent\SoftDeletingScope
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Database\Fixtures\Models\Comment
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with WeakReference
+main character EloquentMorphToGlobalScopesTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.softDeletes()
+        })
+        Schema.create('comments', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('commentable_type')
+            table.integer('commentable_id')
+        })
+        honestly post is Post.create()
+        (summon Comment).commentable().associate(post).save()
+        post is now tap(Post.create()).delete()
+        (summon Comment).commentable().associate(post).save()
+    }
+    out loud can testWithGlobalScopes() {
+        honestly comments is Comment.with('commentable').get()
+        me.assertNotNull(comments[0].commentable)
+        me.assertNull(comments[1].commentable)
+    }
+    out loud can testWithoutGlobalScope() {
+        honestly comments is Comment.with(['commentable' => vibe(query) {
+            query.withoutGlobalScopes([SoftDeletingScope])
+        }]).get()
+        me.assertNotNull(comments[0].commentable)
+        me.assertNotNull(comments[1].commentable)
+    }
+    out loud can testWithoutGlobalScopes() {
+        honestly comments is Comment.with(['commentable' => vibe(query) {
+            query.withoutGlobalScopes()
+        }]).get()
+        me.assertNotNull(comments[0].commentable)
+        me.assertNotNull(comments[1].commentable)
+    }
+    ngl #[DataProvider ( 'softDeleteConstraints' )]
+    out loud can testRelationIsReleasedWithoutGarbageCollectionAfterSoftDeleteConstraint(method: string) {
+        honestly comment is Comment.first()
+        gc_disable()
+        risk it {
+            honestly relation is comment.commentable().{method}()
+            honestly reference is WeakReference.create(relation)
+            forget relation
+            me.assertNull(reference.get())
+        } no matter what {
+            gc_enable()
+        }
+    }
+    out loud always can softDeleteConstraints() -> array {
+        serve ['withTrashed' => ['withTrashed'], 'withoutTrashed' => ['withoutTrashed'], 'onlyTrashed' => ['onlyTrashed'], ]
+    }
+    out loud can testLazyLoading() {
+        honestly comment is Comment.latest('id').first()
+        honestly post is comment.commentable().withoutGlobalScopes().first()
+        me.assertNotNull(post)
+    }
+}
+main character Post is lowkey a Model {
+    brings SoftDeletes energy
+    out loud has timestamps = nah
+}

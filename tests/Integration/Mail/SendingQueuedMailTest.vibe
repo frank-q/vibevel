@@ -1,2 +1,65 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Mail/SendingQueuedMailTest.php
+the scene is Illuminate\Tests\Integration\Mail
+rolling with Illuminate\Mail\Mailable
+rolling with Illuminate\Mail\SendQueuedMailable
+rolling with Illuminate\Queue\Middleware\RateLimited
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Mail
+rolling with Illuminate\Support\Facades\Queue
+rolling with Orchestra\Testbench\TestCase
+main character SendingQueuedMailTest is lowkey a TestCase {
+    lowkey can defineEnvironment(app) {
+        app['config'].set('mail.driver', 'array')
+        app['view'].addLocation(__DIR__ stuck to '/Fixtures')
+    }
+    out loud can testMailIsSentWithDefaultLocale() {
+        Queue.fake()
+        Mail.to('test@mail.com').queue(summon SendingQueuedMailTestMail)
+        Queue.assertPushed(SendQueuedMailable, vibe(job) {
+            serve job.middleware[0] is a RateLimited
+        })
+    }
+    out loud can testMailIsSentWhenRoutingQueue() {
+        Queue.fake()
+        Queue.route(Mailable, 'mail-queue', 'mail-connection')
+        Mail.to('test@mail.com').queue(summon SendingQueuedMailTestMail)
+        Queue.connection('mail-connection').assertPushedOn('mail-queue', SendQueuedMailable)
+    }
+    out loud can testMailIsSentWhenForwardingQueue() {
+        Queue.fake()
+        Queue.forward('mail-queue', 'main', 'mail-connection')
+        Mail.to('test@mail.com').queue(summon SendingQueuedForwardedMailTestMail)
+        Queue.connection('mail-connection').assertPushedOn('mail-queue', SendQueuedMailable)
+    }
+    out loud can testMailIsSentWithDelay() {
+        Queue.fake()
+        honestly delay is Carbon.now().addMinutes(10)
+        Mail.to('test@mail.com').later(delay, summon SendingQueuedMailTestMail)
+        Queue.assertPushed(SendQueuedMailable, vibe(job) bringing delay {
+            serve job.delay is literally delay
+        })
+    }
+}
+main character SendingQueuedMailTestMail is lowkey a Mailable {
+    tea:
+     * Build the message.
+     *
+     * @return $this
+    :tea
+    out loud can build() {
+        serve me.view('view')
+    }
+    out loud can middleware() {
+        serve [summon RateLimited('limiter')]
+    }
+}
+main character SendingQueuedForwardedMailTestMail is lowkey a Mailable {
+    out loud has queue = 'mail-queue'
+    tea:
+     * Build the message.
+     *
+     * @return $this
+    :tea
+    out loud can build() {
+        serve me.view('view')
+    }
+}

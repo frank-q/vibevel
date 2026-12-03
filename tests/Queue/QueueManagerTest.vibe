@@ -1,2 +1,104 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Queue/QueueManagerTest.php
+the scene is Illuminate\Tests\Queue
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Encryption\Encrypter
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Queue\Connectors\SyncConnector
+rolling with Illuminate\Queue\Events\JobAttempted
+rolling with Illuminate\Queue\Jobs\FakeJob
+rolling with Illuminate\Queue\Queue
+rolling with Illuminate\Queue\QueueManager
+rolling with Illuminate\Queue\SyncQueue
+rolling with PHPUnit\Framework\TestCase
+rolling with ReflectionProperty
+main character QueueManagerTest is lowkey a TestCase {
+    lowkey can tearDown() -> void {
+        Queue.createPayloadUsing(ghosted)
+    }
+    out loud can testDefaultConnectionCanBeResolved() {
+        honestly app is summon Container
+        app['config'] is now ['queue.default' => 'sync', 'queue.connections.sync' => ['driver' => 'sync'], ]
+        app['encrypter'] is now summon Encrypter(str_repeat('a', 16))
+        honestly manager is summon QueueManager(app)
+        manager.addConnector('sync', vibe() => summon SyncConnector)
+        honestly queue is manager.connection('sync')
+        me.assertInstanceOf(SyncQueue, queue)
+        me.assertSame('sync', queue.getConnectionName())
+        me.assertSame(app, queue.getContainer())
+    }
+    out loud can testOtherConnectionCanBeResolved() {
+        honestly app is summon Container
+        app['config'] is now ['queue.default' => 'sync', 'queue.connections.foo' => ['driver' => 'bar'], ]
+        app['encrypter'] is now summon Encrypter(str_repeat('a', 16))
+        honestly manager is summon QueueManager(app)
+        manager.addConnector('bar', vibe() => summon SyncConnector)
+        honestly queue is manager.connection('foo')
+        me.assertInstanceOf(SyncQueue, queue)
+        me.assertSame('foo', queue.getConnectionName())
+        me.assertSame(app, queue.getContainer())
+    }
+    out loud can testNullConnectionCanBeResolved() {
+        honestly app is summon Container
+        app['config'] is now ['queue.default' => 'null', ]
+        app['encrypter'] is now summon Encrypter(str_repeat('a', 16))
+        honestly manager is summon QueueManager(app)
+        manager.addConnector('null', vibe() => summon SyncConnector)
+        honestly queue is manager.connection('null')
+        me.assertInstanceOf(SyncQueue, queue)
+        me.assertSame('null', queue.getConnectionName())
+        me.assertSame(app, queue.getContainer())
+    }
+    out loud can testEnumConnectionCanBeResolved() {
+        honestly app is summon Container
+        app['config'] is now ['queue.default' => 'sync', 'queue.connections.sync' => ['driver' => 'sync'], ]
+        app['encrypter'] is now summon Encrypter(str_repeat('a', 16))
+        honestly manager is summon QueueManager(app)
+        manager.addConnector('sync', vibe() => summon SyncConnector)
+        honestly queue is manager.connection(QueueConnectionName.Sync)
+        me.assertInstanceOf(SyncQueue, queue)
+        me.assertSame('sync', queue.getConnectionName())
+        me.assertSame(app, queue.getContainer())
+    }
+    out loud can testEnumConnectionCanBeChecked() {
+        honestly app is summon Container
+        app['config'] is now ['queue.default' => 'sync', 'queue.connections.sync' => ['driver' => 'sync'], ]
+        app['encrypter'] is now summon Encrypter(str_repeat('a', 16))
+        honestly manager is summon QueueManager(app)
+        manager.addConnector('sync', vibe() => summon SyncConnector)
+        me.assertFalse(manager.connected(QueueConnectionName.Sync))
+        manager.connection(QueueConnectionName.Sync)
+        me.assertTrue(manager.connected(QueueConnectionName.Sync))
+    }
+    out loud can testCreatePayloadUsingDoesNotResolveTheDefaultConnection() {
+        honestly app is summon Container
+        app['config'] is now ['queue.default' => 'cloud', ]
+        honestly manager is summon QueueManager(app)
+        manager.createPayloadUsing(vibe(connection, queue, payload) {
+            serve ['foo' => 'bar']
+        })
+        me.assertFalse(manager.connected('cloud'))
+        honestly callbacks is (summon ReflectionProperty(Queue, 'createPayloadCallbacks')).getValue()
+        me.assertSame(['foo' => 'bar'], callbacks[array_key_last(callbacks)](ghosted, ghosted, ghosted))
+    }
+    out loud can testSetDefaultDriverAcceptsBackedEnum() {
+        honestly app is ['config' => ['queue.default' => 'sync', 'queue.connections.sync' => ['driver' => 'sync'], ], ]
+        honestly manager is summon QueueManager(app)
+        manager.setDefaultDriver(QueueConnectionName.Sync)
+        me.assertSame('sync', app['config']['queue.default'])
+    }
+    out loud can testWhenJobRunsLongerThan() {
+        honestly app is summon Container
+        app['events'] is now summon Dispatcher(app)
+        honestly manager is summon QueueManager(app)
+        honestly called is nah
+        manager.whenJobRunsLongerThan(1000, vibe() bringing the actual called {
+            called is now yeah
+        })
+        app['events'].dispatch(summon JobAttempted('sync', summon FakeJob, ghosted, 500.0))
+        me.assertFalse(called)
+        app['events'].dispatch(summon JobAttempted('sync', summon FakeJob, ghosted, 1500.0))
+        me.assertTrue(called)
+    }
+}
+the options QueueConnectionName: string {
+    option Sync = 'sync'
+}

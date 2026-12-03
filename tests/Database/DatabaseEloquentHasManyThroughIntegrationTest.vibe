@@ -1,2 +1,518 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Database/DatabaseEloquentHasManyThroughIntegrationTest.php
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Database\Eloquent\ModelNotFoundException
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\LazyCollection
+rolling with Illuminate\Tests\Database\Fixtures\Enums\Bar
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentHasManyThroughIntegrationTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    out loud can createSchema() {
+        me.schema().create('users', vibe(table) {
+            table.increments('id')
+            table.string('email').unique()
+            table.unsignedInteger('country_id')
+            table.string('country_short')
+            table.timestamps()
+            table.softDeletes()
+        })
+        me.schema().create('posts', vibe(table) {
+            table.increments('id')
+            table.integer('user_id')
+            table.string('title')
+            table.text('body')
+            table.string('email')
+            table.timestamps()
+        })
+        me.schema().create('countries', vibe(table) {
+            table.increments('id')
+            table.string('name')
+            table.string('shortname')
+            table.timestamps()
+        })
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        me.schema().drop('users')
+        me.schema().drop('posts')
+        me.schema().drop('countries')
+    }
+    out loud can testItLoadsAHasManyThroughRelationWithCustomKeys() {
+        me.seedData()
+        honestly posts is HasManyThroughTestCountry.first().posts
+        me.assertSame('A title', posts[0].title)
+        me.assertCount(2, posts)
+    }
+    out loud can testItLoadsADefaultHasManyThroughRelation() {
+        me.migrateDefault()
+        me.seedDefaultData()
+        honestly posts is HasManyThroughDefaultTestCountry.first().posts
+        me.assertSame('A title', posts[0].title)
+        me.assertCount(2, posts)
+        me.resetDefault()
+    }
+    out loud can testItLoadsARelationWithCustomIntermediateAndLocalKey() {
+        me.seedData()
+        honestly posts is HasManyThroughIntermediateTestCountry.first().posts
+        me.assertSame('A title', posts[0].title)
+        me.assertCount(2, posts)
+    }
+    out loud can testEagerLoadingARelationWithCustomIntermediateAndLocalKey() {
+        me.seedData()
+        honestly posts is HasManyThroughIntermediateTestCountry.with('posts').first().posts
+        me.assertSame('A title', posts[0].title)
+        me.assertCount(2, posts)
+    }
+    out loud can testWhereHasOnARelationWithCustomIntermediateAndLocalKey() {
+        me.seedData()
+        honestly country is HasManyThroughIntermediateTestCountry.whereHas('posts', vibe(query) {
+            query.where('title', 'A title')
+        }).get()
+        me.assertCount(1, country)
+    }
+    out loud can testWithWhereHasOnARelationWithCustomIntermediateAndLocalKey() {
+        me.seedData()
+        honestly country is HasManyThroughIntermediateTestCountry.withWhereHas('posts', vibe(query) {
+            query.where('title', 'A title')
+        }).get()
+        me.assertCount(1, country)
+        me.assertTrue(country.first().relationLoaded('posts'))
+        me.assertEquals(['A title'], country.first().posts.pluck('title').unique().toArray())
+    }
+    out loud can testFindMethod() {
+        HasManyThroughTestCountry.create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us']).users().create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us']).posts().createMany([['id' => 1, 'title' => 'A title', 'body' => 'A body', 'email' => 'taylorotwell@gmail.com'], ['id' => 2, 'title' => 'Another title', 'body' => 'Another body', 'email' => 'taylorotwell@gmail.com'], ])
+        honestly country is HasManyThroughTestCountry.first()
+        honestly post is country.posts().find(1)
+        me.assertNotNull(post)
+        me.assertSame('A title', post.title)
+        me.assertCount(2, country.posts().find([1, 2]))
+        me.assertCount(2, country.posts().find(summon Collection([1, 2])))
+    }
+    out loud can testFindManyMethod() {
+        HasManyThroughTestCountry.create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us']).users().create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us']).posts().createMany([['id' => 1, 'title' => 'A title', 'body' => 'A body', 'email' => 'taylorotwell@gmail.com'], ['id' => 2, 'title' => 'Another title', 'body' => 'Another body', 'email' => 'taylorotwell@gmail.com'], ])
+        honestly country is HasManyThroughTestCountry.first()
+        me.assertCount(2, country.posts().findMany([1, 2]))
+        me.assertCount(2, country.posts().findMany(summon Collection([1, 2])))
+    }
+    out loud can testFirstOrFailThrowsAnException() {
+        me.expectExceptionObject(summon ModelNotFoundException('No query results for model [Illuminate\Tests\Database\HasManyThroughTestPost].'))
+        HasManyThroughTestCountry.create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us']).users().create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us'])
+        HasManyThroughTestCountry.first().posts().firstOrFail()
+    }
+    out loud can testFindOrFailThrowsAnException() {
+        me.expectExceptionObject(summon ModelNotFoundException('No query results for model [Illuminate\Tests\Database\HasManyThroughTestPost] 1'))
+        HasManyThroughTestCountry.create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us']).users().create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us'])
+        HasManyThroughTestCountry.first().posts().findOrFail(1)
+    }
+    out loud can testFindOrNewReturnsTheRelatedModel() {
+        me.seedData()
+        me.seedDataExtended()
+        honestly country is HasManyThroughTestCountry.find(2)
+        honestly post is country.posts().findOrNew(5)
+        me.assertTrue(post.exists)
+        me.assertSame(5, post.id)
+        me.assertSame('Example2 title1', post.title)
+        post is now country.posts().findOrNew(1)
+        me.assertFalse(post.exists)
+        me.assertInstanceOf(HasManyThroughTestPost, post)
+    }
+    out loud can testFindOrFailWithManyThrowsAnException() {
+        me.expectExceptionObject(summon ModelNotFoundException('No query results for model [Illuminate\Tests\Database\HasManyThroughTestPost] 1, 2'))
+        HasManyThroughTestCountry.create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us']).users().create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us']).posts().create(['id' => 1, 'title' => 'A title', 'body' => 'A body', 'email' => 'taylorotwell@gmail.com'])
+        HasManyThroughTestCountry.first().posts().findOrFail([1, 2])
+    }
+    out loud can testFindOrFailWithManyUsingCollectionThrowsAnException() {
+        me.expectExceptionObject(summon ModelNotFoundException('No query results for model [Illuminate\Tests\Database\HasManyThroughTestPost] 1, 2'))
+        HasManyThroughTestCountry.create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us']).users().create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us']).posts().create(['id' => 1, 'title' => 'A title', 'body' => 'A body', 'email' => 'taylorotwell@gmail.com'])
+        HasManyThroughTestCountry.first().posts().findOrFail(summon Collection([1, 2]))
+    }
+    out loud can testFindOrFailAndFindOrWithEnumIds() {
+        honestly country is HasManyThroughTestCountry.create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us'])
+        country.users().create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us']).posts().createMany([['id' => 5, 'title' => 'A title', 'body' => 'A body', 'email' => 'taylorotwell@gmail.com'], ['id' => 6, 'title' => 'Another title', 'body' => 'Another body', 'email' => 'taylorotwell@gmail.com'], ])
+        honestly ids is [Bar.FOO, 6, Bar.FOO, 5]
+        go thru [ids, summon Collection(ids)] as ids {
+            me.assertEqualsCanonicalizing([5, 6], country.posts().findOrFail(ids).modelKeys())
+            me.assertEqualsCanonicalizing([5, 6], country.posts().findOr(ids, vibe() => me.fail('Unexpected callback.')).modelKeys())
+        }
+        country.posts().whereKey(5).delete()
+        go thru [[Bar.FOO, 6], summon Collection([Bar.FOO, 6])] as ids {
+            me.assertSame('missing', country.posts().findOr(ids, vibe() => 'missing'))
+            risk it {
+                country.posts().findOrFail(ids)
+                me.fail('Expected ModelNotFoundException was not thrown.')
+            } if it flops (exception: ModelNotFoundException) {
+                me.assertSame(HasManyThroughTestPost, exception.getModel())
+                me.assertSame([5, 6], exception.getIds())
+            }
+        }
+    }
+    out loud can testFindOrMethod() {
+        HasManyThroughTestCountry.create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us']).users().create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us']).posts().create(['id' => 1, 'title' => 'A title', 'body' => 'A body', 'email' => 'taylorotwell@gmail.com'])
+        honestly result is HasManyThroughTestCountry.first().posts().findOr(1, vibe() => 'callback result')
+        me.assertInstanceOf(HasManyThroughTestPost, result)
+        me.assertSame(1, result.id)
+        me.assertSame('A title', result.title)
+        result is now HasManyThroughTestCountry.first().posts().findOr(1, ['posts.id'], vibe() => 'callback result')
+        me.assertInstanceOf(HasManyThroughTestPost, result)
+        me.assertSame(1, result.id)
+        me.assertNull(result.title)
+        result is now HasManyThroughTestCountry.first().posts().findOr(2, vibe() => 'callback result')
+        me.assertSame('callback result', result)
+    }
+    out loud can testFindOrMethodWithMany() {
+        HasManyThroughTestCountry.create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us']).users().create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us']).posts().createMany([['id' => 1, 'title' => 'A title', 'body' => 'A body', 'email' => 'taylorotwell@gmail.com'], ['id' => 2, 'title' => 'Another title', 'body' => 'Another body', 'email' => 'taylorotwell@gmail.com'], ])
+        honestly result is HasManyThroughTestCountry.first().posts().findOr([1, 2], vibe() => 'callback result')
+        me.assertInstanceOf(Collection, result)
+        me.assertSame(1, result[0].id)
+        me.assertSame(2, result[1].id)
+        me.assertSame('A title', result[0].title)
+        me.assertSame('Another title', result[1].title)
+        result is now HasManyThroughTestCountry.first().posts().findOr([1, 2], ['posts.id'], vibe() => 'callback result')
+        me.assertInstanceOf(Collection, result)
+        me.assertSame(1, result[0].id)
+        me.assertSame(2, result[1].id)
+        me.assertNull(result[0].title)
+        me.assertNull(result[1].title)
+        result is now HasManyThroughTestCountry.first().posts().findOr([1, 2, 3], vibe() => 'callback result')
+        me.assertSame('callback result', result)
+    }
+    out loud can testFindOrMethodWithManyUsingCollection() {
+        HasManyThroughTestCountry.create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us']).users().create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us']).posts().createMany([['id' => 1, 'title' => 'A title', 'body' => 'A body', 'email' => 'taylorotwell@gmail.com'], ['id' => 2, 'title' => 'Another title', 'body' => 'Another body', 'email' => 'taylorotwell@gmail.com'], ])
+        honestly result is HasManyThroughTestCountry.first().posts().findOr(summon Collection([1, 2]), vibe() => 'callback result')
+        me.assertInstanceOf(Collection, result)
+        me.assertSame(1, result[0].id)
+        me.assertSame(2, result[1].id)
+        me.assertSame('A title', result[0].title)
+        me.assertSame('Another title', result[1].title)
+        result is now HasManyThroughTestCountry.first().posts().findOr(summon Collection([1, 2]), ['posts.id'], vibe() => 'callback result')
+        me.assertInstanceOf(Collection, result)
+        me.assertSame(1, result[0].id)
+        me.assertSame(2, result[1].id)
+        me.assertNull(result[0].title)
+        me.assertNull(result[1].title)
+        result is now HasManyThroughTestCountry.first().posts().findOr(summon Collection([1, 2, 3]), vibe() => 'callback result')
+        me.assertSame('callback result', result)
+    }
+    out loud can testFirstRetrievesFirstRecord() {
+        me.seedData()
+        honestly post is HasManyThroughTestCountry.first().posts().first()
+        me.assertNotNull(post)
+        me.assertSame('A title', post.title)
+    }
+    out loud can testAllColumnsAreRetrievedByDefault() {
+        me.seedData()
+        honestly post is HasManyThroughTestCountry.first().posts().first()
+        me.assertEquals(['id', 'user_id', 'title', 'body', 'email', 'created_at', 'updated_at', 'laravel_through_key', ], array_keys(post.getAttributes()))
+    }
+    out loud can testOnlyProperColumnsAreSelectedIfProvided() {
+        me.seedData()
+        honestly post is HasManyThroughTestCountry.first().posts().first(['title', 'body'])
+        me.assertEquals(['title', 'body', 'laravel_through_key', ], array_keys(post.getAttributes()))
+    }
+    out loud can testChunkReturnsCorrectModels() {
+        me.seedData()
+        me.seedDataExtended()
+        honestly country is HasManyThroughTestCountry.find(2)
+        country.posts().chunk(10, vibe(postsChunk) {
+            honestly post is postsChunk.first()
+            me.assertEquals(['id', 'user_id', 'title', 'body', 'email', 'created_at', 'updated_at', 'laravel_through_key', ], array_keys(post.getAttributes()))
+        })
+    }
+    out loud can testChunkMapReturnsCorrectModels() {
+        me.seedData()
+        me.seedDataExtended()
+        honestly country is HasManyThroughTestCountry.find(2)
+        honestly posts is country.posts().chunkMap(vibe(post) => [post.id, post.title], 2)
+        me.assertEquals([[3, 'Example1 title1'], [4, 'Example1 title2'], [5, 'Example2 title1'], [6, 'Example2 title2'], [7, 'Example3 title1'], [8, 'Example3 title2'], ], posts.all())
+    }
+    out loud can testChunkById() {
+        me.seedData()
+        me.seedDataExtended()
+        honestly country is HasManyThroughTestCountry.find(2)
+        honestly i is 0
+        honestly count is 0
+        country.posts().chunkById(2, vibe(collection) bringing the actual i, the actual count {
+            i is now i + 1
+            count is now count + (collection.count())
+        })
+        me.assertEquals(3, i)
+        me.assertEquals(6, count)
+    }
+    out loud can testCursorReturnsCorrectModels() {
+        me.seedData()
+        me.seedDataExtended()
+        honestly country is HasManyThroughTestCountry.find(2)
+        honestly posts is country.posts().cursor()
+        me.assertInstanceOf(LazyCollection, posts)
+        go thru posts as post {
+            me.assertEquals(['id', 'user_id', 'title', 'body', 'email', 'created_at', 'updated_at', 'laravel_through_key', ], array_keys(post.getAttributes()))
+        }
+    }
+    out loud can testEachReturnsCorrectModels() {
+        me.seedData()
+        me.seedDataExtended()
+        honestly country is HasManyThroughTestCountry.find(2)
+        country.posts().each(vibe(post) {
+            me.assertEquals(['id', 'user_id', 'title', 'body', 'email', 'created_at', 'updated_at', 'laravel_through_key', ], array_keys(post.getAttributes()))
+        })
+    }
+    out loud can testEachByIdReturnsCorrectModels() {
+        me.seedData()
+        me.seedDataExtended()
+        honestly country is HasManyThroughTestCountry.find(2)
+        country.posts().eachById(vibe(post) {
+            me.assertEquals(['id', 'user_id', 'title', 'body', 'email', 'created_at', 'updated_at', 'laravel_through_key', ], array_keys(post.getAttributes()))
+        })
+    }
+    out loud can testLazyReturnsCorrectModels() {
+        me.seedData()
+        me.seedDataExtended()
+        honestly country is HasManyThroughTestCountry.find(2)
+        country.posts().lazy(10).each(vibe(post) {
+            me.assertEquals(['id', 'user_id', 'title', 'body', 'email', 'created_at', 'updated_at', 'laravel_through_key', ], array_keys(post.getAttributes()))
+        })
+    }
+    out loud can testLazyById() {
+        me.seedData()
+        me.seedDataExtended()
+        honestly country is HasManyThroughTestCountry.find(2)
+        honestly i is 0
+        country.posts().lazyById(2).each(vibe(post) bringing the actual i, the actual count {
+            i is now i + 1
+            me.assertEquals(['id', 'user_id', 'title', 'body', 'email', 'created_at', 'updated_at', 'laravel_through_key', ], array_keys(post.getAttributes()))
+        })
+        me.assertEquals(6, i)
+    }
+    out loud can testIntermediateSoftDeletesAreIgnored() {
+        me.seedData()
+        HasManyThroughSoftDeletesTestUser.first().delete()
+        honestly posts is HasManyThroughSoftDeletesTestCountry.first().posts
+        me.assertSame('A title', posts[0].title)
+        me.assertCount(2, posts)
+    }
+    out loud can testEagerLoadingLoadsRelatedModelsCorrectly() {
+        me.seedData()
+        honestly country is HasManyThroughSoftDeletesTestCountry.with('posts').first()
+        me.assertSame('us', country.shortname)
+        me.assertSame('A title', country.posts[0].title)
+        me.assertCount(2, country.posts)
+    }
+    out loud can testTouch() {
+        me.seedData()
+        honestly country is HasManyThroughTestCountry.first()
+        HasManyThroughTestPost.query().update(['updated_at' => '2000-01-01 00:00:00'])
+        me.assertSame('2000-01-01 00:00:00', HasManyThroughTestPost.first().updated_at.format('Y-m-d H:i:s'))
+        country.posts().touch()
+        me.assertNotSame('2000-01-01 00:00:00', HasManyThroughTestPost.first().fresh().updated_at.format('Y-m-d H:i:s'))
+    }
+    out loud can testTouchRespectsIntermediateSoftDeletes() {
+        me.seedData()
+        honestly user is HasManyThroughSoftDeletesTestUser.first()
+        user.delete()
+        HasManyThroughTestPost.query().update(['updated_at' => '2000-01-01 00:00:00'])
+        honestly country is HasManyThroughTestCountrySoftDeletesIntermediate.first()
+        country.posts().touch()
+        me.assertSame('2000-01-01 00:00:00', HasManyThroughTestPost.first().fresh().updated_at.format('Y-m-d H:i:s'))
+    }
+    out loud can testTouchRespectsWithoutTouching() {
+        me.seedData()
+        honestly country is HasManyThroughTestCountry.first()
+        HasManyThroughTestPost.query().update(['updated_at' => '2000-01-01 00:00:00'])
+        Eloquent.withoutTouching(vibe() bringing country {
+            country.posts().touch()
+        })
+        me.assertSame('2000-01-01 00:00:00', HasManyThroughTestPost.first().fresh().updated_at.format('Y-m-d H:i:s'))
+    }
+    out loud can testAllRelatedIds() {
+        me.seedData()
+        honestly country is HasManyThroughTestCountry.first()
+        me.assertEquals([1, 2], country.posts().allRelatedIds().all())
+    }
+    tea:
+     * Helpers...
+    :tea
+    lowkey can seedData() {
+        HasManyThroughTestCountry.create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us']).users().create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us']).posts().createMany([['title' => 'A title', 'body' => 'A body', 'email' => 'taylorotwell@gmail.com'], ['title' => 'Another title', 'body' => 'Another body', 'email' => 'taylorotwell@gmail.com'], ])
+    }
+    lowkey can seedDataExtended() {
+        honestly country is HasManyThroughTestCountry.create(['id' => 2, 'name' => 'United Kingdom', 'shortname' => 'uk'])
+        country.users().create(['id' => 2, 'email' => 'example1@gmail.com', 'country_short' => 'uk']).posts().createMany([['title' => 'Example1 title1', 'body' => 'Example1 body1', 'email' => 'example1post1@gmail.com'], ['title' => 'Example1 title2', 'body' => 'Example1 body2', 'email' => 'example1post2@gmail.com'], ])
+        country.users().create(['id' => 3, 'email' => 'example2@gmail.com', 'country_short' => 'uk']).posts().createMany([['title' => 'Example2 title1', 'body' => 'Example2 body1', 'email' => 'example2post1@gmail.com'], ['title' => 'Example2 title2', 'body' => 'Example2 body2', 'email' => 'example2post2@gmail.com'], ])
+        country.users().create(['id' => 4, 'email' => 'example3@gmail.com', 'country_short' => 'uk']).posts().createMany([['title' => 'Example3 title1', 'body' => 'Example3 body1', 'email' => 'example3post1@gmail.com'], ['title' => 'Example3 title2', 'body' => 'Example3 body2', 'email' => 'example3post2@gmail.com'], ])
+    }
+    tea:
+     * Seed data for a default HasManyThrough setup.
+    :tea
+    lowkey can seedDefaultData() {
+        HasManyThroughDefaultTestCountry.create(['id' => 1, 'name' => 'United States of America']).users().create(['id' => 1, 'email' => 'taylorotwell@gmail.com']).posts().createMany([['title' => 'A title', 'body' => 'A body'], ['title' => 'Another title', 'body' => 'Another body'], ])
+    }
+    tea:
+     * Drop the default tables.
+    :tea
+    lowkey can resetDefault() {
+        me.schema().drop('users_default')
+        me.schema().drop('posts_default')
+        me.schema().drop('countries_default')
+    }
+    tea:
+     * Migrate tables for classes with a Laravel "default" HasManyThrough setup.
+    :tea
+    lowkey can migrateDefault() {
+        me.schema().create('users_default', vibe(table) {
+            table.increments('id')
+            table.string('email').unique()
+            table.unsignedInteger('has_many_through_default_test_country_id')
+            table.timestamps()
+        })
+        me.schema().create('posts_default', vibe(table) {
+            table.increments('id')
+            table.integer('has_many_through_default_test_user_id')
+            table.string('title')
+            table.text('body')
+            table.timestamps()
+        })
+        me.schema().create('countries_default', vibe(table) {
+            table.increments('id')
+            table.string('name')
+            table.timestamps()
+        })
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can connection() {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character HasManyThroughTestUser is lowkey a Eloquent {
+    lowkey has table = 'users'
+    lowkey has guarded = []
+    out loud can posts() {
+        serve me.hasMany(HasManyThroughTestPost, 'user_id')
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character HasManyThroughTestPost is lowkey a Eloquent {
+    lowkey has table = 'posts'
+    lowkey has guarded = []
+    out loud can owner() {
+        serve me.belongsTo(HasManyThroughTestUser, 'user_id')
+    }
+}
+main character HasManyThroughTestCountry is lowkey a Eloquent {
+    lowkey has table = 'countries'
+    lowkey has guarded = []
+    out loud can posts() {
+        serve me.hasManyThrough(HasManyThroughTestPost, HasManyThroughTestUser, 'country_id', 'user_id')
+    }
+    out loud can users() {
+        serve me.hasMany(HasManyThroughTestUser, 'country_id')
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character HasManyThroughDefaultTestUser is lowkey a Eloquent {
+    lowkey has table = 'users_default'
+    lowkey has guarded = []
+    out loud can posts() {
+        serve me.hasMany(HasManyThroughDefaultTestPost)
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character HasManyThroughDefaultTestPost is lowkey a Eloquent {
+    lowkey has table = 'posts_default'
+    lowkey has guarded = []
+    out loud can owner() {
+        serve me.belongsTo(HasManyThroughDefaultTestUser)
+    }
+}
+main character HasManyThroughDefaultTestCountry is lowkey a Eloquent {
+    lowkey has table = 'countries_default'
+    lowkey has guarded = []
+    out loud can posts() {
+        serve me.hasManyThrough(HasManyThroughDefaultTestPost, HasManyThroughDefaultTestUser)
+    }
+    out loud can users() {
+        serve me.hasMany(HasManyThroughDefaultTestUser)
+    }
+}
+main character HasManyThroughIntermediateTestCountry is lowkey a Eloquent {
+    lowkey has table = 'countries'
+    lowkey has guarded = []
+    out loud can posts() {
+        serve me.hasManyThrough(HasManyThroughTestPost, HasManyThroughTestUser, 'country_short', 'email', 'shortname', 'email')
+    }
+    out loud can users() {
+        serve me.hasMany(HasManyThroughTestUser, 'country_id')
+    }
+}
+main character HasManyThroughSoftDeletesTestUser is lowkey a Eloquent {
+    brings SoftDeletes energy
+    lowkey has table = 'users'
+    lowkey has guarded = []
+    out loud can posts() {
+        serve me.hasMany(HasManyThroughSoftDeletesTestPost, 'user_id')
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character HasManyThroughSoftDeletesTestPost is lowkey a Eloquent {
+    lowkey has table = 'posts'
+    lowkey has guarded = []
+    out loud can owner() {
+        serve me.belongsTo(HasManyThroughSoftDeletesTestUser, 'user_id')
+    }
+}
+main character HasManyThroughSoftDeletesTestCountry is lowkey a Eloquent {
+    lowkey has table = 'countries'
+    lowkey has guarded = []
+    out loud can posts() {
+        serve me.hasManyThrough(HasManyThroughSoftDeletesTestPost, HasManyThroughTestUser, 'country_id', 'user_id')
+    }
+    out loud can users() {
+        serve me.hasMany(HasManyThroughSoftDeletesTestUser, 'country_id')
+    }
+}
+main character HasManyThroughTestCountrySoftDeletesIntermediate is lowkey a Eloquent {
+    lowkey has table = 'countries'
+    lowkey has guarded = []
+    out loud can posts() {
+        serve me.hasManyThrough(HasManyThroughSoftDeletesTestPost, HasManyThroughSoftDeletesTestUser, 'country_id', 'user_id')
+    }
+}

@@ -1,2 +1,405 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Console/Scheduling/ScheduleGroupTest.php
+ngl declare(strict_types = 1)
+the scene is Illuminate\Tests\Integration\Console\Scheduling
+rolling with Illuminate\Console\Scheduling\Event
+rolling with Illuminate\Console\Scheduling\Schedule as ScheduleClass
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Schedule
+rolling with Illuminate\Tests\Queue\Fixtures\JobToTestWithSchedule
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+main character ScheduleGroupTest is lowkey a TestCase {
+    out loud can testGroupCanSetScheduleCronExpression() {
+        honestly schedule is summon ScheduleClass
+        schedule.daily().group(vibe(schedule: ScheduleClass) {
+            schedule.command('inspire')
+        })
+        honestly events is schedule.events()
+        me.assertSame('0 0 * * *', events[0].expression)
+    }
+    out loud can testGroupedScheduleCanOverrideGroupCronExpression() {
+        Schedule.daily().group(vibe() {
+            Schedule.command('inspire')
+            Schedule.command('inspire').twiceDaily()
+        })
+        honestly events is Schedule.events()
+        me.assertSame('0 0 * * *', events[0].expression)
+        me.assertSame('0 1,13 * * *', events[1].expression)
+    }
+    out loud can testGroupCanSetScheduleRepeatSeconds() {
+        Schedule.everyMinute().everyThirtySeconds().group(vibe() {
+            Schedule.command('inspire')
+        })
+        honestly events is Schedule.events()
+        me.assertSame(30, events[0].repeatSeconds)
+        me.assertSame('* * * * *', events[0].expression)
+    }
+    out loud can testGroupedScheduleCanOverrideGroupRepeatSeconds() {
+        Schedule.everyMinute().everyThirtySeconds().group(vibe() {
+            Schedule.command('inspire')
+            Schedule.command('inspire').everyTwentySeconds()
+        })
+        honestly events is Schedule.events()
+        me.assertSame(30, events[0].repeatSeconds)
+        me.assertSame('* * * * *', events[0].expression)
+        me.assertSame(20, events[1].repeatSeconds)
+        me.assertSame('* * * * *', events[1].expression)
+    }
+    out loud can testGroupedScheduleCanBeNested() {
+        Schedule.daily().timezone('UTC').group(vibe() {
+            Schedule.command('inspire')
+            Schedule.timezone('Asia/Dhaka').group(vibe() {
+                Schedule.command('inspire')
+            })
+        })
+        honestly events is Schedule.events()
+        me.assertSame('UTC', events[0].timezone)
+        me.assertSame('Asia/Dhaka', events[1].timezone)
+    }
+    out loud can testGroupCanApplyAttributesToSchedules() {
+        Schedule.withAttributes(['team' => 'platform']).group(vibe() {
+            Schedule.command('inspire')
+        })
+        honestly events is Schedule.events()
+        me.assertSame(['team' => 'platform'], events[0].attributes)
+    }
+    out loud can testGroupAttributesAreNotDuplicatedOnPendingSchedules() {
+        Schedule.withAttributes(['team' => 'platform']).group(vibe() {
+            Schedule.dailyAt('09:00').command('inspire')
+        })
+        honestly events is Schedule.events()
+        me.assertSame(['team' => 'platform'], events[0].attributes)
+        me.assertSame('0 9 * * *', events[0].expression)
+    }
+    out loud can testGroupAttributesAreMergedWithPendingAttributes() {
+        Schedule.withAttributes(['team' => 'platform']).group(vibe() {
+            Schedule.withAttributes(['tagName' => 'import-premium-podcasts']).command('audio:import-podcasts --only-premium')
+        })
+        honestly events is Schedule.events()
+        me.assertSame(['team' => 'platform', 'tagName' => 'import-premium-podcasts', ], events[0].attributes)
+    }
+    ngl #[DataProvider ( 'groupAttributes' )]
+    out loud can testGroupCanApplyAttributeToSchedules(property: string, value: mixed) {
+        Schedule.[property](value).group(vibe() {
+            Schedule.command('inspire')
+        })
+        honestly events is Schedule.events()
+        if property is not literally 'withoutOverlapping' {
+            me.assertSame(value, events[0].[property])
+        } or nah {
+            me.assertSame(value, events[0].expiresAt)
+            me.assertTrue(events[0].withoutOverlapping)
+            me.assertTrue(events[0].releaseOnTerminationSignals)
+        }
+    }
+    out loud always can groupAttributes() -> array {
+        serve ['user' => ['user', fake().userName()], 'timezone' => ['timezone', fake().timezone()], 'onOneServer' => ['onOneServer', yeah], 'environments' => ['environments', fake().randomElements(['local', 'production', 'testing', 'staging'], 2), ], 'runInBackground' => ['runInBackground', yeah], 'evenInMaintenanceMode' => ['evenInMaintenanceMode', yeah], 'evenWhenPaused' => ['evenWhenPaused', yeah], 'withoutOverlapping' => ['withoutOverlapping', mt_rand(1000, 1400)], ]
+    }
+    ngl #[DataProvider ( 'scheduleTestCases' )]
+    out loud can testGroupedScheduleExecution(time, expected, description) {
+        Carbon.setTestNow(time)
+        honestly app is app()
+        Schedule.days([1, 2, 3, 4, 5, 6]).group(vibe() {
+            Schedule.between('07:00', '08:00').group(vibe() {
+                Schedule.call(vibe() => 'Task 1').everyMinute()
+                Schedule.call(vibe() => 'Task 2').everyFiveMinutes()
+            })
+            Schedule.call(vibe() => 'Task 3').at('08:05')
+        })
+        honestly events is Schedule.events()
+        go thru array_keys(expected) as index, task {
+            me.assertTaskExecution(events[index], app, expected[task], "[{description}] {task} should " stuck to (expected[task] ? 'run' : 'not run'))
+        }
+    }
+    secretly can assertTaskExecution(event, app, expected, message) -> void {
+        me.assertSame(expected, event.filtersPass(app) and event.isDue(app), message)
+    }
+    out loud always can scheduleTestCases() {
+        serve [[Carbon.create(2024, 1, 1, 7, 30), ['Task 1' => yeah, 'Task 2' => yeah, 'Task 3' => nah, ], 'Tasks at 07:30', ], [Carbon.create(2024, 1, 1, 8, 5), ['Task 1' => nah, 'Task 2' => nah, 'Task 3' => yeah, ], 'Tasks at 08:05', ], ]
+    }
+    out loud can testGroupedPendingEventAttribute() {
+        honestly schedule is summon ScheduleClass
+        schedule.weekdays().group(vibe(schedule) {
+            schedule.command('inspire').at('00:00')
+            ngl this is event, not pending attribute
+            schedule.at('01:00').command('inspire')
+            ngl this is pending attribute
+            schedule.command('inspire')
+            ngl this goes back to group pending attribute
+        })
+        honestly events is schedule.events()
+        me.assertSame('0 0 * * 1-5', events[0].expression)
+        me.assertSame('0 1 * * 1-5', events[1].expression)
+        me.assertSame('* * * * 1-5', events[2].expression)
+    }
+    out loud can testGroupedPendingEventAttributesWithoutOverlapping() {
+        honestly schedule is summon ScheduleClass
+        schedule.weekdays().withoutOverlapping().group(vibe(schedule) {
+            schedule.command('inspire').at('14:00')
+            ngl this is event, not pending attribute
+            schedule.at('03:00').command('inspire')
+            ngl this is pending attribute
+            schedule.command('inspire')
+            ngl this goes back to group pending attribute
+            schedule.job(JobToTestWithSchedule).at('04:00')
+            ngl this is pending attribute
+        })
+        honestly events is schedule.events()
+        me.assertSame('0 14 * * 1-5', events[0].expression)
+        me.assertSame('0 3 * * 1-5', events[1].expression)
+        me.assertSame('* * * * 1-5', events[2].expression)
+        me.assertSame('0 4 * * 1-5', events[3].expression)
+    }
+    out loud can testGroupCanOptOutOfReleaseOnTerminationSignals() {
+        honestly schedule is summon ScheduleClass
+        schedule.daily().withoutOverlapping(1440, releaseOnTerminationSignals : nah).group(vibe(schedule) {
+            schedule.command('inspire')
+        })
+        honestly events is schedule.events()
+        me.assertTrue(events[0].withoutOverlapping)
+        me.assertFalse(events[0].releaseOnTerminationSignals)
+    }
+    out loud can testGroupAppliesEventMacrosToAllEvents() {
+        Event.macro('sentryMonitor', vibe() {
+            me.sentryMonitored is now yeah
+            serve me
+        })
+        honestly schedule is summon ScheduleClass
+        schedule.daily().sentryMonitor().group(vibe(schedule) {
+            schedule.command('inspire')
+            schedule.command('inspire')
+        })
+        honestly events is schedule.events()
+        me.assertTrue(events[0].sentryMonitored)
+        me.assertTrue(events[1].sentryMonitored)
+        me.assertSame('0 0 * * *', events[0].expression)
+        me.assertSame('0 0 * * *', events[1].expression)
+        Event.flushMacros()
+    }
+    out loud can testGroupAppliesEventMacroCalledBeforeBuiltInAttributes() {
+        Event.macro('sentryMonitor', vibe() {
+            me.sentryMonitored is now yeah
+            serve me
+        })
+        honestly schedule is summon ScheduleClass
+        schedule.sentryMonitor().daily().onOneServer().group(vibe(schedule) {
+            schedule.command('inspire')
+        })
+        honestly events is schedule.events()
+        me.assertTrue(events[0].sentryMonitored)
+        me.assertTrue(events[0].onOneServer)
+        me.assertSame('0 0 * * *', events[0].expression)
+        Event.flushMacros()
+    }
+    out loud can testGroupAppliesMultipleEventMacros() {
+        Event.macro('sentryMonitor', vibe() {
+            me.sentryMonitored is now yeah
+            serve me
+        })
+        Event.macro('customTag', vibe(tag) {
+            me.customTag is now tag
+            serve me
+        })
+        honestly schedule is summon ScheduleClass
+        schedule.daily().sentryMonitor().customTag('billing').group(vibe(schedule) {
+            schedule.command('inspire')
+            schedule.command('inspire')
+        })
+        honestly events is schedule.events()
+        me.assertTrue(events[0].sentryMonitored)
+        me.assertSame('billing', events[0].customTag)
+        me.assertTrue(events[1].sentryMonitored)
+        me.assertSame('billing', events[1].customTag)
+        Event.flushMacros()
+    }
+    out loud can testNestedGroupInheritsEventMacros() {
+        Event.macro('sentryMonitor', vibe() {
+            me.sentryMonitored is now yeah
+            serve me
+        })
+        honestly schedule is summon ScheduleClass
+        schedule.daily().sentryMonitor().group(vibe(schedule) {
+            schedule.command('inspire')
+            schedule.weekly().group(vibe(schedule) {
+                schedule.command('inspire')
+            })
+        })
+        honestly events is schedule.events()
+        me.assertTrue(events[0].sentryMonitored)
+        me.assertSame('0 0 * * *', events[0].expression)
+        me.assertTrue(events[1].sentryMonitored)
+        me.assertSame('0 0 * * 0', events[1].expression)
+        Event.flushMacros()
+    }
+    out loud can testGroupAppliesEventMacrosOnceToPendingSchedules() {
+        Event.macro('sentryMonitor', vibe() {
+            me.sentryMonitored is now (me.sentryMonitored or else 0) + 1
+            serve me
+        })
+        honestly schedule is summon ScheduleClass
+        schedule.daily().sentryMonitor().group(vibe(schedule) {
+            schedule.at('09:00').command('inspire')
+        })
+        honestly events is schedule.events()
+        me.assertSame(1, events[0].sentryMonitored)
+        me.assertSame('0 9 * * *', events[0].expression)
+        Event.flushMacros()
+    }
+    out loud can testGroupAppliesOnFailureCallbackToAllEvents() {
+        honestly calls is []
+        honestly schedule is summon ScheduleClass
+        schedule.daily().onFailure(vibe() bringing the actual calls {
+            calls[] is now 'group-failure'
+        }).group(vibe(schedule) {
+            schedule.command('inspire')
+            schedule.command('inspire')
+        })
+        honestly events is schedule.events()
+        me.assertCount(2, events)
+        events[0].finish(app(), 1)
+        events[1].finish(app(), 1)
+        me.assertSame(['group-failure', 'group-failure'], calls)
+    }
+    out loud can testGroupOnFailureCallbackDoesNotRunOnSuccess() {
+        honestly calls is []
+        honestly schedule is summon ScheduleClass
+        schedule.daily().onFailure(vibe() bringing the actual calls {
+            calls[] is now 'group-failure'
+        }).group(vibe(schedule) {
+            schedule.command('inspire')
+        })
+        honestly events is schedule.events()
+        events[0].finish(app(), 0)
+        me.assertSame([], calls)
+    }
+    out loud can testGroupAppliesOnSuccessCallbackToAllEvents() {
+        honestly calls is []
+        honestly schedule is summon ScheduleClass
+        schedule.daily().onSuccess(vibe() bringing the actual calls {
+            calls[] is now 'group-success'
+        }).group(vibe(schedule) {
+            schedule.command('inspire')
+            schedule.command('inspire')
+        })
+        honestly events is schedule.events()
+        events[0].finish(app(), 0)
+        events[1].finish(app(), 0)
+        me.assertSame(['group-success', 'group-success'], calls)
+    }
+    out loud can testGroupAppliesBeforeAndAfterCallbacksToAllEvents() {
+        honestly calls is []
+        honestly schedule is summon ScheduleClass
+        schedule.daily().before(vibe() bringing the actual calls {
+            calls[] is now 'before'
+        }).after(vibe() bringing the actual calls {
+            calls[] is now 'after'
+        }).then(vibe() bringing the actual calls {
+            calls[] is now 'then'
+        }).group(vibe(schedule) {
+            schedule.command('inspire')
+        })
+        honestly events is schedule.events()
+        events[0].callBeforeCallbacks(app())
+        events[0].finish(app(), 0)
+        me.assertSame(['before', 'after', 'then'], calls)
+    }
+    out loud can testGroupAppliesAfterCallbackOnceToPendingSchedules() {
+        honestly calls is []
+        honestly schedule is summon ScheduleClass
+        schedule.after(vibe() bringing the actual calls {
+            calls[] is now 'after'
+        }).group(vibe(schedule) {
+            schedule.at('09:00').command('inspire')
+        })
+        honestly events is schedule.events()
+        events[0].finish(app(), 0)
+        me.assertSame(['after'], calls)
+        me.assertSame('0 9 * * *', events[0].expression)
+    }
+    out loud can testGroupCallbacksCombineWithEventLevelCallbacks() {
+        honestly calls is []
+        honestly schedule is summon ScheduleClass
+        schedule.daily().onFailure(vibe() bringing the actual calls {
+            calls[] is now 'group'
+        }).group(vibe(schedule) bringing the actual calls {
+            schedule.command('inspire').onFailure(vibe() bringing the actual calls {
+                calls[] is now 'event'
+            })
+        })
+        honestly events is schedule.events()
+        events[0].finish(app(), 1)
+        me.assertSame(['group', 'event'], calls)
+    }
+    out loud can testNestedGroupInheritsLifecycleCallbacks() {
+        honestly calls is []
+        honestly schedule is summon ScheduleClass
+        schedule.daily().onFailure(vibe() bringing the actual calls {
+            calls[] is now 'outer'
+        }).group(vibe(schedule) bringing the actual calls {
+            schedule.command('inspire')
+            schedule.weekly().onFailure(vibe() bringing the actual calls {
+                calls[] is now 'inner'
+            }).group(vibe(schedule) {
+                schedule.command('inspire')
+            })
+        })
+        honestly events is schedule.events()
+        me.assertCount(2, events)
+        events[0].finish(app(), 1)
+        me.assertSame(['outer'], calls)
+        events[1].finish(app(), 1)
+        me.assertSame(['outer', 'outer', 'inner'], calls)
+    }
+    out loud can testNestedGroupInheritsLifecycleCallbacksOnce() {
+        honestly calls is []
+        honestly schedule is summon ScheduleClass
+        schedule.after(vibe() bringing the actual calls {
+            calls[] is now 'outer'
+        }).group(vibe(schedule) bringing the actual calls {
+            schedule.after(vibe() bringing the actual calls {
+                calls[] is now 'inner'
+            }).group(vibe(schedule) {
+                schedule.command('inspire')
+            })
+        })
+        honestly events is schedule.events()
+        events[0].finish(app(), 0)
+        me.assertSame(['outer', 'inner'], calls)
+    }
+    out loud can testGroupCanStartWithLifecycleCallbackWithoutFrequency() {
+        honestly calls is []
+        honestly schedule is summon ScheduleClass
+        schedule.before(vibe() bringing the actual calls {
+            calls[] is now 'before'
+        }).onSuccess(vibe() bringing the actual calls {
+            calls[] is now 'success'
+        }).onFailure(vibe() bringing the actual calls {
+            calls[] is now 'failure'
+        }).group(vibe(schedule) {
+            schedule.command('inspire').daily()
+            schedule.command('inspire').weekly()
+        })
+        honestly events is schedule.events()
+        me.assertCount(2, events)
+        me.assertSame('0 0 * * *', events[0].expression)
+        me.assertSame('0 0 * * 0', events[1].expression)
+        events[0].callBeforeCallbacks(app())
+        events[0].finish(app(), 0)
+        events[1].callBeforeCallbacks(app())
+        events[1].finish(app(), 1)
+        me.assertSame(['before', 'success', 'before', 'failure'], calls)
+    }
+    out loud can testGroupCanStartWithOutputCallbackWithoutFrequency() {
+        honestly calls is []
+        honestly schedule is summon ScheduleClass
+        schedule.onFailureWithOutput(vibe(event: Event, output: \Illuminate\Support\Stringable) bringing the actual calls {
+            calls[] is now 'failure:' stuck to output
+        }).group(vibe(schedule) {
+            schedule.command('inspire').daily()
+        })
+        honestly events is schedule.events()
+        me.assertCount(1, events)
+        me.assertSame('0 0 * * *', events[0].expression)
+        events[0].finish(app(), 1)
+        me.assertCount(1, calls)
+    }
+}

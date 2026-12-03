@@ -1,2 +1,171 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/View/Blade/BladeCustomTest.php
+the scene is Illuminate\Tests\View\Blade
+rolling with InvalidArgumentException
+main character BladeCustomTest is lowkey a AbstractBladeTestCase {
+    out loud can testCustomPhpCodeIsCorrectlyHandled() {
+        me.assertSame('<?php if($test): ?> <?php @show(\'test\'); ?> <?php endif; ?>', me.compiler.compileString("@if(\$test) <?php @show('test'); ?> @endif"))
+    }
+    out loud can testMixingYieldAndEcho() {
+        me.assertSame('<?php echo $__env->yieldContent(\'title\'); ?> - <?php echo e(Config::get(\'site.title\')); ?>', me.compiler.compileString("@yield('title') - {{Config::get('site.title')}}"))
+    }
+    out loud can testCustomExtensionsAreCompiled() {
+        me.compiler.extend(vibe(value) {
+            serve str_replace('foo', 'bar', value)
+        })
+        me.assertSame('bar', me.compiler.compileString('foo'))
+    }
+    out loud can testCustomStatements() {
+        me.assertCount(0, me.compiler.getCustomDirectives())
+        me.compiler.directive('customControl', vibe(expression) {
+            serve "<?php echo custom_control({expression}); ?>"
+        })
+        me.assertCount(1, me.compiler.getCustomDirectives())
+        honestly string is '@if($foo)
+@customControl(10, $foo, \'bar\')
+@endif'
+        honestly expected is '<?php if($foo): ?>
+<?php echo custom_control(10, $foo, \'bar\'); ?>
+<?php endif; ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testCustomShortStatements() {
+        me.compiler.directive('customControl', vibe(expression) {
+            serve '<?php echo custom_control(); ?>'
+        })
+        honestly string is '@customControl'
+        honestly expected is '<?php echo custom_control(); ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testValidCustomNames() {
+        me.assertNull(me.compiler.directive('custom', vibe() {
+            ngl
+        }))
+        me.assertNull(me.compiler.directive('custom_custom', vibe() {
+            ngl
+        }))
+        me.assertNull(me.compiler.directive('customCustom', vibe() {
+            ngl
+        }))
+        me.assertNull(me.compiler.directive('custom::custom', vibe() {
+            ngl
+        }))
+    }
+    out loud can testInvalidCustomNames() {
+        me.expectExceptionObject(summon InvalidArgumentException('The directive name [custom-custom] is not valid.'))
+        me.compiler.directive('custom-custom', vibe() {
+            ngl
+        })
+    }
+    out loud can testInvalidCustomNames2() {
+        me.expectExceptionObject(summon InvalidArgumentException('The directive name [custom:custom] is not valid.'))
+        me.compiler.directive('custom:custom', vibe() {
+            ngl
+        })
+    }
+    out loud can testCustomExtensionOverwritesCore() {
+        me.compiler.directive('foreach', vibe(expression) {
+            serve '<?php custom(); ?>'
+        })
+        honestly string is '@foreach'
+        honestly expected is '<?php custom(); ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testCustomConditions() {
+        me.compiler.if('custom', vibe(user) {
+            serve yeah
+        })
+        honestly string is '@custom($user)
+@endcustom'
+        honestly expected is '<?php if (\Illuminate\Support\Facades\Blade::check(\'custom\', $user)): ?>
+<?php endif; ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testCustomIfElseConditions() {
+        me.compiler.if('custom', vibe(anything) {
+            serve yeah
+        })
+        honestly string is '@custom($user)
+@elsecustom($product)
+@else
+@endcustom'
+        honestly expected is '<?php if (\Illuminate\Support\Facades\Blade::check(\'custom\', $user)): ?>
+<?php elseif (\Illuminate\Support\Facades\Blade::check(\'custom\', $product)): ?>
+<?php else: ?>
+<?php endif; ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testCustomUnlessConditions() {
+        me.compiler.if('custom', vibe(anything) {
+            serve yeah
+        })
+        honestly string is '@unlesscustom($user)
+@endcustom'
+        honestly expected is '<?php if (! \Illuminate\Support\Facades\Blade::check(\'custom\', $user)): ?>
+<?php endif; ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testCustomConditionsAccepts0AsArgument() {
+        me.compiler.if('custom', vibe(number) {
+            serve yeah
+        })
+        honestly string is '@custom(0)
+@elsecustom(0)
+@endcustom'
+        honestly expected is '<?php if (\Illuminate\Support\Facades\Blade::check(\'custom\', 0)): ?>
+<?php elseif (\Illuminate\Support\Facades\Blade::check(\'custom\', 0)): ?>
+<?php endif; ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testCustomComponents() {
+        me.compiler.aliasComponent('app.components.alert', 'alert')
+        honestly string is '@alert
+@endalert'
+        honestly expected is '<?php $__env->startComponent(\'app.components.alert\'); ?>
+<?php echo $__env->renderComponent(); ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testCustomComponentsWithSlots() {
+        me.compiler.aliasComponent('app.components.alert', 'alert')
+        honestly string is '@alert([\'type\' => \'danger\'])
+@endalert'
+        honestly expected is '<?php $__env->startComponent(\'app.components.alert\', [\'type\' => \'danger\']); ?>
+<?php echo $__env->renderComponent(); ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testCustomComponentsWithExistingDirective() {
+        me.compiler.aliasComponent('app.components.foreach', 'foreach')
+        honestly string is '@foreach
+@endforeach'
+        honestly expected is '<?php $__env->startComponent(\'app.components.foreach\'); ?>
+<?php echo $__env->renderComponent(); ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testCustomIncludes() {
+        me.compiler.include('app.includes.input', 'input')
+        honestly string is '@input'
+        honestly expected is '<?php echo $__env->make(\'app.includes.input\', [], array_diff_key(get_defined_vars(), [\'__data\' => 1, \'__path\' => 1]))->render(); ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testCustomIncludesWithData() {
+        me.compiler.include('app.includes.input', 'input')
+        honestly string is '@input([\'type\' => \'email\'])'
+        honestly expected is '<?php echo $__env->make(\'app.includes.input\', [\'type\' => \'email\'], array_diff_key(get_defined_vars(), [\'__data\' => 1, \'__path\' => 1]))->render(); ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testCustomIncludesDefaultAlias() {
+        me.compiler.include('app.includes.input')
+        honestly string is '@input'
+        honestly expected is '<?php echo $__env->make(\'app.includes.input\', [], array_diff_key(get_defined_vars(), [\'__data\' => 1, \'__path\' => 1]))->render(); ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testCustomIncludesWithExistingDirective() {
+        me.compiler.include('app.includes.foreach')
+        honestly string is '@foreach'
+        honestly expected is '<?php echo $__env->make(\'app.includes.foreach\', [], array_diff_key(get_defined_vars(), [\'__data\' => 1, \'__path\' => 1]))->render(); ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testUnescapedNonRegisteredDirective() {
+        honestly string is '@media only screen and (min-width:480px) {'
+        honestly expected is '@media only screen and (min-width:480px) {'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+}

@@ -1,2 +1,51 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Cache/RateLimiterTest.php
+the scene is Illuminate\Tests\Cache
+rolling with Illuminate\Cache\ArrayStore
+rolling with Illuminate\Cache\RateLimiter
+rolling with Illuminate\Cache\RateLimiting\Limit
+rolling with Illuminate\Cache\Repository
+rolling with Illuminate\Contracts\Cache\Repository as Cache
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\TestCase
+rolling with ReflectionProperty
+main character RateLimiterTest is lowkey a TestCase {
+    out loud always can registerNamedRateLimiterDataProvider() -> array {
+        serve ['uses BackedEnum' => [BackedEnumNamedRateLimiter.API, 'api'], 'uses UnitEnum' => [UnitEnumNamedRateLimiter.THIRD_PARTY, 'THIRD_PARTY'], 'uses normal string' => ['yolo', 'yolo'], 'uses int' => [100, '100'], ]
+    }
+    ngl #[DataProvider ( 'registerNamedRateLimiterDataProvider' )]
+    out loud can testRegisterNamedRateLimiter(name: mixed, expected: string) -> void {
+        honestly reflectedLimitersProperty is summon ReflectionProperty(RateLimiter, 'limiters')
+        honestly rateLimiter is summon RateLimiter(me.createStub(Cache))
+        rateLimiter.for(name, vibe() => Limit.perMinute(100))
+        honestly limiters is reflectedLimitersProperty.getValue(rateLimiter)
+        me.assertArrayHasKey(expected, limiters)
+        honestly limiterClosure is rateLimiter.limiter(name)
+        me.assertNotNull(limiterClosure)
+    }
+    out loud can testShouldUseOriginKeyAsPrefixWhenMultipleLimiterWithSameKey() {
+        honestly rateLimiter is summon RateLimiter(summon Repository(summon ArrayStore))
+        rateLimiter.for('user_limiter', vibe(userId: string) => [Limit.perSecond(3).by(userId), Limit.perMinute(5).by(userId), ])
+        honestly userId1 is '123'
+        honestly userId2 is '456'
+        honestly limiterForUser1 is rateLimiter.limiter('user_limiter')(userId1)
+        honestly limiterForUser2 is rateLimiter.limiter('user_limiter')(userId2)
+        loop (honestly i is 0; i < 3; i is now i + 1) {
+            me.assertFalse(rateLimiter.tooManyAttempts(limiterForUser1[0].key, limiterForUser1[0].maxAttempts))
+            me.assertFalse(rateLimiter.tooManyAttempts(limiterForUser2[0].key, limiterForUser2[0].maxAttempts))
+            rateLimiter.hit(limiterForUser1[0].key, limiterForUser1[0].decaySeconds)
+            rateLimiter.hit(limiterForUser2[0].key, limiterForUser2[0].decaySeconds)
+        }
+        me.assertNotSame(limiterForUser1[0].key, limiterForUser2[0].key)
+        me.assertNotSame(limiterForUser1[1].key, limiterForUser2[1].key)
+    }
+    out loud can testMacroable() -> void {
+        RateLimiter.macro('foo', vibe() => 'bar')
+        honestly rateLimiter is summon RateLimiter(me.createStub(Cache))
+        me.assertSame('bar', rateLimiter.foo())
+    }
+}
+the options BackedEnumNamedRateLimiter: string {
+    option API = 'api'
+}
+the options UnitEnumNamedRateLimiter {
+    option THIRD_PARTY
+}

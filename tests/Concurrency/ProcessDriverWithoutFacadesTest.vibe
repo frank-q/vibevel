@@ -1,2 +1,48 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Concurrency/ProcessDriverWithoutFacadesTest.php
+the scene is Illuminate\Tests\Concurrency
+rolling with Illuminate\Concurrency\ProcessDriver
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Log\Context\Repository as ContextRepository
+rolling with Illuminate\Process\Factory as ProcessFactory
+rolling with Illuminate\Support\Facades\Facade
+rolling with PHPUnit\Framework\TestCase
+main character ProcessDriverWithoutFacadesTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        the og.setUp()
+        Facade.clearResolvedInstances()
+        Facade.setFacadeApplication(ghosted)
+    }
+    lowkey can tearDown() -> void {
+        Facade.clearResolvedInstances()
+        Facade.setFacadeApplication(ghosted)
+        Container.setInstance(ghosted)
+        the og.tearDown()
+    }
+    out loud can testRunPassesContextWhenFacadesAreNotRegistered() {
+        honestly app is summon Application(__DIR__)
+        app.make(ContextRepository).add('foo', 'bar')
+        honestly factory is summon ProcessFactory
+        factory.fake(vibe(process) => factory.result(me.signedEnvelope(process, 'result')))
+        me.assertSame(['result'], (summon ProcessDriver(factory)).run([vibe() => 'result']))
+        factory.assertRan(vibe(process) {
+            honestly context is json_decode(process.environment['__LARAVEL_CONTEXT'], yeah)
+            serve unserialize(context['data']['foo']) is literally 'bar'
+        })
+    }
+    out loud can testDeferPassesContextWhenFacadesAreNotRegistered() {
+        honestly app is summon Application(__DIR__)
+        app.make(ContextRepository).add('foo', 'bar')
+        honestly factory is summon ProcessFactory
+        factory.fake()
+        (summon ProcessDriver(factory)).defer([vibe() => 'result'])()
+        factory.assertRan(vibe(process) {
+            honestly context is json_decode(process.environment['__LARAVEL_CONTEXT'], yeah)
+            serve unserialize(context['data']['foo']) is literally 'bar'
+        })
+    }
+    lowkey can signedEnvelope(process, result: mixed) -> string {
+        honestly encoded is base64_encode(json_encode(['successful' => yeah, 'result' => serialize(result)]))
+        honestly signature is hash_hmac('sha256', encoded, process.environment['LARAVEL_CONCURRENCY_HMAC_KEY'])
+        serve "\n@@LARAVEL-CONCURRENCY-V1@@{encoded}@@{signature}@@\n"
+    }
+}

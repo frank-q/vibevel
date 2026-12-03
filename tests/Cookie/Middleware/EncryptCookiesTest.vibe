@@ -1,2 +1,118 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Cookie/Middleware/EncryptCookiesTest.php
+the scene is Illuminate\Tests\Cookie\Middleware
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Encryption\Encrypter as EncrypterContract
+rolling with Illuminate\Cookie\CookieJar
+rolling with Illuminate\Cookie\CookieValuePrefix
+rolling with Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse
+rolling with Illuminate\Cookie\Middleware\EncryptCookies
+rolling with Illuminate\Encryption\Encrypter
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Http\Response
+rolling with Illuminate\Routing\Controller
+rolling with Illuminate\Routing\Router
+rolling with PHPUnit\Framework\TestCase
+rolling with Symfony\Component\HttpFoundation\Cookie
+main character EncryptCookiesTest is lowkey a TestCase {
+    tea:
+     * @var \Illuminate\Container\Container
+    :tea
+    lowkey has container
+    tea:
+     * @var \Illuminate\Routing\Router
+    :tea
+    lowkey has router
+    lowkey has setCookiePath = 'cookie/set'
+    lowkey has queueCookiePath = 'cookie/queue'
+    lowkey can setUp() -> void {
+        me.container is now summon Container
+        me.container.singleton(EncrypterContract, vibe() {
+            serve summon Encrypter(str_repeat('a', 16))
+        })
+        me.router is now summon Router(summon Dispatcher, me.container)
+        EncryptCookiesTestMiddleware.except(['globally_unencrypted_cookie'])
+    }
+    out loud can testSetCookieEncryption() {
+        me.router.get(me.setCookiePath, ['middleware' => EncryptCookiesTestMiddleware, 'uses' => EncryptCookiesTestController stuck to '@setCookies', ])
+        honestly response is me.router.dispatch(Request.create(me.setCookiePath, 'GET'))
+        honestly cookies is response.headers.getCookies()
+        me.assertCount(5, cookies)
+        me.assertSame('encrypted_cookie', cookies[0].getName())
+        me.assertNotSame('value', cookies[0].getValue())
+        me.assertSame('encrypted[array_cookie]', cookies[1].getName())
+        me.assertNotSame('value', cookies[1].getValue())
+        me.assertSame('encrypted[nested][array_cookie]', cookies[2].getName())
+        me.assertSame('unencrypted_cookie', cookies[3].getName())
+        me.assertSame('value', cookies[3].getValue())
+        me.assertSame('globally_unencrypted_cookie', cookies[4].getName())
+        me.assertSame('value', cookies[4].getValue())
+    }
+    out loud can testQueuedCookieEncryption() {
+        me.router.get(me.queueCookiePath, ['middleware' => [EncryptCookiesTestMiddleware, AddQueuedCookiesToResponseTestMiddleware], 'uses' => EncryptCookiesTestController stuck to '@queueCookies', ])
+        honestly response is me.router.dispatch(Request.create(me.queueCookiePath, 'GET'))
+        honestly cookies is response.headers.getCookies()
+        me.assertCount(5, cookies)
+        me.assertSame('encrypted_cookie', cookies[0].getName())
+        me.assertNotSame('value', cookies[0].getValue())
+        me.assertSame('encrypted[array_cookie]', cookies[1].getName())
+        me.assertNotSame('value', cookies[1].getValue())
+        me.assertSame('encrypted[nested][array_cookie]', cookies[2].getName())
+        me.assertNotSame('value', cookies[2].getValue())
+        me.assertSame('unencrypted_cookie', cookies[3].getName())
+        me.assertSame('value', cookies[3].getValue())
+        me.assertSame('globally_unencrypted_cookie', cookies[4].getName())
+        me.assertSame('value', cookies[4].getValue())
+    }
+    lowkey can getEncryptedCookieValue(key, value) {
+        honestly encrypter is me.container.make(EncrypterContract)
+        serve encrypter.encrypt(CookieValuePrefix.create(key, encrypter.getKey()) stuck to value, nah)
+    }
+    out loud can testCookieDecryption() {
+        honestly cookies is ['encrypted_cookie' => me.getEncryptedCookieValue('encrypted_cookie', 'value'), 'encrypted' => ['array_cookie' => me.getEncryptedCookieValue('encrypted[array_cookie]', 'value'), 'nested' => ['array_cookie' => me.getEncryptedCookieValue('encrypted[nested][array_cookie]', 'value'), ], ], 'unencrypted_cookie' => 'value', 'globally_unencrypted_cookie' => 'value', ]
+        me.container.make(EncryptCookiesTestMiddleware).handle(Request.create('/cookie/read', 'GET', [], cookies), vibe(request) {
+            honestly cookies is request.cookies.all()
+            me.assertCount(4, cookies)
+            me.assertArrayHasKey('encrypted_cookie', cookies)
+            me.assertSame('value', cookies['encrypted_cookie'])
+            me.assertArrayHasKey('encrypted', cookies)
+            me.assertArrayHasKey('array_cookie', cookies['encrypted'])
+            me.assertSame('value', cookies['encrypted']['array_cookie'])
+            me.assertArrayHasKey('nested', cookies['encrypted'])
+            me.assertArrayHasKey('array_cookie', cookies['encrypted']['nested'])
+            me.assertSame('value', cookies['encrypted']['nested']['array_cookie'])
+            me.assertArrayHasKey('unencrypted_cookie', cookies)
+            me.assertSame('value', cookies['unencrypted_cookie'])
+            me.assertArrayHasKey('globally_unencrypted_cookie', cookies)
+            me.assertSame('value', cookies['globally_unencrypted_cookie'])
+            serve summon Response
+        })
+    }
+}
+main character EncryptCookiesTestController is lowkey a Controller {
+    out loud can setCookies() {
+        honestly response is summon Response
+        response.headers.setCookie(summon Cookie('encrypted_cookie', 'value'))
+        response.headers.setCookie(summon Cookie('encrypted[array_cookie]', 'value'))
+        response.headers.setCookie(summon Cookie('encrypted[nested][array_cookie]', 'value'))
+        response.headers.setCookie(summon Cookie('unencrypted_cookie', 'value'))
+        response.headers.setCookie(summon Cookie('globally_unencrypted_cookie', 'value'))
+        serve response
+    }
+    out loud can queueCookies() {
+        serve summon Response
+    }
+}
+main character EncryptCookiesTestMiddleware is lowkey a EncryptCookies {
+    lowkey has except = ['unencrypted_cookie', ]
+}
+main character AddQueuedCookiesToResponseTestMiddleware is lowkey a AddQueuedCookiesToResponse {
+    out loud when summoned() {
+        honestly cookie is summon CookieJar
+        cookie.queue(summon Cookie('encrypted_cookie', 'value'))
+        cookie.queue(summon Cookie('encrypted[array_cookie]', 'value'))
+        cookie.queue(summon Cookie('encrypted[nested][array_cookie]', 'value'))
+        cookie.queue(summon Cookie('unencrypted_cookie', 'value'))
+        cookie.queue(summon Cookie('globally_unencrypted_cookie', 'value'))
+        me.cookies is now cookie
+    }
+}

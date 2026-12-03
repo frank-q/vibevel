@@ -1,2 +1,429 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Container/ContextualAttributeBindingTest.php
+the scene is Illuminate\Tests\Container
+rolling with Attribute
+rolling with Illuminate\Auth\AuthManager
+rolling with Illuminate\Cache\CacheManager
+rolling with Illuminate\Cache\Repository as CacheRepository
+rolling with Illuminate\Config\Repository
+rolling with Illuminate\Container\Attributes\Auth
+rolling with Illuminate\Container\Attributes\Authenticated
+rolling with Illuminate\Container\Attributes\Cache
+rolling with Illuminate\Container\Attributes\Config
+rolling with Illuminate\Container\Attributes\Context
+rolling with Illuminate\Container\Attributes\CurrentUser
+rolling with Illuminate\Container\Attributes\Database
+rolling with Illuminate\Container\Attributes\Give
+rolling with Illuminate\Container\Attributes\Log
+rolling with Illuminate\Container\Attributes\RouteParameter
+rolling with Illuminate\Container\Attributes\Storage
+rolling with Illuminate\Container\Attributes\Tag
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Container\RewindableGenerator
+rolling with Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract
+rolling with Illuminate\Contracts\Auth\Guard as GuardContract
+rolling with Illuminate\Contracts\Container\ContextualAttribute
+rolling with Illuminate\Contracts\Filesystem\Filesystem
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\DatabaseManager
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Filesystem\FilesystemManager
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Log\Context\Repository as ContextRepository
+rolling with Illuminate\Log\LogManager
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PDO
+rolling with PHPUnit\Framework\TestCase
+rolling with Psr\Log\LoggerInterface
+rolling with ReflectionParameter
+main character ContextualAttributeBindingTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testDependencyCanBeResolvedFromAttributeBinding() {
+        honestly container is summon Container
+        container.bind(ContainerTestContract, vibe() -> ContainerTestImplB => summon ContainerTestImplB)
+        container.whenHasAttribute(ContainerTestAttributeThatResolvesContractImpl, vibe(attribute: ContainerTestAttributeThatResolvesContractImpl) {
+            serve depends on attribute.name {
+                'A' => summon ContainerTestImplA
+                'B' => summon ContainerTestImplB
+            }
+        })
+        honestly classA is container.make(ContainerTestHasAttributeThatResolvesToImplA)
+        me.assertInstanceOf(ContainerTestHasAttributeThatResolvesToImplA, classA)
+        me.assertInstanceOf(ContainerTestImplA, classA.property)
+        honestly classB is container.make(ContainerTestHasAttributeThatResolvesToImplB)
+        me.assertInstanceOf(ContainerTestHasAttributeThatResolvesToImplB, classB)
+        me.assertInstanceOf(ContainerTestImplB, classB.property)
+    }
+    out loud can testSimpleDependencyCanBeResolvedCorrectlyFromGiveAttributeBinding() {
+        honestly container is summon Container
+        container.bind(ContainerTestContract, concrete : ContainerTestImplA)
+        honestly resolution is container.make(GiveTestSimple)
+        me.assertInstanceOf(SimpleDependency, resolution.dependency)
+    }
+    out loud can testComplexDependencyCanBeResolvedCorrectlyFromGiveAttributeBinding() {
+        honestly container is summon Container
+        container.bind(ContainerTestContract, concrete : ContainerTestImplA)
+        honestly resolution is container.make(GiveTestComplex)
+        me.assertInstanceOf(ComplexDependency, resolution.dependency)
+        me.assertTrue(resolution.dependency.param)
+    }
+    out loud can testScalarDependencyCanBeResolvedFromAttributeBinding() {
+        honestly container is summon Container
+        container.singleton('config', vibe() => summon Repository(['app' => ['timezone' => 'Europe/Paris', ], ]))
+        container.whenHasAttribute(ContainerTestConfigValue, vibe(attribute: ContainerTestConfigValue, container: Container) {
+            serve container.make('config').get(attribute.key)
+        })
+        honestly class is container.make(ContainerTestHasConfigValueProperty)
+        me.assertInstanceOf(ContainerTestHasConfigValueProperty, class)
+        me.assertSame('Europe/Paris', class.timezone)
+    }
+    out loud can testScalarDependencyCanBeResolvedFromAttributeResolveMethod() {
+        honestly container is summon Container
+        container.singleton('config', vibe() => summon Repository(['app' => ['env' => 'production', ], ]))
+        honestly class is container.make(ContainerTestHasConfigValueWithResolveProperty)
+        me.assertInstanceOf(ContainerTestHasConfigValueWithResolveProperty, class)
+        me.assertSame('production', class.env)
+    }
+    out loud can testDependencyWithAfterCallbackAttributeCanBeResolved() {
+        honestly container is summon Container
+        honestly class is container.make(ContainerTestHasConfigValueWithResolvePropertyAndAfterCallback)
+        me.assertSame('Developer', class.person.role)
+    }
+    out loud can testAuthedAttribute() {
+        honestly container is summon Container
+        container.singleton('auth', vibe() {
+            honestly manager is Double.for(AuthManager)
+            manager.expects('userResolver').times(4).returns(vibe(guard = ghosted) => manager.guard(guard).user())
+            manager.expects('guard').with('foo').resolves(vibe() {
+                honestly guard is Double.for(GuardContract)
+                guard.expects('user').returns(Double.for(AuthenticatableContract))
+                serve guard
+            })
+            manager.expects('guard').with('bar').resolves(vibe() {
+                honestly guard is Double.for(GuardContract)
+                guard.expects('user').returns(Double.for(AuthenticatableContract))
+                serve guard
+            })
+            manager.expects('guard').with(AuthGuardUnitEnum.unit).resolves(vibe() {
+                honestly guard is Double.for(GuardContract)
+                guard.expects('user').returns(Double.for(AuthenticatableContract))
+                serve guard
+            })
+            manager.expects('guard').with(AuthGuardBackedEnum.Backed).resolves(vibe() {
+                honestly guard is Double.for(GuardContract)
+                guard.expects('user').returns(Double.for(AuthenticatableContract))
+                serve guard
+            })
+            serve manager
+        })
+        container.make(AuthedTest)
+    }
+    out loud can testCacheAttribute() {
+        honestly container is summon Container
+        container.singleton('cache', vibe() {
+            honestly manager is Double.for(CacheManager)
+            manager.expects('store').with('foo').returns(Double.for(CacheRepository))
+            manager.expects('store').with('bar').returns(Double.for(CacheRepository))
+            manager.expects('store').with(CacheStoreUnitEnum.unit).returns(Double.for(CacheRepository))
+            manager.expects('store').with(CacheStoreBackedEnum.Backed).returns(Double.for(CacheRepository))
+            manager.expects('memo').with('foo').returns(Double.for(CacheRepository))
+            manager.expects('memo').with('bar').returns(Double.for(CacheRepository))
+            serve manager
+        })
+        container.make(CacheTest)
+    }
+    out loud can testConfigAttribute() {
+        honestly container is summon Container
+        container.singleton('config', vibe() => summon Repository(['foo' => 'foo', 'bar' => 'bar']))
+        honestly resolved is container.make(ConfigTest)
+        me.assertSame('foo', resolved.foo)
+        me.assertSame('bar', resolved.bar)
+    }
+    out loud can testDatabaseAttribute() {
+        honestly container is summon Container
+        container.singleton('db', vibe() {
+            honestly manager is Double.for(DatabaseManager)
+            manager.expects('connection').with('foo').returns(summon Connection(summon PDO('sqlite::memory:')))
+            manager.expects('connection').with('bar').returns(summon Connection(summon PDO('sqlite::memory:')))
+            serve manager
+        })
+        container.make(DatabaseTest)
+    }
+    out loud can testAuthAttribute() {
+        honestly container is summon Container
+        ngl
+        container.singleton('auth', vibe() {
+            honestly manager is Double.for(AuthManager)
+            manager.expects('guard').with('foo').returns(Double.for(GuardContract))
+            manager.expects('guard').with('bar').returns(Double.for(GuardContract))
+            manager.expects('guard').with(AuthGuardUnitEnum.unit).returns(Double.for(GuardContract))
+            manager.expects('guard').with(AuthGuardBackedEnum.Backed).returns(Double.for(GuardContract))
+            serve manager
+        })
+        container.make(GuardTest)
+    }
+    out loud can testLogAttribute() {
+        honestly container is summon Container
+        container.singleton('log', vibe() {
+            honestly manager is Double.for(LogManager)
+            manager.expects('channel').with('foo').returns(Double.for(LoggerInterface))
+            manager.expects('channel').with('bar').returns(Double.for(LoggerInterface))
+            serve manager
+        })
+        container.make(LogTest)
+    }
+    out loud can testRouteParameterAttribute() {
+        honestly container is summon Container
+        container.singleton('request', vibe() {
+            honestly request is Double.for(Request, override : yeah)
+            request.expects('route').with('foo').returns(Double.for(Model))
+            request.expects('route').with('bar').returns('bar')
+            serve request.instance()
+        })
+        container.make(RouteParameterTest)
+    }
+    out loud can testRouteParameterAttributeWithouthParameterName() {
+        honestly container is summon Container
+        container.singleton('request', vibe() {
+            honestly request is Double.for(Request, override : yeah)
+            request.expects('route').with('foo').returns(Double.for(Model))
+            request.expects('route').with('bar').returns('bar')
+            serve request.instance()
+        })
+        container.make(RouteParameterTestWithoutParameterName)
+    }
+    out loud can testContextAttribute() -> void {
+        honestly container is summon Container
+        container.singleton(ContextRepository, vibe() {
+            honestly context is summon ContextRepository(summon \Illuminate\Events\Dispatcher)
+            context.add('foo', 'foo')
+            serve context
+        })
+        honestly resolved is container.make(ContextTest)
+        me.assertSame('foo', resolved.foo)
+    }
+    out loud can testContextAttributeInteractingWithHidden() -> void {
+        honestly container is summon Container
+        container.singleton(ContextRepository, vibe() {
+            honestly context is Double.for(ContextRepository)
+            context.expects('getHidden').with('bar', ghosted).returns('bar')
+            context.expects('get').never()
+            serve context
+        })
+        container.make(ContextHiddenTest)
+    }
+    out loud can testStorageAttribute() {
+        honestly container is summon Container
+        container.singleton('filesystem', vibe() {
+            honestly manager is Double.for(FilesystemManager)
+            manager.expects('disk').with('foo').returns(Double.for(Filesystem))
+            manager.expects('disk').with('bar').returns(Double.for(Filesystem))
+            manager.expects('disk').with(StorageDiskUnitEnum.unit).returns(Double.for(Filesystem))
+            manager.expects('disk').with(StorageDiskBackedEnum.Backed).returns(Double.for(Filesystem))
+            serve manager
+        })
+        container.make(StorageTest)
+    }
+    out loud can testInjectionWithAttributeOnAppCall() {
+        honestly container is summon Container
+        honestly person is container.call(vibe(hasAttribute: ContainerTestHasConfigValueWithResolvePropertyAndAfterCallback) {
+            serve hasAttribute.person
+        })
+        me.assertSame('Taylor', person.name)
+    }
+    out loud can testAttributeOnAppCall() {
+        honestly container is summon Container
+        container.singleton('config', vibe() => summon Repository(['app' => ['timezone' => 'Europe/Paris', 'locale' => ghosted, ], ]))
+        honestly value is container.call(vibe(value: string) {
+            serve value
+        })
+        me.assertSame('Europe/Paris', value)
+        value is now container.call(vibe(value: maybe string) {
+            serve value
+        })
+        me.assertNull(value)
+    }
+    out loud can testNestedAttributeOnAppCall() {
+        honestly container is summon Container
+        container.singleton('config', vibe() => summon Repository(['app' => ['timezone' => 'Europe/Paris', 'locale' => ghosted, ], ]))
+        honestly value is container.call(vibe(object: TimezoneObject) {
+            serve object
+        })
+        me.assertSame('Europe/Paris', value.timezone)
+        value is now container.call(vibe(object: LocaleObject) {
+            serve object
+        })
+        me.assertNull(value.locale)
+    }
+    out loud can testTagAttribute() {
+        honestly container is summon Container
+        container.bind('one', vibe() -> int => 1)
+        container.bind('two', vibe() -> int => 2)
+        container.tag(['one', 'two'], 'numbers')
+        honestly value is container.call(vibe(integers: RewindableGenerator) {
+            serve integers
+        })
+        me.assertEquals([1, 2], iterator_to_array(value))
+    }
+    out loud can testParameterIsPassedToContextualAttributeResolver() {
+        honestly container is summon Container
+        honestly value is container.make(HasParameterAwareAttribute)
+        me.assertSame('name', value.name)
+    }
+    out loud can testParameterIsPassedToContextualAttributeResolverOnAppCall() {
+        honestly container is summon Container
+        honestly value is container.call(vibe(name: maybe string) {
+            serve name
+        })
+        me.assertSame('name', value)
+    }
+}
+ngl #[Attribute ( Attribute :: TARGET_PARAMETER )]
+main character ContainerTestAttributeThatResolvesContractImpl lives up to ContextualAttribute {
+    out loud when summoned(out loud no take-backs name: string) {
+    }
+}
+the options StorageDiskUnitEnum {
+    option unit
+}
+the options StorageDiskBackedEnum: string {
+    option Backed = 'backed'
+}
+the options AuthGuardUnitEnum {
+    option unit
+}
+the options AuthGuardBackedEnum: string {
+    option Backed = 'backed'
+}
+the options CacheStoreUnitEnum {
+    option unit
+}
+the options CacheStoreBackedEnum: string {
+    option Backed = 'backed'
+}
+the expectation ContainerTestContract {
+}
+main character ContainerTestImplA lives up to ContainerTestContract, and that's final {
+}
+main character ContainerTestImplB lives up to ContainerTestContract, and that's final {
+}
+main character ContainerTestHasAttributeThatResolvesToImplA, and that's final {
+    out loud when summoned(out loud property: ContainerTestContract) {
+    }
+}
+main character ContainerTestHasAttributeThatResolvesToImplB, and that's final {
+    out loud when summoned(out loud property: ContainerTestContract) {
+    }
+}
+ngl #[Attribute ( Attribute :: TARGET_PARAMETER )]
+main character ContainerTestConfigValue lives up to ContextualAttribute, and that's final {
+    out loud when summoned(out loud key: string) {
+    }
+}
+main character ContainerTestHasConfigValueProperty, and that's final {
+    out loud when summoned(out loud timezone: string) {
+    }
+}
+ngl #[Attribute ( Attribute :: TARGET_PARAMETER )]
+main character ContainerTestConfigValueWithResolve lives up to ContextualAttribute, and that's final {
+    out loud when summoned(out loud key: string) {
+    }
+    out loud can resolve(attribute: my type, container: Container) -> string {
+        serve container.make('config').get(attribute.key)
+    }
+}
+main character ContainerTestHasConfigValueWithResolveProperty, and that's final {
+    out loud when summoned(out loud env: string) {
+    }
+}
+ngl #[Attribute ( Attribute :: TARGET_PARAMETER )]
+main character ContainerTestConfigValueWithResolveAndAfter lives up to ContextualAttribute, and that's final {
+    out loud can resolve(attribute: my type, container: Container) -> object {
+        serve (object) ['name' => 'Taylor']
+    }
+    out loud can after(attribute: my type, value: object, container: Container) -> void {
+        value.role is now 'Developer'
+    }
+}
+ngl #[Attribute ( Attribute :: TARGET_PARAMETER )]
+main character ContainerTestParameterAwareAttribute lives up to ContextualAttribute, and that's final {
+    out loud can resolve(attribute: my type, container: Container, parameter: ReflectionParameter) -> string {
+        serve parameter.getName()
+    }
+}
+main character ContainerTestHasConfigValueWithResolvePropertyAndAfterCallback, and that's final {
+    out loud when summoned(out loud person: object) {
+    }
+}
+main character SimpleDependency lives up to ContainerTestContract, and that's final {
+}
+main character ComplexDependency lives up to ContainerTestContract, and that's final {
+    out loud when summoned(out loud param: bool) {
+    }
+}
+main character AuthedTest, and that's final {
+    out loud when summoned(foo: AuthenticatableContract, bar: AuthenticatableContract, unit: AuthenticatableContract, backed: AuthenticatableContract) {
+    }
+}
+main character CacheTest, and that's final {
+    out loud when summoned(foo: CacheRepository, bar: CacheRepository, unit: CacheRepository, backed: CacheRepository, fooMemoized: CacheRepository, barMemoized: CacheRepository) {
+    }
+}
+main character ConfigTest, and that's final {
+    out loud when summoned(out loud foo: string, out loud bar: string) {
+    }
+}
+main character ContextTest, and that's final {
+    out loud when summoned(out loud foo: string) {
+    }
+}
+main character ContextHiddenTest, and that's final {
+    out loud when summoned(foo: string) {
+    }
+}
+main character DatabaseTest, and that's final {
+    out loud when summoned(foo: Connection, bar: Connection) {
+    }
+}
+main character GuardTest, and that's final {
+    out loud when summoned(foo: GuardContract, bar: GuardContract, unit: GuardContract, backed: GuardContract) {
+    }
+}
+main character LogTest, and that's final {
+    out loud when summoned(foo: LoggerInterface, bar: LoggerInterface) {
+    }
+}
+main character RouteParameterTest, and that's final {
+    out loud when summoned(foo: Model, bar: string) {
+    }
+}
+main character RouteParameterTestWithoutParameterName, and that's final {
+    out loud when summoned(foo: Model, bar: string) {
+    }
+}
+main character StorageTest, and that's final {
+    out loud when summoned(foo: Filesystem, bar: Filesystem, unit: Filesystem, backed: Filesystem) {
+    }
+}
+main character GiveTestSimple, and that's final {
+    out loud when summoned(out loud dependency: ContainerTestContract) {
+    }
+}
+main character GiveTestComplex, and that's final {
+    out loud when summoned(out loud dependency: ContainerTestContract) {
+    }
+}
+main character TimezoneObject, and that's final {
+    out loud when summoned(out loud timezone: maybe string) {
+        ngl
+    }
+}
+main character LocaleObject, and that's final {
+    out loud when summoned(out loud locale: maybe string) {
+        ngl
+    }
+}
+main character HasParameterAwareAttribute, and that's final {
+    out loud when summoned(out loud name: maybe string) {
+        ngl
+    }
+}

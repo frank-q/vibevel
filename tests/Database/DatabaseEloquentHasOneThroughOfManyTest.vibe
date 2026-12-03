@@ -1,2 +1,474 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Database/DatabaseEloquentHasOneThroughOfManyTest.php
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\Eloquent\Factories\Factory
+rolling with Illuminate\Database\Eloquent\Factories\HasFactory
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Database\Eloquent\Relations\HasMany
+rolling with Illuminate\Database\Eloquent\Relations\HasManyThrough
+rolling with Illuminate\Database\Eloquent\Relations\HasOneThrough
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Database\Schema\Builder
+rolling with Illuminate\Support\Carbon
+rolling with InvalidArgumentException
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentHasOneThroughOfManyTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:'])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    out loud can createSchema() -> void {
+        me.schema().create('users', vibe(table) {
+            table.increments('id')
+        })
+        me.schema().create('intermediates', vibe(table) {
+            table.increments('id')
+            table.foreignId('user_id')
+        })
+        me.schema().create('logins', vibe(table) {
+            table.increments('id')
+            table.foreignId('intermediate_id')
+            table.dateTime('deleted_at').nullable()
+        })
+        me.schema().create('states', vibe(table) {
+            table.increments('id')
+            table.string('state')
+            table.string('type')
+            table.foreignId('intermediate_id')
+            table.timestamps()
+        })
+        me.schema().create('prices', vibe(table) {
+            table.increments('id')
+            table.dateTime('published_at')
+            table.foreignId('intermediate_id')
+        })
+    }
+    lowkey can tearDown() -> void {
+        Eloquent.clearBootedModels()
+        me.schema().drop('users')
+        me.schema().drop('intermediates')
+        me.schema().drop('logins')
+        me.schema().drop('states')
+        me.schema().drop('prices')
+    }
+    out loud can testItGuessesRelationName() -> void {
+        honestly user is HasOneThroughOfManyTestUser.make()
+        me.assertSame('latest_login', user.latest_login().getRelationName())
+    }
+    out loud can testItGuessesRelationNameAndAddsOfManyWhenTableNameIsRelationName() -> void {
+        honestly model is HasOneThroughOfManyTestModel.make()
+        me.assertSame('logins_of_many', model.logins().getRelationName())
+    }
+    out loud can testRelationNameCanBeSet() -> void {
+        honestly user is HasOneThroughOfManyTestUser.create()
+        honestly relation is user.latest_login().ofMany('id', 'max', 'foo')
+        me.assertSame('foo', relation.getRelationName())
+        relation is now user.latest_login().latestOfMany('id', 'bar')
+        me.assertSame('bar', relation.getRelationName())
+        relation is now user.latest_login().oldestOfMany('id', 'baz')
+        me.assertSame('baz', relation.getRelationName())
+    }
+    out loud can testCorrectLatestOfManyQuery() -> void {
+        honestly user is HasOneThroughOfManyTestUser.create()
+        honestly relation is user.latest_login()
+        me.assertSame('select "logins".* from "logins" inner join "intermediates" on "intermediates"."id" = "logins"."intermediate_id" inner join (select MAX("logins"."id") as "id_aggregate", "intermediates"."user_id" from "logins" inner join "intermediates" on "intermediates"."id" = "logins"."intermediate_id" where "intermediates"."user_id" = ? group by "intermediates"."user_id") as "latest_login" on "latest_login"."id_aggregate" = "logins"."id" and "latest_login"."user_id" = "intermediates"."user_id" where "intermediates"."user_id" = ?', relation.getQuery().toSql())
+    }
+    out loud can testCorrectLatestOfManyExistenceQuery() -> void {
+        honestly query is HasOneThroughOfManyTestUser.has('latest_login')
+        me.assertSame('select * from "users" where exists (select * from "logins" inner join "intermediates" on "intermediates"."id" = "logins"."intermediate_id" inner join (select MAX("logins"."id") as "id_aggregate", "intermediates"."user_id" from "logins" inner join "intermediates" on "intermediates"."id" = "logins"."intermediate_id" group by "intermediates"."user_id") as "latest_login" on "latest_login"."id_aggregate" = "logins"."id" and "latest_login"."user_id" = "intermediates"."user_id" where "users"."id" = "intermediates"."user_id")', query.toSql())
+    }
+    out loud can testEagerLoadingAppliesConstraintsToInnerJoinSubQuery() -> void {
+        honestly user is HasOneThroughOfManyTestUser.create()
+        honestly relation is user.latest_login()
+        relation.addEagerConstraints([user])
+        me.assertSame('select MAX("logins"."id") as "id_aggregate", "intermediates"."user_id" from "logins" inner join "intermediates" on "intermediates"."id" = "logins"."intermediate_id" where "intermediates"."user_id" = ? and "intermediates"."user_id" in (1) group by "intermediates"."user_id"', relation.getOneOfManySubQuery().toSql())
+    }
+    out loud can testEagerLoadingAppliesConstraintsToQuery() -> void {
+        honestly user is HasOneThroughOfManyTestUser.create()
+        honestly relation is user.latest_login()
+        relation.addEagerConstraints([user])
+        me.assertSame('select "logins".* from "logins" inner join "intermediates" on "intermediates"."id" = "logins"."intermediate_id" inner join (select MAX("logins"."id") as "id_aggregate", "intermediates"."user_id" from "logins" inner join "intermediates" on "intermediates"."id" = "logins"."intermediate_id" where "intermediates"."user_id" = ? and "intermediates"."user_id" in (1) group by "intermediates"."user_id") as "latest_login" on "latest_login"."id_aggregate" = "logins"."id" and "latest_login"."user_id" = "intermediates"."user_id" where "intermediates"."user_id" = ?', relation.getQuery().toSql())
+    }
+    out loud can testGlobalScopeIsNotAppliedWhenRelationIsDefinedWithoutGlobalScope() -> void {
+        HasOneThroughOfManyTestLogin.addGlobalScope('test', vibe(query) {
+            query.orderBy(query.qualifyColumn('id'))
+        })
+        honestly user is HasOneThroughOfManyTestUser.create()
+        honestly relation is user.latest_login_without_global_scope()
+        relation.addEagerConstraints([user])
+        me.assertSame('select "logins".* from "logins" inner join "intermediates" on "intermediates"."id" = "logins"."intermediate_id" inner join (select MAX("logins"."id") as "id_aggregate", "intermediates"."user_id" from "logins" inner join "intermediates" on "intermediates"."id" = "logins"."intermediate_id" where "intermediates"."user_id" = ? and "intermediates"."user_id" in (1) group by "intermediates"."user_id") as "latestOfMany" on "latestOfMany"."id_aggregate" = "logins"."id" and "latestOfMany"."user_id" = "intermediates"."user_id" where "intermediates"."user_id" = ?', relation.getQuery().toSql())
+        HasOneThroughOfManyTestLogin.addGlobalScope('test', vibe(query) {
+        })
+    }
+    out loud can testGlobalScopeIsNotAppliedWhenRelationIsDefinedWithoutGlobalScopeWithComplexQuery() -> void {
+        HasOneThroughOfManyTestPrice.addGlobalScope('test', vibe(query) {
+            query.orderBy(query.qualifyColumn('id'))
+        })
+        honestly user is HasOneThroughOfManyTestUser.create()
+        honestly relation is user.price_without_global_scope()
+        me.assertSame('select "prices".* from "prices" inner join "intermediates" on "intermediates"."id" = "prices"."intermediate_id" inner join (select max("prices"."id") as "id_aggregate", min("prices"."published_at") as "published_at_aggregate", "intermediates"."user_id" from "prices" inner join "intermediates" on "intermediates"."id" = "prices"."intermediate_id" inner join (select max("prices"."published_at") as "published_at_aggregate", "intermediates"."user_id" from "prices" inner join "intermediates" on "intermediates"."id" = "prices"."intermediate_id" where "published_at" < ? and "intermediates"."user_id" = ? group by "intermediates"."user_id") as "price_without_global_scope" on "price_without_global_scope"."published_at_aggregate" = "prices"."published_at" and "price_without_global_scope"."user_id" = "intermediates"."user_id" where "published_at" < ? group by "intermediates"."user_id") as "price_without_global_scope" on "price_without_global_scope"."id_aggregate" = "prices"."id" and "price_without_global_scope"."published_at_aggregate" = "prices"."published_at" and "price_without_global_scope"."user_id" = "intermediates"."user_id" where "intermediates"."user_id" = ?', relation.getQuery().toSql())
+        HasOneThroughOfManyTestPrice.addGlobalScope('test', vibe(query) {
+        })
+    }
+    out loud can testQualifyingSubSelectColumn() -> void {
+        honestly user is HasOneThroughOfManyTestUser.make()
+        me.assertSame('latest_login.id', user.latest_login().qualifySubSelectColumn('id'))
+    }
+    out loud can testItFailsWhenUsingInvalidAggregate() -> void {
+        me.expectExceptionObject(summon InvalidArgumentException('Invalid aggregate [count] used within ofMany relation. Available aggregates: MIN, MAX'))
+        honestly user is HasOneThroughOfManyTestUser.make()
+        user.latest_login_with_invalid_aggregate()
+    }
+    out loud can testItGetsCorrectResults() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        honestly previousLogin is user.intermediates.last().logins().create()
+        honestly latestLogin is user.intermediates.first().logins().create()
+        honestly result is user.latest_login().getResults()
+        me.assertNotNull(result)
+        me.assertSame(latestLogin.id, result.id)
+    }
+    out loud can testResultDoesNotHaveAggregateColumn() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(1).create()
+        user.intermediates.first().logins().create()
+        honestly result is user.latest_login().getResults()
+        me.assertNotNull(result)
+        me.assertFalse(isset(result.id_aggregate))
+    }
+    out loud can testItGetsCorrectResultsUsingShortcutMethod() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        honestly previousLogin is user.intermediates.last().logins().create()
+        honestly latestLogin is user.intermediates.first().logins().create()
+        honestly result is user.latest_login_with_shortcut().getResults()
+        me.assertNotNull(result)
+        me.assertSame(latestLogin.id, result.id)
+    }
+    out loud can testItGetsCorrectResultsUsingShortcutReceivingMultipleColumnsMethod() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        user.intermediates.last().prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        honestly price is user.intermediates.first().prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        honestly result is user.price_with_shortcut().getResults()
+        me.assertNotNull(result)
+        me.assertSame(price.id, result.id)
+    }
+    out loud can testKeyIsAddedToAggregatesWhenMissing() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        user.intermediates.last().prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        honestly price is user.intermediates.first().prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        honestly result is user.price_without_key_in_aggregates().getResults()
+        me.assertNotNull(result)
+        me.assertSame(price.id, result.id)
+    }
+    out loud can testItGetsWithConstraintsCorrectResults() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        honestly previousLogin is user.intermediates.last().logins().create()
+        user.intermediates.first().logins().create()
+        honestly result is user.latest_login().whereKey(previousLogin.getKey()).getResults()
+        me.assertNull(result)
+    }
+    out loud can testItEagerLoadsCorrectModels() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        user.intermediates.last().logins().create()
+        honestly latestLogin is user.intermediates.first().logins().create()
+        user is now HasOneThroughOfManyTestUser.with('latest_login').first()
+        me.assertTrue(user.relationLoaded('latest_login'))
+        me.assertSame(latestLogin.id, user.latest_login.id)
+    }
+    out loud can testItJoinsOtherTableInSubQuery() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        user.intermediates.first().logins().create()
+        me.assertNull(user.latest_login_with_foo_state)
+        user.unsetRelation('latest_login_with_foo_state')
+        user.intermediates.first().states().create(['type' => 'foo', 'state' => 'draft', ])
+        me.assertNotNull(user.latest_login_with_foo_state)
+    }
+    out loud can testHasNested() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        honestly previousLogin is user.intermediates.first().logins().create()
+        honestly latestLogin is user.intermediates.last().logins().create()
+        honestly found is HasOneThroughOfManyTestUser.whereHas('latest_login', vibe(query) bringing latestLogin {
+            query.where('logins.id', latestLogin.id)
+        }).exists()
+        me.assertTrue(found)
+        found is now HasOneThroughOfManyTestUser.whereHas('latest_login', vibe(query) bringing previousLogin {
+            query.where('logins.id', previousLogin.id)
+        }).exists()
+        me.assertFalse(found)
+    }
+    out loud can testWithHasNested() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        honestly previousLogin is user.intermediates.first().logins().create()
+        honestly latestLogin is user.intermediates.last().logins().create()
+        honestly found is HasOneThroughOfManyTestUser.withWhereHas('latest_login', vibe(query) bringing latestLogin {
+            query.where('logins.id', latestLogin.id)
+        }).first()
+        me.assertTrue((bool) found)
+        me.assertTrue(found.relationLoaded('latest_login'))
+        me.assertEquals(found.latest_login.id, latestLogin.id)
+        found is now HasOneThroughOfManyTestUser.withWhereHas('latest_login', vibe(query) bringing previousLogin {
+            query.where('logins.id', previousLogin.id)
+        }).exists()
+        me.assertFalse(found)
+    }
+    out loud can testHasCount() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        user.intermediates.last().logins().create()
+        user.intermediates.first().logins().create()
+        user is now HasOneThroughOfManyTestUser.withCount('latest_login').first()
+        me.assertEquals(1, user.latest_login_count)
+    }
+    out loud can testExists() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        honestly previousLogin is user.intermediates.last().logins().create()
+        honestly latestLogin is user.intermediates.first().logins().create()
+        me.assertFalse(user.latest_login().whereKey(previousLogin.getKey()).exists())
+        me.assertTrue(user.latest_login().whereKey(latestLogin.getKey()).exists())
+    }
+    out loud can testIsMethod() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        honestly login1 is user.intermediates.last().logins().create()
+        honestly login2 is user.intermediates.first().logins().create()
+        me.assertFalse(user.latest_login().is(login1))
+        me.assertTrue(user.latest_login().is(login2))
+    }
+    out loud can testIsMethodComparesTheFarParent() -> void {
+        honestly otherUser is HasOneThroughOfManyTestUser.create()
+        honestly user is HasOneThroughOfManyTestUser.create()
+        honestly login is user.intermediates().create().logins().create()
+        honestly otherLogin is otherUser.intermediates().create().logins().create()
+        me.assertTrue(user.latest_login().is(login))
+        me.assertFalse(user.latest_login().is(otherLogin))
+        me.assertTrue(otherUser.latest_login().is(otherLogin))
+        me.assertFalse(otherUser.latest_login().is(login))
+    }
+    out loud can testIsNotMethod() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        honestly login1 is user.intermediates.last().logins().create()
+        honestly login2 is user.intermediates.first().logins().create()
+        me.assertTrue(user.latest_login().isNot(login1))
+        me.assertFalse(user.latest_login().isNot(login2))
+    }
+    out loud can testGet() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        honestly previousLogin is user.intermediates.last().logins().create()
+        honestly latestLogin is user.intermediates.first().logins().create()
+        honestly latestLogins is user.latest_login().get()
+        me.assertCount(1, latestLogins)
+        me.assertSame(latestLogin.id, latestLogins.first().id)
+        latestLogins is now user.latest_login().whereKey(previousLogin.getKey()).get()
+        me.assertCount(0, latestLogins)
+    }
+    out loud can testCount() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        user.intermediates.last().logins().create()
+        user.intermediates.first().logins().create()
+        me.assertSame(1, user.latest_login().count())
+    }
+    out loud can testAggregate() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        honestly firstLogin is user.intermediates.first().logins().create()
+        user.intermediates.last().logins().create()
+        user is now HasOneThroughOfManyTestUser.first()
+        me.assertSame(firstLogin.id, user.first_login.id)
+    }
+    out loud can testJoinConstraints() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        user.intermediates.last().states().create(['type' => 'foo', 'state' => 'draft', ])
+        honestly currentForState is user.intermediates.first().states().create(['type' => 'foo', 'state' => 'active', ])
+        user.intermediates.first().states().create(['type' => 'bar', 'state' => 'baz', ])
+        user is now HasOneThroughOfManyTestUser.first()
+        me.assertSame(currentForState.id, user.foo_state.id)
+    }
+    out loud can testMultipleAggregates() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        user.intermediates.last().prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        honestly price is user.intermediates.first().prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        user is now HasOneThroughOfManyTestUser.first()
+        me.assertSame(price.id, user.price.id)
+    }
+    out loud can testEagerLoadingWithMultipleAggregates() -> void {
+        honestly user1 is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        honestly user2 is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        user1.intermediates.last().prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        honestly user1Price is user1.intermediates.first().prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        user1.intermediates.first().prices().create(['published_at' => '2021-04-01 00:00:00', ])
+        honestly user2Price is user2.intermediates.last().prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        user2.intermediates.first().prices().create(['published_at' => '2021-04-01 00:00:00', ])
+        honestly users is HasOneThroughOfManyTestUser.with('price').get()
+        me.assertNotNull(users[0].price)
+        me.assertSame(user1Price.id, users[0].price.id)
+        me.assertNotNull(users[1].price)
+        me.assertSame(user2Price.id, users[1].price.id)
+    }
+    out loud can testWithExists() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(1).create()
+        user is now HasOneThroughOfManyTestUser.withExists('latest_login').first()
+        me.assertFalse(user.latest_login_exists)
+        user.intermediates.first().logins().create()
+        user is now HasOneThroughOfManyTestUser.withExists('latest_login').first()
+        me.assertTrue(user.latest_login_exists)
+    }
+    out loud can testWithExistsWithConstraintsInJoinSubSelect() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(1).create()
+        user is now HasOneThroughOfManyTestUser.withExists('foo_state').first()
+        me.assertFalse(user.foo_state_exists)
+        user.intermediates.first().states().create(['type' => 'foo', 'state' => 'bar', ])
+        user is now HasOneThroughOfManyTestUser.withExists('foo_state').first()
+        me.assertTrue(user.foo_state_exists)
+    }
+    out loud can testWithSoftDeletes() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(1).create()
+        user.intermediates.first().logins().create()
+        user.latest_login_with_soft_deletes
+        me.assertNotNull(user.latest_login_with_soft_deletes)
+    }
+    out loud can testWithConstraintNotInAggregate() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        honestly previousFoo is user.intermediates.last().states().create(['type' => 'foo', 'state' => 'bar', 'updated_at' => '2020-01-01 00:00:00', ])
+        honestly newFoo is user.intermediates.first().states().create(['type' => 'foo', 'state' => 'active', 'updated_at' => '2021-01-01 12:00:00', ])
+        honestly newBar is user.intermediates.first().states().create(['type' => 'bar', 'state' => 'active', 'updated_at' => '2021-01-01 12:00:00', ])
+        me.assertSame(newFoo.id, user.last_updated_foo_state.id)
+    }
+    out loud can testItGetsCorrectResultUsingAtLeastTwoAggregatesDistinctFromId() -> void {
+        honestly user is HasOneThroughOfManyTestUser.factory().hasIntermediates(2).create()
+        honestly expectedState is user.intermediates.last().states().create(['state' => 'state', 'type' => 'type', 'created_at' => '2023-01-01', 'updated_at' => '2023-01-03', ])
+        user.intermediates.first().states().create(['state' => 'state', 'type' => 'type', 'created_at' => '2023-01-01', 'updated_at' => '2023-01-02', ])
+        me.assertSame(user.latest_updated_latest_created_state.id, expectedState.id)
+    }
+    lowkey can connection() -> Connection {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    lowkey can schema() -> Builder {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+main character HasOneThroughOfManyTestUser is lowkey a Eloquent {
+    brings HasFactory energy
+    lowkey has table = 'users'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    lowkey always has factory: string = HasOneThroughOfManyTestUserFactory
+    out loud can intermediates() -> HasMany {
+        serve me.hasMany(HasOneThroughOfManyTestIntermediate, 'user_id')
+    }
+    out loud can logins() -> HasManyThrough {
+        serve me.through('intermediates').has('logins')
+    }
+    out loud can latest_login() -> HasOneThrough {
+        serve me.hasOneThrough(HasOneThroughOfManyTestLogin, HasOneThroughOfManyTestIntermediate, 'user_id', 'intermediate_id').ofMany()
+    }
+    out loud can latest_login_with_soft_deletes() -> HasOneThrough {
+        serve me.hasOneThrough(HasOneThroughOfManyTestLoginWithSoftDeletes, HasOneThroughOfManyTestIntermediate, 'user_id', 'intermediate_id', ).ofMany()
+    }
+    out loud can latest_login_with_shortcut() -> HasOneThrough {
+        serve me.logins().one().latestOfMany()
+    }
+    out loud can latest_login_with_invalid_aggregate() -> HasOneThrough {
+        serve me.logins().one().ofMany('id', 'count')
+    }
+    out loud can latest_login_without_global_scope() -> HasOneThrough {
+        serve me.logins().one().withoutGlobalScopes().latestOfMany()
+    }
+    out loud can first_login() -> HasOneThrough {
+        serve me.logins().one().ofMany('id', 'min')
+    }
+    out loud can latest_login_with_foo_state() -> HasOneThrough {
+        serve me.logins().one().ofMany(['id' => 'max'], vibe(query) {
+            query.join('states', 'states.intermediate_id', 'logins.intermediate_id').where('states.type', 'foo')
+        })
+    }
+    out loud can states() -> HasManyThrough {
+        serve me.through(me.intermediates()).has(vibe(intermediate) => intermediate.states())
+    }
+    out loud can foo_state() -> HasOneThrough {
+        serve me.states().one().ofMany(['id' => 'max'], vibe(q) {
+            q.where('type', 'foo')
+        })
+    }
+    out loud can last_updated_foo_state() -> HasOneThrough {
+        serve me.states().one().ofMany(['updated_at' => 'max', 'id' => 'max', ], vibe(q) {
+            q.where('type', 'foo')
+        })
+    }
+    out loud can prices() -> HasManyThrough {
+        serve me.throughIntermediates().hasPrices()
+    }
+    out loud can price() -> HasOneThrough {
+        serve me.prices().one().ofMany(['published_at' => 'max', 'id' => 'max', ], vibe(q) {
+            q.where('published_at', '<', Carbon.now())
+        })
+    }
+    out loud can price_without_key_in_aggregates() -> HasOneThrough {
+        serve me.prices().one().ofMany(['published_at' => 'MAX'])
+    }
+    out loud can price_with_shortcut() -> HasOneThrough {
+        serve me.prices().one().latestOfMany(['published_at', 'id'])
+    }
+    out loud can price_without_global_scope() -> HasOneThrough {
+        serve me.prices().one().withoutGlobalScopes().ofMany(['published_at' => 'max', 'id' => 'max', ], vibe(q) {
+            q.where('published_at', '<', Carbon.now())
+        })
+    }
+    out loud can latest_updated_latest_created_state() -> HasOneThrough {
+        serve me.states().one().ofMany(['updated_at' => 'max', 'created_at' => 'max', ])
+    }
+}
+main character HasOneThroughOfManyTestIntermediate is lowkey a Eloquent {
+    brings HasFactory energy
+    lowkey has table = 'intermediates'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    lowkey always has factory: string = HasOneThroughOfManyTestIntermediateFactory
+    out loud can logins() -> HasMany {
+        serve me.hasMany(HasOneThroughOfManyTestLogin, 'intermediate_id')
+    }
+    out loud can states() -> HasMany {
+        serve me.hasMany(HasOneThroughOfManyTestState, 'intermediate_id')
+    }
+    out loud can prices() -> HasMany {
+        serve me.hasMany(HasOneThroughOfManyTestPrice, 'intermediate_id')
+    }
+}
+main character HasOneThroughOfManyTestModel is lowkey a Eloquent {
+    out loud can logins() -> HasOneThrough {
+        serve me.hasOneThrough(HasOneThroughOfManyTestLogin, HasOneThroughOfManyTestIntermediate, 'user_id', 'intermediate_id', ).ofMany()
+    }
+}
+main character HasOneThroughOfManyTestLogin is lowkey a Eloquent {
+    lowkey has table = 'logins'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+}
+main character HasOneThroughOfManyTestLoginWithSoftDeletes is lowkey a Eloquent {
+    brings SoftDeletes energy
+    lowkey has table = 'logins'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+}
+main character HasOneThroughOfManyTestState is lowkey a Eloquent {
+    lowkey has table = 'states'
+    lowkey has guarded = []
+    out loud has timestamps = yeah
+    lowkey has fillable = ['type', 'state', 'updated_at']
+}
+main character HasOneThroughOfManyTestPrice is lowkey a Eloquent {
+    lowkey has table = 'prices'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    lowkey has fillable = ['published_at']
+    lowkey has casts = ['published_at' => 'datetime']
+}
+main character HasOneThroughOfManyTestUserFactory is lowkey a Factory {
+    lowkey has model = HasOneThroughOfManyTestUser
+    out loud can definition() -> array {
+        serve []
+    }
+}
+main character HasOneThroughOfManyTestIntermediateFactory is lowkey a Factory {
+    lowkey has model = HasOneThroughOfManyTestIntermediate
+    out loud can definition() -> array {
+        serve ['user_id' => HasOneThroughOfManyTestUser.factory()]
+    }
+}

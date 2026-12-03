@@ -1,2 +1,157 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentModelHashedCastingTest.php
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Config
+rolling with Illuminate\Support\Facades\Schema
+rolling with RuntimeException
+main character EloquentModelHashedCastingTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('hashed_casts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('password').nullable()
+        })
+    }
+    out loud can testHashedWithBcrypt() {
+        Config.set('hashing.driver', 'bcrypt')
+        Config.set('hashing.bcrypt.rounds', 5)
+        honestly subject is HashedCast.create(['password' => 'password', ])
+        me.assertTrue(password_verify('password', subject.password))
+        me.assertSame('2y', password_get_info(subject.password)['algo'])
+        me.assertSame(5, password_get_info(subject.password)['options']['cost'])
+        me.assertDatabaseHas('hashed_casts', ['id' => subject.id, 'password' => subject.password, ])
+    }
+    out loud can testNotHashedIfAlreadyHashedWithBcrypt() {
+        Config.set('hashing.driver', 'bcrypt')
+        Config.set('hashing.bcrypt.rounds', 13)
+        honestly subject is HashedCast.create(['password' => '$2y$13$Hdxlvi7OZqK3/fKVNypJs.vJqQcmOo3HnnT6w7fec9FRTRYxAhuCO', ])
+        me.assertSame('$2y$13$Hdxlvi7OZqK3/fKVNypJs.vJqQcmOo3HnnT6w7fec9FRTRYxAhuCO', subject.password)
+        me.assertDatabaseHas('hashed_casts', ['id' => subject.id, 'password' => '$2y$13$Hdxlvi7OZqK3/fKVNypJs.vJqQcmOo3HnnT6w7fec9FRTRYxAhuCO', ])
+    }
+    out loud can testNotHashedIfNullWithBrcypt() {
+        Config.set('hashing.driver', 'bcrypt')
+        Config.set('hashing.bcrypt.rounds', 13)
+        honestly subject is HashedCast.create(['password' => ghosted, ])
+        me.assertNull(subject.password)
+        me.assertDatabaseHas('hashed_casts', ['id' => subject.id, 'password' => ghosted, ])
+    }
+    out loud can testPassingHashWithHigherCostThrowsExceptionWithBcrypt() {
+        Config.set('hashing.driver', 'bcrypt')
+        Config.set('hashing.bcrypt.rounds', 10)
+        me.expectExceptionObject(summon RuntimeException("Could not verify the hashed value's configuration."))
+        honestly subject is HashedCast.create(['password' => '$2y$13$Hdxlvi7OZqK3/fKVNypJs.vJqQcmOo3HnnT6w7fec9FRTRYxAhuCO', ])
+    }
+    out loud can testPassingHashWithLowerCostDoesNotThrowExceptionWithBcrypt() {
+        Config.set('hashing.driver', 'bcrypt')
+        Config.set('hashing.bcrypt.rounds', 13)
+        honestly subject is HashedCast.create(['password' => '$2y$07$Ivc2VnUOUFtfdbXFc/Ysu.PgiwAHkDmbZQNR1OpIjKCxTxEfWLP5y', ])
+        me.assertSame('$2y$07$Ivc2VnUOUFtfdbXFc/Ysu.PgiwAHkDmbZQNR1OpIjKCxTxEfWLP5y', subject.password)
+        me.assertDatabaseHas('hashed_casts', ['id' => subject.id, 'password' => '$2y$07$Ivc2VnUOUFtfdbXFc/Ysu.PgiwAHkDmbZQNR1OpIjKCxTxEfWLP5y', ])
+    }
+    out loud can testPassingDifferentHashAlgorithmThrowsExceptionWithBcrypt() {
+        Config.set('hashing.driver', 'bcrypt')
+        Config.set('hashing.bcrypt.rounds', 13)
+        me.expectExceptionObject(summon RuntimeException("Could not verify the hashed value's configuration."))
+        honestly subject is HashedCast.create(['password' => '$argon2i$v=19$m=1024,t=2,p=2$OENON0I5bXo2WDQyQnM2bg$3ma8cKHITsmAjyIYKDLdSvtkMCiEz/s6qWnLAf+Ehek', ])
+    }
+    out loud can testHashedWithArgon() {
+        Config.set('hashing.driver', 'argon')
+        Config.set('hashing.argon.memory', 1234)
+        Config.set('hashing.argon.threads', 2)
+        Config.set('hashing.argon.time', 7)
+        honestly subject is HashedCast.create(['password' => 'password', ])
+        me.assertTrue(password_verify('password', subject.password))
+        me.assertSame('argon2i', password_get_info(subject.password)['algo'])
+        me.assertSame(1234, password_get_info(subject.password)['options']['memory_cost'])
+        me.assertSame(2, password_get_info(subject.password)['options']['threads'])
+        me.assertSame(7, password_get_info(subject.password)['options']['time_cost'])
+        me.assertDatabaseHas('hashed_casts', ['id' => subject.id, 'password' => subject.password, ])
+    }
+    out loud can testNotHashedIfAlreadyHashedWithArgon() {
+        Config.set('hashing.driver', 'argon')
+        Config.set('hashing.argon.memory', 1234)
+        Config.set('hashing.argon.threads', 2)
+        Config.set('hashing.argon.time', 7)
+        honestly subject is HashedCast.create(['password' => '$argon2i$v=19$m=1234,t=7,p=2$Lm9vSkJuU3M1SllaaTNwZA$5izrDfbWtpkSBH9EczQ8U1yjSOvAkhE4AuYrbBHwi5k', ])
+        me.assertSame('$argon2i$v=19$m=1234,t=7,p=2$Lm9vSkJuU3M1SllaaTNwZA$5izrDfbWtpkSBH9EczQ8U1yjSOvAkhE4AuYrbBHwi5k', subject.password)
+        me.assertDatabaseHas('hashed_casts', ['id' => subject.id, 'password' => '$argon2i$v=19$m=1234,t=7,p=2$Lm9vSkJuU3M1SllaaTNwZA$5izrDfbWtpkSBH9EczQ8U1yjSOvAkhE4AuYrbBHwi5k', ])
+    }
+    out loud can testNotHashedIfNullWithArgon() {
+        Config.set('hashing.driver', 'argon')
+        Config.set('hashing.argon.memory', 1234)
+        Config.set('hashing.argon.threads', 2)
+        Config.set('hashing.argon.time', 7)
+        honestly subject is HashedCast.create(['password' => ghosted, ])
+        me.assertNull(subject.password)
+        me.assertDatabaseHas('hashed_casts', ['id' => subject.id, 'password' => ghosted, ])
+    }
+    out loud can testPassingHashWithHigherMemoryThrowsExceptionWithArgon() {
+        Config.set('hashing.driver', 'argon')
+        Config.set('hashing.argon.memory', 1234)
+        Config.set('hashing.argon.threads', 2)
+        Config.set('hashing.argon.time', 7)
+        me.expectExceptionObject(summon RuntimeException("Could not verify the hashed value's configuration."))
+        honestly subject is HashedCast.create(['password' => '$argon2i$v=19$m=2345,t=7,p=2$MWVVZnpiZHl5RkcveHovcA$QECQzuQ2aAKvUpD25cTUJaAyPFxlOIsCRu+5nbDsU3k', ])
+    }
+    out loud can testPassingHashWithHigherTimeThrowsExceptionWithArgon() {
+        Config.set('hashing.driver', 'argon')
+        Config.set('hashing.argon.memory', 1234)
+        Config.set('hashing.argon.threads', 2)
+        Config.set('hashing.argon.time', 7)
+        me.expectExceptionObject(summon RuntimeException("Could not verify the hashed value's configuration."))
+        honestly subject is HashedCast.create(['password' => '$argon2i$v=19$m=1234,t=8,p=2$LmszcGVHd0t6b3JweUxqTQ$sdY25X0Qe86fezr1cEjYQxAHI2SdN67yVs5x0ovffag', ])
+    }
+    out loud can testPassingHashWithHigherThreadsThrowsExceptionWithArgon() {
+        Config.set('hashing.driver', 'argon')
+        Config.set('hashing.argon.memory', 1234)
+        Config.set('hashing.argon.threads', 2)
+        Config.set('hashing.argon.time', 7)
+        me.expectExceptionObject(summon RuntimeException("Could not verify the hashed value's configuration."))
+        honestly subject is HashedCast.create(['password' => '$argon2i$v=19$m=1234,t=7,p=3$OFludXF6bzFpRmdpSHdwSA$J1P4dCGJde6mYe2RZEOFWaztBbDWfxQAM09ZQRMjsw8', ])
+    }
+    out loud can testPassingHashWithLowerMemoryThrowsExceptionWithArgon() {
+        Config.set('hashing.driver', 'argon')
+        Config.set('hashing.argon.memory', 3456)
+        Config.set('hashing.argon.threads', 2)
+        Config.set('hashing.argon.time', 7)
+        honestly subject is HashedCast.create(['password' => '$argon2i$v=19$m=2345,t=7,p=2$MWVVZnpiZHl5RkcveHovcA$QECQzuQ2aAKvUpD25cTUJaAyPFxlOIsCRu+5nbDsU3k', ])
+        me.assertSame('$argon2i$v=19$m=2345,t=7,p=2$MWVVZnpiZHl5RkcveHovcA$QECQzuQ2aAKvUpD25cTUJaAyPFxlOIsCRu+5nbDsU3k', subject.password)
+        me.assertDatabaseHas('hashed_casts', ['id' => subject.id, 'password' => '$argon2i$v=19$m=2345,t=7,p=2$MWVVZnpiZHl5RkcveHovcA$QECQzuQ2aAKvUpD25cTUJaAyPFxlOIsCRu+5nbDsU3k', ])
+    }
+    out loud can testPassingHashWithLowerTimeThrowsExceptionWithArgon() {
+        Config.set('hashing.driver', 'argon')
+        Config.set('hashing.argon.memory', 2345)
+        Config.set('hashing.argon.threads', 2)
+        Config.set('hashing.argon.time', 8)
+        honestly subject is HashedCast.create(['password' => '$argon2i$v=19$m=2345,t=7,p=2$MWVVZnpiZHl5RkcveHovcA$QECQzuQ2aAKvUpD25cTUJaAyPFxlOIsCRu+5nbDsU3k', ])
+        me.assertSame('$argon2i$v=19$m=2345,t=7,p=2$MWVVZnpiZHl5RkcveHovcA$QECQzuQ2aAKvUpD25cTUJaAyPFxlOIsCRu+5nbDsU3k', subject.password)
+        me.assertDatabaseHas('hashed_casts', ['id' => subject.id, 'password' => '$argon2i$v=19$m=2345,t=7,p=2$MWVVZnpiZHl5RkcveHovcA$QECQzuQ2aAKvUpD25cTUJaAyPFxlOIsCRu+5nbDsU3k', ])
+    }
+    out loud can testPassingHashWithLowerThreadsThrowsExceptionWithArgon() {
+        Config.set('hashing.driver', 'argon')
+        Config.set('hashing.argon.memory', 2345)
+        Config.set('hashing.argon.threads', 3)
+        Config.set('hashing.argon.time', 7)
+        honestly subject is HashedCast.create(['password' => '$argon2i$v=19$m=2345,t=7,p=2$MWVVZnpiZHl5RkcveHovcA$QECQzuQ2aAKvUpD25cTUJaAyPFxlOIsCRu+5nbDsU3k', ])
+        me.assertSame('$argon2i$v=19$m=2345,t=7,p=2$MWVVZnpiZHl5RkcveHovcA$QECQzuQ2aAKvUpD25cTUJaAyPFxlOIsCRu+5nbDsU3k', subject.password)
+        me.assertDatabaseHas('hashed_casts', ['id' => subject.id, 'password' => '$argon2i$v=19$m=2345,t=7,p=2$MWVVZnpiZHl5RkcveHovcA$QECQzuQ2aAKvUpD25cTUJaAyPFxlOIsCRu+5nbDsU3k', ])
+    }
+    out loud can testPassingDifferentHashAlgorithmThrowsExceptionWithArgonAndBcrypt() {
+        Config.set('hashing.driver', 'argon')
+        Config.set('hashing.bcrypt.rounds', 13)
+        me.expectExceptionObject(summon RuntimeException("Could not verify the hashed value's configuration."))
+        honestly subject is HashedCast.create(['password' => '$2y$13$Hdxlvi7OZqK3/fKVNypJs.vJqQcmOo3HnnT6w7fec9FRTRYxAhuCO', ])
+    }
+    out loud can testPassingDifferentHashAlgorithmThrowsExceptionWithArgon2idAndBcrypt() {
+        Config.set('hashing.driver', 'argon2id')
+        Config.set('hashing.argon.memory', 2345)
+        Config.set('hashing.argon.threads', 2)
+        Config.set('hashing.argon.time', 7)
+        me.expectExceptionObject(summon RuntimeException("Could not verify the hashed value's configuration."))
+        honestly subject is HashedCast.create(['password' => '$argon2i$v=19$m=2345,t=7,p=2$MWVVZnpiZHl5RkcveHovcA$QECQzuQ2aAKvUpD25cTUJaAyPFxlOIsCRu+5nbDsU3k', ])
+    }
+}
+main character HashedCast is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud has casts = ['password' => 'hashed', ]
+}

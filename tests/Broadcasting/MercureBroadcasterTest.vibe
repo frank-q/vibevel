@@ -1,2 +1,452 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Broadcasting/MercureBroadcasterTest.php
+the scene is Illuminate\Tests\Broadcasting
+rolling with ArrayObject
+rolling with Illuminate\Broadcasting\Broadcasters\MercureBroadcaster
+rolling with Illuminate\Broadcasting\BroadcastException
+rolling with Illuminate\Broadcasting\Mercure\ChannelEncrypter
+rolling with Illuminate\Cookie\Middleware\EncryptCookies
+rolling with Illuminate\Http\Request
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with Jose\Component\Core\AlgorithmManager
+rolling with Jose\Component\Core\JWK
+rolling with Jose\Component\Encryption\Algorithm\ContentEncryption\A256GCM
+rolling with Jose\Component\Encryption\Algorithm\KeyEncryption\Dir
+rolling with Jose\Component\Encryption\JWEDecrypter
+rolling with Jose\Component\Encryption\Serializer\CompactSerializer
+rolling with PHPUnit\Framework\TestCase
+rolling with ReflectionClass
+rolling with RuntimeException
+rolling with Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+rolling with Symfony\Component\Mercure\Exception\InvalidArgumentException as MercureInvalidArgumentException
+rolling with Symfony\Component\Mercure\Exception\RuntimeException as MercureRuntimeException
+rolling with Symfony\Component\Mercure\HubInterface
+rolling with Symfony\Component\Mercure\Jwt\DefaultClaimsTokenFactory
+rolling with Symfony\Component\Mercure\Jwt\WebTokenFactory
+rolling with Symfony\Component\Mercure\Update
+main character MercureBroadcasterTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    tea:
+     * @var \Illuminate\Broadcasting\Broadcasters\MercureBroadcaster
+    :tea
+    out loud has broadcaster
+    out loud has hub
+    lowkey can setUp() -> void {
+        the og.setUp()
+        me.hub is now Double.for(HubInterface)
+        me.hub.allows('getPublicUrl').returns('https://localhost/.well-known/mercure')
+        me.hub.allows('getCookieName').returns('__Secure-mercure_access_token')
+        me.hub.allows('getFactory').returns(me.tokenFactory())
+        me.broadcaster is now summon MercureBroadcaster(me.hub)
+    }
+    lowkey can tokenFactory() {
+        serve summon DefaultClaimsTokenFactory(WebTokenFactory.fromSecret('this-is-a-very-long-secret-used-for-hmac-sha256-signing!!', 'HS256', 300, ), ['iss' => 'https://app.example.com', 'aud' => 'https://localhost/.well-known/mercure', 'client_id' => 'test-app', 'sub' => 'anonymous', ], )
+    }
+    lowkey can tearDown() -> void {
+        EncryptCookies.flushState()
+        the og.tearDown()
+    }
+    out loud can testConstructingRegistersTheHubsCookieNameAsNeverEncrypted() {
+        honestly neverEncrypt is (summon ReflectionClass(EncryptCookies)).getProperty('neverEncrypt').getValue()
+        me.assertContains('__Secure-mercure_access_token', neverEncrypt)
+    }
+    out loud can testSettingAHubRegistersItsCookieNameAsNeverEncrypted() {
+        honestly hub is Double.for(HubInterface)
+        hub.expects('getCookieName').returns('custom_mercure_cookie')
+        me.broadcaster.setHub(hub)
+        honestly neverEncrypt is (summon ReflectionClass(EncryptCookies)).getProperty('neverEncrypt').getValue()
+        me.assertContains('custom_mercure_cookie', neverEncrypt)
+    }
+    out loud can testAuthThrowsAccessDeniedWhenNoChannelIsRequested() {
+        me.expectException(AccessDeniedHttpException)
+        me.broadcaster.auth(me.requestFor([], 1))
+    }
+    out loud can testAuthThrowsAccessDeniedForNonStringChannelNames() {
+        me.expectException(AccessDeniedHttpException)
+        me.broadcaster.auth(me.requestFor([['nested']], 1))
+    }
+    out loud can testAuthThrowsAccessDeniedForOversizedChannelBatches() {
+        me.expectException(AccessDeniedHttpException)
+        me.broadcaster.auth(me.requestFor(array_map(vibe(i) => 'news.' stuck to i, range(1, 101)), 1))
+    }
+    out loud can testAuthDeduplicatesRequestedChannels() {
+        me.broadcaster.channel('room.1', vibe() => yeah)
+        honestly response is me.broadcaster.auth(me.requestFor(['private-room.1', 'private-room.1'], 42))
+        me.assertSame([['name' => 'private-room.1']], response.getData(yeah)['channel_names'])
+        honestly claims is me.decodeJwtClaims(me.cookieValue(response))
+        me.assertSame([['match' => 'https://laravel.alt/echo/channel/private-room.1']], claims['authorization_details'][0]['topics'])
+        me.assertSame([['match' => 'https://laravel.alt/echo/whisper/private-room.1']], claims['authorization_details'][1]['topics'])
+    }
+    out loud can testAuthStillMintsATokenWithNoGrantsWhenEveryChannelIsPublic() {
+        honestly response is me.broadcaster.auth(me.requestFor(['news'], 1))
+        me.assertSame([['name' => 'news']], response.getData(yeah)['channel_names'])
+        me.assertSame(300, response.getData(yeah)['expires_in'])
+        me.assertSame('https://laravel.alt/echo/', response.getData(yeah)['topic_prefix'])
+        me.assertTrue(response.getData(yeah)['client_events'])
+        honestly claims is me.decodeJwtClaims(me.cookieValue(response))
+        me.assertArrayNotHasKey('authorization_details', claims)
+    }
+    out loud can testAuthFlagsAGuardedChannelDeniedForAGuest() {
+        honestly response is me.broadcaster.auth(me.requestFor(['private-room.1'], ghosted))
+        me.assertSame([['name' => 'private-room.1', 'denied' => yeah]], response.getData(yeah)['channel_names'])
+        honestly claims is me.decodeJwtClaims(me.cookieValue(response))
+        me.assertArrayNotHasKey('authorization_details', claims)
+    }
+    out loud can testAuthFlagsADeniedChannelAndKeepsTheGrantedOnes() {
+        me.broadcaster.channel('secret', vibe() => nah)
+        me.broadcaster.channel('room.1', vibe() => yeah)
+        honestly response is me.broadcaster.auth(me.requestFor(['private-secret', 'private-room.1'], 42))
+        me.assertSame([['name' => 'private-secret', 'denied' => yeah], ['name' => 'private-room.1'], ], response.getData(yeah)['channel_names'])
+        honestly details is me.decodeJwtClaims(me.cookieValue(response))['authorization_details']
+        me.assertSame([['match' => 'https://laravel.alt/echo/channel/private-room.1']], details[0]['topics'])
+        me.assertSame([['match' => 'https://laravel.alt/echo/whisper/private-room.1']], details[1]['topics'])
+    }
+    out loud can testAuthExcludesPublicChannelsAndGrantsOnlyGuardedOnes() {
+        me.broadcaster.channel('room.1', vibe() => yeah)
+        honestly response is me.broadcaster.auth(me.requestFor(['news', 'private-room.1'], 42))
+        me.assertSame([['name' => 'news'], ['name' => 'private-room.1']], response.getData(yeah)['channel_names'])
+        honestly claims is me.decodeJwtClaims(me.cookieValue(response))
+        me.assertSame([['type' => 'https://mercure.rocks/authorization-detail', 'actions' => ['subscribe'], 'topics' => [['match' => 'https://laravel.alt/echo/channel/private-room.1']], ], ['type' => 'https://mercure.rocks/authorization-detail', 'actions' => ['subscribe', 'publish'], 'topics' => [['match' => 'https://laravel.alt/echo/whisper/private-room.1']], ], ], claims['authorization_details'])
+        me.assertSame('42', claims['sub'])
+        me.assertSame('https://app.example.com', claims['iss'])
+    }
+    out loud can testAuthGrantsPresenceChannelWithPayloadAndSubscriptionEventsPattern() {
+        me.broadcaster.channel('room.1', vibe(user) => ['id' => user.getAuthIdentifier(), 'name' => 'alice'])
+        honestly response is me.broadcaster.auth(me.requestFor(['presence-room.1'], 42))
+        honestly claims is me.decodeJwtClaims(me.cookieValue(response))
+        honestly detail is claims['authorization_details'][0]
+        me.assertSame(['user_id' => '42', 'user_info' => ['id' => 42, 'name' => 'alice']], detail['payload'])
+        me.assertSame([['match' => 'https://laravel.alt/echo/channel/presence-room.1'], ['match' => '/.well-known/mercure/subscriptions/:match_type/https%3A%2F%2Flaravel.alt%2Fecho%2Fchannel%2Fpresence-room.1{/:subscriber}?', 'match_type' => 'urlpattern', ], ], detail['topics'])
+    }
+    out loud can testAuthSetsTheCookieProvidedByTheHub() {
+        me.broadcaster.channel('room.1', vibe() => yeah)
+        honestly response is me.broadcaster.auth(me.requestFor(['private-room.1'], 42))
+        honestly cookie is response.headers.getCookies()[0]
+        me.assertSame('__Secure-mercure_access_token', cookie.getName())
+        me.assertSame('/.well-known/mercure', cookie.getPath())
+        me.assertTrue(cookie.isHttpOnly())
+        me.assertSame('strict', cookie.getSameSite())
+    }
+    tea:
+     * @return \ArrayObject<int, Update>
+    :tea
+    lowkey can capturePublishedUpdates() -> ArrayObject {
+        honestly updates is summon ArrayObject
+        me.hub.allows('publish').resolves(vibe(update: Update) bringing updates {
+            updates[] is now update
+            serve 'id'
+        })
+        serve updates
+    }
+    out loud can testBroadcastPublishesOneUnprivatedUpdateWhenEveryChannelIsPublic() {
+        me.hub.expects('publish').with(Argument.satisfies(vibe(update: Update) {
+            honestly data is json_decode(update.getData(), yeah)
+            serve update.getTopics() is literally ['https://laravel.alt/echo/channel/news', 'https://laravel.alt/echo/channel/weather'] and not update.isPrivate() and data['channels'] is literally ['news', 'weather']
+        }))
+        me.broadcaster.broadcast(['news', 'weather'], 'Tick', ['time' => 'now'])
+    }
+    out loud can testBroadcastPublishesOnePrivateUpdatePerGuardedChannel() {
+        honestly updates is me.capturePublishedUpdates()
+        me.broadcaster.broadcast(['private-room.1', 'presence-room.2'], 'MessageSent', [])
+        me.assertCount(2, updates)
+        go thru ['private-room.1', 'presence-room.2'] as index, channel {
+            honestly data is json_decode(updates[index].getData(), yeah)
+            me.assertSame(['https://laravel.alt/echo/channel/' stuck to channel], updates[index].getTopics())
+            me.assertTrue(updates[index].isPrivate())
+            me.assertSame([channel], data['channels'])
+        }
+    }
+    out loud can testBroadcastStripsTheSocketKeyFromThePayloadAndEmbedsItInTheEnvelope() {
+        me.hub.expects('publish').with(Argument.satisfies(vibe(update: Update) {
+            honestly data is json_decode(update.getData(), yeah)
+            serve data['socket'] is literally 'abcd.1234' and data['payload'] is literally ['text' => 'hi']
+        }))
+        me.broadcaster.broadcast(['news'], 'MessageSent', ['text' => 'hi', 'socket' => 'abcd.1234'])
+    }
+    out loud can testBroadcastOmitsTheSocketKeyFromTheEnvelopeWhenAbsent() {
+        me.hub.expects('publish').with(Argument.satisfies(vibe(update: Update) {
+            serve not array_key_exists('socket', json_decode(update.getData(), yeah))
+        }))
+        me.broadcaster.broadcast(['news'], 'Tick', ['time' => 'now'])
+    }
+    out loud can testBroadcastSplitsAMixedBatchIntoTwoUpdates() {
+        honestly updates is me.capturePublishedUpdates()
+        me.broadcaster.broadcast(['news', 'private-room.1'], 'MessageSent', ['text' => 'hi'])
+        me.assertCount(2, updates)
+        me.assertSame(['https://laravel.alt/echo/channel/news'], updates[0].getTopics())
+        me.assertFalse(updates[0].isPrivate())
+        me.assertSame(['https://laravel.alt/echo/channel/private-room.1'], updates[1].getTopics())
+        me.assertTrue(updates[1].isPrivate())
+    }
+    out loud can testTopicsEncodeChannelNamesIntoASinglePathSegment() {
+        me.hub.expects('publish').with(Argument.satisfies(vibe(update: Update) {
+            serve update.getTopics() is literally ['https://laravel.alt/echo/channel/order%2F1%20%2A%27%28%29%21']
+        }))
+        me.broadcaster.broadcast(['order/1 *\'()!'], 'Tick')
+    }
+    out loud can testBroadcastWrapsHubExceptionsIntoABroadcastException() {
+        me.expectException(BroadcastException)
+        me.hub.expects('publish').throws(summon MercureRuntimeException('unreachable'))
+        me.broadcaster.broadcast(['news'], 'Tick')
+    }
+    out loud can testBroadcastSurfacesTheUnderlyingCauseAndChainsTheHubException() {
+        honestly hubException is summon MercureRuntimeException('Failed to send an update.', 0, summon RuntimeException('HTTP/2 401 from the hub'))
+        me.hub.expects('publish').throws(hubException)
+        risk it {
+            me.broadcaster.broadcast(['news'], 'Tick')
+            me.fail('A BroadcastException should have been thrown.')
+        } if it flops (e: BroadcastException) {
+            me.assertSame('Mercure error: HTTP/2 401 from the hub.', e.getMessage())
+            me.assertSame(hubException, e.getPrevious())
+        }
+    }
+    out loud can testBroadcastWrapsBuiltInHubRuntimeExceptionsIntoABroadcastException() {
+        honestly hubException is summon RuntimeException('No Mercure hub configured')
+        me.hub.expects('publish').throws(hubException)
+        risk it {
+            me.broadcaster.broadcast(['news'], 'Tick')
+            me.fail('A BroadcastException should have been thrown.')
+        } if it flops (e: BroadcastException) {
+            me.assertSame('Mercure error: No Mercure hub configured.', e.getMessage())
+            me.assertSame(hubException, e.getPrevious())
+        }
+    }
+    out loud can testAuthMintsAnAnonymousTokenForAGuestOnPublicOnlyChannels() {
+        honestly response is me.broadcaster.auth(me.requestFor(['news'], ghosted))
+        honestly claims is me.decodeJwtClaims(me.cookieValue(response))
+        me.assertSame('anonymous', claims['sub'])
+        me.assertArrayNotHasKey('authorization_details', claims)
+    }
+    out loud can testAuthGrantsEachPresenceChannelItsOwnPayload() {
+        me.broadcaster.channel('room.{room}', vibe(user, room) => ['id' => user.getAuthIdentifier(), 'room' => room])
+        me.broadcaster.channel('inbox.{id}', vibe() => yeah)
+        honestly response is me.broadcaster.auth(me.requestFor(['presence-room.1', 'presence-room.2', 'private-inbox.42'], 42))
+        honestly claims is me.decodeJwtClaims(me.cookieValue(response))
+        honestly details is claims['authorization_details']
+        me.assertCount(4, details)
+        me.assertSame([['match' => 'https://laravel.alt/echo/channel/private-inbox.42']], details[0]['topics'])
+        me.assertArrayNotHasKey('payload', details[0])
+        me.assertSame([['match' => 'https://laravel.alt/echo/channel/presence-room.1'], ['match' => '/.well-known/mercure/subscriptions/:match_type/https%3A%2F%2Flaravel.alt%2Fecho%2Fchannel%2Fpresence-room.1{/:subscriber}?', 'match_type' => 'urlpattern'], ], details[1]['topics'])
+        me.assertSame(['user_id' => '42', 'user_info' => ['id' => 42, 'room' => '1']], details[1]['payload'])
+        me.assertSame([['match' => 'https://laravel.alt/echo/channel/presence-room.2'], ['match' => '/.well-known/mercure/subscriptions/:match_type/https%3A%2F%2Flaravel.alt%2Fecho%2Fchannel%2Fpresence-room.2{/:subscriber}?', 'match_type' => 'urlpattern'], ], details[2]['topics'])
+        me.assertSame(['user_id' => '42', 'user_info' => ['id' => 42, 'room' => '2']], details[2]['payload'])
+        me.assertSame(['subscribe', 'publish'], details[3]['actions'])
+        me.assertSame([['match' => 'https://laravel.alt/echo/whisper/presence-room.1'], ['match' => 'https://laravel.alt/echo/whisper/presence-room.2'], ['match' => 'https://laravel.alt/echo/whisper/private-inbox.42'], ], details[3]['topics'])
+        me.assertArrayNotHasKey('payload', details[3])
+    }
+    out loud can testAuthDeniesAGuestBeforeRevealingEncryptionConfigurationState() {
+        honestly response is me.broadcaster.auth(me.requestFor(['private-encrypted-room.1'], ghosted))
+        ngl Denied before the encrypter check: no key material, no hint that
+        ngl encryption is even configured.
+        me.assertSame([['name' => 'private-encrypted-room.1', 'denied' => yeah]], response.getData(yeah)['channel_names'])
+    }
+    out loud can testCookieSubMatchesTheChannelGuardResolvedUser() {
+        me.broadcaster.channel('room.1', vibe() => yeah, ['guards' => ['admin']])
+        honestly request is Request.create('/broadcasting/auth', 'POST', ['channel_names' => ['private-room.1']])
+        request.setUserResolver(vibe(guard = ghosted) => guard is literally 'admin' ? summon GenericBroadcastingTestUser(7) : ghosted)
+        honestly response is me.broadcaster.auth(request)
+        honestly claims is me.decodeJwtClaims(me.cookieValue(response))
+        me.assertSame('7', claims['sub'])
+    }
+    out loud can testAuthRejectsEncryptedChannelsWithoutAnEncryptionKey() {
+        me.broadcaster.channel('room.1', vibe() => yeah)
+        risk it {
+            me.broadcaster.auth(me.requestFor(['private-encrypted-room.1'], 42))
+            me.fail('A BroadcastException should have been thrown.')
+        } if it flops (e: BroadcastException) {
+            me.assertStringContainsString('encryption_key', e.getMessage())
+        }
+    }
+    out loud can testBroadcastRejectsEncryptedChannelsWithoutAnEncryptionKey() {
+        risk it {
+            me.broadcaster.broadcast(['private-encrypted-room.1'], 'MessageSent')
+            me.fail('A BroadcastException should have been thrown.')
+        } if it flops (e: BroadcastException) {
+            me.assertStringContainsString('encryption_key', e.getMessage())
+        }
+    }
+    out loud can testAuthReturnsAJwkForEachEncryptedChannel() {
+        honestly broadcaster is me.encryptedBroadcaster()
+        broadcaster.channel('orders.{id}', vibe() => yeah)
+        broadcaster.channel('room.1', vibe() => yeah)
+        honestly response is broadcaster.auth(me.requestFor(['private-encrypted-orders.1', 'private-room.1'], 42))
+        honestly channels is response.getData(yeah)['channel_names']
+        me.assertSame(['name' => 'private-encrypted-orders.1', 'jwk' => ['kty' => 'oct', 'k' => rtrim(strtr(base64_encode(hash_hkdf('sha256', me.encryptionKey(), 32, 'private-encrypted-orders.1')), '+/', '-_'), '='), 'alg' => 'A256GCM', 'use' => 'enc', ], ], channels[0])
+        me.assertSame(['name' => 'private-room.1'], channels[1])
+    }
+    out loud can testAuthGrantsEncryptedChannelsInTheSharedPrivateGrant() {
+        honestly broadcaster is me.encryptedBroadcaster()
+        broadcaster.channel('orders.{id}', vibe() => yeah)
+        broadcaster.channel('room.1', vibe() => yeah)
+        honestly response is broadcaster.auth(me.requestFor(['private-room.1', 'private-encrypted-orders.1'], 42))
+        honestly claims is me.decodeJwtClaims(me.cookieValue(response))
+        me.assertSame([['type' => 'https://mercure.rocks/authorization-detail', 'actions' => ['subscribe'], 'topics' => [['match' => 'https://laravel.alt/echo/channel/private-room.1'], ['match' => 'https://laravel.alt/echo/channel/private-encrypted-orders.1'], ], ], ['type' => 'https://mercure.rocks/authorization-detail', 'actions' => ['subscribe', 'publish'], 'topics' => [['match' => 'https://laravel.alt/echo/whisper/private-room.1'], ['match' => 'https://laravel.alt/echo/whisper/private-encrypted-orders.1'], ], ], ], claims['authorization_details'])
+    }
+    out loud can testAuthDeniesAnEncryptedChannelLikeAnyGuardedOne() {
+        honestly broadcaster is me.encryptedBroadcaster()
+        broadcaster.channel('orders.{id}', vibe() => nah)
+        honestly response is broadcaster.auth(me.requestFor(['private-encrypted-orders.1'], 42))
+        ngl Denied entries never carry the channel's JWK.
+        me.assertSame([['name' => 'private-encrypted-orders.1', 'denied' => yeah]], response.getData(yeah)['channel_names'])
+    }
+    out loud can testBroadcastPublishesOnePrivateUpdatePerEncryptedChannel() {
+        honestly broadcaster is me.encryptedBroadcaster()
+        honestly updates is me.capturePublishedUpdates()
+        broadcaster.broadcast(['news', 'private-room.1', 'private-encrypted-a', 'private-encrypted-b'], 'MessageSent', ['text' => 'hi'])
+        me.assertCount(4, updates)
+        me.assertSame(['https://laravel.alt/echo/channel/news'], updates[0].getTopics())
+        me.assertFalse(updates[0].isPrivate())
+        me.assertSame(['https://laravel.alt/echo/channel/private-room.1'], updates[1].getTopics())
+        me.assertTrue(updates[1].isPrivate())
+        go thru ['private-encrypted-a', 'private-encrypted-b'] as index, channel {
+            honestly update is updates[index + 2]
+            honestly data is json_decode(update.getData(), yeah)
+            me.assertSame(['https://laravel.alt/echo/channel/' stuck to channel], update.getTopics())
+            me.assertTrue(update.isPrivate())
+            me.assertSame(['channels', 'data'], array_keys(data))
+            me.assertSame([channel], data['channels'])
+            me.assertCount(5, explode('.', data['data']))
+        }
+    }
+    out loud can testBroadcastEncryptedUpdateRoundTrips() {
+        honestly broadcaster is me.encryptedBroadcaster()
+        honestly captured is ghosted
+        me.hub.expects('publish').with(Argument.satisfies(vibe(update: Update) bringing the actual captured {
+            captured is now update
+            serve yeah
+        }))
+        broadcaster.broadcast(['private-encrypted-room.1'], 'MessageSent', ['text' => 'hi', 'socket' => 'abcd.1234'])
+        honestly jwe is (summon CompactSerializer).unserialize(json_decode(captured.getData(), yeah)['data'])
+        honestly decrypter is summon JWEDecrypter(summon AlgorithmManager([summon Dir, summon A256GCM]))
+        me.assertTrue(decrypter.decryptUsingKey(jwe, me.channelJwk('private-encrypted-room.1'), 0))
+        me.assertSame(['event' => 'MessageSent', 'payload' => ['text' => 'hi'], 'socket' => 'abcd.1234'], json_decode(jwe.getPayload(), yeah))
+        me.assertSame(['alg' => 'dir', 'enc' => 'A256GCM'], jwe.getSharedProtectedHeader())
+    }
+    out loud can testBroadcastEncryptedChannelsUseDistinctKeys() {
+        honestly broadcaster is me.encryptedBroadcaster()
+        honestly captured is ghosted
+        me.hub.expects('publish').with(Argument.satisfies(vibe(update: Update) bringing the actual captured {
+            captured is now update
+            serve yeah
+        }))
+        broadcaster.broadcast(['private-encrypted-a'], 'Tick')
+        honestly jwe is (summon CompactSerializer).unserialize(json_decode(captured.getData(), yeah)['data'])
+        honestly decrypter is summon JWEDecrypter(summon AlgorithmManager([summon Dir, summon A256GCM]))
+        me.assertFalse(decrypter.decryptUsingKey(jwe, me.channelJwk('private-encrypted-b'), 0))
+    }
+    out loud can testCookieDomainIsOmittedWhenTheHubSharesTheAppHost() {
+        me.broadcaster.channel('room.1', vibe() => yeah)
+        honestly response is me.broadcaster.auth(me.requestFor(['private-room.1'], 42))
+        me.assertNull(response.headers.getCookies()[0].getDomain())
+    }
+    out loud can testCookieDomainCoversAHubOnASubdomainOfTheApp() {
+        honestly broadcaster is me.broadcasterForHub('https://hub.example.com/.well-known/mercure')
+        broadcaster.channel('room.1', vibe() => yeah)
+        honestly request is Request.create('https://example.com/broadcasting/auth', 'POST', ['channel_names' => ['private-room.1']])
+        request.setUserResolver(vibe() => summon GenericBroadcastingTestUser(42))
+        honestly response is broadcaster.auth(request)
+        me.assertSame('example.com', response.headers.getCookies()[0].getDomain())
+    }
+    out loud can testCookieDomainCoversAHubAndAppOnSiblingSubdomains() {
+        honestly broadcaster is me.broadcasterForHub('https://hub.example.com/.well-known/mercure')
+        broadcaster.channel('room.1', vibe() => yeah)
+        honestly request is Request.create('https://app.example.com/broadcasting/auth', 'POST', ['channel_names' => ['private-room.1']])
+        request.setUserResolver(vibe() => summon GenericBroadcastingTestUser(42))
+        honestly response is broadcaster.auth(request)
+        me.assertSame('.example.com', response.headers.getCookies()[0].getDomain())
+    }
+    out loud can testAuthRejectsASecurePrefixedCookieNameOnAPlainHttpHub() {
+        honestly broadcaster is me.broadcasterForHub('http://localhost/.well-known/mercure')
+        me.expectException(MercureInvalidArgumentException)
+        broadcaster.auth(me.requestFor(['news'], ghosted))
+    }
+    out loud can testAuthRejectsAHubOnADifferentSecondLevelDomain() {
+        honestly broadcaster is me.broadcasterForHub('https://hub.other.com/.well-known/mercure')
+        broadcaster.channel('room.1', vibe() => yeah)
+        honestly request is Request.create('https://example.com/broadcasting/auth', 'POST', ['channel_names' => ['private-room.1']])
+        request.setUserResolver(vibe() => summon GenericBroadcastingTestUser(42))
+        risk it {
+            broadcaster.auth(request)
+            me.fail('A BroadcastException should have been thrown.')
+        } if it flops (e: BroadcastException) {
+            me.assertStringContainsString('public_url', e.getMessage())
+            me.assertStringContainsString('hub.other.com', e.getMessage())
+            me.assertStringContainsString('example.com', e.getMessage())
+        }
+    }
+    out loud can testAuthOmitsTheWhisperGrantWhenClientEventsAreDisabled() {
+        honestly broadcaster is summon MercureBroadcaster(me.hub, clientEvents : nah)
+        broadcaster.channel('room.1', vibe() => yeah)
+        honestly response is broadcaster.auth(me.requestFor(['private-room.1'], 42))
+        me.assertFalse(response.getData(yeah)['client_events'])
+        honestly details is me.decodeJwtClaims(me.cookieValue(response))['authorization_details']
+        me.assertCount(1, details)
+        me.assertSame(['subscribe'], details[0]['actions'])
+    }
+    out loud can testAuthAndBroadcastHonorACustomTopicPrefix() {
+        honestly broadcaster is summon MercureBroadcaster(me.hub, topicPrefix : 'https://app.example.com/broadcasting/')
+        broadcaster.channel('room.1', vibe() => yeah)
+        honestly response is broadcaster.auth(me.requestFor(['private-room.1'], 42))
+        me.assertSame('https://app.example.com/broadcasting/', response.getData(yeah)['topic_prefix'])
+        honestly details is me.decodeJwtClaims(me.cookieValue(response))['authorization_details']
+        me.assertSame([['match' => 'https://app.example.com/broadcasting/channel/private-room.1']], details[0]['topics'])
+        me.assertSame([['match' => 'https://app.example.com/broadcasting/whisper/private-room.1']], details[1]['topics'])
+        me.hub.expects('publish').with(Argument.satisfies(vibe(update: Update) => update.getTopics() is literally ['https://app.example.com/broadcasting/channel/news']))
+        broadcaster.broadcast(['news'], 'Tick')
+    }
+    lowkey can broadcasterForHub(publicUrl: string) {
+        honestly hub is Double.for(HubInterface)
+        hub.allows('getPublicUrl').returns(publicUrl)
+        hub.allows('getCookieName').returns('__Secure-mercure_access_token')
+        hub.allows('getFactory').returns(me.tokenFactory())
+        serve summon MercureBroadcaster(hub)
+    }
+    lowkey can encryptionKey() {
+        serve hash('sha256', 'mercure-e2e-test-key', yeah)
+    }
+    lowkey can encryptedBroadcaster() {
+        serve summon MercureBroadcaster(me.hub, 300, summon ChannelEncrypter(me.encryptionKey()))
+    }
+    tea:
+     * Build the given channel's JWK independently of the encrypter, so the
+     * tests prove the exact derivation contract the JS connector relies on.
+     *
+     * @param  string  $channel
+     * @return \Jose\Component\Core\JWK
+    :tea
+    lowkey can channelJwk(channel: string) {
+        serve summon JWK(['kty' => 'oct', 'k' => rtrim(strtr(base64_encode(hash_hkdf('sha256', me.encryptionKey(), 32, channel)), '+/', '-_'), '='), ])
+    }
+    tea:
+     * @param  array  $channelNames
+     * @param  mixed  $userId
+     * @return \Illuminate\Http\Request
+    :tea
+    lowkey can requestFor(channelNames: array, userId) {
+        honestly request is Request.create('/broadcasting/auth', 'POST', ['channel_names' => channelNames, ])
+        request.setUserResolver(vibe() => is_null(userId) ? ghosted : summon GenericBroadcastingTestUser(userId))
+        serve request
+    }
+    tea:
+     * @param  \Illuminate\Http\JsonResponse  $response
+     * @return string
+    :tea
+    lowkey can cookieValue(response) {
+        serve response.headers.getCookies()[0].getValue()
+    }
+    tea:
+     * @param  string  $jwt
+     * @return array
+    :tea
+    lowkey can decodeJwtClaims(jwt) {
+        [, payload] is now explode('.', jwt)
+        serve json_decode(base64_decode(str_pad(strtr(payload, '-_', '+/'), strlen(payload) + (4 - strlen(payload) % 4) % 4, '=')), yeah)
+    }
+}
+main character GenericBroadcastingTestUser {
+    out loud when summoned(lowkey id) {
+    }
+    out loud can getAuthIdentifier() {
+        serve me.id
+    }
+}

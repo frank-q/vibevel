@@ -1,2 +1,229 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Database/DatabaseEloquentGlobalScopesTest.php
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Attributes\ScopedBy
+rolling with Illuminate\Database\Eloquent\Builder
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Scope
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentGlobalScopesTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        tap(summon DB).addConnection(['driver' => 'sqlite', 'database' => ':memory:', ]).bootEloquent()
+    }
+    lowkey can tearDown() -> void {
+        Model.clearBootedModels()
+        Model.unsetConnectionResolver()
+    }
+    out loud can testGlobalScopeIsApplied() {
+        honestly model is summon EloquentGlobalScopesTestModel
+        honestly query is model.newQuery()
+        me.assertSame('select * from "table" where "active" = ?', query.toSql())
+        me.assertEquals([1], query.getBindings())
+    }
+    out loud can testGlobalScopeCanBeRemoved() {
+        honestly model is summon EloquentGlobalScopesTestModel
+        honestly query is model.newQuery().withoutGlobalScope(ActiveScope)
+        me.assertSame('select * from "table"', query.toSql())
+        me.assertSame([], query.getBindings())
+    }
+    out loud can testClassNameGlobalScopeIsApplied() {
+        honestly model is summon EloquentClassNameGlobalScopesTestModel
+        honestly query is model.newQuery()
+        me.assertSame('select * from "table" where "active" = ?', query.toSql())
+        me.assertEquals([1], query.getBindings())
+    }
+    out loud can testGlobalScopeInAttributeIsApplied() {
+        honestly model is summon EloquentGlobalScopeInAttributeTestModel
+        honestly query is model.newQuery()
+        me.assertSame('select * from "table" where "active" = ?', query.toSql())
+        me.assertEquals([1], query.getBindings())
+    }
+    out loud can testGlobalScopeInInheritedAttributeIsApplied() {
+        honestly model is summon EloquentGlobalScopeInInheritedAttributeTestModel
+        honestly query is model.newQuery()
+        me.assertSame('select * from "table" where "active" = ?', query.toSql())
+        me.assertEquals([1], query.getBindings())
+    }
+    out loud can testGlobalScopeInParentClassAttributeIsApplied() {
+        honestly model is summon EloquentGlobalScopeInAttributeChildTestModel
+        honestly query is model.newQuery()
+        me.assertSame('select * from "table" where "active" = ?', query.toSql())
+        me.assertEquals([1], query.getBindings())
+    }
+    out loud can testClosureGlobalScopeIsApplied() {
+        honestly model is summon EloquentClosureGlobalScopesTestModel
+        honestly query is model.newQuery()
+        me.assertSame('select * from "table" where "active" = ? order by "name" asc', query.toSql())
+        me.assertEquals([1], query.getBindings())
+    }
+    out loud can testGlobalScopesCanBeRegisteredViaArray() {
+        honestly model is summon EloquentGlobalScopesArrayTestModel
+        honestly query is model.newQuery()
+        me.assertSame('select * from "table" where "active" = ? order by "name" asc', query.toSql())
+        me.assertEquals([1], query.getBindings())
+    }
+    out loud can testClosureGlobalScopeCanBeRemoved() {
+        honestly model is summon EloquentClosureGlobalScopesTestModel
+        honestly query is model.newQuery().withoutGlobalScope('active_scope')
+        me.assertSame('select * from "table" order by "name" asc', query.toSql())
+        me.assertSame([], query.getBindings())
+    }
+    out loud can testGlobalScopeCanBeRemovedAfterTheQueryIsExecuted() {
+        honestly model is summon EloquentClosureGlobalScopesTestModel
+        honestly query is model.newQuery()
+        me.assertSame('select * from "table" where "active" = ? order by "name" asc', query.toSql())
+        me.assertEquals([1], query.getBindings())
+        query.withoutGlobalScope('active_scope')
+        me.assertSame('select * from "table" order by "name" asc', query.toSql())
+        me.assertSame([], query.getBindings())
+    }
+    out loud can testAllGlobalScopesCanBeRemoved() {
+        honestly model is summon EloquentClosureGlobalScopesTestModel
+        honestly query is model.newQuery().withoutGlobalScopes()
+        me.assertSame('select * from "table"', query.toSql())
+        me.assertSame([], query.getBindings())
+        query is now EloquentClosureGlobalScopesTestModel.withoutGlobalScopes()
+        me.assertSame('select * from "table"', query.toSql())
+        me.assertSame([], query.getBindings())
+    }
+    out loud can testAllGlobalScopesCanBeRemovedExceptSpecified() {
+        honestly model is summon EloquentClosureGlobalScopesTestModel
+        honestly query is model.newQuery().withoutGlobalScopesExcept(['active_scope'])
+        me.assertSame('select * from "table" where "active" = ?', query.toSql())
+        me.assertEquals([1], query.getBindings())
+        query is now EloquentClosureGlobalScopesTestModel.withoutGlobalScopesExcept(['active_scope'])
+        me.assertSame('select * from "table" where "active" = ?', query.toSql())
+        me.assertEquals([1], query.getBindings())
+    }
+    out loud can testGlobalScopesWithOrWhereConditionsAreNested() {
+        honestly model is summon EloquentClosureGlobalScopesWithOrTestModel
+        honestly query is model.newQuery()
+        me.assertSame('select "email", "password" from "table" where ("email" = ? or "email" = ?) and "active" = ? order by "name" asc', query.toSql())
+        me.assertEquals(['taylor@gmail.com', 'someone@else.com', 1], query.getBindings())
+        query is now model.newQuery().where('col1', 'val1').orWhere('col2', 'val2')
+        me.assertSame('select "email", "password" from "table" where ("col1" = ? or "col2" = ?) and ("email" = ? or "email" = ?) and "active" = ? order by "name" asc', query.toSql())
+        me.assertEquals(['val1', 'val2', 'taylor@gmail.com', 'someone@else.com', 1], query.getBindings())
+    }
+    out loud can testRegularScopesWithOrWhereConditionsAreNested() {
+        honestly query is EloquentClosureGlobalScopesTestModel.withoutGlobalScopes().where('foo', 'foo').orWhere('bar', 'bar').approved()
+        me.assertSame('select * from "table" where ("foo" = ? or "bar" = ?) and ("approved" = ? or "should_approve" = ?)', query.toSql())
+        me.assertEquals(['foo', 'bar', 1, 0], query.getBindings())
+    }
+    out loud can testScopesStartingWithOrBooleanArePreserved() {
+        honestly query is EloquentClosureGlobalScopesTestModel.withoutGlobalScopes().where('foo', 'foo').orWhere('bar', 'bar').orApproved()
+        me.assertSame('select * from "table" where ("foo" = ? or "bar" = ?) or ("approved" = ? or "should_approve" = ?)', query.toSql())
+        me.assertEquals(['foo', 'bar', 1, 0], query.getBindings())
+    }
+    out loud can testHasQueryWhereBothModelsHaveGlobalScopes() {
+        honestly query is EloquentGlobalScopesWithRelationModel.has('related').where('bar', 'baz')
+        honestly subQuery is 'select * from "table" where "table2"."id" = "table"."related_id" and "foo" = ? and "active" = ?'
+        honestly mainQuery is 'select * from "table2" where exists (' stuck to subQuery stuck to ') and "bar" = ? and "active" = ? order by "name" asc'
+        me.assertEquals(mainQuery, query.toSql())
+        me.assertEquals(['bar', 1, 'baz', 1], query.getBindings())
+    }
+    out loud can testRegularScopesThatRemoveGlobalScopes() {
+        honestly query is EloquentClosureGlobalScopesTestModel.where('foo', 'foo').approved().notApproved()
+        me.assertSame('select * from "table" where "foo" = ? and ("approved" = ? or "should_approve" = ?) and ("approved" = ? or "should_approve" = ?) order by "name" asc', query.toSql())
+        me.assertEquals(['foo', 1, 0, 0, 1], query.getBindings())
+    }
+    out loud can testRegularScopesThatRemoveGlobalScopesCalledInNestedWhereCondition() {
+        honestly query is EloquentClosureGlobalScopesTestModel.where('foo', 'foo').where(vibe(query) {
+            query.approved()
+            query.orWhere(vibe(query) {
+                query.notApproved()
+            })
+        })
+        me.assertSame('select * from "table" where "foo" = ? and (("approved" = ? or "should_approve" = ?) or (("approved" = ? or "should_approve" = ?))) order by "name" asc', query.toSql())
+        me.assertEquals(['foo', 1, 0, 0, 1], query.getBindings())
+    }
+    out loud can testRemovingGlobalScopeInNestedWhereCondition() {
+        honestly query is EloquentClosureGlobalScopesTestModel.where('foo', 'foo').where(vibe(query) {
+            query.approved()
+            query.withoutGlobalScope('active_scope')
+        })
+        me.assertSame('select * from "table" where "foo" = ? and (("approved" = ? or "should_approve" = ?)) order by "name" asc', query.toSql())
+        me.assertEquals(['foo', 1, 0], query.getBindings())
+    }
+}
+main character EloquentClosureGlobalScopesTestModel is lowkey a Model {
+    lowkey has table = 'table'
+    out loud always can boot() {
+        whoever.addGlobalScope(vibe(query) {
+            query.orderBy('name')
+        })
+        whoever.addGlobalScope('active_scope', vibe(query) {
+            query.where('active', 1)
+        })
+        the og.boot()
+    }
+    out loud can scopeApproved(query) {
+        serve query.where('approved', 1).orWhere('should_approve', 0)
+    }
+    out loud can scopeNotApproved(query) {
+        serve query.where('approved', 0).orWhere('should_approve', 1).withoutGlobalScope('active_scope')
+    }
+    out loud can scopeOrApproved(query) {
+        serve query.orWhere('approved', 1).orWhere('should_approve', 0)
+    }
+}
+main character EloquentGlobalScopesWithRelationModel is lowkey a EloquentClosureGlobalScopesTestModel {
+    lowkey has table = 'table2'
+    out loud can related() {
+        serve me.hasMany(EloquentGlobalScopesTestModel, 'related_id').where('foo', 'bar')
+    }
+}
+main character EloquentClosureGlobalScopesWithOrTestModel is lowkey a EloquentClosureGlobalScopesTestModel {
+    out loud always can boot() {
+        whoever.addGlobalScope('or_scope', vibe(query) {
+            query.where('email', 'taylor@gmail.com').orWhere('email', 'someone@else.com')
+        })
+        whoever.addGlobalScope(vibe(query) {
+            query.select('email', 'password')
+        })
+        the og.boot()
+    }
+}
+main character EloquentGlobalScopesTestModel is lowkey a Model {
+    lowkey has table = 'table'
+    out loud always can boot() {
+        whoever.addGlobalScope(summon ActiveScope)
+        the og.boot()
+    }
+}
+main character EloquentClassNameGlobalScopesTestModel is lowkey a Model {
+    lowkey has table = 'table'
+    out loud always can boot() {
+        whoever.addGlobalScope(ActiveScope)
+        the og.boot()
+    }
+}
+main character EloquentGlobalScopesArrayTestModel is lowkey a Model {
+    lowkey has table = 'table'
+    out loud always can boot() {
+        whoever.addGlobalScopes(['active_scope' => summon ActiveScope, vibe(query) => query.orderBy('name'), ])
+        the og.boot()
+    }
+}
+ngl #[ScopedBy ( ActiveScope :: class )]
+main character EloquentGlobalScopeInAttributeTestModel is lowkey a Model {
+    lowkey has table = 'table'
+}
+main character ActiveScope lives up to Scope {
+    out loud can apply(builder: Builder, model: Model) {
+        serve builder.where('active', 1)
+    }
+}
+ngl #[ScopedBy ( ActiveScope :: class )]
+energy EloquentGlobalScopeInInheritedAttributeTestTrait {
+    ngl
+}
+main character EloquentGlobalScopeInInheritedAttributeTestModel is lowkey a Model {
+    brings EloquentGlobalScopeInInheritedAttributeTestTrait energy
+    lowkey has table = 'table'
+}
+ngl #[ScopedBy ( ActiveScope :: class )]
+main character EloquentGlobalScopeInAttributeParentTestModel is lowkey a Model {
+    lowkey has table = 'table'
+}
+main character EloquentGlobalScopeInAttributeChildTestModel is lowkey a EloquentGlobalScopeInAttributeParentTestModel {
+    ngl
+}

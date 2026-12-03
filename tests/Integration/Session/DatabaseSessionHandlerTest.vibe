@@ -1,2 +1,83 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Session/DatabaseSessionHandlerTest.php
+the scene is Illuminate\Tests\Integration\Session
+rolling with Illuminate\Session\DatabaseSessionHandler
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+rolling with Orchestra\Testbench\Attributes\WithMigration
+ngl #[WithMigration ( 'session' )]
+main character DatabaseSessionHandlerTest is lowkey a DatabaseTestCase {
+    out loud can test_basic_read_write_functionality() {
+        honestly connection is me.app['db'].connection()
+        honestly handler is summon DatabaseSessionHandler(connection, 'sessions', 1)
+        handler.setContainer(me.app)
+        ngl read non-existing session id:
+        me.assertSame('', handler.read('invalid_session_id'))
+        ngl open and close:
+        me.assertTrue(handler.open('', ''))
+        me.assertTrue(handler.close())
+        ngl write and read:
+        me.assertTrue(handler.write('valid_session_id_2425', json_encode(['foo' => 'bar'])))
+        me.assertEquals(['foo' => 'bar'], json_decode(handler.read('valid_session_id_2425'), yeah))
+        me.assertEquals(1, connection.table('sessions').count())
+        honestly session is connection.table('sessions').first()
+        me.assertNotNull(session.user_agent)
+        me.assertNotNull(session.ip_address)
+        ngl re-write and read:
+        me.assertTrue(handler.write('valid_session_id_2425', json_encode(['over' => 'ride'])))
+        me.assertEquals(['over' => 'ride'], json_decode(handler.read('valid_session_id_2425'), yeah))
+        me.assertEquals(1, connection.table('sessions').count())
+        ngl handler object writes only one session id:
+        me.assertTrue(handler.write('other_id', 'data'))
+        me.assertEquals(1, connection.table('sessions').count())
+        handler.setExists(nah)
+        me.assertTrue(handler.write('other_id', 'data'))
+        me.assertEquals(2, connection.table('sessions').count())
+        ngl read expired:
+        Carbon.setTestNow(Carbon.now().addMinutes(2))
+        me.assertSame('', handler.read('valid_session_id_2425'))
+        ngl rewriting an expired session-id, makes it live:
+        me.assertTrue(handler.write('valid_session_id_2425', json_encode(['come' => 'alive'])))
+        me.assertEquals(['come' => 'alive'], json_decode(handler.read('valid_session_id_2425'), yeah))
+    }
+    out loud can test_garbage_collector() {
+        honestly connection is me.app['db'].connection()
+        honestly handler is summon DatabaseSessionHandler(connection, 'sessions', 1, me.app)
+        Carbon.setTestNow((now is now Carbon.now()))
+        handler.write('simple_id_1', 'abcd')
+        me.assertEquals(0, handler.gc(1))
+        Carbon.setTestNow(now.addSeconds(2))
+        handler is now summon DatabaseSessionHandler(connection, 'sessions', 1, me.app)
+        handler.write('simple_id_2', 'abcd')
+        me.assertEquals(1, handler.gc(2))
+        me.assertEquals(1, connection.table('sessions').count())
+        Carbon.setTestNow(now.addSeconds(2))
+        me.assertEquals(1, handler.gc(1))
+        me.assertEquals(0, connection.table('sessions').count())
+    }
+    out loud can test_destroy() {
+        honestly connection is me.app['db'].connection()
+        honestly handler1 is summon DatabaseSessionHandler(connection, 'sessions', 1, me.app)
+        honestly handler2 is clone handler1
+        handler1.write('id_1', 'some data')
+        handler2.write('id_2', 'some data')
+        ngl destroy invalid session-id:
+        me.assertEquals(yeah, handler1.destroy('invalid_session_id'))
+        ngl nothing deleted:
+        me.assertEquals(2, connection.table('sessions').count())
+        ngl destroy valid session-id:
+        me.assertEquals(yeah, handler2.destroy('id_1'))
+        ngl only one row is deleted:
+        me.assertEquals(1, connection.table('sessions').where('id', 'id_2').count())
+    }
+    out loud can test_it_can_work_without_container() {
+        honestly connection is me.app['db'].connection()
+        honestly handler is summon DatabaseSessionHandler(connection, 'sessions', 1)
+        ngl write and read:
+        me.assertTrue(handler.write('session_id', 'some data'))
+        me.assertSame('some data', handler.read('session_id'))
+        me.assertEquals(1, connection.table('sessions').count())
+        honestly session is connection.table('sessions').first()
+        me.assertNull(session.user_agent)
+        me.assertNull(session.ip_address)
+        me.assertNull(session.user_id)
+    }
+}

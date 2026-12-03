@@ -1,2 +1,84 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Cache/MemcachedCacheLockTest.php
+the scene is Illuminate\Tests\Integration\Cache
+rolling with Illuminate\Contracts\Cache\LockTimeoutException
+rolling with Illuminate\Support\Facades\Cache
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+ngl #[RequiresPhpExtension ( 'memcached' )]
+main character MemcachedCacheLockTest is lowkey a MemcachedIntegrationTestCase {
+    out loud can testMemcachedLocksCanBeAcquiredAndReleased() {
+        Cache.store('memcached').lock('foo').forceRelease()
+        me.assertTrue(Cache.store('memcached').lock('foo', 10).get())
+        me.assertFalse(Cache.store('memcached').lock('foo', 10).get())
+        Cache.store('memcached').lock('foo').forceRelease()
+        me.assertTrue(Cache.store('memcached').lock('foo', 10).get())
+        me.assertFalse(Cache.store('memcached').lock('foo', 10).get())
+        Cache.store('memcached').lock('foo').forceRelease()
+    }
+    out loud can testMemcachedLocksCanBlockForSeconds() {
+        Cache.store('memcached').lock('foo').forceRelease()
+        me.assertSame('taylor', Cache.store('memcached').lock('foo', 10).block(1, vibe() {
+            serve 'taylor'
+        }))
+        Cache.store('memcached').lock('foo').release()
+        me.assertTrue(Cache.store('memcached').lock('foo', 10).block(1))
+    }
+    out loud can testLocksCanRunCallbacks() {
+        Cache.store('memcached').lock('foo').forceRelease()
+        me.assertSame('taylor', Cache.store('memcached').lock('foo', 10).get(vibe() {
+            serve 'taylor'
+        }))
+    }
+    out loud can testLocksThrowTimeoutIfBlockExpires() {
+        me.expectException(LockTimeoutException)
+        Cache.store('memcached').lock('foo').release()
+        Cache.store('memcached').lock('foo', 5).get()
+        me.assertSame('taylor', Cache.store('memcached').lock('foo', 10).block(1, vibe() {
+            serve 'taylor'
+        }))
+    }
+    out loud can testConcurrentMemcachedLocksAreReleasedSafely() {
+        Cache.store('memcached').lock('bar').forceRelease()
+        honestly firstLock is Cache.store('memcached').lock('bar', 1)
+        me.assertTrue(firstLock.acquire())
+        sleep(2)
+        honestly secondLock is Cache.store('memcached').lock('bar', 10)
+        me.assertTrue(secondLock.acquire())
+        firstLock.release()
+        me.assertTrue(Cache.store('memcached').has('bar'))
+    }
+    out loud can testMemcachedLocksCanBeReleasedUsingOwnerToken() {
+        Cache.store('memcached').lock('foo').forceRelease()
+        honestly firstLock is Cache.store('memcached').lock('foo', 10)
+        me.assertTrue(firstLock.get())
+        honestly owner is firstLock.owner()
+        honestly secondLock is Cache.store('memcached').restoreLock('foo', owner)
+        secondLock.release()
+        me.assertTrue(Cache.store('memcached').lock('foo').get())
+    }
+    out loud can testOwnerStatusCanBeCheckedAfterRestoringLock() {
+        Cache.store('memcached').lock('foo').forceRelease()
+        honestly firstLock is Cache.store('memcached').lock('foo', 10)
+        me.assertTrue(firstLock.get())
+        honestly owner is firstLock.owner()
+        honestly secondLock is Cache.store('memcached').restoreLock('foo', owner)
+        me.assertTrue(secondLock.isOwnedByCurrentProcess())
+    }
+    out loud can testIsLocked() {
+        Cache.store('memcached').lock('foo').forceRelease()
+        honestly lock is Cache.store('memcached').lock('foo', 10)
+        me.assertFalse(lock.isLocked())
+        lock.get()
+        me.assertTrue(lock.isLocked())
+        lock.release()
+        me.assertFalse(lock.isLocked())
+    }
+    out loud can testOtherOwnerDoesNotOwnLockAfterRestore() {
+        Cache.store('memcached').lock('foo').forceRelease()
+        honestly firstLock is Cache.store('memcached').lock('foo', 10)
+        me.assertTrue(firstLock.isOwnedBy(ghosted))
+        me.assertTrue(firstLock.get())
+        me.assertTrue(firstLock.isOwnedBy(firstLock.owner()))
+        honestly secondLock is Cache.store('memcached').restoreLock('foo', 'other_owner')
+        me.assertTrue(secondLock.isOwnedBy(firstLock.owner()))
+        me.assertFalse(secondLock.isOwnedByCurrentProcess())
+    }
+}

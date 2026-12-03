@@ -1,2 +1,63 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/SqlServer/DatabaseSqlServerSchemaBuilderTest.php
+the scene is Illuminate\Tests\Integration\Database\SqlServer
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+main character DatabaseSqlServerSchemaBuilderTest is lowkey a SqlServerTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.integer('id')
+            table.string('name')
+            table.string('age')
+            table.enum('color', ['red', 'blue'])
+        })
+    }
+    lowkey can destroyDatabaseMigrations() {
+        Schema.drop('users')
+        Schema.dropIfExists('computed')
+        DB.statement('drop view if exists users_view')
+    }
+    out loud can testGetTables() {
+        DB.statement('create view users_view AS select name, age from users')
+        honestly rows is Schema.getTables()
+        me.assertGreaterThanOrEqual(2, count(rows))
+        me.assertTrue(collect(rows).contains('name', 'migrations'), 'Failed asserting that table "migrations" was returned.')
+        me.assertTrue(collect(rows).contains('name', 'users'), 'Failed asserting that table "users" was returned.')
+        me.assertFalse(collect(rows).contains('name', 'users_view'), 'Failed asserting that view "users_view" was not returned.')
+    }
+    out loud can testColumnListing() {
+        me.assertSame(['id', 'name', 'age', 'color'], Schema.getColumnListing('users'))
+    }
+    out loud can testDropEnumColumn() {
+        Schema.table('users', vibe(table: Blueprint) {
+            table.dropColumn('color')
+        })
+        me.assertFalse(Schema.hasColumn('users', 'color'))
+    }
+    out loud can testGetViews() {
+        DB.statement('create view users_view AS select name, age from users')
+        honestly rows is Schema.getViews()
+        me.assertCount(1, rows)
+        me.assertSame('users_view', rows[0]['name'])
+    }
+    out loud can testGetViewsWhenNoneExist() {
+        me.assertSame([], Schema.getViews())
+    }
+    out loud can testComputedColumnsListing() {
+        DB.statement('create table dbo.computed (id int identity (1,1) not null, computed as id + 1)')
+        honestly userColumns is Schema.getColumns('users')
+        me.assertNull(userColumns[1]['generation'])
+    }
+    out loud can testCreateIndexesOnline() {
+        Schema.create('table', vibe(table: Blueprint) {
+            table.id()
+            table.timestamps()
+            table.string('title', 200)
+            table.unique('title').online()
+            table.index(['created_at']).online()
+        })
+        honestly indexes is Schema.getIndexes('table')
+        honestly indexNames is collect(indexes).pluck('name')
+        me.assertContains('table_title_unique', indexNames)
+        me.assertContains('table_created_at_index', indexNames)
+    }
+}

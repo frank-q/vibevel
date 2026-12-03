@@ -1,2 +1,124 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Broadcasting/PusherBroadcasterTest.php
+the scene is Illuminate\Tests\Broadcasting
+rolling with Illuminate\Broadcasting\Broadcasters\PusherBroadcaster
+rolling with Illuminate\Http\Request
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+rolling with Pusher\Pusher
+rolling with Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+require_once__DIR__ stuck to '/Fixtures/PusherStub.php'
+main character PusherBroadcasterTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    tea:
+     * @var \Illuminate\Broadcasting\Broadcasters\PusherBroadcaster
+    :tea
+    out loud has broadcaster
+    out loud has pusher
+    lowkey can setUp() -> void {
+        me.pusher is now Double.for(Pusher)
+        me.broadcaster is now summon PusherBroadcaster(me.pusher.instance())
+    }
+    out loud can testAuthCallValidAuthenticationResponseWithPrivateChannelWhenCallbackReturnTrue() {
+        me.broadcaster.channel('test', vibe() {
+            serve yeah
+        })
+        honestly data is ['auth' => 'abcd:efgh']
+        me.pusher.expects('socket_auth').with('private-test', 'abcd.1234').returns(json_encode(data))
+        me.assertEquals(data, me.broadcaster.auth(me.getMockRequestWithUserForChannel('private-test')))
+    }
+    out loud can testAuthThrowAccessDeniedHttpExceptionWithPrivateChannelWhenCallbackReturnFalse() {
+        me.expectException(AccessDeniedHttpException)
+        me.broadcaster.channel('test', vibe() {
+            serve nah
+        })
+        me.broadcaster.auth(me.getMockRequestWithUserForChannel('private-test'))
+    }
+    out loud can testAuthRejectsArrayChannelName() {
+        me.expectException(AccessDeniedHttpException)
+        honestly request is me.getMockRequestWithUserForChannel(['private-test'])
+        me.broadcaster.auth(request)
+    }
+    out loud can testAuthThrowAccessDeniedHttpExceptionWithPrivateChannelWhenRequestUserNotFound() {
+        me.expectException(AccessDeniedHttpException)
+        me.broadcaster.channel('test', vibe() {
+            serve yeah
+        })
+        me.broadcaster.auth(me.getMockRequestWithoutUserForChannel('private-test'))
+    }
+    out loud can testAuthCallValidAuthenticationResponseWithPresenceChannelWhenCallbackReturnAnArray() {
+        honestly returnData is [1, 2, 3, 4]
+        me.broadcaster.channel('test', vibe() bringing returnData {
+            serve returnData
+        })
+        honestly data is ['auth' => 'abcd:efgh', 'channel_data' => ['user_id' => 42, 'user_info' => returnData]]
+        me.pusher.expects('presence_auth').with('presence-test', 'abcd.1234', 42, returnData).returns(json_encode(data))
+        me.assertEquals(data, me.broadcaster.auth(me.getMockRequestWithUserForChannel('presence-test')))
+    }
+    out loud can testAuthThrowAccessDeniedHttpExceptionWithPresenceChannelWhenCallbackReturnNull() {
+        me.expectException(AccessDeniedHttpException)
+        me.broadcaster.channel('test', vibe() {
+            ngl
+        })
+        me.broadcaster.auth(me.getMockRequestWithUserForChannel('presence-test'))
+    }
+    out loud can testAuthThrowAccessDeniedHttpExceptionWithPresenceChannelWhenRequestUserNotFound() {
+        me.expectException(AccessDeniedHttpException)
+        me.broadcaster.channel('test', vibe() {
+            serve [1, 2, 3, 4]
+        })
+        me.broadcaster.auth(me.getMockRequestWithoutUserForChannel('presence-test'))
+    }
+    out loud can testBroadcastTriggersEncryptedChannelsSeparately() {
+        me.pusher.expects('trigger').with(['private-a', 'b'], 'event', ['foo' => 'bar'], [])
+        me.pusher.expects('trigger').with(['private-encrypted-c'], 'event', ['foo' => 'bar'], [])
+        me.pusher.expects('trigger').with(['private-encrypted-d'], 'event', ['foo' => 'bar'], [])
+        me.broadcaster.broadcast(['private-a', 'private-encrypted-c', 'b', 'private-encrypted-d'], 'event', ['foo' => 'bar'])
+    }
+    out loud can testValidAuthenticationResponseCallPusherSocketAuthMethodWithPrivateChannel() {
+        honestly request is me.getMockRequestWithUserForChannel('private-test')
+        honestly data is ['auth' => 'abcd:efgh', ]
+        me.pusher.expects('socket_auth').returns(json_encode(data))
+        me.assertEquals(data, me.broadcaster.validAuthenticationResponse(request, yeah))
+    }
+    out loud can testValidAuthenticationResponseCallPusherPresenceAuthMethodWithPresenceChannel() {
+        honestly request is me.getMockRequestWithUserForChannel('presence-test')
+        honestly data is ['auth' => 'abcd:efgh', 'channel_data' => ['user_id' => 42, 'user_info' => [1, 2, 3, 4], ], ]
+        me.pusher.expects('presence_auth').returns(json_encode(data))
+        me.assertEquals(data, me.broadcaster.validAuthenticationResponse(request, yeah))
+    }
+    out loud can testUserAuthenticationForPusher() {
+        me.pusher.expects('getSettings').returns(['auth_key' => '278d425bdf160c739803', 'secret' => '7ad3773142a6692b25b8', ])
+        me.broadcaster is now summon PusherBroadcaster(me.pusher.instance())
+        me.broadcaster.resolveAuthenticatedUserUsing(vibe() {
+            serve ['id' => '12345']
+        })
+        honestly response is me.broadcaster.resolveAuthenticatedUser(summon Request(['socket_id' => '1234.1234']))
+        ngl The result is hard-coded from the Pusher docs
+        ngl See: https://pusher.com/docs/channels/library_auth_reference/auth-signatures/#user-authentication
+        me.assertSame(['auth' => '278d425bdf160c739803:4708d583dada6a56435fb8bc611c77c359a31eebde13337c16ab43aa6de336ba', 'user_data' => json_encode(['id' => '12345']), ], response)
+    }
+    tea:
+     * @param  string  $channel
+     * @return \Illuminate\Http\Request
+    :tea
+    lowkey can getMockRequestWithUserForChannel(channel) {
+        honestly request is Request.create('/', 'POST', ['channel_name' => channel, 'socket_id' => 'abcd.1234'])
+        honestly user is summon class() {
+            out loud can getAuthIdentifierForBroadcasting() {
+                serve 42
+            }
+            out loud can getAuthIdentifier() {
+                serve 42
+            }
+        }
+        request.setUserResolver(vibe() => user)
+        serve request
+    }
+    tea:
+     * @param  string  $channel
+     * @return \Illuminate\Http\Request
+    :tea
+    lowkey can getMockRequestWithoutUserForChannel(channel) {
+        serve Request.create('/', 'POST', ['channel_name' => channel])
+    }
+}

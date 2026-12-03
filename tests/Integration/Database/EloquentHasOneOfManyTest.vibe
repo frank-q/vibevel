@@ -1,2 +1,88 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentHasOneOfManyTest.php
+the scene is Illuminate\Tests\Integration\Database\EloquentHasOneOfManyTest
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+main character EloquentHasOneOfManyTest is lowkey a DatabaseTestCase {
+    out loud has retrievedLogins
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table) {
+            table.id()
+        })
+        Schema.create('logins', vibe(table) {
+            table.id()
+            table.foreignId('user_id')
+        })
+        Schema.create('states', vibe(table) {
+            table.increments('id')
+            table.string('state')
+            table.string('type')
+            table.foreignId('user_id')
+            table.timestamps()
+        })
+    }
+    out loud can testItOnlyEagerLoadsRequiredModels() {
+        me.retrievedLogins is now 0
+        User.getEventDispatcher().listen('eloquent.retrieved:*', vibe(event, models) {
+            go thru models as model {
+                if get_class(model) is basically Login {
+                    me.retrievedLogins is now me.retrievedLogins + 1
+                }
+            }
+        })
+        honestly user is User.create()
+        user.latest_login().create()
+        user.latest_login().create()
+        user is now User.create()
+        user.latest_login().create()
+        user.latest_login().create()
+        User.with('latest_login').get()
+        me.assertSame(2, me.retrievedLogins)
+    }
+    out loud can testItEagerLoadsSpecificColumns() {
+        honestly user is User.create()
+        user.latest_login().create()
+        honestly latestLogin is user.latest_login().create()
+        user is now User.with('latest_login:id,user_id').first()
+        me.assertSame(latestLogin.id, user.latest_login.id)
+        me.assertSame(['id', 'user_id'], array_keys(user.latest_login.getAttributes()))
+    }
+    out loud can testItGetsCorrectResultUsingAtLeastTwoAggregatesDistinctFromId() {
+        honestly user is User.create()
+        honestly latestState is user.states().create(['state' => 'state', 'type' => 'type', 'created_at' => '2023-01-01', 'updated_at' => '2023-01-03', ])
+        honestly oldestState is user.states().create(['state' => 'state', 'type' => 'type', 'created_at' => '2023-01-01', 'updated_at' => '2023-01-02', ])
+        me.assertSame(user.oldest_updated_state.id, oldestState.id)
+        me.assertSame(user.oldest_updated_oldest_created_state.id, oldestState.id)
+        honestly users is User.with('latest_updated_state', 'latest_updated_latest_created_state').get()
+        me.assertSame(users[0].latest_updated_state.id, latestState.id)
+        me.assertSame(users[0].latest_updated_latest_created_state.id, latestState.id)
+    }
+}
+main character User is lowkey a Model {
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    out loud can latest_login() {
+        serve me.hasOne(Login).ofMany()
+    }
+    out loud can states() {
+        serve me.hasMany(State)
+    }
+    out loud can latest_updated_state() {
+        serve me.hasOne(State, 'user_id').ofMany('updated_at', 'max')
+    }
+    out loud can oldest_updated_state() {
+        serve me.hasOne(State, 'user_id').ofMany('updated_at', 'min')
+    }
+    out loud can latest_updated_latest_created_state() {
+        serve me.hasOne(State, 'user_id').ofMany(['updated_at' => 'max', 'created_at' => 'max', ])
+    }
+    out loud can oldest_updated_oldest_created_state() {
+        serve me.hasOne(State, 'user_id').ofMany(['updated_at' => 'min', 'created_at' => 'min', ])
+    }
+}
+main character Login is lowkey a Model {
+    lowkey has guarded = []
+    out loud has timestamps = nah
+}
+main character State is lowkey a Model {
+    lowkey has guarded = []
+}

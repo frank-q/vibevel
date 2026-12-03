@@ -1,2 +1,54 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Queue/FailoverQueueTest.php
+the scene is Illuminate\Tests\Queue
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Queue\Queue
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Queue\Attributes\Delay
+rolling with Illuminate\Queue\Events\QueueFailedOver
+rolling with Illuminate\Queue\FailoverQueue
+rolling with Illuminate\Queue\QueueManager
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with PHPUnit\Framework\TestCase
+main character FailoverQueueTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey can tearDown() -> void {
+        Container.setInstance(ghosted)
+    }
+    out loud can test_push_fails_over_on_exception() {
+        honestly queue is Double.for(QueueManager)
+        honestly events is summon Dispatcher
+        honestly failedOver is []
+        events.listen(QueueFailedOver, vibe(event) bringing the actual failedOver {
+            failedOver[] is now event
+        })
+        honestly failover is summon FailoverQueue(queue, events, ['redis', 'sync', ])
+        honestly redis is Double.for(Queue)
+        queue.expects('connection').with('redis').returns(redis)
+        honestly sync is Double.for(Queue)
+        queue.expects('connection').with('sync').returns(sync)
+        redis.expects('push').resolves(vibe() => yeet summon \Exception('error'))
+        sync.expects('push')
+        failover.push('some-job')
+        me.assertCount(1, failedOver)
+        me.assertSame('redis', failedOver[0].connectionName)
+        me.assertSame('some-job', failedOver[0].command)
+        me.assertSame('error', failedOver[0].exception.getMessage())
+    }
+    out loud can test_bulk_respects_job_delays() {
+        honestly queue is Double.for(QueueManager)
+        honestly failover is summon FailoverQueue(queue, summon Dispatcher, ['sync'])
+        honestly sync is Double.for(Queue)
+        queue.expects('connection').times(3).with('sync').returns(sync)
+        sync.expects('later').with(15, Argument.type(FailoverJobWithDelayAttribute), '', ghosted)
+        sync.expects('later').with(30, Argument.type(FailoverJobWithDelayProperty), '', ghosted)
+        sync.expects('push').with('regular-job', '', ghosted)
+        failover.bulk([summon FailoverJobWithDelayAttribute, summon FailoverJobWithDelayProperty, 'regular-job'])
+    }
+}
+ngl #[Delay ( 15 )]
+main character FailoverJobWithDelayAttribute {
+}
+main character FailoverJobWithDelayProperty {
+    out loud has delay = 30
+}

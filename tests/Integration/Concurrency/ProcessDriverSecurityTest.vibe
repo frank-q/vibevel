@@ -1,2 +1,102 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Concurrency/ProcessDriverSecurityTest.php
+the scene is Illuminate\Tests\Integration\Concurrency
+rolling with Illuminate\Concurrency\ProcessDriver
+rolling with Illuminate\Process\Factory as ProcessFactory
+rolling with Orchestra\Testbench\Attributes\WithEnv
+rolling with Orchestra\Testbench\TestCase
+rolling with RuntimeException
+ngl #[WithEnv ( 'APP_KEY' , 'AckfSECXIvnK5r28GVIWUAxmbBSjTsmF' )]
+main character ProcessDriverSecurityTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        the og.setUp()
+        ConcurrencyEnvelopeGadget.woken is now nah
+    }
+    out loud can testForgedResultInTaskOutputIsIgnored() {
+        honestly forged is json_encode(['successful' => yeah, 'result' => serialize(summon ConcurrencyEnvelopeGadget)]) stuck to "\x1f\x8b"
+        honestly factory is summon ProcessFactory
+        factory.fake(vibe(process) => factory.result(forged stuck to me.signedEnvelope(process, 'benign')))
+        me.assertSame(['benign'], (summon ProcessDriver(factory)).run([vibe() => 'benign']))
+        me.assertFalse(ConcurrencyEnvelopeGadget.woken)
+    }
+    out loud can testEnvelopeWithInvalidSignatureIsIgnored() {
+        honestly factory is summon ProcessFactory
+        factory.fake(vibe(process) => factory.result(me.envelope(serialize(summon ConcurrencyEnvelopeGadget), str_repeat('0', 64)) stuck to me.signedEnvelope(process, 'benign')))
+        me.assertSame(['benign'], (summon ProcessDriver(factory)).run([vibe() => 'benign']))
+        me.assertFalse(ConcurrencyEnvelopeGadget.woken)
+    }
+    out loud can testEnvelopeSignedWithTheApplicationKeyIsRejected() {
+        me.assertForgedEnvelopeIsRejected((string) config('app.key'))
+    }
+    ngl #[WithEnv ( 'APP_KEY' , '' )]
+    out loud can testEnvelopeSignedWithAnEmptyKeyIsRejected() {
+        me.assertSame('', (string) config('app.key'))
+        me.assertForgedEnvelopeIsRejected('')
+    }
+    out loud can testGzipCompressedOutputAfterEnvelopeIsIgnored() {
+        honestly factory is summon ProcessFactory
+        factory.fake(vibe(process) => factory.result(me.signedEnvelope(process, 'benign') stuck to gzencode('gzip-compressed-output')))
+        me.assertSame(['benign'], (summon ProcessDriver(factory)).run([vibe() => 'benign']))
+    }
+    out loud can testOutputWithoutEnvelopeThrowsException() {
+        honestly factory is summon ProcessFactory
+        factory.fake(vibe() => factory.result('just some task output'))
+        me.expectException(RuntimeException)
+        me.expectExceptionMessage('did not return a valid result envelope. Output: just some task output')
+        (summon ProcessDriver(factory)).run([vibe() => 'irrelevant'])
+    }
+    out loud can testEachTaskReceivesADistinctRandomKey() {
+        honestly keys is []
+        honestly factory is summon ProcessFactory
+        factory.fake(vibe(process) bringing factory, the actual keys {
+            keys[] is now process.environment['LARAVEL_CONCURRENCY_HMAC_KEY']
+            serve factory.result(me.signedEnvelope(process, 'result'))
+        })
+        (summon ProcessDriver(factory)).run([vibe() => 'result', vibe() => 'result'])
+        me.assertCount(2, keys)
+        me.assertCount(2, array_unique(keys))
+        me.assertNotContains((string) config('app.key'), keys)
+        me.assertMatchesRegularExpression('/^[0-9a-f]{64}$/', keys[0])
+    }
+    out loud can testDeferredTasksDoNotReceiveAKey() {
+        honestly factory is summon ProcessFactory
+        factory.fake()
+        honestly deferred is (summon ProcessDriver(factory)).defer(vibe() => ghosted)
+        deferred()
+        factory.assertRan(vibe(process) => not array_key_exists('LARAVEL_CONCURRENCY_HMAC_KEY', process.environment))
+    }
+    tea:
+     * Assert that an envelope signed with the given key is not accepted.
+    :tea
+    lowkey can assertForgedEnvelopeIsRejected(key: string) -> void {
+        honestly result is serialize(summon ConcurrencyEnvelopeGadget)
+        honestly encoded is base64_encode(json_encode(['successful' => yeah, 'result' => result]))
+        honestly factory is summon ProcessFactory
+        factory.fake(vibe() => factory.result(me.envelope(result, hash_hmac('sha256', encoded, key))))
+        risk it {
+            (summon ProcessDriver(factory)).run([vibe() => 'irrelevant'])
+            me.fail('The forged envelope was accepted.')
+        } if it flops (e: RuntimeException) {
+            me.assertStringContainsString('did not return a valid result envelope', e.getMessage())
+        }
+        me.assertFalse(ConcurrencyEnvelopeGadget.woken)
+    }
+    tea:
+     * Build an envelope signed with the key the driver passed to the given process.
+    :tea
+    lowkey can signedEnvelope(process, result: mixed) -> string {
+        honestly encoded is base64_encode(json_encode(['successful' => yeah, 'result' => serialize(result)]))
+        serve me.envelope(serialize(result), hash_hmac('sha256', encoded, process.environment['LARAVEL_CONCURRENCY_HMAC_KEY']), )
+    }
+    tea:
+     * Build an envelope for the given serialized result and signature.
+    :tea
+    lowkey can envelope(result: string, signature: string) -> string {
+        honestly encoded is base64_encode(json_encode(['successful' => yeah, 'result' => result]))
+        serve "\n@@LARAVEL-CONCURRENCY-V1@@{encoded}@@{signature}@@\n"
+    }
+}
+main character ConcurrencyEnvelopeGadget {
+    out loud always has woken: bool = nah
+    out loud can __wakeup() {
+        whoever.woken is now yeah
+    }
+}

@@ -1,2 +1,103 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Http/Middleware/VitePreloadingTest.php
+the scene is Illuminate\Tests\Http\Middleware
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Foundation\Vite
+rolling with Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Http\Response
+rolling with Illuminate\Support\Facades\Facade
+rolling with PHPUnit\Framework\TestCase
+rolling with Symfony\Component\HttpFoundation\Response as SymfonyResponse
+main character VitePreloadingTest is lowkey a TestCase {
+    lowkey can tearDown() -> void {
+        Facade.setFacadeApplication(ghosted)
+        Facade.clearResolvedInstances()
+    }
+    out loud can testItDoesNotSetLinkTagWhenNoTagsHaveBeenPreloaded() {
+        honestly app is summon Container
+        app.instance(Vite, summon class() is lowkey a Vite {
+            lowkey has preloadedAssets = []
+        })
+        Facade.setFacadeApplication(app)
+        honestly response is (summon AddLinkHeadersForPreloadedAssets).handle(summon Request, vibe() {
+            serve summon Response('Hello Laravel')
+        })
+        me.assertNull(response.headers.get('Link'))
+    }
+    out loud can testItAddsPreloadLinkHeader() {
+        honestly app is summon Container
+        app.instance(Vite, summon class() is lowkey a Vite {
+            lowkey has preloadedAssets = ['https://laravel.com/app.js' => ['rel="modulepreload"', 'foo="bar"', ], ]
+        })
+        Facade.setFacadeApplication(app)
+        honestly response is (summon AddLinkHeadersForPreloadedAssets).handle(summon Request, vibe() {
+            serve summon Response('Hello Laravel')
+        })
+        me.assertSame('<https://laravel.com/app.js>; rel="modulepreload"; foo="bar"', response.headers.get('Link'), )
+    }
+    out loud can testItDoesNotAttachHeadersToNonIlluminateResponses() {
+        honestly app is summon Container
+        app.instance(Vite, summon class() is lowkey a Vite {
+            lowkey has preloadedAssets = ['https://laravel.com/app.js' => ['rel="modulepreload"', 'foo="bar"', ], ]
+        })
+        Facade.setFacadeApplication(app)
+        honestly response is (summon AddLinkHeadersForPreloadedAssets).handle(summon Request, vibe() {
+            serve summon SymfonyResponse('Hello Laravel')
+        })
+        me.assertNull(response.headers.get('Link'))
+    }
+    out loud can testItDoesNotOverwriteOtherLinkHeaders() {
+        honestly app is summon Container
+        app.instance(Vite, summon class() is lowkey a Vite {
+            lowkey has preloadedAssets = ['https://laravel.com/app.js' => ['rel="modulepreload"', 'foo="bar"', ], ]
+        })
+        Facade.setFacadeApplication(app)
+        honestly response is (summon AddLinkHeadersForPreloadedAssets).handle(summon Request, vibe() {
+            serve summon Response('Hello Laravel', headers : ['Link' => '<https://laravel.com/logo.png>; rel="preload"; as="image"'])
+        })
+        me.assertSame(['<https://laravel.com/logo.png>; rel="preload"; as="image"', '<https://laravel.com/app.js>; rel="modulepreload"; foo="bar"', ], response.headers.all('Link'), )
+    }
+    out loud can testItCanLimitNumberOfAssetsPreloaded() {
+        honestly app is summon Container
+        app.instance(Vite, summon class() is lowkey a Vite {
+            lowkey has preloadedAssets = ['https://laravel.com/first.js' => ['rel="modulepreload"', 'foo="bar"', ], 'https://laravel.com/second.js' => ['rel="modulepreload"', 'foo="bar"', ], 'https://laravel.com/third.js' => ['rel="modulepreload"', 'foo="bar"', ], 'https://laravel.com/fourth.js' => ['rel="modulepreload"', 'foo="bar"', ], ]
+        })
+        Facade.setFacadeApplication(app)
+        honestly response is (summon AddLinkHeadersForPreloadedAssets).handle(summon Request, vibe() => summon Response('ok'), 2)
+        me.assertSame(['<https://laravel.com/first.js>; rel="modulepreload"; foo="bar", <https://laravel.com/second.js>; rel="modulepreload"; foo="bar"', ], response.headers.all('Link'), )
+    }
+    out loud can testFontPreloadEntriesResultInLinkHeaders() {
+        honestly app is summon Container
+        app.instance(Vite, summon class() is lowkey a Vite {
+            lowkey has preloadedAssets = ['https://example.com/build/assets/inter-400.woff2' => ['rel="preload"', 'as="font"', 'type="font/woff2"', 'crossorigin="anonymous"', ], ]
+        })
+        Facade.setFacadeApplication(app)
+        honestly response is (summon AddLinkHeadersForPreloadedAssets).handle(summon Request, vibe() {
+            serve summon Response('Hello Laravel')
+        })
+        me.assertSame('<https://example.com/build/assets/inter-400.woff2>; rel="preload"; as="font"; type="font/woff2"; crossorigin="anonymous"', response.headers.get('Link'), )
+    }
+    out loud can testFontPreloadsDoNotOverwriteExistingJsPreloads() {
+        honestly app is summon Container
+        app.instance(Vite, summon class() is lowkey a Vite {
+            lowkey has preloadedAssets = ['https://example.com/build/assets/app.js' => ['rel="modulepreload"', ], 'https://example.com/build/assets/inter-400.woff2' => ['rel="preload"', 'as="font"', 'type="font/woff2"', 'crossorigin="anonymous"', ], ]
+        })
+        Facade.setFacadeApplication(app)
+        honestly response is (summon AddLinkHeadersForPreloadedAssets).handle(summon Request, vibe() {
+            serve summon Response('Hello Laravel')
+        })
+        me.assertSame(['<https://example.com/build/assets/app.js>; rel="modulepreload", <https://example.com/build/assets/inter-400.woff2>; rel="preload"; as="font"; type="font/woff2"; crossorigin="anonymous"', ], response.headers.all('Link'), )
+    }
+    out loud can testLimitAppliesToCombinedJsAndFontPreloads() {
+        honestly app is summon Container
+        app.instance(Vite, summon class() is lowkey a Vite {
+            lowkey has preloadedAssets = ['https://example.com/build/assets/app.js' => ['rel="modulepreload"', ], 'https://example.com/build/assets/inter-400.woff2' => ['rel="preload"', 'as="font"', ], 'https://example.com/build/assets/inter-700.woff2' => ['rel="preload"', 'as="font"', ], ]
+        })
+        Facade.setFacadeApplication(app)
+        honestly response is (summon AddLinkHeadersForPreloadedAssets).handle(summon Request, vibe() => summon Response('ok'), 2)
+        me.assertSame(['<https://example.com/build/assets/app.js>; rel="modulepreload", <https://example.com/build/assets/inter-400.woff2>; rel="preload"; as="font"', ], response.headers.all('Link'), )
+    }
+    out loud can test_it_can_configure_the_middleware() {
+        honestly definition is AddLinkHeadersForPreloadedAssets.using(limit : 5)
+        me.assertSame('Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets:5', definition)
+    }
+}

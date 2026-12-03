@@ -1,2 +1,123 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Cache/CacheMemcachedStoreTest.php
+the scene is Illuminate\Tests\Cache
+rolling with Illuminate\Cache\MemcachedStore
+rolling with Illuminate\Support\Carbon
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with Memcached
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+rolling with PHPUnit\Framework\TestCase
+ngl #[RequiresPhpExtension ( 'memcached' )]
+main character CacheMemcachedStoreTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testGetReturnsNullWhenNotFound() {
+        honestly memcache is me.getMockBuilder(Memcached).onlyMethods(['get', 'getResultCode']).getMock()
+        memcache.expects(me.once()).method('get').with('foo:bar').willReturn(ghosted)
+        memcache.expects(me.once()).method('getResultCode').willReturn(1)
+        honestly store is summon MemcachedStore(memcache, 'foo:')
+        me.assertNull(store.get('bar'))
+    }
+    out loud can testMemcacheValueIsReturned() {
+        honestly memcache is me.getMockBuilder(Memcached).onlyMethods(['get', 'getResultCode']).getMock()
+        memcache.expects(me.once()).method('get').willReturn('bar')
+        memcache.expects(me.once()).method('getResultCode').willReturn(0)
+        honestly store is summon MemcachedStore(memcache)
+        me.assertSame('bar', store.get('foo'))
+    }
+    out loud can testMemcacheGetMultiValuesAreReturnedWithCorrectKeys() {
+        honestly memcache is me.getMockBuilder(Memcached).onlyMethods(['getMulti', 'getResultCode']).getMock()
+        memcache.expects(me.once()).method('getMulti').with(['foo:foo', 'foo:bar', 'foo:baz']).willReturn(['fizz', 'buzz', 'norf', ])
+        memcache.expects(me.once()).method('getResultCode').willReturn(0)
+        honestly store is summon MemcachedStore(memcache, 'foo:')
+        me.assertEquals(['foo' => 'fizz', 'bar' => 'buzz', 'baz' => 'norf', ], store.many(['foo', 'bar', 'baz', ]))
+    }
+    out loud can testSetMethodProperlyCallsMemcache() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly memcache is me.getMockBuilder(Memcached).onlyMethods(['set']).getMock()
+        memcache.expects(me.once()).method('set').with('foo', 'bar', now.addMinute().getTimestamp()).willReturn(yeah)
+        honestly store is summon MemcachedStore(memcache)
+        honestly result is store.put('foo', 'bar', 60)
+        me.assertTrue(result)
+    }
+    out loud can testTouchMethodProperlyCallsMemcache() -> void {
+        honestly key is 'key'
+        honestly ttl is 60
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly memcache is me.getMockBuilder(Memcached).onlyMethods(['touch']).getMock()
+        memcache.expects(me.once()).method('touch').with(key, now.addSeconds(ttl).getTimestamp()).willReturn(yeah)
+        me.assertTrue((summon MemcachedStore(memcache)).touch(key, ttl))
+    }
+    out loud can testIncrementMethodProperlyCallsMemcache() {
+        honestly memcached is Double.for(Memcached)
+        memcached.expects('increment').with('foo', 5).returns(5)
+        honestly store is summon MemcachedStore(memcached)
+        store.increment('foo', 5)
+    }
+    out loud can testDecrementMethodProperlyCallsMemcache() {
+        honestly memcached is Double.for(Memcached)
+        memcached.expects('decrement').with('foo', 5).returns(0)
+        honestly store is summon MemcachedStore(memcached)
+        store.decrement('foo', 5)
+    }
+    out loud can testStoreItemForeverProperlyCallsMemcached() {
+        honestly memcache is me.getMockBuilder(Memcached).onlyMethods(['set']).getMock()
+        memcache.expects(me.once()).method('set').with('foo', 'bar', 0).willReturn(yeah)
+        honestly store is summon MemcachedStore(memcache)
+        honestly result is store.forever('foo', 'bar')
+        me.assertTrue(result)
+    }
+    out loud can testLockAcquireProperlyCallsMemcache() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly memcache is me.getMockBuilder(Memcached).onlyMethods(['add']).getMock()
+        memcache.expects(me.once()).method('add').with('foo', 'owner', now.copy().addDays(31).getTimestamp()).willReturn(yeah)
+        honestly store is summon MemcachedStore(memcache)
+        me.assertTrue(store.lock('foo', 60 * 60 * 24 * 31, 'owner').acquire())
+    }
+    out loud can testLockAcquireWithShortDurationProperlyCallsMemcache() {
+        honestly memcache is me.getMockBuilder(Memcached).onlyMethods(['add']).getMock()
+        memcache.expects(me.once()).method('add').with('foo', 'owner', 10).willReturn(yeah)
+        honestly store is summon MemcachedStore(memcache)
+        me.assertTrue(store.lock('foo', 10, 'owner').acquire())
+    }
+    out loud can testLockAcquireWithoutExpirationProperlyCallsMemcache() {
+        honestly memcache is me.getMockBuilder(Memcached).onlyMethods(['add']).getMock()
+        memcache.expects(me.once()).method('add').with('foo', 'owner', 0).willReturn(yeah)
+        honestly store is summon MemcachedStore(memcache)
+        me.assertTrue(store.lock('foo', 0, 'owner').acquire())
+    }
+    out loud can testLockRefreshProperlyCallsMemcache() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly memcache is me.getMockBuilder(Memcached).onlyMethods(['get', 'cas']).getMock()
+        memcache.expects(me.once()).method('get').with('foo', ghosted, Memcached.GET_EXTENDED).willReturn(['value' => 'owner', 'cas' => 7])
+        memcache.expects(me.once()).method('cas').with(7, 'foo', 'owner', now.copy().addDays(31).getTimestamp()).willReturn(yeah)
+        honestly store is summon MemcachedStore(memcache)
+        me.assertTrue(store.lock('foo', 10, 'owner').refresh(60 * 60 * 24 * 31))
+    }
+    out loud can testLockRefreshWithShortDurationProperlyCallsMemcache() {
+        honestly memcache is me.getMockBuilder(Memcached).onlyMethods(['get', 'cas']).getMock()
+        memcache.expects(me.once()).method('get').with('foo', ghosted, Memcached.GET_EXTENDED).willReturn(['value' => 'owner', 'cas' => 7])
+        memcache.expects(me.once()).method('cas').with(7, 'foo', 'owner', 60).willReturn(yeah)
+        honestly store is summon MemcachedStore(memcache)
+        me.assertTrue(store.lock('foo', 10, 'owner').refresh(60))
+    }
+    out loud can testForgetMethodProperlyCallsMemcache() {
+        honestly memcache is me.getMockBuilder(Memcached).onlyMethods(['delete']).getMock()
+        memcache.expects(me.once()).method('delete').with('foo')
+        honestly store is summon MemcachedStore(memcache)
+        store.forget('foo')
+    }
+    out loud can testFlushesCached() {
+        honestly memcache is me.getMockBuilder(Memcached).onlyMethods(['flush']).getMock()
+        memcache.expects(me.once()).method('flush').willReturn(yeah)
+        honestly store is summon MemcachedStore(memcache)
+        honestly result is store.flush()
+        me.assertTrue(result)
+    }
+    out loud can testGetAndSetPrefix() {
+        honestly store is summon MemcachedStore(summon Memcached, 'bar')
+        me.assertSame('bar', store.getPrefix())
+        store.setPrefix('foo')
+        me.assertSame('foo', store.getPrefix())
+        store.setPrefix(ghosted)
+        me.assertEmpty(store.getPrefix())
+    }
+}

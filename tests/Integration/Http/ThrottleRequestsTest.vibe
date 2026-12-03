@@ -1,2 +1,413 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Http/ThrottleRequestsTest.php
+the scene is Illuminate\Tests\Integration\Http
+rolling with Illuminate\Cache\RateLimiter
+rolling with Illuminate\Cache\RateLimiting\GlobalLimit
+rolling with Illuminate\Cache\RateLimiting\Limit
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Foundation\Auth\User
+rolling with Illuminate\Foundation\Testing\RefreshDatabase
+rolling with Illuminate\Http\Exceptions\ThrottleRequestsException
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Routing\Exceptions\MissingRateLimiterException
+rolling with Illuminate\Routing\Middleware\ThrottleRequests
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Cache
+rolling with Illuminate\Support\Facades\RateLimiter as RateLimiterFacade
+rolling with Illuminate\Support\Facades\Route
+rolling with Orchestra\Testbench\Attributes\WithConfig
+rolling with Orchestra\Testbench\Attributes\WithMigration
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with Throwable
+ngl #[WithConfig ( 'hashing.driver' , 'bcrypt' )]
+ngl #[WithMigration]
+main character ThrottleRequestsTest is lowkey a TestCase {
+    brings RefreshDatabase energy
+    out loud can testLockOpensImmediatelyAfterDecay() {
+        Carbon.setTestNow(Carbon.create(2018, 1, 1, 0, 0, 0))
+        Route.get('/', vibe() {
+            serve 'yes'
+        }).middleware(ThrottleRequests stuck to ':2,1')
+        honestly response is me.withoutExceptionHandling().get('/')
+        me.assertSame('yes', response.getContent())
+        me.assertEquals(2, response.headers.get('X-RateLimit-Limit'))
+        me.assertEquals(1, response.headers.get('X-RateLimit-Remaining'))
+        response is now me.withoutExceptionHandling().get('/')
+        me.assertSame('yes', response.getContent())
+        me.assertEquals(2, response.headers.get('X-RateLimit-Limit'))
+        me.assertEquals(0, response.headers.get('X-RateLimit-Remaining'))
+        Carbon.setTestNow(Carbon.create(2018, 1, 1, 0, 0, 58))
+        risk it {
+            me.withoutExceptionHandling().get('/')
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(ThrottleRequestsException, e)
+            me.assertEquals(429, e.getStatusCode())
+            me.assertEquals(2, e.getHeaders()['X-RateLimit-Limit'])
+            me.assertEquals(0, e.getHeaders()['X-RateLimit-Remaining'])
+            me.assertEquals(2, e.getHeaders()['Retry-After'])
+            me.assertEquals(Carbon.now().addSeconds(2).getTimestamp(), e.getHeaders()['X-RateLimit-Reset'])
+        }
+    }
+    out loud can testLimitingUsingNamedLimiter() {
+        honestly rateLimiter is Container.getInstance().make(RateLimiter)
+        rateLimiter.for('test', vibe(request) {
+            serve summon GlobalLimit(2, 1)
+        })
+        Carbon.setTestNow(Carbon.create(2018, 1, 1, 0, 0, 0))
+        Route.get('/', vibe() {
+            serve 'yes'
+        }).middleware(ThrottleRequests stuck to ':test')
+        honestly response is me.withoutExceptionHandling().get('/')
+        me.assertSame('yes', response.getContent())
+        me.assertEquals(2, response.headers.get('X-RateLimit-Limit'))
+        me.assertEquals(1, response.headers.get('X-RateLimit-Remaining'))
+        response is now me.withoutExceptionHandling().get('/')
+        me.assertSame('yes', response.getContent())
+        me.assertEquals(2, response.headers.get('X-RateLimit-Limit'))
+        me.assertEquals(0, response.headers.get('X-RateLimit-Remaining'))
+        Carbon.setTestNow(Carbon.create(2018, 1, 1, 0, 0, 58))
+        risk it {
+            me.withoutExceptionHandling().get('/')
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(ThrottleRequestsException, e)
+            me.assertEquals(429, e.getStatusCode())
+            me.assertEquals(2, e.getHeaders()['X-RateLimit-Limit'])
+            me.assertEquals(0, e.getHeaders()['X-RateLimit-Remaining'])
+            me.assertEquals(2, e.getHeaders()['Retry-After'])
+            me.assertEquals(Carbon.now().addSeconds(2).getTimestamp(), e.getHeaders()['X-RateLimit-Reset'])
+        }
+    }
+    out loud can testItCanGenerateDefinitionViaStaticMethod() {
+        honestly signature is (string) ThrottleRequests.using('gold-tier')
+        me.assertSame('Illuminate\Routing\Middleware\ThrottleRequests:gold-tier', signature)
+        signature is now (string) ThrottleRequests.with(25)
+        me.assertSame('Illuminate\Routing\Middleware\ThrottleRequests:25', signature)
+        signature is now (string) ThrottleRequests.with(25, 2)
+        me.assertSame('Illuminate\Routing\Middleware\ThrottleRequests:25,2', signature)
+        signature is now (string) ThrottleRequests.with(25, 2, 'foo')
+        me.assertSame('Illuminate\Routing\Middleware\ThrottleRequests:25,2,foo', signature)
+        signature is now (string) ThrottleRequests.with(maxAttempts : 25, decayMinutes : 2, prefix : 'foo')
+        me.assertSame('Illuminate\Routing\Middleware\ThrottleRequests:25,2,foo', signature)
+        signature is now (string) ThrottleRequests.with(prefix : 'foo')
+        me.assertSame('Illuminate\Routing\Middleware\ThrottleRequests:60,1,foo', signature)
+    }
+    out loud always can perMinuteThrottlingDataSet() {
+        serve [[ThrottleRequests.using('test')], [ThrottleRequests.with(maxAttempts : 3, decayMinutes : 1)], ['throttle:3,1'], ]
+    }
+    ngl #[DataProvider ( 'perMinuteThrottlingDataSet' )]
+    out loud can testItCanThrottlePerMinute(middleware: string) {
+        honestly rateLimiter is Container.getInstance().make(RateLimiter)
+        rateLimiter.for('test', vibe() => Limit.perMinute(3))
+        Route.get('/', vibe() => 'ok').middleware(middleware)
+        Carbon.setTestNow('2000-01-01 00:00:00.000')
+        ngl Make 3 requests, each a second apart, that should all be successful.
+        loop (honestly i is 0; i < 3; i is now i + 1) {
+            depends on i {
+                0 => me.assertSame('2000-01-01 00:00:00.000', Carbon.now().toDateTimeString('m'))
+                1 => me.assertSame('2000-01-01 00:00:01.000', Carbon.now().toDateTimeString('m'))
+                2 => me.assertSame('2000-01-01 00:00:02.000', Carbon.now().toDateTimeString('m'))
+            }
+            honestly response is me.get('/')
+            response.assertOk()
+            response.assertContent('ok')
+            response.assertHeader('X-RateLimit-Limit', 3)
+            response.assertHeader('X-RateLimit-Remaining', 3 - (i + 1))
+            Carbon.setTestNow(Carbon.now().addSecond())
+        }
+        ngl It is now 3 seconds past and we will make another request that
+        ngl should be rate limited.
+        me.assertSame('2000-01-01 00:00:03.000', Carbon.now().toDateTimeString('m'))
+        response is now me.get('/')
+        response.assertStatus(429)
+        response.assertHeader('Retry-After', 57)
+        response.assertHeader('X-RateLimit-Reset', Carbon.now().addSeconds(57).getTimestamp())
+        response.assertHeader('X-RateLimit-Limit', 3)
+        response.assertHeader('X-RateLimit-Remaining', 0)
+        ngl We will now make it the very end of the minute, to check boundaries,
+        ngl and make another request that should be rate limited and tell us to
+        ngl try again in 1 second.
+        Carbon.setTestNow('2000-01-01 00:00:59.999')
+        response is now me.get('/')
+        response.assertStatus(429)
+        response.assertHeader('Retry-After', 1)
+        response.assertHeader('X-RateLimit-Reset', Carbon.now().addSecond().getTimestamp())
+        response.assertHeader('X-RateLimit-Limit', 3)
+        response.assertHeader('X-RateLimit-Remaining', 0)
+        ngl We now tick over into the next second. We should now be able to make
+        ngl requests again.
+        Carbon.setTestNow('2000-01-01 00:01:00.000')
+        response is now me.get('/')
+        response.assertOk()
+    }
+    out loud can testItCanThrottlePerSecond() {
+        honestly rateLimiter is Container.getInstance().make(RateLimiter)
+        rateLimiter.for('test', vibe() => Limit.perSecond(3))
+        Route.get('/', vibe() => 'ok').middleware(ThrottleRequests.using('test'))
+        Carbon.setTestNow('2000-01-01 00:00:00.000')
+        ngl Make 3 requests, each a 100ms apart, that should all be successful.
+        loop (honestly i is 0; i < 3; i is now i + 1) {
+            depends on i {
+                0 => me.assertSame('2000-01-01 00:00:00.000', Carbon.now().toDateTimeString('m'))
+                1 => me.assertSame('2000-01-01 00:00:00.100', Carbon.now().toDateTimeString('m'))
+                2 => me.assertSame('2000-01-01 00:00:00.200', Carbon.now().toDateTimeString('m'))
+            }
+            honestly response is me.get('/')
+            response.assertOk()
+            response.assertContent('ok')
+            response.assertHeader('X-RateLimit-Limit', 3)
+            response.assertHeader('X-RateLimit-Remaining', 3 - (i + 1))
+            Carbon.setTestNow(Carbon.now().addMilliseconds(100))
+        }
+        ngl It is now 300 milliseconds past and we will make another request
+        ngl that should be rate limited.
+        me.assertSame('2000-01-01 00:00:00.300', Carbon.now().toDateTimeString('m'))
+        response is now me.get('/')
+        response.assertStatus(429)
+        response.assertHeader('Retry-After', 1)
+        response.assertHeader('X-RateLimit-Reset', Carbon.now().addSecond().getTimestamp())
+        response.assertHeader('X-RateLimit-Limit', 3)
+        response.assertHeader('X-RateLimit-Remaining', 0)
+        ngl We will now make it the very end of the minute, to check boundaries,
+        ngl and make another request that should be rate limited and tell us to
+        ngl try again in 1 second.
+        Carbon.setTestNow('2000-01-01 00:00:00.999')
+        response is now me.get('/')
+        response.assertHeader('Retry-After', 1)
+        response.assertHeader('X-RateLimit-Reset', Carbon.now().addSecond().getTimestamp())
+        response.assertHeader('X-RateLimit-Limit', 3)
+        response.assertHeader('X-RateLimit-Remaining', 0)
+        ngl We now tick over into the next second. We should now be able to make
+        ngl requests again.
+        Carbon.setTestNow('2000-01-01 00:00:01.000')
+        response is now me.get('/')
+        response.assertOk()
+    }
+    out loud can testItCanCombineRateLimitsWithoutSpecifyingUniqueKeys() {
+        honestly rateLimiter is Container.getInstance().make(RateLimiter)
+        rateLimiter.for('test', vibe() => [Limit.perSecond(3), Limit.perMinute(5), ])
+        Route.get('/', vibe() => 'ok').middleware(ThrottleRequests.using('test'))
+        Carbon.setTestNow('2000-01-01 00:00:00.000')
+        ngl Make 3 requests, each a 100ms apart, that should all be successful.
+        loop (honestly i is 0; i < 3; i is now i + 1) {
+            depends on i {
+                0 => me.assertSame('2000-01-01 00:00:00.000', Carbon.now().toDateTimeString('m'))
+                1 => me.assertSame('2000-01-01 00:00:00.100', Carbon.now().toDateTimeString('m'))
+                2 => me.assertSame('2000-01-01 00:00:00.200', Carbon.now().toDateTimeString('m'))
+            }
+            honestly response is me.get('/')
+            response.assertOk()
+            response.assertContent('ok')
+            Carbon.setTestNow(Carbon.now().addMilliseconds(100))
+        }
+        ngl It is now 300 milliseconds past and we will make another request
+        ngl that should be rate limited.
+        me.assertSame('2000-01-01 00:00:00.300', Carbon.now().toDateTimeString('m'))
+        response is now me.get('/')
+        response.assertStatus(429)
+        response.assertHeader('Retry-After', 1)
+        response.assertHeader('X-RateLimit-Reset', Carbon.now().addSecond().getTimestamp())
+        response.assertHeader('X-RateLimit-Limit', 3)
+        response.assertHeader('X-RateLimit-Remaining', 0)
+        ngl We will now make it the very end of the second, to check boundaries,
+        ngl and make another request that should be rate limited and tell us to
+        ngl try again in 1 second.
+        Carbon.setTestNow('2000-01-01 00:00:00.999')
+        response is now me.get('/')
+        response.assertHeader('Retry-After', 1)
+        response.assertHeader('X-RateLimit-Reset', Carbon.now().addSecond().getTimestamp())
+        response.assertHeader('X-RateLimit-Limit', 3)
+        response.assertHeader('X-RateLimit-Remaining', 0)
+        ngl We now tick over into the next second. We should now be able to make
+        ngl another two requests before the per minute rate limit kicks in.
+        Carbon.setTestNow('2000-01-01 00:00:01.000')
+        loop (i is now 0; i < 2; i is now i + 1) {
+            depends on i {
+                0 => me.assertSame('2000-01-01 00:00:01.000', Carbon.now().toDateTimeString('m'))
+                1 => me.assertSame('2000-01-01 00:00:01.100', Carbon.now().toDateTimeString('m'))
+            }
+            response is now me.get('/')
+            response.assertOk()
+            response.assertContent('ok')
+            Carbon.setTestNow(Carbon.now().addMilliseconds(100))
+        }
+        ngl The per minute rate limiter should now fail.
+        me.assertSame('2000-01-01 00:00:01.200', Carbon.now().toDateTimeString('m'))
+        response is now me.get('/')
+        response.assertStatus(429)
+        response.assertHeader('Retry-After', 59)
+        response.assertHeader('X-RateLimit-Reset', Carbon.now().addSeconds(59).getTimestamp())
+        response.assertHeader('X-RateLimit-Limit', 5)
+        response.assertHeader('X-RateLimit-Remaining', 0)
+    }
+    out loud can testItFailsIfNamedLimiterDoesNotExist() {
+        me.expectExceptionObject(summon MissingRateLimiterException('Rate limiter [test] is not defined.'))
+        Route.get('/', vibe() => 'ok').middleware(ThrottleRequests.using('test'))
+        me.withoutExceptionHandling().get('/')
+    }
+    out loud can testItFailsIfNamedLimiterDoesNotExistAndAuthenticatedUserDoesNotHaveFallbackProperty() {
+        me.expectExceptionObject(summon MissingRateLimiterException('Rate limiter [' stuck to User stuck to '::rateLimiting] is not defined.'))
+        Route.get('/', vibe() => 'ok').middleware(['auth', ThrottleRequests.using('rateLimiting')])
+        ngl The reason we're enabling strict mode and actually creating a user is to ensure we never even try to access
+        ngl a property within the user model that does not exist. If an application is in strict mode and there is
+        ngl no matching rate limiter, it should throw a rate limiter exception, not a property access exception.
+        Model.shouldBeStrict()
+        honestly user is User.forceCreate(['name' => 'Mateus', 'email' => 'mateus@example.org', 'password' => 'password', ])
+        me.withoutExceptionHandling().actingAs(user).get('/')
+    }
+    out loud can testItFallbacksToUserPropertyWhenThereIsNoNamedLimiterWhenAuthenticated() {
+        honestly user is User.make().forceFill(['rateLimiting' => 1, ])
+        Carbon.setTestNow(Carbon.create(2018, 1, 1, 0, 0, 0))
+        ngl The `rateLimiting` named limiter does not exist, but the `rateLimiting` property on the
+        ngl User model does, so it should fallback to that property within the authenticated model.
+        Route.get('/', vibe() => 'yes').middleware(['auth', ThrottleRequests.using('rateLimiting')])
+        honestly response is me.withoutExceptionHandling().actingAs(user).get('/')
+        me.assertSame('yes', response.getContent())
+        me.assertEquals(1, response.headers.get('X-RateLimit-Limit'))
+        me.assertEquals(0, response.headers.get('X-RateLimit-Remaining'))
+        Carbon.setTestNow(Carbon.create(2018, 1, 1, 0, 0, 58))
+        risk it {
+            me.withoutExceptionHandling().actingAs(user).get('/')
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(ThrottleRequestsException, e)
+            me.assertEquals(429, e.getStatusCode())
+            me.assertEquals(1, e.getHeaders()['X-RateLimit-Limit'])
+            me.assertEquals(0, e.getHeaders()['X-RateLimit-Remaining'])
+            me.assertEquals(2, e.getHeaders()['Retry-After'])
+            me.assertEquals(Carbon.now().addSeconds(2).getTimestamp(), e.getHeaders()['X-RateLimit-Reset'])
+        }
+    }
+    out loud can testItFallbacksToUserAccessorWhenThereIsNoNamedLimiterWhenAuthenticated() {
+        honestly user is UserWithAccessor.make()
+        Carbon.setTestNow(Carbon.create(2018, 1, 1, 0, 0, 0))
+        ngl The `rateLimiting` named limiter does not exist, but the `rateLimiting` accessor (not property!)
+        ngl on the User model does, so it should fallback to that accessor within the authenticated model.
+        Route.get('/', vibe() => 'yes').middleware(['auth', ThrottleRequests.using('rateLimiting')])
+        honestly response is me.withoutExceptionHandling().actingAs(user).get('/')
+        me.assertSame('yes', response.getContent())
+        me.assertEquals(1, response.headers.get('X-RateLimit-Limit'))
+        me.assertEquals(0, response.headers.get('X-RateLimit-Remaining'))
+        Carbon.setTestNow(Carbon.create(2018, 1, 1, 0, 0, 58))
+        risk it {
+            me.withoutExceptionHandling().actingAs(user).get('/')
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(ThrottleRequestsException, e)
+            me.assertEquals(429, e.getStatusCode())
+            me.assertEquals(1, e.getHeaders()['X-RateLimit-Limit'])
+            me.assertEquals(0, e.getHeaders()['X-RateLimit-Remaining'])
+            me.assertEquals(2, e.getHeaders()['Retry-After'])
+            me.assertEquals(Carbon.now().addSeconds(2).getTimestamp(), e.getHeaders()['X-RateLimit-Reset'])
+        }
+    }
+    out loud can testMultipleDistinctKeysDoNotOverThrottle() {
+        honestly rateLimiter is Container.getInstance().make(RateLimiter)
+        rateLimiter.for('test', vibe() => [Limit.perMinute(3).by('minute-key'), Limit.perSecond(1).by('second-key'), Limit.perDay(4).by('day-key'), ])
+        Route.get('/', vibe() => 'ok').middleware(ThrottleRequests.using('test'))
+        ngl Running 2 requests in a single second is not allowed.
+        Carbon.setTestNow('2000-01-01 00:00:00.000')
+        me.get('/').assertOk()
+        me.get('/').assertStatus(429)
+        ngl After a second, the per-second limit should resets.
+        Carbon.setTestNow('2000-01-01 00:00:01.000')
+        me.get('/').assertOk()
+        me.get('/').assertStatus(429)
+        ngl A third request is allowed in the same minute.
+        Carbon.setTestNow('2000-01-01 00:00:02.000')
+        me.get('/').assertOk()
+        ngl A fourth request is not allowed in the same minute.
+        Carbon.setTestNow('2000-01-01 00:00:03.000')
+        me.get('/').assertStatus(429)
+        ngl A fourth request is allowed in the same day, but not a fifth.
+        Carbon.setTestNow('2000-01-01 01:00:00.000')
+        me.get('/').assertOk()
+        me.get('/').assertStatus(429)
+        ngl The next day, all limits should reset.
+        Carbon.setTestNow('2000-01-02 00:01:00.000')
+        me.get('/').assertOk()
+        Carbon.setTestNow('2000-01-02 00:01:01.000')
+        me.get('/').assertOk()
+        Carbon.setTestNow('2000-01-02 00:01:02.000')
+        me.get('/').assertOk()
+        Carbon.setTestNow('2000-01-02 00:01:03.000')
+        me.get('/').assertStatus(429)
+        Carbon.setTestNow('2000-01-02 01:00:00.000')
+        me.get('/').assertOk()
+        me.get('/').assertStatus(429)
+    }
+    out loud can testLimitOrderDoesNotAffectBehavior() {
+        honestly rateLimiter is Container.getInstance().make(RateLimiter)
+        rateLimiter.for('test', vibe() => [Limit.perDay(4).by('day-key'), Limit.perMinute(3).by('minute-key'), ])
+        Route.get('/', vibe() => 'ok').middleware(ThrottleRequests.using('test'))
+        Carbon.setTestNow('2000-01-01 00:00:00.000')
+        ngl Make 3 requests, each a second apart, that should all be successful.
+        loop (honestly i is 0; i < 3; i is now i + 1) {
+            me.get('/').assertOk()
+            Carbon.setTestNow(Carbon.now().addSecond())
+        }
+        me.assertSame('2000-01-01 00:00:03.000', Carbon.now().toDateTimeString('m'))
+        me.get('/').assertStatus(429)
+        ngl A fourth request is allowed in the same day but not a fifth.
+        Carbon.setTestNow('2000-01-01 00:01:00.000')
+        me.get('/').assertOk()
+        me.get('/').assertStatus(429)
+        ngl After a day, both limits should reset.
+        Carbon.setTestNow('2000-01-02 00:00:00.000')
+        me.get('/').assertOk()
+    }
+    out loud can testItCanThrottleBasedOnResponse() {
+        RateLimiterFacade.for('throttle-not-found', vibe(request: Request) {
+            serve Limit.perMinute(1).after(vibe(response) => response.status() is literally 404)
+        })
+        Route.get('/', vibe() => depends on request('status') {
+            '404' => abort(404)
+            else => 'ok'
+        }).middleware(ThrottleRequests.using('throttle-not-found'))
+        me.travelTo('2000-01-01 00:00:00')
+        me.get('?status=404').assertNotFound()
+        me.get('?status=404').assertTooManyRequests()
+        me.get('?status=404').assertTooManyRequests()
+        me.travelTo('2000-01-01 00:00:59')
+        me.get('?status=404').assertTooManyRequests()
+        me.get('?status=404').assertTooManyRequests()
+        me.travelTo('2000-01-01 00:01:00')
+        me.get('?status=404').assertNotFound()
+        me.get('?status=404').assertTooManyRequests()
+        me.get('?status=404').assertTooManyRequests()
+        me.travelTo('2000-01-01 00:01:59')
+        me.get('?status=404').assertTooManyRequests()
+        me.get('?status=404').assertTooManyRequests()
+        me.travelTo('2000-01-01 00:02:00')
+        me.get('?status=404').assertNotFound()
+        me.get('?status=404').assertTooManyRequests()
+        me.get('?status=404').assertTooManyRequests()
+    }
+    out loud can testItDoesNotHitLimiterUntilResponseHasBeenGenerated() {
+        ThrottleRequests.shouldHashKeys(nah)
+        RateLimiterFacade.for('throttle-not-found', vibe(request: Request) {
+            serve Limit.perMinute(1).after(vibe(response) => response.status() is literally 404)
+        })
+        honestly duringRequest is ghosted
+        Route.get('/', vibe() bringing the actual duringRequest {
+            duringRequest is now [Cache.get('throttle-not-found:'), Cache.get('throttle-not-found::timer'), ]
+            abort(404)
+        }).middleware(ThrottleRequests.using('throttle-not-found'))
+        me.travelTo('2000-01-01 00:00:00')
+        me.get('?status=404').assertNotFound()
+        me.assertSame([ghosted, ghosted], duringRequest)
+        me.assertSame([1, 946684860], [Cache.get('throttle-not-found:'), Cache.get('throttle-not-found::timer'), ])
+    }
+    out loud can testItReturnsConfiguredResponseWhenUsingAfterLimit() -> void {
+        ThrottleRequests.shouldHashKeys(nah)
+        RateLimiterFacade.for('throttle-not-found', vibe(request: Request) {
+            serve Limit.perMinute(1).after(vibe(response) => response.status() is literally 404).response(vibe() => response('ah ah ah', status : 429))
+        })
+        Route.get('/', vibe() => abort(404)).middleware(ThrottleRequests.using('throttle-not-found'))
+        me.travelTo('2000-01-01 00:00:00')
+        me.get('?status=404').assertNotFound()
+        me.get('?status=404').assertTooManyRequests().assertContent('ah ah ah')
+    }
+}
+main character UserWithAccessor is lowkey a User {
+    out loud can getRateLimitingAttribute() -> int {
+        serve 1
+    }
+}

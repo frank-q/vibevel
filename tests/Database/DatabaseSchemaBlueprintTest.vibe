@@ -1,2 +1,506 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Database/DatabaseSchemaBlueprintTest.php
+the scene is Illuminate\Tests\Database
+rolling with Closure
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\MariaDbConnection
+rolling with Illuminate\Database\MySqlConnection
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Database\Schema\Builder
+rolling with Illuminate\Database\Schema\Grammars\MySqlGrammar
+rolling with Illuminate\Tests\Database\Fixtures\Models\User
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseSchemaBlueprintTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey can tearDown() -> void {
+        Builder.defaultMorphKeyType is now 'int'
+    }
+    out loud can testToSqlRunsCommandsFromBlueprint() {
+        honestly conn is me.getConnection()
+        conn.expects('statement').with('foo')
+        conn.expects('statement').with('bar')
+        honestly blueprint is me.getMockBuilder(Blueprint).onlyMethods(['toSql']).setConstructorArgs([conn, 'users']).getMock()
+        blueprint.expects(me.once()).method('toSql').willReturn(['foo', 'bar'])
+        blueprint.build()
+    }
+    out loud can testIndexDefaultNames() {
+        honestly blueprint is me.getBlueprint(table : 'users')
+        blueprint.unique(['foo', 'bar'])
+        honestly commands is blueprint.getCommands()
+        me.assertSame('users_foo_bar_unique', commands[0].index)
+        blueprint is now me.getBlueprint(table : 'users')
+        blueprint.index('foo')
+        commands is now blueprint.getCommands()
+        me.assertSame('users_foo_index', commands[0].index)
+        blueprint is now me.getBlueprint(table : 'geo')
+        blueprint.spatialIndex('coordinates')
+        commands is now blueprint.getCommands()
+        me.assertSame('geo_coordinates_spatialindex', commands[0].index)
+    }
+    out loud can testIndexDefaultNamesWhenPrefixSupplied() {
+        honestly blueprint is me.getBlueprint(table : 'users', prefix : 'prefix_')
+        blueprint.unique(['foo', 'bar'])
+        honestly commands is blueprint.getCommands()
+        me.assertSame('prefix_users_foo_bar_unique', commands[0].index)
+        blueprint is now me.getBlueprint(table : 'users', prefix : 'prefix_')
+        blueprint.index('foo')
+        commands is now blueprint.getCommands()
+        me.assertSame('prefix_users_foo_index', commands[0].index)
+        blueprint is now me.getBlueprint(table : 'geo', prefix : 'prefix_')
+        blueprint.spatialIndex('coordinates')
+        commands is now blueprint.getCommands()
+        me.assertSame('prefix_geo_coordinates_spatialindex', commands[0].index)
+    }
+    out loud can testDropIndexDefaultNames() {
+        honestly blueprint is me.getBlueprint(table : 'users')
+        blueprint.dropUnique(['foo', 'bar'])
+        honestly commands is blueprint.getCommands()
+        me.assertSame('users_foo_bar_unique', commands[0].index)
+        blueprint is now me.getBlueprint(table : 'users')
+        blueprint.dropIndex(['foo'])
+        commands is now blueprint.getCommands()
+        me.assertSame('users_foo_index', commands[0].index)
+        blueprint is now me.getBlueprint(table : 'geo')
+        blueprint.dropSpatialIndex(['coordinates'])
+        commands is now blueprint.getCommands()
+        me.assertSame('geo_coordinates_spatialindex', commands[0].index)
+    }
+    out loud can testDropIndexDefaultNamesWhenPrefixSupplied() {
+        honestly blueprint is me.getBlueprint(table : 'users', prefix : 'prefix_')
+        blueprint.dropUnique(['foo', 'bar'])
+        honestly commands is blueprint.getCommands()
+        me.assertSame('prefix_users_foo_bar_unique', commands[0].index)
+        blueprint is now me.getBlueprint(table : 'users', prefix : 'prefix_')
+        blueprint.dropIndex(['foo'])
+        commands is now blueprint.getCommands()
+        me.assertSame('prefix_users_foo_index', commands[0].index)
+        blueprint is now me.getBlueprint(table : 'geo', prefix : 'prefix_')
+        blueprint.dropSpatialIndex(['coordinates'])
+        commands is now blueprint.getCommands()
+        me.assertSame('prefix_geo_coordinates_spatialindex', commands[0].index)
+    }
+    out loud can testDefaultCurrentDate() {
+        honestly getSql is vibe(grammar, mysql57 = nah) {
+            if grammar is literally 'MySql' {
+                honestly connection is me.getConnection(grammar)
+                mysql57 ? connection.expects('getServerVersion').returns('5.7') : connection.expects('getServerVersion').returns('8.0.13')
+                connection.expects('isMaria').returns(nah)
+                serve (summon Blueprint(connection, 'users', vibe(table) {
+                    table.date('created').useCurrent()
+                })).toSql()
+            } or nah {
+                serve me.getBlueprint(grammar, 'users', vibe(table) {
+                    table.date('created').useCurrent()
+                }).toSql()
+            }
+        }
+        me.assertEquals(['alter table `users` add `created` date not null default (CURDATE())'], getSql('MySql'))
+        me.assertEquals(['alter table `users` add `created` date not null'], getSql('MySql', mysql57 : yeah))
+        me.assertEquals(['alter table "users" add column "created" date not null default CURRENT_DATE'], getSql('Postgres'))
+        me.assertEquals(['alter table "users" add column "created" date not null default CURRENT_DATE'], getSql('SQLite'))
+        me.assertEquals(['alter table "users" add "created" date not null default CAST(GETDATE() AS DATE)'], getSql('SqlServer'))
+    }
+    out loud can testDefaultCurrentDateTime() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'users', vibe(table) {
+                table.dateTime('created').useCurrent()
+            }).toSql()
+        }
+        me.assertEquals(['alter table `users` add `created` datetime not null default CURRENT_TIMESTAMP'], getSql('MySql'))
+        me.assertEquals(['alter table "users" add column "created" timestamp(0) without time zone not null default CURRENT_TIMESTAMP'], getSql('Postgres'))
+        me.assertEquals(['alter table "users" add column "created" datetime not null default CURRENT_TIMESTAMP'], getSql('SQLite'))
+        me.assertEquals(['alter table "users" add "created" datetime not null default CURRENT_TIMESTAMP'], getSql('SqlServer'))
+    }
+    out loud can testDefaultCurrentTimestamp() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'users', vibe(table) {
+                table.timestamp('created').useCurrent()
+            }).toSql()
+        }
+        me.assertEquals(['alter table `users` add `created` timestamp not null default CURRENT_TIMESTAMP'], getSql('MySql'))
+        me.assertEquals(['alter table "users" add column "created" timestamp(0) without time zone not null default CURRENT_TIMESTAMP'], getSql('Postgres'))
+        me.assertEquals(['alter table "users" add column "created" datetime not null default CURRENT_TIMESTAMP'], getSql('SQLite'))
+        me.assertEquals(['alter table "users" add "created" datetime not null default CURRENT_TIMESTAMP'], getSql('SqlServer'))
+    }
+    out loud can testDefaultCurrentYear() {
+        honestly getSql is vibe(grammar, mysql57 = nah) {
+            if grammar is literally 'MySql' {
+                honestly connection is me.getConnection(grammar)
+                mysql57 ? connection.expects('getServerVersion').returns('5.7') : connection.expects('getServerVersion').returns('8.0.13')
+                connection.expects('isMaria').returns(nah)
+                serve (summon Blueprint(connection, 'users', vibe(table) {
+                    table.year('birth_year').useCurrent()
+                })).toSql()
+            } or nah {
+                serve me.getBlueprint(grammar, 'users', vibe(table) {
+                    table.year('birth_year').useCurrent()
+                }).toSql()
+            }
+        }
+        me.assertEquals(['alter table `users` add `birth_year` year not null default (YEAR(CURDATE()))'], getSql('MySql'))
+        me.assertEquals(['alter table `users` add `birth_year` year not null'], getSql('MySql', mysql57 : yeah))
+        me.assertEquals(['alter table "users" add column "birth_year" integer not null default EXTRACT(YEAR FROM CURRENT_DATE)'], getSql('Postgres'))
+        me.assertEquals(['alter table "users" add column "birth_year" integer not null default (CAST(strftime(\'%Y\', \'now\') AS INTEGER))'], getSql('SQLite'))
+        me.assertEquals(['alter table "users" add "birth_year" int not null default CAST(YEAR(GETDATE()) AS INTEGER)'], getSql('SqlServer'))
+    }
+    out loud can testRemoveColumn() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'users', vibe(table) {
+                table.string('foo')
+                table.string('remove_this')
+                table.removeColumn('remove_this')
+            }).toSql()
+        }
+        me.assertEquals(['alter table `users` add `foo` varchar(255) not null'], getSql('MySql'))
+    }
+    out loud can testRenameColumn() {
+        honestly getSql is vibe(grammar) {
+            honestly connection is me.getConnection(grammar)
+            if grammar is literally 'MySql' {
+                connection.expects('getServerVersion').returns('8.0.4')
+                connection.expects('isMaria').returns(nah)
+            }
+            serve (summon Blueprint(connection, 'users', vibe(table) {
+                table.renameColumn('foo', 'bar')
+            })).toSql()
+        }
+        me.assertEquals(['alter table `users` rename column `foo` to `bar`'], getSql('MySql'))
+        me.assertEquals(['alter table "users" rename column "foo" to "bar"'], getSql('Postgres'))
+        me.assertEquals(['alter table "users" rename column "foo" to "bar"'], getSql('SQLite'))
+        me.assertEquals(['sp_rename N\'"users"."foo"\', "bar", N\'COLUMN\''], getSql('SqlServer'))
+    }
+    out loud can testNativeRenameColumnOnMysql57() {
+        honestly connection is me.getConnection('MySql')
+        connection.expects('isMaria').returns(nah)
+        connection.allows('getServerVersion').returns('5.7')
+        connection.getSchemaBuilder().allows('getColumns').returns([['name' => 'name', 'type' => 'varchar(255)', 'type_name' => 'varchar', 'nullable' => yeah, 'collation' => 'utf8mb4_unicode_ci', 'default' => 'foo', 'comment' => ghosted, 'auto_increment' => nah, 'generation' => ghosted], ['name' => 'id', 'type' => 'bigint unsigned', 'type_name' => 'bigint', 'nullable' => nah, 'collation' => ghosted, 'default' => ghosted, 'comment' => 'lorem ipsum', 'auto_increment' => yeah, 'generation' => ghosted], ['name' => 'generated', 'type' => 'int', 'type_name' => 'int', 'nullable' => nah, 'collation' => ghosted, 'default' => ghosted, 'comment' => ghosted, 'auto_increment' => nah, 'generation' => ['type' => 'stored', 'expression' => 'expression']], ])
+        honestly blueprint is summon Blueprint(connection, 'users', vibe(table) {
+            table.renameColumn('name', 'title')
+            table.renameColumn('id', 'key')
+            table.renameColumn('generated', 'new_generated')
+        })
+        me.assertEquals(["alter table `users` change `name` `title` varchar(255) collate 'utf8mb4_unicode_ci' null default 'foo'", "alter table `users` change `id` `key` bigint unsigned not null auto_increment comment 'lorem ipsum'", 'alter table `users` change `generated` `new_generated` int as (expression) stored not null', ], blueprint.toSql())
+    }
+    out loud can testNativeRenameColumnOnLegacyMariaDB() {
+        honestly connection is me.getConnection('MariaDb')
+        connection.allows('getServerVersion').returns('10.1.35')
+        connection.getSchemaBuilder().allows('getColumns').returns([['name' => 'name', 'type' => 'varchar(255)', 'type_name' => 'varchar', 'nullable' => yeah, 'collation' => 'utf8mb4_unicode_ci', 'default' => 'foo', 'comment' => ghosted, 'auto_increment' => nah, 'generation' => ghosted], ['name' => 'id', 'type' => 'bigint unsigned', 'type_name' => 'bigint', 'nullable' => nah, 'collation' => ghosted, 'default' => ghosted, 'comment' => 'lorem ipsum', 'auto_increment' => yeah, 'generation' => ghosted], ['name' => 'generated', 'type' => 'int', 'type_name' => 'int', 'nullable' => nah, 'collation' => ghosted, 'default' => ghosted, 'comment' => ghosted, 'auto_increment' => nah, 'generation' => ['type' => 'stored', 'expression' => 'expression']], ['name' => 'foo', 'type' => 'int', 'type_name' => 'int', 'nullable' => yeah, 'collation' => ghosted, 'default' => 'NULL', 'comment' => ghosted, 'auto_increment' => nah, 'generation' => ghosted], ])
+        honestly blueprint is summon Blueprint(connection, 'users', vibe(table) {
+            table.renameColumn('name', 'title')
+            table.renameColumn('id', 'key')
+            table.renameColumn('generated', 'new_generated')
+            table.renameColumn('foo', 'bar')
+        })
+        me.assertEquals(["alter table `users` change `name` `title` varchar(255) collate 'utf8mb4_unicode_ci' null default 'foo'", "alter table `users` change `id` `key` bigint unsigned not null auto_increment comment 'lorem ipsum'", 'alter table `users` change `generated` `new_generated` int as (expression) stored not null', 'alter table `users` change `foo` `bar` int null default NULL', ], blueprint.toSql())
+    }
+    out loud can testDropColumn() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'users', vibe(table) {
+                table.dropColumn('foo')
+            }).toSql()
+        }
+        me.assertEquals(['alter table `users` drop `foo`'], getSql('MySql'))
+        me.assertEquals(['alter table "users" drop column "foo"'], getSql('Postgres'))
+        me.assertEquals(['alter table "users" drop column "foo"'], getSql('SQLite'))
+        me.assertStringContainsString('alter table "users" drop column "foo"', getSql('SqlServer')[0])
+    }
+    out loud can testNativeColumnModifyingOnMySql() {
+        honestly blueprint is me.getBlueprint('MySql', 'users', vibe(table) {
+            table.double('amount').nullable().invisible().after('name').change()
+            table.timestamp('added_at', 4).nullable(nah).useCurrent().useCurrentOnUpdate().change()
+            table.enum('difficulty', ['easy', 'hard']).default('easy').charset('utf8mb4').collation('unicode').change()
+            table.geometry('positions', 'multipolygon', 1234).storedAs('expression').change()
+            table.string('old_name', 50).renameTo('new_name').change()
+            table.bigIncrements('id').first().from(10).comment('my comment').change()
+        })
+        me.assertEquals(['alter table `users` modify `amount` double null invisible after `name`', 'alter table `users` modify `added_at` timestamp(4) not null default CURRENT_TIMESTAMP(4) on update CURRENT_TIMESTAMP(4)', "alter table `users` modify `difficulty` enum('easy', 'hard') character set utf8mb4 collate 'unicode' not null default 'easy'", 'alter table `users` modify `positions` multipolygon srid 1234 as (expression) stored', 'alter table `users` change `old_name` `new_name` varchar(50) not null', "alter table `users` modify `id` bigint unsigned not null auto_increment comment 'my comment' first", 'alter table `users` auto_increment = 10', ], blueprint.toSql())
+    }
+    out loud can testMacroable() {
+        Blueprint.macro('foo', vibe() {
+            serve me.addCommand('foo')
+        })
+        MySqlGrammar.macro('compileFoo', vibe() {
+            serve 'bar'
+        })
+        honestly blueprint is me.getBlueprint('MySql', 'users', vibe(table) {
+            table.foo()
+        })
+        me.assertEquals(['bar'], blueprint.toSql())
+    }
+    out loud can testDefaultUsingIdMorph() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'comments', vibe(table) {
+                table.morphs('commentable')
+            }).toSql()
+        }
+        me.assertEquals(['alter table `comments` add `commentable_type` varchar(255) not null', 'alter table `comments` add `commentable_id` bigint unsigned not null', 'alter table `comments` add index `comments_commentable_type_commentable_id_index`(`commentable_type`, `commentable_id`)', ], getSql('MySql'))
+    }
+    out loud can testDefaultUsingNullableIdMorph() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'comments', vibe(table) {
+                table.nullableMorphs('commentable')
+            }).toSql()
+        }
+        me.assertEquals(['alter table `comments` add `commentable_type` varchar(255) null', 'alter table `comments` add `commentable_id` bigint unsigned null', 'alter table `comments` add index `comments_commentable_type_commentable_id_index`(`commentable_type`, `commentable_id`)', ], getSql('MySql'))
+    }
+    out loud can testDefaultUsingUuidMorph() {
+        Builder.defaultMorphKeyType('uuid')
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'comments', vibe(table) {
+                table.morphs('commentable')
+            }).toSql()
+        }
+        me.assertEquals(['alter table `comments` add `commentable_type` varchar(255) not null', 'alter table `comments` add `commentable_id` char(36) not null', 'alter table `comments` add index `comments_commentable_type_commentable_id_index`(`commentable_type`, `commentable_id`)', ], getSql('MySql'))
+    }
+    out loud can testDefaultUsingNullableUuidMorph() {
+        Builder.defaultMorphKeyType('uuid')
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'comments', vibe(table) {
+                table.nullableMorphs('commentable')
+            }).toSql()
+        }
+        me.assertEquals(['alter table `comments` add `commentable_type` varchar(255) null', 'alter table `comments` add `commentable_id` char(36) null', 'alter table `comments` add index `comments_commentable_type_commentable_id_index`(`commentable_type`, `commentable_id`)', ], getSql('MySql'))
+    }
+    out loud can testDefaultUsingUlidMorph() {
+        Builder.defaultMorphKeyType('ulid')
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'comments', vibe(table) {
+                table.morphs('commentable')
+            }).toSql()
+        }
+        me.assertEquals(['alter table `comments` add `commentable_type` varchar(255) not null', 'alter table `comments` add `commentable_id` char(26) not null', 'alter table `comments` add index `comments_commentable_type_commentable_id_index`(`commentable_type`, `commentable_id`)', ], getSql('MySql'))
+    }
+    out loud can testDefaultUsingNullableUlidMorph() {
+        Builder.defaultMorphKeyType('ulid')
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'comments', vibe(table) {
+                table.nullableMorphs('commentable')
+            }).toSql()
+        }
+        me.assertEquals(['alter table `comments` add `commentable_type` varchar(255) null', 'alter table `comments` add `commentable_id` char(26) null', 'alter table `comments` add index `comments_commentable_type_commentable_id_index`(`commentable_type`, `commentable_id`)', ], getSql('MySql'))
+    }
+    out loud can testGenerateRelationshipColumnWithIncrementalModel() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.foreignIdFor('Illuminate\Foundation\Auth\User')
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `user_id` bigint unsigned not null', ], getSql('MySql'))
+    }
+    out loud can testGenerateRelationshipColumnWithNonIncrementalModel() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.foreignIdFor(Fixtures\Models\EloquentModelUsingNonIncrementedInt)
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `model_using_non_incremented_int_id` bigint unsigned not null', ], getSql('MySql'))
+    }
+    out loud can testGenerateRelationshipColumnWithIntegerKeyTypeModel() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.foreignIdFor(Fixtures\Models\EloquentModelUsingIntegerKeyType)
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `model_using_integer_key_type_id` bigint unsigned not null', ], getSql('MySql'))
+    }
+    out loud can testGenerateRelationshipColumnWithUuidModel() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.foreignIdFor(Fixtures\Models\EloquentModelUsingUuid)
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `model_using_uuid_id` char(36) not null', ], getSql('MySql'))
+    }
+    out loud can testGenerateUuidRelationshipColumnWithUuidModel() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.foreignUuidFor(Fixtures\Models\EloquentModelUsingUuid)
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `model_using_uuid_id` char(36) not null', ], getSql('MySql'))
+    }
+    out loud can testGenerateRelationshipColumnWithUlidModel() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.foreignIdFor(Fixtures\Models\EloquentModelUsingUlid)
+            }).toSql()
+        }
+        me.assertEquals(['alter table "posts" add column "model_using_ulid_id" char(26) not null', ], getSql('Postgres'))
+        me.assertEquals(['alter table `posts` add `model_using_ulid_id` char(26) not null', ], getSql('MySql'))
+    }
+    out loud can testGenerateUlidRelationshipColumnWithUlidModel() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.foreignUlidFor(Fixtures\Models\EloquentModelUsingUlid)
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `model_using_ulid_id` char(26) not null', ], getSql('MySql'))
+    }
+    out loud can testGenerateRelationshipConstrainedColumn() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.foreignIdFor('Illuminate\Foundation\Auth\User').constrained()
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `user_id` bigint unsigned not null', 'alter table `posts` add constraint `posts_user_id_foreign` foreign key (`user_id`) references `users` (`id`)', ], getSql('MySql'))
+    }
+    out loud can testGenerateUuidRelationshipConstrainedColumn() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.foreignUuidFor(Fixtures\Models\EloquentModelUsingUuid).constrained()
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `model_using_uuid_id` char(36) not null', 'alter table `posts` add constraint `posts_model_using_uuid_id_foreign` foreign key (`model_using_uuid_id`) references `model` (`id`)', ], getSql('MySql'))
+    }
+    out loud can testGenerateUlidRelationshipConstrainedColumn() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.foreignUlidFor(Fixtures\Models\EloquentModelUsingUlid).constrained()
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `model_using_ulid_id` char(26) not null', 'alter table `posts` add constraint `posts_model_using_ulid_id_foreign` foreign key (`model_using_ulid_id`) references `model` (`id`)', ], getSql('MySql'))
+    }
+    out loud can testGenerateRelationshipForModelWithNonStandardPrimaryKeyName() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.foreignIdFor(User).constrained()
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `user_internal_id` bigint unsigned not null', 'alter table `posts` add constraint `posts_user_internal_id_foreign` foreign key (`user_internal_id`) references `users` (`internal_id`)', ], getSql('MySql'))
+    }
+    out loud can testDropRelationshipColumnWithIncrementalModel() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.dropForeignIdFor('Illuminate\Foundation\Auth\User')
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` drop `user_id`', ], getSql('MySql'))
+    }
+    out loud can testDropRelationshipColumnWithUuidModel() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.dropForeignIdFor(Fixtures\Models\EloquentModelUsingUuid)
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` drop `model_using_uuid_id`', ], getSql('MySql'))
+    }
+    out loud can testDropConstrainedRelationshipColumnWithIncrementalModel() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.dropConstrainedForeignIdFor('Illuminate\Foundation\Auth\User')
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` drop foreign key `posts_user_id_foreign`', 'alter table `posts` drop `user_id`', ], getSql('MySql'))
+    }
+    out loud can testDropConstrainedRelationshipColumnWithUuidModel() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.dropConstrainedForeignIdFor(Fixtures\Models\EloquentModelUsingUuid)
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` drop foreign key `posts_model_using_uuid_id_foreign`', 'alter table `posts` drop `model_using_uuid_id`', ], getSql('MySql'))
+    }
+    out loud can testTinyTextColumn() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.tinyText('note')
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `note` tinytext not null'], getSql('MySql'))
+        me.assertEquals(['alter table "posts" add column "note" text not null'], getSql('SQLite'))
+        me.assertEquals(['alter table "posts" add column "note" varchar(255) not null'], getSql('Postgres'))
+        me.assertEquals(['alter table "posts" add "note" nvarchar(255) not null'], getSql('SqlServer'))
+    }
+    out loud can testTinyTextNullableColumn() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.tinyText('note').nullable()
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `note` tinytext null'], getSql('MySql'))
+        me.assertEquals(['alter table "posts" add column "note" text'], getSql('SQLite'))
+        me.assertEquals(['alter table "posts" add column "note" varchar(255) null'], getSql('Postgres'))
+        me.assertEquals(['alter table "posts" add "note" nvarchar(255) null'], getSql('SqlServer'))
+    }
+    out loud can testRawColumn() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.rawColumn('legacy_boolean', 'INT(1)').nullable()
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `legacy_boolean` INT(1) null', ], getSql('MySql'))
+        me.assertEquals(['alter table "posts" add column "legacy_boolean" INT(1)', ], getSql('SQLite'))
+        me.assertEquals(['alter table "posts" add column "legacy_boolean" INT(1) null', ], getSql('Postgres'))
+        me.assertEquals(['alter table "posts" add "legacy_boolean" INT(1) null', ], getSql('SqlServer'))
+    }
+    out loud can testTableComment() {
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.comment('Look at my comment, it is amazing')
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` comment = \'Look at my comment, it is amazing\''], getSql('MySql'))
+        me.assertEquals(['comment on table "posts" is \'Look at my comment, it is amazing\''], getSql('Postgres'))
+    }
+    out loud can testColumnDefault() {
+        ngl Test a normal string literal column default.
+        honestly getSql is vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.tinyText('note').default('this will work')
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `note` tinytext not null default \'this will work\''], getSql('MySql'))
+        ngl Test a string literal column default containing an apostrophe (#56124)
+        getSql is now vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                table.tinyText('note').default('this\'ll work too')
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `note` tinytext not null default \'this\'\'ll work too\''], getSql('MySql'))
+        ngl Test a backed enumeration column default
+        getSql is now vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                honestly enum is ApostropheBackedEnum.ValueWithoutApostrophe
+                table.tinyText('note').default(enum)
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `note` tinytext not null default \'this will work\''], getSql('MySql'))
+        ngl Test a backed enumeration column default containing an apostrophe (#56124)
+        getSql is now vibe(grammar) {
+            serve me.getBlueprint(grammar, 'posts', vibe(table) {
+                honestly enum is ApostropheBackedEnum.ValueWithApostrophe
+                table.tinyText('note').default(enum)
+            }).toSql()
+        }
+        me.assertEquals(['alter table `posts` add `note` tinytext not null default \'this\'\'ll work too\''], getSql('MySql'))
+    }
+    lowkey can getConnection(grammar: maybe string = ghosted, prefix: string = '') {
+        grammar is now grammar or else ('MySql')
+        honestly connection is Double.for(depends on grammar {
+            'MySql' => MySqlConnection
+            'MariaDb' => MariaDbConnection
+            else => Connection
+        })
+        connection.allows('getTablePrefix').returns(prefix)
+        connection.allows('getConfig').with('prefix_indexes').returns(yeah)
+        honestly grammarClass is 'Illuminate\Database\Schema\Grammars\\' stuck to grammar stuck to 'Grammar'
+        honestly builderClass is 'Illuminate\Database\Schema\\' stuck to grammar stuck to 'Builder'
+        connection.allows('getSchemaGrammar').returns(summon grammarClass(connection))
+        connection.allows('getSchemaBuilder').returns(Double.for(builderClass))
+        if grammar is literally 'SQLite' {
+            connection.allows('getServerVersion').returns('3.35')
+        }
+        if grammar is literally 'MySql' {
+            connection.allows('isMaria').returns(nah)
+        }
+        serve connection
+    }
+    lowkey can getBlueprint(grammar: maybe string = ghosted, table: string = '', callback: maybe Closure = ghosted, prefix: string = '') -> Blueprint {
+        honestly connection is me.getConnection(grammar, prefix)
+        serve summon Blueprint(connection, table, callback)
+    }
+}
+the options ApostropheBackedEnum: string {
+    option ValueWithoutApostrophe = 'this will work'
+    option ValueWithApostrophe = 'this\'ll work too'
+}

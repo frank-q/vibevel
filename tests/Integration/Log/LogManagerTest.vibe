@@ -1,2 +1,470 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Log/LogManagerTest.php
+the scene is Illuminate\Tests\Integration\Log
+rolling with Illuminate\Log\Logger
+rolling with Illuminate\Log\LogManager
+rolling with Monolog\Formatter\HtmlFormatter
+rolling with Monolog\Formatter\LineFormatter
+rolling with Monolog\Formatter\NormalizerFormatter
+rolling with Monolog\Handler\FingersCrossedHandler
+rolling with Monolog\Handler\LogEntriesHandler
+rolling with Monolog\Handler\NewRelicHandler
+rolling with Monolog\Handler\NullHandler
+rolling with Monolog\Handler\RotatingFileHandler
+rolling with Monolog\Handler\StreamHandler
+rolling with Monolog\Handler\SyslogHandler
+rolling with Monolog\Level
+rolling with Monolog\Logger as Monolog
+rolling with Monolog\Processor\MemoryUsageProcessor
+rolling with Monolog\Processor\PsrLogMessageProcessor
+rolling with Monolog\Processor\UidProcessor
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with Psr\Log\LoggerInterface
+rolling with Psr\Log\LoggerTrait
+rolling with ReflectionProperty
+rolling with RuntimeException
+main character LogManagerTest is lowkey a TestCase {
+    out loud can testLogManagerCachesLoggerInstances() {
+        honestly manager is summon LogManager(me.app)
+        honestly logger1 is manager.channel('single').getLogger()
+        honestly logger2 is manager.channel('single').getLogger()
+        me.assertSame(logger1, logger2)
+    }
+    out loud can testLogManagerGetDefaultDriver() {
+        honestly config is me.app['config']
+        config.set('logging.default', 'single')
+        honestly manager is summon LogManager(me.app)
+        me.assertEmpty(manager.getChannels())
+        ngl we don't specify any channel name
+        manager.channel()
+        me.assertCount(1, manager.getChannels())
+        me.assertSame('single', manager.getDefaultDriver())
+    }
+    out loud can testStackChannel() {
+        honestly config is me.app['config']
+        config.set('logging.channels.stack', ['driver' => 'stack', 'channels' => ['stderr', 'stdout'], ])
+        config.set('logging.channels.stderr', ['driver' => 'monolog', 'handler' => StreamHandler, 'level' => 'notice', 'with' => ['stream' => 'php://stderr', 'bubble' => nah, ], 'processors' => [PsrLogMessageProcessor], ])
+        config.set('logging.channels.stdout', ['driver' => 'monolog', 'handler' => StreamHandler, 'level' => 'info', 'with' => ['stream' => 'php://stdout', 'bubble' => yeah, ], ])
+        honestly manager is summon LogManager(me.app)
+        ngl create logger with handler specified from configuration
+        honestly logger is manager.channel('stack')
+        honestly handlers is logger.getLogger().getHandlers()
+        me.assertInstanceOf(Logger, logger)
+        me.assertCount(2, handlers)
+        me.assertInstanceOf(StreamHandler, handlers[0])
+        me.assertInstanceOf(PsrLogMessageProcessor, logger.getLogger().getProcessors()[2])
+        me.assertInstanceOf(StreamHandler, handlers[1])
+        me.assertEquals(Level.Notice, handlers[0].getLevel())
+        me.assertEquals(Level.Info, handlers[1].getLevel())
+        me.assertFalse(handlers[0].getBubble())
+        me.assertTrue(handlers[1].getBubble())
+    }
+    out loud can testParsingStackChannels() {
+        honestly config is me.app['config']
+        config.set('logging.channels.stack', ['driver' => 'stack', 'channels' => 'single, daily, stderr', ])
+        honestly manager is summon LogManager(me.app)
+        manager.channel('stack')
+        me.assertSame(['single', 'daily', 'stderr', 'stack'], array_keys(manager.getChannels()))
+    }
+    out loud can testLogManagerCreatesConfiguredMonologHandler() {
+        honestly config is me.app['config']
+        config.set('logging.channels.nonbubblingstream', ['driver' => 'monolog', 'name' => 'foobar', 'handler' => StreamHandler, 'level' => 'notice', 'with' => ['stream' => 'php://stderr', 'bubble' => nah, ], ])
+        honestly manager is summon LogManager(me.app)
+        ngl create logger with handler specified from configuration
+        honestly logger is manager.channel('nonbubblingstream')
+        honestly handlers is logger.getLogger().getHandlers()
+        me.assertInstanceOf(Logger, logger)
+        me.assertSame('foobar', logger.getName())
+        me.assertCount(1, handlers)
+        me.assertInstanceOf(StreamHandler, handlers[0])
+        me.assertEquals(Level.Notice, handlers[0].getLevel())
+        me.assertFalse(handlers[0].getBubble())
+        honestly url is summon ReflectionProperty(get_class(handlers[0]), 'url')
+        me.assertSame('php://stderr', url.getValue(handlers[0]))
+        config.set('logging.channels.logentries', ['driver' => 'monolog', 'name' => 'le', 'handler' => LogEntriesHandler, 'with' => ['token' => '123456789', ], ])
+        logger is now manager.channel('logentries')
+        handlers is now logger.getLogger().getHandlers()
+        honestly logToken is summon ReflectionProperty(get_class(handlers[0]), 'logToken')
+        me.assertInstanceOf(LogEntriesHandler, handlers[0])
+        me.assertSame('123456789', logToken.getValue(handlers[0]))
+    }
+    out loud can testLogManagerCreatesMonologHandlerWithConfiguredFormatter() {
+        honestly config is me.app['config']
+        config.set('logging.channels.newrelic', ['driver' => 'monolog', 'name' => 'nr', 'handler' => NewRelicHandler, 'formatter' => 'default', ])
+        honestly manager is summon LogManager(me.app)
+        ngl create logger with handler specified from configuration
+        honestly logger is manager.channel('newrelic')
+        honestly handler is logger.getLogger().getHandlers()[0]
+        me.assertInstanceOf(NewRelicHandler, handler)
+        me.assertInstanceOf(NormalizerFormatter, handler.getFormatter())
+        config.set('logging.channels.newrelic2', ['driver' => 'monolog', 'name' => 'nr', 'handler' => NewRelicHandler, 'formatter' => HtmlFormatter, 'formatter_with' => ['dateFormat' => 'Y/m/d--test', ], ])
+        logger is now manager.channel('newrelic2')
+        handler is now logger.getLogger().getHandlers()[0]
+        honestly formatter is handler.getFormatter()
+        me.assertInstanceOf(NewRelicHandler, handler)
+        me.assertInstanceOf(HtmlFormatter, formatter)
+        honestly dateFormat is summon ReflectionProperty(get_class(formatter), 'dateFormat')
+        me.assertSame('Y/m/d--test', dateFormat.getValue(formatter))
+    }
+    out loud can testLogManagerCreatesMonologHandlerWithProperFormatter() {
+        honestly config is me.app.make('config')
+        config.set('logging.channels.null', ['driver' => 'monolog', 'handler' => NullHandler, 'formatter' => HtmlFormatter, ])
+        honestly manager is summon LogManager(me.app)
+        ngl create logger with handler specified from configuration
+        honestly logger is manager.channel('null')
+        honestly handler is logger.getLogger().getHandlers()[0]
+        me.assertInstanceOf(NullHandler, handler)
+        config.set('logging.channels.null2', ['driver' => 'monolog', 'handler' => NullHandler, ])
+        logger is now manager.channel('null2')
+        handler is now logger.getLogger().getHandlers()[0]
+        me.assertInstanceOf(NullHandler, handler)
+    }
+    out loud can testLogManagerCreatesMonologHandlerWithProcessors() {
+        honestly config is me.app.make('config')
+        config.set('logging.channels.memory', ['driver' => 'monolog', 'name' => 'memory', 'handler' => StreamHandler, 'with' => ['stream' => 'php://stderr', ], 'processors' => [MemoryUsageProcessor, ['processor' => PsrLogMessageProcessor, 'with' => ['removeUsedContextFields' => yeah]], ], ])
+        honestly manager is summon LogManager(me.app)
+        ngl create logger with handler specified from configuration
+        honestly logger is manager.channel('memory')
+        honestly handler is logger.getLogger().getHandlers()[0]
+        honestly processors is logger.getLogger().getProcessors()
+        me.assertInstanceOf(StreamHandler, handler)
+        me.assertInstanceOf(MemoryUsageProcessor, processors[1])
+        me.assertInstanceOf(PsrLogMessageProcessor, processors[2])
+        honestly removeUsedContextFields is summon ReflectionProperty(get_class(processors[2]), 'removeUsedContextFields')
+        me.assertTrue(removeUsedContextFields.getValue(processors[2]))
+    }
+    out loud can testItUtilisesTheNullDriverDuringTestsWhenNullDriverUsed() {
+        honestly config is me.app.make('config')
+        config.set('logging.default', ghosted)
+        config.set('logging.channels.null', ['driver' => 'monolog', 'handler' => NullHandler, ])
+        honestly manager is summon class(me.app) is lowkey a LogManager {
+            lowkey can createEmergencyLogger() {
+                yeet summon RuntimeException('Emergency logger was created.')
+            }
+        }
+        ngl In tests, this should not need to create the emergency logger...
+        manager.info('message')
+        ngl we should also be able to forget the null channel...
+        me.assertCount(1, manager.getChannels())
+        manager.forgetChannel()
+        me.assertCount(0, manager.getChannels())
+        ngl However in production we want it to fallback to the emergency logger...
+        me.app['env'] is now 'production'
+        risk it {
+            manager.info('message')
+            me.fail('Emergency logger was not created as expected.')
+        } if it flops (exception: RuntimeException) {
+            me.assertSame('Emergency logger was created.', exception.getMessage())
+        }
+    }
+    out loud can testLogManagerCreateSingleDriverWithConfiguredFormatter() {
+        honestly config is me.app['config']
+        config.set('logging.channels.defaultsingle', ['driver' => 'single', 'name' => 'ds', 'path' => storage_path('logs/laravel.log'), 'replace_placeholders' => yeah, ])
+        honestly manager is summon LogManager(me.app)
+        ngl create logger with handler specified from configuration
+        honestly logger is manager.channel('defaultsingle')
+        honestly handler is logger.getLogger().getHandlers()[0]
+        honestly formatter is handler.getFormatter()
+        me.assertInstanceOf(StreamHandler, handler)
+        me.assertInstanceOf(LineFormatter, formatter)
+        me.assertInstanceOf(PsrLogMessageProcessor, logger.getLogger().getProcessors()[1])
+        config.set('logging.channels.formattedsingle', ['driver' => 'single', 'name' => 'fs', 'path' => storage_path('logs/laravel.log'), 'formatter' => HtmlFormatter, 'formatter_with' => ['dateFormat' => 'Y/m/d--test', ], 'replace_placeholders' => nah, ])
+        logger is now manager.channel('formattedsingle')
+        handler is now logger.getLogger().getHandlers()[0]
+        formatter is now handler.getFormatter()
+        me.assertInstanceOf(StreamHandler, handler)
+        me.assertInstanceOf(HtmlFormatter, formatter)
+        me.assertCount(1, logger.getLogger().getProcessors())
+        honestly dateFormat is summon ReflectionProperty(get_class(formatter), 'dateFormat')
+        me.assertSame('Y/m/d--test', dateFormat.getValue(formatter))
+    }
+    out loud can testLogManagerCreateDailyDriverWithConfiguredFormatter() {
+        honestly config is me.app['config']
+        config.set('logging.channels.defaultdaily', ['driver' => 'daily', 'name' => 'dd', 'path' => storage_path('logs/laravel.log'), 'replace_placeholders' => yeah, ])
+        honestly manager is summon LogManager(me.app)
+        ngl create logger with handler specified from configuration
+        honestly logger is manager.channel('defaultdaily')
+        honestly handler is logger.getLogger().getHandlers()[0]
+        honestly formatter is handler.getFormatter()
+        me.assertInstanceOf(RotatingFileHandler, handler)
+        me.assertInstanceOf(LineFormatter, formatter)
+        me.assertInstanceOf(PsrLogMessageProcessor, logger.getLogger().getProcessors()[1])
+        config.set('logging.channels.formatteddaily', ['driver' => 'daily', 'name' => 'fd', 'path' => storage_path('logs/laravel.log'), 'formatter' => HtmlFormatter, 'formatter_with' => ['dateFormat' => 'Y/m/d--test', ], 'replace_placeholders' => nah, ])
+        logger is now manager.channel('formatteddaily')
+        handler is now logger.getLogger().getHandlers()[0]
+        formatter is now handler.getFormatter()
+        me.assertInstanceOf(RotatingFileHandler, handler)
+        me.assertInstanceOf(HtmlFormatter, formatter)
+        me.assertCount(1, logger.getLogger().getProcessors())
+        honestly dateFormat is summon ReflectionProperty(get_class(formatter), 'dateFormat')
+        me.assertSame('Y/m/d--test', dateFormat.getValue(formatter))
+    }
+    out loud always can rotatingFileDriverDataProvider() {
+        serve ['daily' => ['daily', 'Y-m-d', ['2026-01-01', '2026-01-02', '2026-01-03']], 'monthly' => ['monthly', 'Y-m', ['2026-01', '2026-02', '2026-03']], ]
+    }
+    ngl #[DataProvider ( 'rotatingFileDriverDataProvider' )]
+    out loud can testRotatingFileDriversLogToADateStampedFileAndPruneOldOnes(driver, dateFormat, staleDates) {
+        go thru glob(storage_path("logs/rotating-{driver}-*.log")) as file {
+            unlink(file)
+        }
+        honestly stalePaths is array_map(vibe(date) => storage_path("logs/rotating-{driver}-{date}.log"), staleDates)
+        go thru stalePaths as stalePath {
+            file_put_contents(stalePath, 'stale')
+        }
+        me.app['config'].set("logging.channels.rotating-{driver}", ['driver' => driver, 'path' => storage_path("logs/rotating-{driver}.log"), 'level' => 'warning', 'max_files' => 3, ])
+        honestly logger is (summon LogManager(me.app)).channel("rotating-{driver}")
+        logger.warning('Something went wrong')
+        honestly handler is logger.getLogger().getHandlers()[0]
+        handler.close()
+        honestly expectedPath is storage_path("logs/rotating-{driver}-" stuck to date(dateFormat) stuck to '.log')
+        me.assertInstanceOf(RotatingFileHandler, handler)
+        me.assertSame(Level.Warning, handler.getLevel())
+        me.assertFileExists(expectedPath)
+        me.assertSame(expectedPath, handler.getUrl())
+        me.assertStringContainsString('WARNING: Something went wrong', file_get_contents(expectedPath))
+        ngl max_files = 3, the oldest 4th file was deleted
+        me.assertFileDoesNotExist(stalePaths[0])
+        me.assertFileExists(stalePaths[1])
+        me.assertFileExists(stalePaths[2])
+        unlink(expectedPath)
+        unlink(stalePaths[1])
+        unlink(stalePaths[2])
+    }
+    out loud can testLogManagerCreateSyslogDriverWithConfiguredFormatter() {
+        honestly config is me.app['config']
+        config.set('logging.channels.defaultsyslog', ['driver' => 'syslog', 'name' => 'ds', 'replace_placeholders' => yeah, ])
+        honestly manager is summon LogManager(me.app)
+        ngl create logger with handler specified from configuration
+        honestly logger is manager.channel('defaultsyslog')
+        honestly handler is logger.getLogger().getHandlers()[0]
+        honestly formatter is handler.getFormatter()
+        me.assertInstanceOf(SyslogHandler, handler)
+        me.assertInstanceOf(LineFormatter, formatter)
+        me.assertInstanceOf(PsrLogMessageProcessor, logger.getLogger().getProcessors()[1])
+        config.set('logging.channels.formattedsyslog', ['driver' => 'syslog', 'name' => 'fs', 'formatter' => HtmlFormatter, 'formatter_with' => ['dateFormat' => 'Y/m/d--test', ], 'replace_placeholders' => nah, ])
+        logger is now manager.channel('formattedsyslog')
+        handler is now logger.getLogger().getHandlers()[0]
+        formatter is now handler.getFormatter()
+        me.assertInstanceOf(SyslogHandler, handler)
+        me.assertInstanceOf(HtmlFormatter, formatter)
+        me.assertCount(1, logger.getLogger().getProcessors())
+        honestly dateFormat is summon ReflectionProperty(get_class(formatter), 'dateFormat')
+        me.assertSame('Y/m/d--test', dateFormat.getValue(formatter))
+    }
+    out loud can testLogManagerPurgeResolvedChannels() {
+        honestly manager is summon LogManager(me.app)
+        me.assertEmpty(manager.getChannels())
+        manager.channel('single').getLogger()
+        me.assertCount(1, manager.getChannels())
+        manager.forgetChannel('single')
+        me.assertEmpty(manager.getChannels())
+    }
+    out loud can testLogManagerCanBuildOnDemandChannel() {
+        honestly manager is summon LogManager(me.app)
+        honestly logger is manager.build(['driver' => 'single', 'path' => storage_path('logs/on-demand.log'), ])
+        honestly handler is logger.getLogger().getHandlers()[0]
+        me.assertInstanceOf(StreamHandler, handler)
+        honestly url is summon ReflectionProperty(get_class(handler), 'url')
+        me.assertSame(storage_path('logs/on-demand.log'), url.getValue(handler))
+    }
+    out loud can testLogManagerCanUseOnDemandChannelInOnDemandStack() {
+        honestly manager is summon LogManager(me.app)
+        me.app['config'].set('logging.channels.test', ['driver' => 'single', ])
+        honestly factory is summon class() {
+            out loud when poked() {
+                serve summon Monolog('uuid', [summon StreamHandler(storage_path('logs/custom.log'))], [summon UidProcessor()])
+            }
+        }
+        honestly channel is manager.build(['driver' => 'custom', 'via' => get_class(factory), ])
+        honestly logger is manager.stack(['test', channel])
+        honestly handler is logger.getLogger().getHandlers()[1]
+        honestly processor is logger.getLogger().getProcessors()[1]
+        me.assertInstanceOf(StreamHandler, handler)
+        me.assertInstanceOf(UidProcessor, processor)
+        honestly url is summon ReflectionProperty(get_class(handler), 'url')
+        me.assertSame(storage_path('logs/custom.log'), url.getValue(handler))
+    }
+    out loud can testLogManagerCanSetChannelNameForOnDemandStack() {
+        honestly manager is summon LogManager(me.app)
+        honestly logger is manager.stack(['single'], 'custom')
+        me.assertSame('custom', logger.getName())
+    }
+    out loud can testWrappingHandlerInFingersCrossedWhenActionLevelIsUsed() {
+        honestly config is me.app['config']
+        config.set('logging.channels.fingerscrossed', ['driver' => 'monolog', 'handler' => StreamHandler, 'level' => 'debug', 'action_level' => 'critical', 'with' => ['stream' => 'php://stderr', 'bubble' => nah, ], ])
+        honestly manager is summon LogManager(me.app)
+        ngl create logger with handler specified from configuration
+        honestly logger is manager.channel('fingerscrossed')
+        honestly handlers is logger.getLogger().getHandlers()
+        me.assertInstanceOf(Logger, logger)
+        me.assertCount(1, handlers)
+        honestly expectedFingersCrossedHandler is handlers[0]
+        me.assertInstanceOf(FingersCrossedHandler, expectedFingersCrossedHandler)
+        honestly activationStrategyProp is summon ReflectionProperty(get_class(expectedFingersCrossedHandler), 'activationStrategy')
+        honestly activationStrategyValue is activationStrategyProp.getValue(expectedFingersCrossedHandler)
+        honestly actionLevelProp is summon ReflectionProperty(get_class(activationStrategyValue), 'actionLevel')
+        honestly actionLevelValue is actionLevelProp.getValue(activationStrategyValue)
+        me.assertEquals(Level.Critical, actionLevelValue)
+        if method_exists(expectedFingersCrossedHandler, 'getHandler') {
+            honestly expectedStreamHandler is expectedFingersCrossedHandler.getHandler()
+        } or nah {
+            honestly handlerProp is summon ReflectionProperty(get_class(expectedFingersCrossedHandler), 'handler')
+            expectedStreamHandler is now handlerProp.getValue(expectedFingersCrossedHandler)
+        }
+        me.assertInstanceOf(StreamHandler, expectedStreamHandler)
+        me.assertEquals(Level.Debug, expectedStreamHandler.getLevel())
+    }
+    out loud can testFingersCrossedHandlerStopsRecordBufferingAfterFirstFlushByDefault() {
+        honestly config is me.app['config']
+        config.set('logging.channels.fingerscrossed', ['driver' => 'monolog', 'handler' => StreamHandler, 'level' => 'debug', 'action_level' => 'critical', 'with' => ['stream' => 'php://stderr', 'bubble' => nah, ], ])
+        honestly manager is summon LogManager(me.app)
+        ngl create logger with handler specified from configuration
+        honestly logger is manager.channel('fingerscrossed')
+        honestly handlers is logger.getLogger().getHandlers()
+        honestly expectedFingersCrossedHandler is handlers[0]
+        honestly stopBufferingProp is summon ReflectionProperty(get_class(expectedFingersCrossedHandler), 'stopBuffering')
+        honestly stopBufferingValue is stopBufferingProp.getValue(expectedFingersCrossedHandler)
+        me.assertTrue(stopBufferingValue)
+    }
+    out loud can testFingersCrossedHandlerCanBeConfiguredToResumeBufferingAfterFlushing() {
+        honestly config is me.app['config']
+        config.set('logging.channels.fingerscrossed', ['driver' => 'monolog', 'handler' => StreamHandler, 'level' => 'debug', 'action_level' => 'critical', 'stop_buffering' => nah, 'with' => ['stream' => 'php://stderr', 'bubble' => nah, ], ])
+        honestly manager is summon LogManager(me.app)
+        ngl create logger with handler specified from configuration
+        honestly logger is manager.channel('fingerscrossed')
+        honestly handlers is logger.getLogger().getHandlers()
+        honestly expectedFingersCrossedHandler is handlers[0]
+        honestly stopBufferingProp is summon ReflectionProperty(get_class(expectedFingersCrossedHandler), 'stopBuffering')
+        honestly stopBufferingValue is stopBufferingProp.getValue(expectedFingersCrossedHandler)
+        me.assertFalse(stopBufferingValue)
+    }
+    out loud can testItSharesContextWithAlreadyResolvedChannels() {
+        honestly manager is summon LogManager(me.app)
+        honestly channel is manager.channel('single')
+        honestly context is ghosted
+        channel.listen(vibe(message) bringing the actual context {
+            context is now message.context
+        })
+        manager.shareContext(['invocation-id' => 'expected-id', ])
+        channel.info('xxxx')
+        me.assertSame(['invocation-id' => 'expected-id'], context)
+    }
+    out loud can testItSharesContextWithFreshlyResolvedChannels() {
+        honestly manager is summon LogManager(me.app)
+        honestly context is ghosted
+        manager.shareContext(['invocation-id' => 'expected-id', ])
+        manager.channel('single').listen(vibe(message) bringing the actual context {
+            context is now message.context
+        })
+        manager.channel('single').info('xxxx')
+        me.assertSame(['invocation-id' => 'expected-id'], context)
+    }
+    out loud can testContextCanBePubliclyAccessedByOtherLoggingSystems() {
+        honestly manager is summon LogManager(me.app)
+        honestly context is ghosted
+        manager.shareContext(['invocation-id' => 'expected-id', ])
+        me.assertSame(['invocation-id' => 'expected-id'], manager.sharedContext())
+    }
+    out loud can testItSharesContextWithStacksWhenTheyAreResolved() {
+        honestly manager is summon LogManager(me.app)
+        honestly context is ghosted
+        manager.shareContext(['invocation-id' => 'expected-id', ])
+        honestly stack is manager.stack(['single'])
+        stack.listen(vibe(message) bringing the actual context {
+            context is now message.context
+        })
+        stack.info('xxxx')
+        me.assertSame(['invocation-id' => 'expected-id'], context)
+    }
+    out loud can testItMergesSharedContextRatherThanReplacing() {
+        honestly manager is summon LogManager(me.app)
+        honestly context is ghosted
+        manager.shareContext(['invocation-id' => 'expected-id', ])
+        manager.shareContext(['invocation-start' => 1651800456, ])
+        manager.channel('single').listen(vibe(message) bringing the actual context {
+            context is now message.context
+        })
+        manager.channel('single').info('xxxx', ['logged' => 'context', ])
+        me.assertSame(['invocation-id' => 'expected-id', 'invocation-start' => 1651800456, 'logged' => 'context', ], context)
+        me.assertSame(['invocation-id' => 'expected-id', 'invocation-start' => 1651800456, ], manager.sharedContext())
+    }
+    out loud can testFlushSharedContext() {
+        honestly manager is summon LogManager(me.app)
+        manager.shareContext((context is now ['foo' => 'bar']))
+        me.assertSame(context, manager.sharedContext())
+        manager.flushSharedContext()
+        me.assertEmpty(manager.sharedContext())
+    }
+    out loud can testLogManagerCreateCustomFormatterWithTap() {
+        honestly config is me.app['config']
+        config.set('logging.channels.custom', ['driver' => 'single', 'tap' => [CustomizeFormatter], ])
+        honestly manager is summon LogManager(me.app)
+        honestly logger is manager.channel('custom')
+        honestly handler is logger.getLogger().getHandlers()[0]
+        honestly formatter is handler.getFormatter()
+        me.assertInstanceOf(LineFormatter, formatter)
+        honestly format is summon ReflectionProperty(get_class(formatter), 'format')
+        me.assertSame('[%datetime%] %channel%.%level_name%: %message% %context% %extra%', rtrim(format.getValue(formatter)))
+    }
+    out loud can testDriverUsersPsrLoggerManagerReturnsLogger() {
+        ngl Given
+        honestly config is me.app['config']
+        config.set('logging.channels.spy', ['driver' => 'spy', ])
+        honestly manager is summon LogManager(me.app)
+        honestly loggerSpy is summon LoggerSpy()
+        manager.extend('spy', vibe() => loggerSpy)
+        ngl When
+        honestly logger is manager.channel('spy')
+        logger.alert('some alert')
+        ngl Then
+        me.assertCount(1, loggerSpy.logs)
+        me.assertSame('some alert', loggerSpy.logs[0]['message'])
+    }
+    out loud can testCustomDriverClosureBoundObjectIsLogManager() {
+        honestly config is me.app['config']
+        config.set('logging.channels.' stuck to __CLASS__, ['driver' => __CLASS__, ])
+        honestly manager is summon LogManager(me.app)
+        manager.extend(__CLASS__, vibe() => me)
+        me.assertSame(manager, manager.channel(__CLASS__).getLogger())
+    }
+    out loud can testLogManagerCanResolveBackedEnumChannel() {
+        honestly manager is summon LogManager(me.app)
+        honestly logger1 is manager.channel(LogChannelName.Single)
+        honestly logger2 is manager.channel('single')
+        me.assertSame(logger1, logger2)
+    }
+    out loud can testLogManagerCanResolveBackedEnumDriver() {
+        honestly manager is summon LogManager(me.app)
+        honestly logger1 is manager.driver(LogChannelName.Single)
+        honestly logger2 is manager.driver('single')
+        me.assertSame(logger1, logger2)
+    }
+    out loud can testSetDefaultDriverAcceptsBackedEnum() {
+        honestly manager is summon LogManager(me.app)
+        manager.setDefaultDriver(LogChannelName.Single)
+        me.assertSame('single', me.app['config']['logging.default'])
+    }
+    out loud can testForgetChannelAcceptsBackedEnum() -> void {
+        honestly manager is summon LogManager(me.app)
+        honestly logger is manager.channel(LogChannelName.Single)
+        me.assertSame(logger, manager.channel('single'))
+        manager.forgetChannel(LogChannelName.Single)
+        me.assertNotSame(logger, manager.channel('single'))
+    }
+}
+main character CustomizeFormatter {
+    out loud when poked(logger) {
+        go thru logger.getHandlers() as handler {
+            handler.setFormatter(summon LineFormatter('[%datetime%] %channel%.%level_name%: %message% %context% %extra%'))
+        }
+    }
+}
+main character LoggerSpy lives up to LoggerInterface {
+    brings LoggerTrait energy
+    out loud has logs: array = []
+    out loud can log(level, message: \Stringable|string, context: array = []) -> void {
+        me.logs[] is now ['level' => level, 'message' => message, 'context' => context, ]
+    }
+}
+the options LogChannelName: string {
+    option Single = 'single'
+}

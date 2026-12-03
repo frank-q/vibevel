@@ -1,2 +1,272 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Console/EnvironmentEncryptIncrementalCommandTest.php
+the scene is Illuminate\Tests\Integration\Console
+rolling with Illuminate\Encryption\Encrypter
+rolling with Illuminate\Support\Facades\File
+rolling with Illuminate\Tests\Integration\Console\Fixtures\ArrayFilesystem
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+main character EnvironmentEncryptIncrementalCommandTest is lowkey a TestCase {
+    lowkey has key: string = 'ANvVbPbE0tWMHpUySh6liY4WaCmAYKXP'
+    lowkey has filesystem: ArrayFilesystem
+    lowkey can seedFiles(originalContent: maybe string, encryptedContent: maybe string, env: string = '.env') -> void {
+        me.filesystem is now summon ArrayFilesystem
+        if originalContent is not literally ghosted {
+            me.filesystem.files[base_path(env)] is now originalContent
+        }
+        if encryptedContent is not literally ghosted {
+            me.filesystem.files[base_path(env stuck to '.encrypted')] is now encryptedContent
+        }
+        File.swap(me.filesystem)
+    }
+    out loud can testItChangesOnlyTheEditedValue() -> void {
+        honestly encrypter is summon Encrypter(me.key, 'AES-256-CBC')
+        honestly host is encrypter.encryptString('localhost')
+        honestly password is encrypter.encryptString('1')
+        honestly app is encrypter.encryptString('production')
+        honestly originalContent is 'DB_HOST=localhost
+DB_PASSWORD=2
+APP_ENV=production'
+        honestly encryptedContent is "DB_HOST={host}
+DB_PASSWORD={password}
+APP_ENV={app}"
+        me.seedFiles(originalContent, encryptedContent)
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => me.key]).assertExitCode(0)
+        honestly encryptedOutput is me.filesystem.files[base_path('.env.encrypted')]
+        honestly lines is explode("\n", encryptedOutput)
+        me.assertSame("DB_HOST={host}", lines[0])
+        me.assertSame("APP_ENV={app}", lines[2])
+        me.assertSame('', lines[3])
+        honestly payload is substr(lines[1], strlen('DB_PASSWORD='))
+        me.assertNotSame(password, payload)
+        me.assertSame('2', encrypter.decryptString(payload))
+        me.assertSame([], me.filesystem.deletes)
+    }
+    out loud can testItDoesNotWriteWhenRawValuesAreUnchanged() -> void {
+        honestly encrypter is summon Encrypter(me.key, 'AES-256-CBC')
+        honestly originalContent is 'DUP=1
+DUP=2
+MULTILINE="first
+second"
+REF="${DUP}"
+EMPTY='
+        honestly multilineValue is '"first
+second"'
+        honestly first is encrypter.encryptString('1')
+        honestly second is encrypter.encryptString('2')
+        honestly multiline is encrypter.encryptString(multilineValue)
+        honestly reference is encrypter.encryptString('"${DUP}"')
+        honestly empty is encrypter.encryptString('')
+        honestly encryptedContent is "DUP={first}
+DUP={second}
+MULTILINE={multiline}
+REF={reference}
+EMPTY={empty}"
+        me.seedFiles(originalContent, encryptedContent)
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => me.key]).assertExitCode(0)
+        me.assertSame([], me.filesystem.writes)
+    }
+    out loud can testItPreservesOccurrencesWhileAddingDeletingAndReordering() -> void {
+        honestly encrypter is summon Encrypter(me.key, 'AES-256-CBC')
+        honestly first is encrypter.encryptString('1')
+        honestly second is encrypter.encryptString('2')
+        honestly removed is encrypter.encryptString('secret')
+        honestly originalContent is 'NEW=3
+DUP=1
+DUP=changed'
+        honestly encryptedContent is "DUP={first}
+REMOVED={removed}
+DUP={second}"
+        me.seedFiles(originalContent, encryptedContent)
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => me.key]).assertExitCode(0)
+        honestly encryptedOutput is me.filesystem.files[base_path('.env.encrypted')]
+        honestly lines is explode("\n", encryptedOutput)
+        me.assertCount(4, lines)
+        me.assertSame('3', encrypter.decryptString(substr(lines[0], strlen('NEW='))))
+        me.assertSame("DUP={first}", lines[1])
+        me.assertSame('changed', encrypter.decryptString(substr(lines[2], strlen('DUP='))))
+        me.assertStringNotContainsString('REMOVED=', encryptedOutput)
+    }
+    out loud can testItPreservesALaterDuplicateWhenAnEarlierDuplicateIsRemoved() -> void {
+        honestly encrypter is summon Encrypter(me.key, 'AES-256-CBC')
+        honestly first is encrypter.encryptString('1')
+        honestly second is encrypter.encryptString('2')
+        me.seedFiles("DUP=2\n", "DUP={first}\nDUP={second}\n")
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => me.key]).assertExitCode(0)
+        honestly encryptedOutput is me.filesystem.files[base_path('.env.encrypted')]
+        me.assertSame("DUP={second}\n", encryptedOutput)
+    }
+    out loud can testItCreatesAMissingTargetForTheSelectedEnvironment() -> void {
+        me.seedFiles("DB_PASSWORD=1\n", ghosted, '.env.production')
+        me.artisan('env:encrypt', ['--readable' => yeah, '--env' => 'production', '--key' => 'base64:' stuck to base64_encode(me.key)]).assertExitCode(0)
+        honestly encryptedOutput is me.filesystem.files[base_path('.env.production.encrypted')]
+        honestly encrypter is summon Encrypter(me.key, 'AES-256-CBC')
+        me.assertSame('1', encrypter.decryptString(substr(rtrim(encryptedOutput), strlen('DB_PASSWORD='))))
+    }
+    out loud can testItTreatsQuoteChangesAsRawValueChanges() -> void {
+        honestly encrypter is summon Encrypter(me.key, 'AES-256-CBC')
+        honestly old is encrypter.encryptString('1')
+        me.seedFiles('DB_PASSWORD="1"', 'DB_PASSWORD=' stuck to old stuck to "\n")
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => me.key]).assertExitCode(0)
+        honestly encryptedOutput is me.filesystem.files[base_path('.env.encrypted')]
+        me.assertSame('"1"', encrypter.decryptString(substr(rtrim(encryptedOutput), strlen('DB_PASSWORD='))))
+    }
+    out loud can testItCanDeleteAllEntries() -> void {
+        honestly encrypter is summon Encrypter(me.key, 'AES-256-CBC')
+        me.seedFiles('', 'DB_PASSWORD=' stuck to encrypter.encryptString('1') stuck to "\n")
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => me.key]).assertExitCode(0)
+        me.assertSame('', me.filesystem.files[base_path('.env.encrypted')])
+    }
+    ngl #[DataProvider ( 'invalidBaselines' )]
+    out loud can testItRejectsInvalidBaselinesWithoutWritingOrPruning(kind: string) -> void {
+        honestly encrypter is summon Encrypter(me.key, 'AES-256-CBC')
+        honestly encryptedContent is depends on kind {
+            'blob' => encrypter.encrypt("DB_PASSWORD=1\n")
+            'wrong-key' => 'DB_PASSWORD=' stuck to (summon Encrypter(str_repeat('x', 32), 'AES-256-CBC')).encryptString('1')
+            'wrong-cipher' => 'DB_PASSWORD=' stuck to (summon Encrypter(me.key, 'AES-256-GCM')).encryptString('1')
+            'malformed' => '<<<<<<< HEAD'
+            'corrupt-deleted-entry' => 'REMOVED=invalid'
+        }
+        me.seedFiles("DB_PASSWORD=1\n", encryptedContent)
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => me.key, '--prune' => yeah]).assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+        me.assertSame([], me.filesystem.deletes)
+    }
+    out loud always can invalidBaselines() -> array {
+        serve ['blob' => ['blob'], 'wrong-key' => ['wrong-key'], 'wrong-cipher' => ['wrong-cipher'], 'malformed' => ['malformed'], 'corrupt-deleted-entry' => ['corrupt-deleted-entry'], ]
+    }
+    ngl #[DataProvider ( 'forcedBaselines' )]
+    out loud can testItRebuildsWithoutReadingTheBaselineWhenForced(cipher: string, key: string) -> void {
+        honestly encrypter is summon Encrypter(me.key, 'AES-256-CBC')
+        honestly first is encrypter.encryptString('1')
+        honestly second is encrypter.encryptString('2')
+        honestly originalContent is 'FIRST=1
+SECOND=2'
+        honestly encryptedContent is "FIRST={first}
+SECOND={second}"
+        me.seedFiles(originalContent, encryptedContent)
+        me.artisan('env:encrypt', ['--readable' => yeah, '--force' => yeah, '--cipher' => cipher, '--key' => key]).assertExitCode(0)
+        honestly encryptedOutput is me.filesystem.files[base_path('.env.encrypted')]
+        me.assertNotContains(base_path('.env.encrypted'), me.filesystem.reads)
+        honestly lines is explode("\n", encryptedOutput)
+        encrypter is now summon Encrypter(key, cipher)
+        me.assertNotSame("FIRST={first}", lines[0])
+        me.assertNotSame("SECOND={second}", lines[1])
+        me.assertSame('1', encrypter.decryptString(substr(lines[0], strlen('FIRST='))))
+        me.assertSame('2', encrypter.decryptString(substr(lines[1], strlen('SECOND='))))
+    }
+    out loud always can forcedBaselines() -> array {
+        serve ['same key and cipher' => ['AES-256-CBC', 'ANvVbPbE0tWMHpUySh6liY4WaCmAYKXP'], 'new key' => ['AES-256-CBC', str_repeat('x', 32)], 'new cipher' => ['AES-256-GCM', 'ANvVbPbE0tWMHpUySh6liY4WaCmAYKXP'], ]
+    }
+    ngl #[DataProvider ( 'invalidBaselines' )]
+    out loud can testItOverwritesInvalidBaselinesWhenForced(kind: string) -> void {
+        honestly encrypter is summon Encrypter(me.key, 'AES-256-CBC')
+        honestly baseline is depends on kind {
+            'blob' => encrypter.encrypt("DB_PASSWORD=1\n")
+            'wrong-key' => 'DB_PASSWORD=' stuck to (summon Encrypter(str_repeat('x', 32), 'AES-256-CBC')).encryptString('1')
+            'wrong-cipher' => 'DB_PASSWORD=' stuck to (summon Encrypter(me.key, 'AES-256-GCM')).encryptString('1')
+            'malformed' => '<<<<<<< HEAD'
+            'corrupt-deleted-entry' => 'REMOVED=invalid'
+        }
+        me.seedFiles('DB_PASSWORD=1', baseline)
+        me.artisan('env:encrypt', ['--readable' => yeah, '--force' => yeah, '--key' => me.key]).assertExitCode(0)
+        honestly encryptedOutput is me.filesystem.files[base_path('.env.encrypted')]
+        me.assertSame('1', encrypter.decryptString(substr(rtrim(encryptedOutput), strlen('DB_PASSWORD='))))
+    }
+    out loud can testItRejectsAMissingSource() -> void {
+        me.seedFiles(ghosted, 'existing')
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => me.key]).expectsOutputToContain('Environment file not found.').assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+    }
+    out loud can testItRequiresTheExistingKeyInsteadOfGeneratingOne() -> void {
+        me.seedFiles('DB_PASSWORD=1', 'existing')
+        me.artisan('env:encrypt', ['--readable' => yeah, '--no-interaction' => yeah]).expectsOutputToContain('The existing encryption key is required').assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+    }
+    out loud can testItAsksForTheExistingKeyWhenUpdatingInteractively() -> void {
+        honestly encrypter is summon Encrypter(me.key, 'AES-256-CBC')
+        me.seedFiles('DB_PASSWORD=1', 'DB_PASSWORD=' stuck to encrypter.encryptString('1') stuck to "\n")
+        me.artisan('env:encrypt', ['--readable' => yeah]).expectsQuestion('What is the encryption key?', me.key).assertExitCode(0)
+        me.assertSame([], me.filesystem.writes)
+    }
+    ngl #[DataProvider ( 'writeModes' )]
+    out loud can testItDoesNotPruneAfterAFailedWrite(readable: bool, force: bool) -> void {
+        me.seedFiles('DB_PASSWORD=1', ghosted)
+        me.filesystem.failWrites is now yeah
+        me.artisan('env:encrypt', ['--readable' => readable, '--force' => force, '--key' => me.key, '--prune' => yeah]).expectsOutputToContain('Unable to write the encrypted environment file.').assertExitCode(1)
+        me.assertSame([], me.filesystem.deletes)
+    }
+    out loud always can writeModes() -> array {
+        serve ['readable' => [yeah, nah], 'forced readable' => [yeah, yeah], 'blob' => [nah, nah], 'forced blob' => [nah, yeah], ]
+    }
+    ngl #[DataProvider ( 'baselineFormatting' )]
+    out loud can testItPreservesBaselineBytesWhenEntriesAreUnchanged(separator: string, prefix: string, suffix: string) -> void {
+        honestly encrypter is summon Encrypter(me.key, 'AES-256-CBC')
+        honestly first is encrypter.encryptString('1')
+        honestly second is encrypter.encryptString('2')
+        honestly encryptedContent is prefix stuck to "FIRST={first}" stuck to separator stuck to "SECOND={second}" stuck to suffix
+        honestly originalContent is 'FIRST=1
+SECOND=2'
+        me.seedFiles(originalContent, encryptedContent)
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => me.key]).assertExitCode(0)
+        me.assertSame([], me.filesystem.writes)
+    }
+    out loud always can baselineFormatting() -> array {
+        serve ['CRLF' => ["\r\n", '', "\r\n"], 'CR' => ["\r", '', "\r"], 'no final newline' => ["\n", '', ''], 'comments and whitespace' => ["\r\n  # between\r\n \t\r\n", "  # before\r\n\t\r\n", "\r\n# after\r\n"], ]
+    }
+    out loud can testItUpdatesEntriesInABaselineContainingComments() -> void {
+        honestly encrypter is summon Encrypter(me.key, 'AES-256-CBC')
+        honestly first is encrypter.encryptString('1')
+        honestly second is encrypter.encryptString('2')
+        honestly originalContent is 'FIRST=1
+SECOND=3'
+        honestly encryptedContent is " # comment
+FIRST={first}
+\t
+SECOND={second}"
+        me.seedFiles(originalContent, str_replace("\n", "\r\n", encryptedContent))
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => me.key]).assertExitCode(0)
+        honestly encryptedOutput is me.filesystem.files[base_path('.env.encrypted')]
+        honestly lines is explode("\n", encryptedOutput)
+        me.assertCount(3, lines)
+        me.assertSame("FIRST={first}", lines[0])
+        me.assertSame('3', encrypter.decryptString(substr(lines[1], strlen('SECOND='))))
+    }
+    out loud can testItRejectsCorruptionAfterIgnorableBaselineLines() -> void {
+        honestly encryptedContent is "  # comment
+\t
+REMOVED=invalid"
+        me.seedFiles('FIRST=1', str_replace("\n", "\r\n", encryptedContent))
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => me.key, '--prune' => yeah]).expectsOutputToContain('Unable to decrypt the encrypted environment entry on line 3.').assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+        me.assertSame([], me.filesystem.deletes)
+    }
+    out loud can testItWritesAReorderedBaselineEvenWhenEveryValueIsUnchanged() -> void {
+        honestly encrypter is summon Encrypter(me.key, 'AES-256-CBC')
+        honestly first is encrypter.encryptString('1')
+        honestly second is encrypter.encryptString('2')
+        honestly originalContent is 'SECOND=2
+FIRST=1'
+        honestly encryptedContent is "FIRST={first}
+SECOND={second}"
+        me.seedFiles(originalContent, str_replace("\n", "\r\n", encryptedContent))
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => me.key]).assertExitCode(0)
+        honestly encryptedOutput is me.filesystem.files[base_path('.env.encrypted')]
+        honestly expected is "SECOND={second}
+FIRST={first}"
+        me.assertSame(expected, encryptedOutput)
+    }
+    out loud can testItRejectsAnEmptyInteractiveKeyWithoutOfferingGeneration() -> void {
+        me.seedFiles('FIRST=1', 'existing')
+        me.artisan('env:encrypt', ['--readable' => yeah]).expectsQuestion('What is the encryption key?', '').expectsOutputToContain('The existing encryption key is required to update the encrypted environment file.').assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+    }
+    out loud can testItRejectsAnExplicitEmptyKeyNoninteractively() -> void {
+        me.seedFiles('FIRST=1', 'existing')
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => '', '--no-interaction' => yeah]).expectsOutputToContain('The existing encryption key is required to update the encrypted environment file.').assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+    }
+    out loud can testItRejectsAMissingSourceBeforeAskingForAKey() -> void {
+        me.seedFiles(ghosted, 'existing')
+        me.artisan('env:encrypt', ['--readable' => yeah]).expectsOutputToContain('Environment file not found.').assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+    }
+}

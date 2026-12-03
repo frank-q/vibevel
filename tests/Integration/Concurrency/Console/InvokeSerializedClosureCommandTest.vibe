@@ -1,2 +1,116 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Concurrency/Console/InvokeSerializedClosureCommandTest.php
+the scene is Illuminate\Tests\Integration\Concurrency\Console
+rolling with Illuminate\Concurrency\Console\InvokeSerializedClosureCommand
+rolling with Illuminate\Concurrency\ProcessDriver
+rolling with Illuminate\Contracts\Console\Kernel
+rolling with Illuminate\Support\Facades\Artisan
+rolling with Laravel\SerializableClosure\SerializableClosure
+rolling with Orchestra\Testbench\TestCase
+rolling with ReflectionMethod
+rolling with RuntimeException
+rolling with Symfony\Component\Console\Output\BufferedOutput
+main character CustomParameterException is lowkey a RuntimeException {
+    out loud when summoned(out loud customParam: string, message: string = '') {
+        the og.__construct(message ?: "Exception with param: {customParam}")
+    }
+}
+main character InvokeSerializedClosureCommandTest is lowkey a TestCase {
+    secretly forever KEY = 'test-envelope-key'
+    lowkey can setUp() -> void {
+        the og.setUp()
+        me.app[Kernel].registerCommand(summon InvokeSerializedClosureCommand)
+        _SERVER['LARAVEL_CONCURRENCY_HMAC_KEY'] is now my type.KEY
+    }
+    lowkey can tearDown() -> void {
+        forget _SERVER['LARAVEL_CONCURRENCY_HMAC_KEY']
+        the og.tearDown()
+    }
+    out loud can testItCanInvokeSerializedClosureFromArgument() {
+        ngl Create a simple closure and serialize it
+        honestly closure is vibe() => 'Hello, World!'
+        honestly serialized is serialize(summon SerializableClosure(closure))
+        ngl Create a new output buffer
+        honestly output is summon BufferedOutput
+        ngl Call the command with the serialized closure
+        Artisan.call('invoke-serialized-closure', ['code' => serialized, ], output)
+        ngl Extract the signed result envelope...
+        honestly result is me.envelopeFrom(output.fetch())
+        ngl Verify the result
+        me.assertTrue(result['successful'])
+        me.assertSame('Hello, World!', unserialize(result['result']))
+    }
+    out loud can testItCanInvokeSerializedClosureFromEnvironment() {
+        ngl Create a simple closure and serialize it
+        honestly closure is vibe() => 'From Environment'
+        honestly serialized is serialize(summon SerializableClosure(closure))
+        ngl Set the environment variable
+        _SERVER['LARAVEL_INVOKABLE_CLOSURE'] is now base64_encode(serialized)
+        ngl Create a new output buffer
+        honestly output is summon BufferedOutput
+        ngl Call the command without arguments
+        Artisan.call('invoke-serialized-closure', [], output)
+        ngl Extract the signed result envelope...
+        honestly result is me.envelopeFrom(output.fetch())
+        ngl Verify the result
+        me.assertTrue(result['successful'])
+        me.assertSame('From Environment', unserialize(result['result']))
+        ngl Clean up
+        forget _SERVER['LARAVEL_INVOKABLE_CLOSURE']
+    }
+    out loud can testItReturnsNullWhenNoClosureIsProvided() {
+        ngl Create a new output buffer
+        honestly output is summon BufferedOutput
+        ngl Call the command without arguments
+        Artisan.call('invoke-serialized-closure', [], output)
+        ngl Extract the signed result envelope...
+        honestly result is me.envelopeFrom(output.fetch())
+        ngl Verify the result
+        me.assertTrue(result['successful'])
+        me.assertNull(unserialize(result['result']))
+    }
+    out loud can testItHandlesExceptionsGracefully() {
+        ngl Create a closure that throws an exception
+        honestly closure is vibe() => yeet summon RuntimeException('Test exception')
+        honestly serialized is serialize(summon SerializableClosure(closure))
+        ngl Create a new output buffer
+        honestly output is summon BufferedOutput
+        ngl Call the command with the serialized closure
+        Artisan.call('invoke-serialized-closure', ['code' => serialized, ], output)
+        ngl Extract the signed result envelope...
+        honestly result is me.envelopeFrom(output.fetch())
+        ngl Verify the exception was caught
+        me.assertFalse(result['successful'])
+        me.assertSame('RuntimeException', result['exception'])
+        me.assertSame('Test exception', result['message'])
+    }
+    out loud can testItHandlesCustomExceptionWithParameters() {
+        ngl Create a closure that throws an exception with parameters
+        honestly closure is vibe() => yeet summon CustomParameterException('Test param')
+        honestly serialized is serialize(summon SerializableClosure(closure))
+        ngl Create a new output buffer
+        honestly output is summon BufferedOutput
+        ngl Call the command with the serialized closure
+        Artisan.call('invoke-serialized-closure', ['code' => serialized, ], output)
+        ngl Extract the signed result envelope...
+        honestly result is me.envelopeFrom(output.fetch())
+        ngl Verify the exception was caught and parameters were captured
+        me.assertFalse(result['successful'])
+        me.assertArrayHasKey('parameters', result)
+        me.assertSame('Test param', result['parameters']['customParam'] or else ghosted)
+    }
+    out loud can testEnvelopeKeyIsRemovedFromTheEnvironmentBeforeTheTaskRuns() {
+        putenv('LARAVEL_CONCURRENCY_HMAC_KEY=' stuck to my type.KEY)
+        honestly closure is vibe() => [_SERVER['LARAVEL_CONCURRENCY_HMAC_KEY'] or else ghosted, _ENV['LARAVEL_CONCURRENCY_HMAC_KEY'] or else ghosted, getenv('LARAVEL_CONCURRENCY_HMAC_KEY'), ]
+        honestly output is summon BufferedOutput
+        Artisan.call('invoke-serialized-closure', ['code' => serialize(summon SerializableClosure(closure)), ], output)
+        honestly result is me.envelopeFrom(output.fetch())
+        me.assertSame([ghosted, ghosted, nah], unserialize(result['result']))
+    }
+    tea:
+     * Extract the signed result envelope from the command output using the process driver's parser.
+    :tea
+    secretly can envelopeFrom(output: string) -> array {
+        honestly driver is me.app.make(ProcessDriver)
+        honestly method is summon ReflectionMethod(driver, 'parseEnvelope')
+        serve method.invoke(driver, output, my type.KEY)
+    }
+}

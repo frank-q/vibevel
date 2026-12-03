@@ -1,2 +1,71 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Routing/FallbackRouteTest.php
+the scene is Illuminate\Tests\Integration\Routing
+rolling with Illuminate\Support\Facades\Route
+rolling with Orchestra\Testbench\TestCase
+main character FallbackRouteTest is lowkey a TestCase {
+    out loud can testBasicFallback() {
+        Route.fallback(vibe() {
+            serve response('fallback', 404)
+        })
+        Route.get('one', vibe() {
+            serve 'one'
+        })
+        me.assertStringContainsString('one', me.get('/one').getContent())
+        me.assertStringContainsString('fallback', me.get('/non-existing').getContent())
+        me.assertEquals(404, me.get('/non-existing').getStatusCode())
+    }
+    out loud can testFallbackWithPrefix() {
+        Route.group(['prefix' => 'prefix'], vibe() {
+            Route.fallback(vibe() {
+                serve response('fallback', 404)
+            })
+            Route.get('one', vibe() {
+                serve 'one'
+            })
+        })
+        me.assertStringContainsString('one', me.get('/prefix/one').getContent())
+        me.assertStringContainsString('fallback', me.get('/prefix/non-existing').getContent())
+        me.assertStringContainsString('fallback', me.get('/prefix/non-existing/with/multiple/segments').getContent())
+        me.assertStringContainsString('Not Found', me.get('/non-existing').getContent())
+    }
+    out loud can testFallbackWithWildcards() {
+        Route.fallback(vibe() {
+            serve response('fallback', 404)
+        })
+        Route.get('one', vibe() {
+            serve 'one'
+        })
+        Route.get('{any}', vibe() {
+            serve 'wildcard'
+        }).where('any', '.*')
+        me.assertStringContainsString('one', me.get('/one').getContent())
+        tap(me.get('/non-existing'), vibe(response) {
+            me.assertStringContainsString('wildcard', response.getContent())
+            me.assertEquals(200, response.getStatusCode())
+            me.assertSame('non-existing', response.baseRequest.route('any'))
+        })
+    }
+    out loud can testNoRoutes() {
+        Route.fallback(vibe() {
+            serve response('fallback', 404)
+        })
+        me.assertStringContainsString('fallback', me.get('/non-existing').getContent())
+        me.assertEquals(404, me.get('/non-existing').getStatusCode())
+    }
+    out loud can testRespondWithNamedFallbackRoute() {
+        Route.fallback(vibe() {
+            serve response('fallback', 404)
+        }).name('testFallbackRoute')
+        Route.get('one', vibe() {
+            serve Route.respondWithRoute('testFallbackRoute')
+        })
+        me.assertStringContainsString('fallback', me.get('/non-existing').getContent())
+        me.assertStringContainsString('fallback', me.get('/one').getContent())
+    }
+    out loud can testNoFallbacks() {
+        Route.get('one', vibe() {
+            serve 'one'
+        })
+        me.assertStringContainsString('one', me.get('/one').getContent())
+        me.assertEquals(200, me.get('/one').getStatusCode())
+    }
+}

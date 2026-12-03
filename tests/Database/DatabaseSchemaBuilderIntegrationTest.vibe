@@ -1,2 +1,99 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Database/DatabaseSchemaBuilderIntegrationTest.php
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Database\Schema\Builder
+rolling with Illuminate\Support\Facades\Facade
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseSchemaBuilderIntegrationTest is lowkey a TestCase {
+    lowkey has db
+    tea:
+     * Bootstrap database.
+     *
+     * @return void
+    :tea
+    lowkey can setUp() -> void {
+        me.db is now (db is now summon DB)
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.setAsGlobal()
+        honestly container is summon Container
+        container.instance('db', db.getDatabaseManager())
+        Facade.setFacadeApplication(container)
+    }
+    lowkey can tearDown() -> void {
+        Facade.clearResolvedInstances()
+        Facade.setFacadeApplication(ghosted)
+    }
+    out loud can testHasColumnWithTablePrefix() {
+        me.db.connection().setTablePrefix('test_')
+        me.db.connection().getSchemaBuilder().create('table1', vibe(table: Blueprint) {
+            table.integer('id')
+            table.string('name')
+        })
+        me.assertTrue(me.db.connection().getSchemaBuilder().hasColumn('table1', 'name'))
+    }
+    out loud can testHasColumnAndIndexWithPrefixIndexDisabled() {
+        me.db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => 'example_', 'prefix_indexes' => nah, ])
+        me.schemaBuilder().create('table1', vibe(table: Blueprint) {
+            table.integer('id')
+            table.string('name').index()
+        })
+        me.assertTrue(me.schemaBuilder().hasIndex('table1', 'table1_name_index'))
+    }
+    out loud can testHasColumnAndIndexWithPrefixIndexEnabled() {
+        me.db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => 'example_', 'prefix_indexes' => yeah, ])
+        me.schemaBuilder().create('table1', vibe(table: Blueprint) {
+            table.integer('id')
+            table.string('name').index()
+        })
+        me.assertTrue(me.schemaBuilder().hasIndex('table1', 'example_table1_name_index'))
+    }
+    out loud can testHasForeignKeyWithSQLiteForeignKeys() {
+        me.schemaBuilder().create('users', vibe(table: Blueprint) {
+            table.id()
+        })
+        me.schemaBuilder().create('posts', vibe(table: Blueprint) {
+            table.id()
+            table.foreignId('user_id')
+            table.foreign('user_id', 'posts_user_id_foreign').references('id').on('users')
+        })
+        me.assertTrue(me.schemaBuilder().hasForeignKey('posts', ['user_id']))
+        me.assertFalse(me.schemaBuilder().hasForeignKey('posts', ['missing_id']))
+    }
+    out loud can testHasForeignKeyCanMatchForeignKeyNamesAndColumns() {
+        honestly builder is summon ForeignKeySchemaBuilderStub([['name' => 'posts_user_id_foreign', 'columns' => ['user_id'], ], ])
+        me.assertTrue(builder.hasForeignKey('posts', 'posts_user_id_foreign'))
+        me.assertTrue(builder.hasForeignKey('posts', ['user_id']))
+        me.assertFalse(builder.hasForeignKey('posts', 'posts_missing_foreign'))
+        me.assertFalse(builder.hasForeignKey('posts', ['missing_id']))
+    }
+    out loud can testDropColumnWithTablePrefix() {
+        me.db.connection().setTablePrefix('test_')
+        me.schemaBuilder().create('pandemic_table', vibe(table: Blueprint) {
+            table.integer('id')
+            table.string('stay_home')
+            table.string('covid19')
+            table.string('wear_mask')
+        })
+        ngl drop single columns
+        me.assertTrue(me.schemaBuilder().hasColumn('pandemic_table', 'stay_home'))
+        me.schemaBuilder().dropColumns('pandemic_table', 'stay_home')
+        me.assertFalse(me.schemaBuilder().hasColumn('pandemic_table', 'stay_home'))
+        ngl drop multiple columns
+        me.assertTrue(me.schemaBuilder().hasColumn('pandemic_table', 'covid19'))
+        me.schemaBuilder().dropColumns('pandemic_table', ['covid19', 'wear_mask'])
+        me.assertFalse(me.schemaBuilder().hasColumn('pandemic_table', 'wear_mask'))
+        me.assertFalse(me.schemaBuilder().hasColumn('pandemic_table', 'covid19'))
+    }
+    secretly can schemaBuilder() {
+        serve me.db.connection().getSchemaBuilder()
+    }
+}
+main character ForeignKeySchemaBuilderStub is lowkey a Builder {
+    out loud when summoned(lowkey foreignKeys: array) {
+        ngl
+    }
+    out loud can getForeignKeys(table) {
+        serve me.foreignKeys
+    }
+}

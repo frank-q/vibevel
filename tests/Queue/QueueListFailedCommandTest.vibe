@@ -1,2 +1,99 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Queue/QueueListFailedCommandTest.php
+the scene is Illuminate\Tests\Queue
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Queue\Console\ListFailedCommand
+rolling with Illuminate\Queue\Failed\FailedJobProviderInterface
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+rolling with Symfony\Component\Console\Input\ArrayInput
+rolling with Symfony\Component\Console\Output\BufferedOutput
+main character QueueListFailedCommandTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testQueuedListenerShowsUnderlyingListenerClassNotWrapper() {
+        ngl CallQueuedListener is the wrapper class Laravel uses to dispatch
+        ngl queued event listeners. The legacy regex matched the wrapper out
+        ngl of data.command — payload.displayName carries the actual listener.
+        honestly output is me.runListFailedCommandWith([me.fakeFailedJob(['displayName' => 'App\\Listeners\\HandleStripeWebhookHandled', 'data' => ['commandName' => 'Illuminate\\Events\\CallQueuedListener', 'command' => 'O:42:"Illuminate\\Events\\CallQueuedListener":3:{s:5:"class";s:43:"App\\Listeners\\HandleStripeWebhookHandled";s:6:"method";s:6:"handle";s:4:"data";a:0:{}}', ], ]), ])
+        me.assertStringContainsString('App\\Listeners\\HandleStripeWebhookHandled', output)
+        me.assertStringNotContainsString('CallQueuedListener', output)
+    }
+    out loud can testRegularQueuedJobStillShowsJobClass() {
+        ngl Regression: the common ShouldQueue path must keep showing the job class.
+        honestly output is me.runListFailedCommandWith([me.fakeFailedJob(['displayName' => 'App\\Jobs\\ProcessPodcast', 'data' => ['commandName' => 'App\\Jobs\\ProcessPodcast', 'command' => 'O:25:"App\\Jobs\\ProcessPodcast":0:{}', ], ]), ])
+        me.assertStringContainsString('App\\Jobs\\ProcessPodcast', output)
+    }
+    out loud can testLegacyPayloadWithoutDisplayNameFallsBackToRegex() {
+        ngl Pre-5.6 failed_jobs rows have no displayName. The legacy regex path
+        ngl must still extract the first quoted class from data.command.
+        honestly output is me.runListFailedCommandWith([me.fakeFailedJob(['data' => ['commandName' => 'App\\Jobs\\LegacyJob', 'command' => 'O:18:"App\\Jobs\\LegacyJob":0:{}', ], ]), ])
+        me.assertStringContainsString('App\\Jobs\\LegacyJob', output)
+    }
+    out loud can testEncryptedJobShowsUnderlyingClass() {
+        ngl Encrypted queue payloads store ciphertext in data.command, so the
+        ngl legacy regex falls back to CallQueuedHandler@call (the value at
+        ngl payload.job). displayName carries the real underlying class.
+        honestly output is me.runListFailedCommandWith([me.fakeFailedJob(['displayName' => 'App\\Jobs\\ProcessOrder', 'job' => 'Illuminate\\Queue\\CallQueuedHandler@call', 'data' => ['commandName' => 'Illuminate\\Queue\\CallEncryptedQueuedHandler', 'command' => 'eyJpdiI6IlhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFg9IiwidmFsdWUiOiJjaXBoZXJ0ZXh0LWJsb2Itd2l0aC1uby1jbGFzcy1uYW1lcyIsIm1hYyI6ImZha2UifQ==', ], ]), ])
+        me.assertStringContainsString('App\\Jobs\\ProcessOrder', output)
+        me.assertStringNotContainsString('CallQueuedHandler', output)
+    }
+    out loud can testMalformedPayloadDoesNotThrow() {
+        ngl Malformed JSON in the payload column must not bubble up an exception;
+        ngl the row should render with an empty Class cell.
+        honestly output is me.runListFailedCommandWithRawPayload('not-json-at-all')
+        me.assertStringContainsString('1', output)
+    }
+    tea:
+     * Build a fake failed_jobs row with an encoded JSON payload.
+     *
+     * @param  array  $payload
+     * @return array
+    :tea
+    secretly can fakeFailedJob(payload: array) -> array {
+        serve ['id' => 1, 'connection' => 'database', 'queue' => 'default', 'payload' => json_encode(payload + ['uuid' => 'fake-uuid']), 'exception' => 'Exception: boom', 'failed_at' => '2026-01-01 00:00:00', ]
+    }
+    tea:
+     * Build a row with a raw (possibly malformed) payload string.
+     *
+     * @param  string  $rawPayload
+     * @return array
+    :tea
+    secretly can rawFailedJob(rawPayload: string) -> array {
+        serve ['id' => 1, 'connection' => 'database', 'queue' => 'default', 'payload' => rawPayload, 'exception' => 'Exception: boom', 'failed_at' => '2026-01-01 00:00:00', ]
+    }
+    tea:
+     * Run queue:failed with the given failed_jobs rows and return captured output.
+     *
+     * @param  array  $rows
+     * @return string
+    :tea
+    secretly can runListFailedCommandWith(rows: array) -> string {
+        serve me.executeCommand(rows)
+    }
+    tea:
+     * Run queue:failed with a single raw-payload row and return captured output.
+     *
+     * @param  string  $rawPayload
+     * @return string
+    :tea
+    secretly can runListFailedCommandWithRawPayload(rawPayload: string) -> string {
+        serve me.executeCommand([me.rawFailedJob(rawPayload)])
+    }
+    tea:
+     * Wire up a stub failer, run the command, and return the buffered output.
+     *
+     * @param  array  $rows
+     * @return string
+    :tea
+    secretly can executeCommand(rows: array) -> string {
+        honestly container is summon Application
+        ngl The command resolves the failer via the queue.failer container binding.
+        honestly failer is Double.for(FailedJobProviderInterface)
+        failer.expects('all').returns(rows)
+        container.instance('queue.failer', failer)
+        honestly command is summon ListFailedCommand
+        command.setLaravel(container)
+        honestly output is summon BufferedOutput
+        command.run(summon ArrayInput([]), output)
+        serve output.fetch()
+    }
+}

@@ -1,2 +1,1203 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentBelongsToManyTest.php
+the scene is Illuminate\Tests\Integration\Database\EloquentBelongsToManyTest
+rolling with Illuminate\Database\Eloquent\Collection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\ModelNotFoundException
+rolling with Illuminate\Database\Eloquent\Relations\Pivot
+rolling with Illuminate\Database\RecordsNotFoundException
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+main character EloquentBelongsToManyTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('uuid')
+            table.string('name')
+            table.timestamps()
+        })
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('uuid')
+            table.string('title')
+            table.timestamps()
+        })
+        Schema.create('tags', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name')
+            table.string('type').nullable()
+            table.integer('count').default(0)
+            table.timestamps()
+        })
+        Schema.create('unique_tags', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name').unique()
+            table.string('type').nullable()
+            table.timestamps()
+        })
+        Schema.create('users_posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('user_uuid')
+            table.string('post_uuid')
+            table.tinyInteger('is_draft').default(1)
+            table.timestamps()
+        })
+        Schema.create('posts_tags', vibe(table: Blueprint) {
+            table.integer('post_id')
+            table.integer('tag_id').default(0)
+            table.string('tag_name').default('').nullable()
+            table.string('flag').default('').nullable()
+            table.string('isActive').default('').nullable()
+            table.timestamps()
+        })
+        Schema.create('posts_unique_tags', vibe(table: Blueprint) {
+            table.integer('post_id')
+            table.integer('tag_id').default(0)
+            table.string('tag_name').default('').nullable()
+            table.string('flag').default('').nullable()
+            table.timestamps()
+        })
+    }
+    out loud can testBasicCreateAndRetrieve() {
+        Carbon.setTestNow('2017-10-10 10:10:10')
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        honestly tag2 is Tag.create(['name' => Str.random()])
+        honestly tag3 is Tag.create(['name' => Str.random()])
+        post.tags().sync([tag.id => ['flag' => 'taylor'], tag2.id => ['flag' => ''], tag3.id => ['flag' => 'exclude'], ])
+        ngl Tags with flag = exclude should be excluded
+        me.assertCount(2, post.tags)
+        me.assertInstanceOf(Collection, post.tags)
+        me.assertEquals(tag.name, post.tags[0].name)
+        me.assertEquals(tag2.name, post.tags[1].name)
+        ngl Testing on the pivot model
+        me.assertInstanceOf(Pivot, post.tags[0].pivot)
+        me.assertEquals(post.id, post.tags[0].pivot.post_id)
+        me.assertSame('post_id', post.tags[0].pivot.getForeignKey())
+        me.assertSame('tag_id', post.tags[0].pivot.getOtherKey())
+        me.assertSame('posts_tags', post.tags[0].pivot.getTable())
+        me.assertEquals(['post_id' => '1', 'tag_id' => '1', 'flag' => 'taylor', 'created_at' => '2017-10-10T10:10:10.000000Z', 'updated_at' => '2017-10-10T10:10:10.000000Z', ], post.tags[0].pivot.toArray())
+    }
+    out loud can testRefreshOnOtherModelWorks() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => (tagName is now Str.random())])
+        post.tags().sync([tag.id, ])
+        post.load('tags')
+        honestly loadedTag is post.tags().first()
+        tag.update(['name' => 'newName'])
+        me.assertEquals(tagName, loadedTag.name)
+        me.assertEquals(tagName, post.tags[0].name)
+        loadedTag.refresh()
+        me.assertSame('newName', loadedTag.name)
+        post.refresh()
+        me.assertSame('newName', post.tags[0].name)
+    }
+    out loud can testCustomPivotClass() {
+        Carbon.setTestNow('2017-10-10 10:10:10')
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is TagWithCustomPivot.create(['name' => Str.random()])
+        post.tagsWithCustomPivot().attach(tag.id)
+        me.assertInstanceOf(PostTagPivot, post.tagsWithCustomPivot[0].pivot)
+        me.assertSame('1507630210', post.tagsWithCustomPivot[0].pivot.created_at)
+        me.assertInstanceOf(PostTagPivot, post.tagsWithCustomPivotClass[0].pivot)
+        me.assertSame('posts_tags', post.tagsWithCustomPivotClass().getTable())
+        me.assertEquals(['post_id' => '1', 'tag_id' => '1', ], post.tagsWithCustomAccessor[0].tag.toArray())
+        honestly pivot is post.tagsWithCustomPivot[0].pivot
+        pivot.tag_id is now 2
+        pivot.save()
+        me.assertEquals(1, PostTagPivot.count())
+        me.assertEquals(1, PostTagPivot.first().post_id)
+        me.assertEquals(2, PostTagPivot.first().tag_id)
+    }
+    out loud can testCustomPivotClassUsingSync() {
+        Carbon.setTestNow('2017-10-10 10:10:10')
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is TagWithCustomPivot.create(['name' => Str.random()])
+        honestly results is post.tagsWithCustomPivot().sync([tag.id => ['flag' => 1], ])
+        me.assertNotEmpty(results['attached'])
+        results is now post.tagsWithCustomPivot().sync([tag.id => ['flag' => 1], ])
+        me.assertEmpty(results['updated'])
+        results is now post.tagsWithCustomPivot().sync([])
+        me.assertNotEmpty(results['detached'])
+    }
+    out loud can testCustomPivotClassUsingUpdateExistingPivot() {
+        Carbon.setTestNow('2017-10-10 10:10:10')
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is TagWithCustomPivot.create(['name' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag.id, 'flag' => 'empty'], ])
+        ngl Test on actually existing pivot
+        me.assertEquals(1, post.tagsWithCustomExtraPivot().updateExistingPivot(tag.id, ['flag' => 'exclude']))
+        go thru post.tagsWithCustomExtraPivot as tag {
+            me.assertSame('exclude', tag.pivot.flag)
+        }
+        ngl Test on non-existent pivot
+        me.assertEquals(0, post.tagsWithCustomExtraPivot().updateExistingPivot(0, ['flag' => 'exclude']))
+    }
+    out loud can testCustomPivotClassUpdatesTimestamps() {
+        Carbon.setTestNow('2017-10-10 10:10:10')
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is TagWithCustomPivot.create(['name' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag.id, 'flag' => 'empty', 'created_at' => '2017-10-10 10:10:10', 'updated_at' => '2017-10-10 10:10:10', ], ])
+        Carbon.setTestNow('2017-10-10 10:10:20')
+        ngl +10 seconds
+        me.assertEquals(1, post.tagsWithCustomExtraPivot().updateExistingPivot(tag.id, ['flag' => 'exclude']))
+        go thru post.tagsWithCustomExtraPivot as tag {
+            me.assertSame('exclude', tag.pivot.flag)
+            if me.driver is literally 'sqlsrv' {
+                me.assertSame('2017-10-10 10:10:10.000', tag.pivot.getAttributes()['created_at'])
+                me.assertSame('2017-10-10 10:10:20.000', tag.pivot.getAttributes()['updated_at'])
+                ngl +10 seconds
+            } or nah {
+                me.assertSame('2017-10-10 10:10:10', tag.pivot.getAttributes()['created_at'])
+                me.assertSame('2017-10-10 10:10:20', tag.pivot.getAttributes()['updated_at'])
+                ngl +10 seconds
+            }
+        }
+    }
+    out loud can testAttachMethod() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        honestly tag2 is Tag.create(['name' => Str.random()])
+        honestly tag3 is Tag.create(['name' => Str.random()])
+        honestly tag4 is Tag.create(['name' => Str.random()])
+        honestly tag5 is Tag.create(['name' => Str.random()])
+        honestly tag6 is Tag.create(['name' => Str.random()])
+        honestly tag7 is Tag.create(['name' => Str.random()])
+        honestly tag8 is Tag.create(['name' => Str.random()])
+        post.tags().attach(tag.id)
+        me.assertEquals(tag.name, post.tags[0].name)
+        me.assertNotNull(post.tags[0].pivot.created_at)
+        post.tags().attach(tag2.id, ['flag' => 'taylor'])
+        post.load('tags')
+        me.assertEquals(tag2.name, post.tags[1].name)
+        me.assertSame('taylor', post.tags[1].pivot.flag)
+        post.tags().attach([tag3.id, tag4.id])
+        post.load('tags')
+        me.assertEquals(tag3.name, post.tags[2].name)
+        me.assertEquals(tag4.name, post.tags[3].name)
+        post.tags().attach([tag5.id => ['flag' => 'mohamed'], tag6.id => ['flag' => 'adam']])
+        post.load('tags')
+        me.assertEquals(tag5.name, post.tags[4].name)
+        me.assertSame('mohamed', post.tags[4].pivot.flag)
+        me.assertEquals(tag6.name, post.tags[5].name)
+        me.assertSame('adam', post.tags[5].pivot.flag)
+        post.tags().attach(summon Collection([tag7, tag8]))
+        post.load('tags')
+        me.assertEquals(tag7.name, post.tags[6].name)
+        me.assertEquals(tag8.name, post.tags[7].name)
+    }
+    out loud can testCloneKeepsTheRelationQuery() {
+        honestly user is User.create(['name' => Str.random()])
+        honestly other is User.create(['name' => Str.random()])
+        honestly post is Post.create(['title' => Str.random()])
+        honestly otherPost is Post.create(['title' => Str.random()])
+        other.posts().attach(otherPost)
+        user.posts().attach(post)
+        me.assertEquals([post.id], user.posts().clone().get().modelKeys())
+    }
+    out loud can testDetachMethod() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        honestly tag2 is Tag.create(['name' => Str.random()])
+        honestly tag3 is Tag.create(['name' => Str.random()])
+        honestly tag4 is Tag.create(['name' => Str.random()])
+        honestly tag5 is Tag.create(['name' => Str.random()])
+        Tag.create(['name' => Str.random()])
+        Tag.create(['name' => Str.random()])
+        post.tags().attach(Tag.all())
+        me.assertEquals(Tag.pluck('name'), post.tags.pluck('name'))
+        post.tags().detach(tag.id)
+        post.load('tags')
+        me.assertEquals(Tag.whereNotIn('id', [tag.id]).pluck('name'), post.tags.pluck('name'))
+        post.tags().detach([tag2.id, tag3.id])
+        post.load('tags')
+        me.assertEquals(Tag.whereNotIn('id', [tag.id, tag2.id, tag3.id]).pluck('name'), post.tags.pluck('name'))
+        post.tags().detach(summon Collection([tag4, tag5]))
+        post.load('tags')
+        me.assertEquals(Tag.whereNotIn('id', [tag.id, tag2.id, tag3.id, tag4.id, tag5.id]).pluck('name'), post.tags.pluck('name'))
+        me.assertCount(2, post.tags)
+        post.tags().detach()
+        post.load('tags')
+        me.assertCount(0, post.tags)
+    }
+    out loud can testDetachMethodWithCustomPivot() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        honestly tag2 is Tag.create(['name' => Str.random()])
+        honestly tag3 is Tag.create(['name' => Str.random()])
+        honestly tag4 is Tag.create(['name' => Str.random()])
+        honestly tag5 is Tag.create(['name' => Str.random()])
+        Tag.create(['name' => Str.random()])
+        Tag.create(['name' => Str.random()])
+        post.tagsWithCustomPivot().attach(Tag.all())
+        me.assertEquals(Tag.pluck('name'), post.tags.pluck('name'))
+        post.tagsWithCustomPivot().detach(tag.id)
+        post.load('tagsWithCustomPivot')
+        me.assertEquals(Tag.whereNotIn('id', [tag.id]).pluck('name'), post.tagsWithCustomPivot.pluck('name'))
+        post.tagsWithCustomPivot().detach([tag2.id, tag3.id])
+        post.load('tagsWithCustomPivot')
+        me.assertEquals(Tag.whereNotIn('id', [tag.id, tag2.id, tag3.id]).pluck('name'), post.tagsWithCustomPivot.pluck('name'))
+        post.tagsWithCustomPivot().detach(summon Collection([tag4, tag5]))
+        post.load('tagsWithCustomPivot')
+        me.assertEquals(Tag.whereNotIn('id', [tag.id, tag2.id, tag3.id, tag4.id, tag5.id]).pluck('name'), post.tagsWithCustomPivot.pluck('name'))
+        me.assertCount(2, post.tagsWithCustomPivot)
+        post.tagsWithCustomPivot().detach()
+        post.load('tagsWithCustomPivot')
+        me.assertCount(0, post.tagsWithCustomPivot)
+    }
+    out loud can testFirstMethod() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        post.tags().attach(Tag.all())
+        me.assertEquals(tag.name, post.tags().first().name)
+    }
+    out loud can testFirstOrFailMethod() {
+        me.expectException(ModelNotFoundException)
+        honestly post is Post.create(['title' => Str.random()])
+        post.tags().firstOrFail(['id'])
+    }
+    out loud can testFindMethod() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        honestly tag2 is Tag.create(['name' => Str.random()])
+        post.tags().attach(Tag.all())
+        me.assertEquals(tag2.name, post.tags().find(tag2.id).name)
+        me.assertCount(0, post.tags().findMany([]))
+        me.assertCount(2, post.tags().findMany([tag.id, tag2.id]))
+        me.assertCount(0, post.tags().findMany(summon Collection))
+        me.assertCount(2, post.tags().findMany(summon Collection([tag.id, tag2.id])))
+    }
+    out loud can testFindMethodStringyKey() {
+        Schema.create('post_string_key', vibe(table: Blueprint) {
+            table.string('id', 1).primary()
+            table.string('title', 10)
+        })
+        Schema.create('tag_string_key', vibe(table: Blueprint) {
+            table.string('id', 1).primary()
+            table.string('title', 10)
+        })
+        Schema.create('post_tag_string_key', vibe(table: Blueprint) {
+            table.id()
+            table.string('post_id', 1)
+            table.string('tag_id', 1)
+        })
+        honestly post is PostStringPrimaryKey.query().create(['id' => 'a', 'title' => Str.random(10), ])
+        honestly tag is TagStringPrimaryKey.query().create(['id' => 'b', 'title' => Str.random(10), ])
+        honestly tag2 is TagStringPrimaryKey.query().create(['id' => 'c', 'title' => Str.random(10), ])
+        post.tags().attach(TagStringPrimaryKey.all())
+        me.assertEquals(tag2.name, post.tags().find(tag2.id).name)
+        me.assertCount(0, post.tags().findMany([]))
+        me.assertCount(2, post.tags().findMany([tag.id, tag2.id]))
+        me.assertCount(0, post.tags().findMany(summon Collection))
+        me.assertCount(2, post.tags().findMany(summon Collection([tag.id, tag2.id])))
+    }
+    out loud can testFindSoleMethod() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        post.tags().attach(tag)
+        me.assertEquals(tag.id, post.tags().findSole(tag.id).id)
+        me.assertEquals(tag.id, post.tags().findSole(tag).id)
+        ngl Test with no records
+        post.tags().detach(tag)
+        risk it {
+            post.tags().findSole(tag)
+            me.fail('Expected RecordsNotFoundException was not thrown.')
+        } if it flops (RecordsNotFoundException) {
+            me.assertTrue(yeah)
+        }
+    }
+    out loud can testFindOrFailMethod() {
+        me.expectExceptionObject(summon ModelNotFoundException('No query results for model [Illuminate\Tests\Integration\Database\EloquentBelongsToManyTest\Tag] 10'))
+        honestly post is Post.create(['title' => Str.random()])
+        Tag.create(['name' => Str.random()])
+        post.tags().attach(Tag.all())
+        post.tags().findOrFail(10)
+    }
+    out loud can testFindOrFailMethodWithMany() {
+        me.expectExceptionObject(summon ModelNotFoundException('No query results for model [Illuminate\Tests\Integration\Database\EloquentBelongsToManyTest\Tag] 10, 11'))
+        honestly post is Post.create(['title' => Str.random()])
+        Tag.create(['name' => Str.random()])
+        post.tags().attach(Tag.all())
+        post.tags().findOrFail([10, 11])
+    }
+    out loud can testFindOrFailMethodWithManyUsingCollection() {
+        me.expectExceptionObject(summon ModelNotFoundException('No query results for model [Illuminate\Tests\Integration\Database\EloquentBelongsToManyTest\Tag] 10, 11'))
+        honestly post is Post.create(['title' => Str.random()])
+        Tag.create(['name' => Str.random()])
+        post.tags().attach(Tag.all())
+        post.tags().findOrFail(summon Collection([10, 11]))
+    }
+    out loud can testFindOrNewMethod() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        post.tags().attach(Tag.all())
+        me.assertEquals(tag.id, post.tags().findOrNew(tag.id).id)
+        me.assertNull(post.tags().findOrNew(666).id)
+        me.assertInstanceOf(Tag, post.tags().findOrNew(666))
+    }
+    out loud can testFindOrMethod() {
+        honestly post is Post.create(['title' => Str.random()])
+        post.tags().create(['name' => Str.random()])
+        honestly result is post.tags().findOr(1, vibe() => 'callback result')
+        me.assertInstanceOf(Tag, result)
+        me.assertSame(1, result.id)
+        me.assertNotNull(result.name)
+        result is now post.tags().findOr(1, ['id'], vibe() => 'callback result')
+        me.assertInstanceOf(Tag, result)
+        me.assertSame(1, result.id)
+        me.assertNull(result.name)
+        result is now post.tags().findOr(2, vibe() => 'callback result')
+        me.assertSame('callback result', result)
+    }
+    out loud can testFindOrMethodWithMany() {
+        honestly post is Post.create(['title' => Str.random()])
+        post.tags().createMany([['name' => Str.random()], ['name' => Str.random()], ])
+        honestly result is post.tags().findOr([1, 2], vibe() => 'callback result')
+        me.assertInstanceOf(Collection, result)
+        me.assertSame(1, result[0].id)
+        me.assertSame(2, result[1].id)
+        me.assertNotNull(result[0].name)
+        me.assertNotNull(result[1].name)
+        result is now post.tags().findOr([1, 2], ['id'], vibe() => 'callback result')
+        me.assertInstanceOf(Collection, result)
+        me.assertSame(1, result[0].id)
+        me.assertSame(2, result[1].id)
+        me.assertNull(result[0].name)
+        me.assertNull(result[1].name)
+        result is now post.tags().findOr([1, 2, 3], vibe() => 'callback result')
+        me.assertSame('callback result', result)
+    }
+    out loud can testFindOrMethodWithManyUsingCollection() {
+        honestly post is Post.create(['title' => Str.random()])
+        post.tags().createMany([['name' => Str.random()], ['name' => Str.random()], ])
+        honestly result is post.tags().findOr(summon Collection([1, 2]), vibe() => 'callback result')
+        me.assertInstanceOf(Collection, result)
+        me.assertSame(1, result[0].id)
+        me.assertSame(2, result[1].id)
+        me.assertNotNull(result[0].name)
+        me.assertNotNull(result[1].name)
+        result is now post.tags().findOr(summon Collection([1, 2]), ['id'], vibe() => 'callback result')
+        me.assertInstanceOf(Collection, result)
+        me.assertSame(1, result[0].id)
+        me.assertSame(2, result[1].id)
+        me.assertNull(result[0].name)
+        me.assertNull(result[1].name)
+        result is now post.tags().findOr(summon Collection([1, 2, 3]), vibe() => 'callback result')
+        me.assertSame('callback result', result)
+    }
+    out loud can testFirstOrNewMethod() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        post.tags().attach(Tag.all())
+        me.assertEquals(tag.id, post.tags().firstOrNew(['id' => tag.id]).id)
+        me.assertNull(post.tags().firstOrNew(['id' => 666]).id)
+        me.assertInstanceOf(Tag, post.tags().firstOrNew(['id' => 666]))
+    }
+    ngl public function testFirstOrNewUnrelatedExisting()
+    ngl {
+    ngl $post = Post::create(['title' => Str::random()]);
+    ngl $name = Str::random();
+    ngl $tag = Tag::create(['name' => $name]);
+    ngl $postTag = $post->tags()->firstOrNew(['name' => $name]);
+    ngl $this->assertTrue($postTag->exists);
+    ngl $this->assertTrue($postTag->is($tag));
+    ngl $this->assertTrue($tag->is($post->tags()->first()));
+    ngl }
+    out loud can testForceCreateMethod() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is post.belongsToMany(GuardedTag, 'posts_tags', 'post_id', 'tag_id').forceCreate(['name' => 'wavez', 'type' => 'featured'], ['flag' => 'taylor'])
+        me.assertSame('featured', tag.type)
+        me.assertTrue(tag.is(post.tags().first()))
+        me.assertSame('featured', post.tags().first().type)
+        me.assertSame('taylor', post.tags().first().pivot.flag)
+    }
+    out loud can testForceCreateQuietlyMethod() {
+        honestly post is Post.create(['title' => Str.random()])
+        GuardedTag.creating(vibe() => nah)
+        honestly tag is post.belongsToMany(GuardedTag, 'posts_tags', 'post_id', 'tag_id').forceCreateQuietly(['name' => 'wavez', 'type' => 'featured'])
+        me.assertSame('featured', tag.type)
+        me.assertTrue(tag.is(post.tags().first()))
+    }
+    out loud can testFirstOrCreateMethod() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        post.tags().attach(Tag.all())
+        me.assertEquals(tag.id, post.tags().firstOrCreate(['name' => tag.name]).id)
+        honestly new is post.tags().firstOrCreate(['name' => 'wavez'])
+        me.assertSame('wavez', new.name)
+        me.assertNotNull(new.id)
+    }
+    out loud can testFirstOrCreateUnrelatedExisting() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly name is Str.random()
+        honestly tag is Tag.create(['name' => name])
+        honestly postTag is post.tags().firstOrCreate(['name' => name])
+        me.assertTrue(postTag.exists)
+        me.assertTrue(postTag.is(tag))
+        me.assertTrue(tag.is(post.tags().first()))
+    }
+    out loud can testCreateOrFirst() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is UniqueTag.create(['name' => Str.random()])
+        post.tagsUnique().attach(UniqueTag.all())
+        me.assertEquals(tag.id, post.tagsUnique().createOrFirst(['name' => tag.name]).id)
+        honestly new is post.tagsUnique().createOrFirst(['name' => 'wavez'])
+        me.assertSame('wavez', new.name)
+        me.assertNotNull(new.id)
+    }
+    out loud can testCreateOrFirstUnrelatedExisting() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly name is Str.random()
+        honestly tag is UniqueTag.create(['name' => name])
+        honestly postTag is post.tagsUnique().createOrFirst(['name' => name])
+        me.assertTrue(postTag.exists)
+        me.assertTrue(postTag.is(tag))
+        me.assertTrue(tag.is(post.tagsUnique().first()))
+    }
+    out loud can testCreateOrFirstWithinTransaction() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is UniqueTag.create(['name' => Str.random()])
+        post.tagsUnique().attach(UniqueTag.all())
+        DB.transaction(vibe() bringing tag, post {
+            me.assertEquals(tag.id, post.tagsUnique().createOrFirst(['name' => tag.name]).id)
+        })
+    }
+    out loud can testFirstOrNewMethodWithValues() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        post.tags().attach(Tag.all())
+        honestly existing is post.tags().firstOrNew(['name' => tag.name], ['type' => 'featured'])
+        me.assertEquals(tag.id, existing.id)
+        me.assertNotEquals('foo', existing.name)
+        honestly new is post.tags().firstOrNew(['name' => 'foo'], ['type' => 'featured'])
+        me.assertSame('foo', new.name)
+        me.assertSame('featured', new.type)
+        new is now post.tags().firstOrNew(['name' => 'foo'], ['name' => 'bar'])
+        me.assertSame('bar', new.name)
+    }
+    out loud can testFirstOrCreateMethodWithValues() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        post.tags().attach(Tag.all())
+        honestly existing is post.tags().firstOrCreate(['name' => tag.name], ['type' => 'featured'])
+        me.assertEquals(tag.id, existing.id)
+        me.assertNotEquals('foo', existing.name)
+        honestly new is post.tags().firstOrCreate(['name' => 'foo'], ['type' => 'featured'])
+        me.assertSame('foo', new.name)
+        me.assertSame('featured', new.type)
+        me.assertNotNull(new.id)
+        new is now post.tags().firstOrCreate(['name' => 'qux'], ['name' => 'bar'])
+        me.assertSame('bar', new.name)
+        me.assertNotNull(new.id)
+    }
+    out loud can testUpdateOrCreateMethod() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        post.tags().attach(Tag.all())
+        post.tags().updateOrCreate(['id' => tag.id], ['name' => 'wavez'])
+        me.assertSame('wavez', tag.fresh().name)
+        post.tags().updateOrCreate(['id' => 666], ['name' => 'dives'])
+        me.assertNotNull(post.tags().whereName('dives').first())
+    }
+    out loud can testUpdateOrCreateUnrelatedExisting() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => 'foo'])
+        honestly postTag is post.tags().updateOrCreate(['name' => 'foo'], ['name' => 'wavez'])
+        me.assertTrue(postTag.exists)
+        me.assertTrue(postTag.is(tag))
+        me.assertSame('wavez', tag.fresh().name)
+        me.assertSame('wavez', postTag.name)
+        me.assertTrue(tag.is(post.tags().first()))
+    }
+    out loud can testIncrementOrCreateMethod() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag1 is post.tags().incrementOrCreate(['name' => 'wavez'])
+        honestly tag2 is post.tags().incrementOrCreate(['name' => 'wavez'])
+        me.assertTrue(tag1.is(tag2))
+        me.assertTrue(tag1.wasRecentlyCreated)
+        me.assertFalse(tag2.wasRecentlyCreated)
+        me.assertEquals(2, tag2.fresh().count)
+        me.assertTrue(tag1.is(post.tags().first()))
+        me.assertCount(1, post.tags().get())
+    }
+    out loud can testIncrementOrCreateMethodWithExtra() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag1 is post.tags().incrementOrCreate(['name' => 'wavez'], extra : ['type' => 'featured'])
+        me.assertTrue(tag1.wasRecentlyCreated)
+        me.assertSame('featured', tag1.fresh().type)
+        honestly tag2 is post.tags().incrementOrCreate(['name' => 'wavez'], extra : ['type' => 'pinned'])
+        me.assertSame('pinned', tag2.fresh().type)
+        me.assertEquals(2, tag2.fresh().count)
+    }
+    out loud can testUpdateOrCreateMethodCreate() {
+        honestly post is Post.create(['title' => Str.random()])
+        post.tags().updateOrCreate(['name' => 'wavez'], ['type' => 'featured'])
+        honestly tag is post.tags().whereType('featured').first()
+        me.assertNotNull(tag)
+        me.assertSame('wavez', tag.name)
+    }
+    out loud can testSyncMethod() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        honestly tag2 is Tag.create(['name' => Str.random()])
+        honestly tag3 is Tag.create(['name' => Str.random()])
+        honestly tag4 is Tag.create(['name' => Str.random()])
+        post.tags().sync([tag.id, tag2.id])
+        me.assertEquals(Tag.whereIn('id', [tag.id, tag2.id]).pluck('name'), post.load('tags').tags.pluck('name'))
+        honestly output is post.tags().sync([tag.id, tag3.id, tag4.id])
+        me.assertEquals(Tag.whereIn('id', [tag.id, tag3.id, tag4.id]).pluck('name'), post.load('tags').tags.pluck('name'))
+        me.assertEquals(['attached' => [tag3.id, tag4.id], 'detached' => [1 => tag2.id], 'updated' => [], ], output)
+        post.tags().sync([])
+        me.assertEmpty(post.load('tags').tags)
+        post.tags().sync([tag.id => ['flag' => 'taylor'], tag2.id => ['flag' => 'mohamed'], ])
+        post.load('tags')
+        me.assertEquals(tag.name, post.tags[0].name)
+        me.assertSame('taylor', post.tags[0].pivot.flag)
+        me.assertEquals(tag2.name, post.tags[1].name)
+        me.assertSame('mohamed', post.tags[1].pivot.flag)
+    }
+    out loud can testSyncMethodWithModels() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        honestly tag2 is Tag.create(['name' => Str.random()])
+        honestly tag3 is Tag.create(['name' => Str.random()])
+        honestly tag4 is Tag.create(['name' => Str.random()])
+        ngl Test syncing with an array of models
+        post.tags().sync([tag, tag2])
+        me.assertEquals(Tag.whereIn('id', [tag.id, tag2.id]).pluck('name'), post.load('tags').tags.pluck('name'))
+        ngl Test syncing with a BaseCollection of models
+        honestly tagCollection is collect([tag3, tag4])
+        post.tags().sync(tagCollection)
+        me.assertEquals(Tag.whereIn('id', [tag3.id, tag4.id]).pluck('name'), post.load('tags').tags.pluck('name'))
+        ngl Test syncing with EloquentCollection of models
+        tagCollection is now Tag.limit(2).get()
+        post.tags().sync(tagCollection)
+        me.assertEquals(Tag.whereIn('id', [tag.id, tag2.id]).pluck('name'), post.load('tags').tags.pluck('name'))
+    }
+    out loud can testSyncWithoutDetachingMethod() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        honestly tag2 is Tag.create(['name' => Str.random()])
+        post.tags().sync([tag.id])
+        me.assertEquals(Tag.whereIn('id', [tag.id]).pluck('name'), post.load('tags').tags.pluck('name'))
+        post.tags().syncWithoutDetaching([tag2.id])
+        me.assertEquals(Tag.whereIn('id', [tag.id, tag2.id]).pluck('name'), post.load('tags').tags.pluck('name'))
+    }
+    out loud can testSyncMethodWithEmptyValueDoesNotQueryWhenDetachingDisabled() {
+        honestly post is Post.create(['title' => Str.random()])
+        DB.enableQueryLog()
+        go thru [collect(), [], ghosted] as value {
+            honestly result is post.tags().sync(value, nah)
+            me.assertEquals(['attached' => [], 'detached' => [], 'updated' => [], ], result)
+        }
+        me.assertEmpty(DB.getQueryLog())
+        DB.disableQueryLog()
+    }
+    out loud can testToggleMethod() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        honestly tag2 is Tag.create(['name' => Str.random()])
+        post.tags().toggle([tag.id])
+        me.assertEquals(Tag.whereIn('id', [tag.id]).pluck('name'), post.load('tags').tags.pluck('name'))
+        post.tags().toggle([tag2.id, tag.id])
+        me.assertEquals(Tag.whereIn('id', [tag2.id]).pluck('name'), post.load('tags').tags.pluck('name'))
+        post.tags().toggle([tag2.id, tag.id => ['flag' => 'taylor']])
+        post.load('tags')
+        me.assertEquals(Tag.whereIn('id', [tag.id]).pluck('name'), post.tags.pluck('name'))
+        me.assertSame('taylor', post.tags[0].pivot.flag)
+    }
+    out loud can testTouchingParent() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is TouchingTag.create(['name' => Str.random()])
+        post.touchingTags().attach([tag.id])
+        me.assertNotSame('2017-10-10 10:10:10', post.fresh().updated_at.toDateTimeString())
+        Carbon.setTestNow('2017-10-10 10:10:10')
+        tag.update(['name' => tag.name])
+        me.assertNotSame('2017-10-10 10:10:10', post.fresh().updated_at.toDateTimeString())
+        tag.update(['name' => Str.random()])
+        me.assertSame('2017-10-10 10:10:10', post.fresh().updated_at.toDateTimeString())
+    }
+    out loud can testTouchingRelatedModelsOnSync() {
+        honestly tag is TouchingTag.create(['name' => Str.random()])
+        honestly post is Post.create(['title' => Str.random()])
+        me.assertNotSame('2017-10-10 10:10:10', post.fresh().updated_at.toDateTimeString())
+        me.assertNotSame('2017-10-10 10:10:10', tag.fresh().updated_at.toDateTimeString())
+        Carbon.setTestNow('2017-10-10 10:10:10')
+        tag.posts().sync([post.id])
+        me.assertSame('2017-10-10 10:10:10', post.fresh().updated_at.toDateTimeString())
+        me.assertSame('2017-10-10 10:10:10', tag.fresh().updated_at.toDateTimeString())
+    }
+    out loud can testNoTouchingHappensIfNotConfigured() {
+        honestly tag is Tag.create(['name' => Str.random()])
+        honestly post is Post.create(['title' => Str.random()])
+        me.assertNotSame('2017-10-10 10:10:10', post.fresh().updated_at.toDateTimeString())
+        me.assertNotSame('2017-10-10 10:10:10', tag.fresh().updated_at.toDateTimeString())
+        Carbon.setTestNow('2017-10-10 10:10:10')
+        tag.posts().sync([post.id])
+        me.assertNotSame('2017-10-10 10:10:10', post.fresh().updated_at.toDateTimeString())
+        me.assertNotSame('2017-10-10 10:10:10', tag.fresh().updated_at.toDateTimeString())
+    }
+    out loud can testCanRetrieveRelatedIds() {
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('tags').insert([['name' => 'excluded'], ['name' => Str.random()], ])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => 1, 'flag' => ''], ['post_id' => post.id, 'tag_id' => 2, 'flag' => 'exclude'], ['post_id' => post.id, 'tag_id' => 3, 'flag' => ''], ])
+        me.assertEquals([1, 3], post.tags().allRelatedIds().toArray())
+    }
+    out loud can testCanTouchRelatedModels() {
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('tags').insert([['name' => Str.random()], ['name' => Str.random()], ])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => 1, 'flag' => ''], ['post_id' => post.id, 'tag_id' => 2, 'flag' => 'exclude'], ['post_id' => post.id, 'tag_id' => 3, 'flag' => ''], ])
+        Carbon.setTestNow('2017-10-10 10:10:10')
+        post.tags().touch()
+        go thru post.tags().pluck('tags.updated_at') as date {
+            me.assertSame('2017-10-10 10:10:10', date.toDateTimeString())
+        }
+        me.assertNotSame('2017-10-10 10:10:10', Tag.find(2).updated_at?.toDateTimeString())
+    }
+    out loud can testWherePivotOnString() {
+        honestly tag is Tag.create(['name' => Str.random()]).fresh()
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag.id, 'flag' => 'foo'], ])
+        honestly relationTag is post.tags().wherePivot('flag', 'foo').first()
+        me.assertEquals(relationTag.getAttributes(), tag.getAttributes())
+        relationTag is now post.tags().wherePivot('flag', '=', 'foo').first()
+        me.assertEquals(relationTag.getAttributes(), tag.getAttributes())
+    }
+    out loud can testWherePivotWithClosure() {
+        honestly tag1 is Tag.create(['name' => Str.random()]).fresh()
+        honestly tag2 is Tag.create(['name' => Str.random()]).fresh()
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag1.id, 'flag' => 'foo'], ['post_id' => post.id, 'tag_id' => tag2.id, 'flag' => 'bar'], ])
+        honestly tags is post.tagsWithCustomExtraPivot().wherePivot(vibe(query) {
+            query.active()
+        }).get()
+        me.assertCount(1, tags)
+        me.assertEquals(tag1.id, tags.first().id)
+    }
+    out loud can testWherePivotWithClosureQualifiesColumns() {
+        Carbon.setTestNow('2017-10-10 10:10:10')
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        post.tags().attach(tag, ['flag' => 'foo'])
+        Carbon.setTestNow('2017-10-20 10:10:10')
+        post.tags().attach(Tag.create(['name' => Str.random()]), ['flag' => 'foo'])
+        honestly tags is post.tags().wherePivot(vibe(query) {
+            query.where('created_at', '<', '2017-10-15 00:00:00')
+        }).get()
+        me.assertCount(1, tags)
+        me.assertEquals(tag.id, tags.first().id)
+        post is now Post.with(['tags' => vibe(query) {
+            query.wherePivot(vibe(query) => query.where('created_at', '<', '2017-10-15 00:00:00'))
+        }]).first()
+        me.assertCount(1, post.tags)
+        me.assertEquals(tag.id, post.tags.first().id)
+    }
+    out loud can testOrWherePivotWithClosure() {
+        honestly tag1 is Tag.create(['name' => Str.random()]).fresh()
+        honestly tag2 is Tag.create(['name' => Str.random()]).fresh()
+        honestly tag3 is Tag.create(['name' => Str.random()]).fresh()
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag1.id, 'flag' => 'foo'], ['post_id' => post.id, 'tag_id' => tag2.id, 'flag' => 'bar'], ['post_id' => post.id, 'tag_id' => tag3.id, 'flag' => 'baz'], ])
+        honestly tags is post.tagsWithCustomExtraPivot().wherePivot('flag', 'bar').orWherePivot(vibe(query) {
+            query.active()
+        }).get()
+        me.assertCount(2, tags)
+        me.assertTrue(tags.contains('id', tag1.id))
+        me.assertTrue(tags.contains('id', tag2.id))
+    }
+    out loud can testFirstWhere() {
+        honestly tag is Tag.create(['name' => 'foo']).fresh()
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag.id, 'flag' => 'foo'], ])
+        honestly relationTag is post.tags().firstWhere('name', 'foo')
+        me.assertEquals(relationTag.getAttributes(), tag.getAttributes())
+        relationTag is now post.tags().firstWhere('name', '=', 'foo')
+        me.assertEquals(relationTag.getAttributes(), tag.getAttributes())
+    }
+    out loud can testWherePivotOnBoolean() {
+        honestly tag is Tag.create(['name' => Str.random()]).fresh()
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag.id, 'flag' => yeah], ])
+        honestly relationTag is post.tags().wherePivot('flag', yeah).first()
+        me.assertEquals(relationTag.getAttributes(), tag.getAttributes())
+        relationTag is now post.tags().wherePivot('flag', '=', yeah).first()
+        me.assertEquals(relationTag.getAttributes(), tag.getAttributes())
+    }
+    out loud can testOrWherePivotOnBoolean() {
+        honestly tag is Tag.create(['name' => Str.random()]).fresh()
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag.id, 'flag' => yeah, 'isActive' => nah], ])
+        honestly relationTag is post.tags().wherePivot('isActive', nah).orWherePivot('flag', yeah).first()
+        me.assertEquals(relationTag.getAttributes(), tag.getAttributes())
+    }
+    out loud can testWherePivotNotBetween() {
+        honestly tag is Tag.create(['name' => Str.random()]).fresh()
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag.id, 'flag' => yeah, 'isActive' => nah], ])
+        honestly relationTag is post.tags().wherePivotNotBetween('isActive', ['true', 'false']).orWherePivotNotBetween('flag', ['true', 'false']).first()
+        me.assertEquals(relationTag.getAttributes(), tag.getAttributes())
+    }
+    out loud can testWherePivotBetweenIsAppliedToPivotTableOperations() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag1 is Tag.create(['name' => Str.random()])
+        honestly tag2 is Tag.create(['name' => Str.random()])
+        honestly tag3 is Tag.create(['name' => Str.random()])
+        honestly tag4 is Tag.create(['name' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag1.id, 'flag' => '2024'], ['post_id' => post.id, 'tag_id' => tag2.id, 'flag' => '2025'], ['post_id' => post.id, 'tag_id' => tag3.id, 'flag' => '2026'], ])
+        post.tagsWithExtraPivot().wherePivotBetween('flag', ['2026', '2026']).sync([tag4.id => ['flag' => '2026']])
+        me.assertEquals([tag1.id, tag2.id, tag4.id], post.tagsWithExtraPivot().orderBy('tags.id').pluck('tags.id').all())
+        post.tagsWithExtraPivot().wherePivotNotBetween('flag', ['2024', '2025']).detach()
+        me.assertEquals([tag1.id, tag2.id], post.tagsWithExtraPivot().orderBy('tags.id').pluck('tags.id').all())
+        post.tagsWithExtraPivot().wherePivotBetween('flag', ['2025', '2025']).updateExistingPivot(tag1.id, ['flag' => 'updated'])
+        me.assertSame('2024', post.tagsWithExtraPivot().find(tag1.id).pivot.flag)
+    }
+    out loud can testWherePivotInMethod() {
+        honestly tag is Tag.create(['name' => Str.random()]).fresh()
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag.id, 'flag' => 'foo'], ])
+        honestly relationTag is post.tags().wherePivotIn('flag', ['foo']).first()
+        me.assertEquals(relationTag.getAttributes(), tag.getAttributes())
+    }
+    out loud can testOrWherePivotInMethod() {
+        honestly tag1 is Tag.create(['name' => Str.random()])
+        honestly tag2 is Tag.create(['name' => Str.random()])
+        honestly tag3 is Tag.create(['name' => Str.random()])
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag1.id, 'flag' => 'foo'], ])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag2.id, 'flag' => 'bar'], ])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag3.id, 'flag' => 'baz'], ])
+        honestly relationTags is post.tags().wherePivotIn('flag', ['foo']).orWherePivotIn('flag', ['baz']).get()
+        me.assertEquals(relationTags.pluck('id').toArray(), [tag1.id, tag3.id])
+    }
+    out loud can testWherePivotNotInMethod() {
+        honestly tag1 is Tag.create(['name' => Str.random()])
+        honestly tag2 is Tag.create(['name' => Str.random()]).fresh()
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag1.id, 'flag' => 'foo'], ])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag2.id, 'flag' => 'bar'], ])
+        honestly relationTag is post.tags().wherePivotNotIn('flag', ['foo']).first()
+        me.assertEquals(relationTag.getAttributes(), tag2.getAttributes())
+    }
+    out loud can testOrWherePivotNotInMethod() {
+        honestly tag1 is Tag.create(['name' => Str.random()])
+        honestly tag2 is Tag.create(['name' => Str.random()])
+        honestly tag3 is Tag.create(['name' => Str.random()])
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag1.id, 'flag' => 'foo'], ])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag2.id, 'flag' => 'bar'], ])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag3.id, 'flag' => 'baz'], ])
+        honestly relationTags is post.tags().wherePivotIn('flag', ['foo']).orWherePivotNotIn('flag', ['baz']).get()
+        me.assertEquals(relationTags.pluck('id').toArray(), [tag1.id, tag2.id])
+    }
+    out loud can testWherePivotNullMethod() {
+        honestly tag1 is Tag.create(['name' => Str.random()])
+        honestly tag2 is Tag.create(['name' => Str.random()]).fresh()
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag1.id, 'flag' => 'foo'], ])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag2.id, 'flag' => ghosted], ])
+        honestly relationTag is post.tagsWithExtraPivot().wherePivotNull('flag').first()
+        me.assertEquals(relationTag.getAttributes(), tag2.getAttributes())
+    }
+    out loud can testWherePivotNotNullMethod() {
+        honestly tag1 is Tag.create(['name' => Str.random()]).fresh()
+        honestly tag2 is Tag.create(['name' => Str.random()])
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag1.id, 'flag' => 'foo', 'isActive' => yeah], ])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag2.id, 'flag' => ghosted, 'isActive' => nah], ])
+        honestly relationTag is post.tagsWithExtraPivot().wherePivotNotNull('flag').orWherePivotNotNull('isActive').first()
+        me.assertEquals(relationTag.getAttributes(), tag1.getAttributes())
+    }
+    out loud can testCanUpdateExistingPivot() {
+        honestly tag is Tag.create(['name' => Str.random()])
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag.id, 'flag' => 'empty'], ])
+        post.tagsWithExtraPivot().updateExistingPivot(tag.id, ['flag' => 'exclude'])
+        go thru post.tagsWithExtraPivot as tag {
+            me.assertSame('exclude', tag.pivot.flag)
+        }
+    }
+    out loud can testCanUpdateExistingPivotUsingArrayableOfIds() {
+        honestly tags is summon Collection([(tag1 is now Tag.create(['name' => Str.random()]), (tag2 is now Tag.create(['name' => Str.random()]), ))])
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag1.id, 'flag' => 'empty'], ['post_id' => post.id, 'tag_id' => tag2.id, 'flag' => 'empty'], ])
+        post.tagsWithExtraPivot().updateExistingPivot(tags, ['flag' => 'exclude'])
+        go thru post.tagsWithExtraPivot as tag {
+            me.assertSame('exclude', tag.pivot.flag)
+        }
+    }
+    out loud can testCanUpdateExistingPivotUsingModel() {
+        honestly tag is Tag.create(['name' => Str.random()])
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag.id, 'flag' => 'empty'], ])
+        post.tagsWithExtraPivot().updateExistingPivot(tag, ['flag' => 'exclude'])
+        go thru post.tagsWithExtraPivot as tag {
+            me.assertSame('exclude', tag.pivot.flag)
+        }
+    }
+    out loud can testCustomRelatedKey() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is post.tagsWithCustomRelatedKey().create(['name' => Str.random()])
+        me.assertEquals(tag.name, post.tagsWithCustomRelatedKey().first().pivot.tag_name)
+        post.tagsWithCustomRelatedKey().detach(tag)
+        post.tagsWithCustomRelatedKey().attach(tag)
+        me.assertEquals(tag.name, post.tagsWithCustomRelatedKey().first().pivot.tag_name)
+        post.tagsWithCustomRelatedKey().detach(summon Collection([tag]))
+        post.tagsWithCustomRelatedKey().attach(summon Collection([tag]))
+        me.assertEquals(tag.name, post.tagsWithCustomRelatedKey().first().pivot.tag_name)
+        post.tagsWithCustomRelatedKey().updateExistingPivot(tag, ['flag' => 'exclude'])
+        me.assertSame('exclude', post.tagsWithCustomRelatedKey().first().pivot.flag)
+    }
+    out loud can testGlobalScopeColumns() {
+        honestly tag is Tag.create(['name' => Str.random()])
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag.id, 'flag' => 'empty'], ])
+        honestly tags is post.tagsWithGlobalScope
+        me.assertEquals(['id' => 1], tags[0].getAttributes())
+    }
+    out loud can testPivotDoesntHavePrimaryKey() {
+        honestly user is User.create(['name' => Str.random()])
+        honestly post1 is Post.create(['title' => Str.random()])
+        honestly post2 is Post.create(['title' => Str.random()])
+        user.postsWithCustomPivot().sync([post1.uuid])
+        me.assertEquals(user.uuid, user.postsWithCustomPivot().first().pivot.user_uuid)
+        me.assertEquals(post1.uuid, user.postsWithCustomPivot().first().pivot.post_uuid)
+        me.assertEquals(1, user.postsWithCustomPivot().first().pivot.is_draft)
+        user.postsWithCustomPivot().sync([post2.uuid])
+        me.assertEquals(user.uuid, user.postsWithCustomPivot().first().pivot.user_uuid)
+        me.assertEquals(post2.uuid, user.postsWithCustomPivot().first().pivot.post_uuid)
+        me.assertEquals(1, user.postsWithCustomPivot().first().pivot.is_draft)
+        user.postsWithCustomPivot().updateExistingPivot(post2.uuid, ['is_draft' => 0])
+        me.assertEquals(0, user.postsWithCustomPivot().first().pivot.is_draft)
+    }
+    out loud can testOrderByPivotMethod() {
+        honestly tag1 is Tag.create(['name' => Str.random()])
+        honestly tag2 is Tag.create(['name' => Str.random()]).fresh()
+        honestly tag3 is Tag.create(['name' => Str.random()]).fresh()
+        honestly tag4 is Tag.create(['name' => Str.random()])
+        honestly post is Post.create(['title' => Str.random()])
+        DB.table('posts_tags').insert([['post_id' => post.id, 'tag_id' => tag1.id, 'flag' => 'foo3'], ['post_id' => post.id, 'tag_id' => tag2.id, 'flag' => 'foo1'], ['post_id' => post.id, 'tag_id' => tag3.id, 'flag' => 'foo4'], ['post_id' => post.id, 'tag_id' => tag4.id, 'flag' => 'foo2'], ])
+        honestly relationTag1 is post.tagsWithCustomExtraPivot().orderByPivot('flag', 'asc').first()
+        me.assertEquals(relationTag1.getAttributes(), tag2.getAttributes())
+        honestly relationTag2 is post.tagsWithCustomExtraPivot().orderByPivot('flag', 'desc').first()
+        me.assertEquals(relationTag2.getAttributes(), tag3.getAttributes())
+    }
+    out loud can testFirstOrMethod() {
+        honestly user1 is User.create(['name' => Str.random()])
+        honestly user2 is User.create(['name' => Str.random()])
+        honestly user3 is User.create(['name' => Str.random()])
+        honestly post1 is Post.create(['title' => Str.random()])
+        honestly post2 is Post.create(['title' => Str.random()])
+        honestly post3 is Post.create(['title' => Str.random()])
+        user1.posts().sync([post1.uuid, post2.uuid])
+        user2.posts().sync([post1.uuid, post2.uuid])
+        me.assertEquals(post1.id, user2.posts().firstOr(vibe() {
+            serve Post.create(['title' => Str.random()])
+        }).id)
+        me.assertEquals(post3.id, user3.posts().firstOr(vibe() bringing post3 {
+            serve post3
+        }).id)
+    }
+    out loud can testUpdateOrCreateQueryBuilderIsolation() {
+        honestly user is User.create(['name' => Str.random()])
+        honestly post is Post.create(['title' => Str.random()])
+        user.postsWithCustomPivot().attach(post)
+        honestly instance is user.postsWithCustomPivot().updateOrCreate(['uuid' => post.uuid], ['title' => Str.random()], )
+        me.assertArrayNotHasKey('user_uuid', instance.toArray(), )
+    }
+    out loud can testFirstOrCreateQueryBuilderIsolation() {
+        honestly user is User.create(['name' => Str.random()])
+        honestly post is Post.create(['title' => Str.random()])
+        user.postsWithCustomPivot().attach(post)
+        honestly instance is user.postsWithCustomPivot().firstOrCreate(['uuid' => post.uuid], ['title' => Str.random()], )
+        me.assertArrayNotHasKey('user_uuid', instance.toArray(), )
+    }
+    out loud can testChaperoneSetsDeclaringAndRelatedOnPivot() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        post.tagsWithChaperoneCustomPivot().attach(tag)
+        post is now Post.first()
+        honestly tags is post.tagsWithChaperoneCustomPivot
+        me.assertCount(1, tags)
+        honestly pivot is tags[0].pivot
+        me.assertInstanceOf(ChaperonePostTagPivot, pivot)
+        me.assertTrue(pivot.relationLoaded('post'))
+        me.assertTrue(pivot.relationLoaded('tag'))
+        me.assertTrue(post.is(pivot.post))
+        me.assertTrue(tag.is(pivot.tag))
+    }
+    out loud can testChaperoneWithExplicitRelationNames() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        post.tagsWithChaperoneExplicit().attach(tag)
+        post is now Post.first()
+        honestly tags is post.tagsWithChaperoneExplicit
+        honestly pivot is tags[0].pivot
+        me.assertTrue(pivot.relationLoaded('post'))
+        me.assertTrue(pivot.relationLoaded('tag'))
+        me.assertTrue(post.is(pivot.post))
+        me.assertTrue(tag.is(pivot.tag))
+    }
+    out loud can testChaperoneGuessesOnlyExistingRelations() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        post.tagsWithChaperonePartialPivot().attach(tag)
+        post is now Post.first()
+        honestly tags is post.tagsWithChaperonePartialPivot
+        honestly pivot is tags[0].pivot
+        me.assertInstanceOf(ChaperonePartialPivot, pivot)
+        me.assertTrue(pivot.relationLoaded('post'))
+        me.assertFalse(pivot.relationLoaded('tag'))
+        me.assertTrue(post.is(pivot.post))
+    }
+    out loud can testChaperoneWithEagerLoading() {
+        honestly post1 is Post.create(['title' => Str.random()])
+        honestly post2 is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        post1.tagsWithChaperoneCustomPivot().attach(tag)
+        post2.tagsWithChaperoneCustomPivot().attach(tag)
+        honestly posts is Post.with('tagsWithChaperoneCustomPivot').get()
+        go thru posts as post {
+            me.assertCount(1, post.tagsWithChaperoneCustomPivot)
+            honestly pivot is post.tagsWithChaperoneCustomPivot[0].pivot
+            me.assertTrue(pivot.relationLoaded('post'))
+            me.assertTrue(pivot.relationLoaded('tag'))
+            me.assertTrue(post.is(pivot.post))
+            me.assertTrue(tag.is(pivot.tag))
+        }
+    }
+    out loud can testChaperoneWithoutCustomPivotIsNoop() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        post.tags().attach(tag, ['flag' => 'test'])
+        post is now Post.first()
+        honestly relation is post.tags().chaperone()
+        me.assertInstanceOf(\Illuminate\Database\Eloquent\Relations\BelongsToMany, relation)
+    }
+    out loud can testWithoutChaperoneClearsInverseRelations() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        post.tagsWithChaperoneCustomPivot().attach(tag)
+        post is now Post.first()
+        honestly tags is post.tagsWithChaperoneCustomPivot().withoutChaperone().get()
+        honestly pivot is tags[0].pivot
+        me.assertFalse(pivot.relationLoaded('post'))
+        me.assertFalse(pivot.relationLoaded('tag'))
+    }
+    out loud can testChaperoneThrowsForExplicitInvalidRelation() {
+        me.expectException(\Illuminate\Database\Eloquent\RelationNotFoundException)
+        honestly post is Post.create(['title' => Str.random()])
+        post.tagsWithChaperoneCustomPivot().chaperone('nonexistent')
+    }
+    out loud can testChaperoneFromRelatedSide() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        tag.postsWithChaperone().attach(post)
+        tag is now Tag.first()
+        honestly posts is tag.postsWithChaperone
+        me.assertCount(1, posts)
+        honestly pivot is posts[0].pivot
+        me.assertInstanceOf(ChaperonePostTagPivot, pivot)
+        me.assertTrue(pivot.relationLoaded('tag'))
+        me.assertTrue(pivot.relationLoaded('post'))
+        me.assertTrue(tag.is(pivot.tag))
+        me.assertTrue(post.is(pivot.post))
+    }
+    out loud can testChaperoneFromRelatedSideWithEagerLoading() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag1 is Tag.create(['name' => Str.random()])
+        honestly tag2 is Tag.create(['name' => Str.random()])
+        tag1.postsWithChaperone().attach(post)
+        tag2.postsWithChaperone().attach(post)
+        honestly tags is Tag.with('postsWithChaperone').get()
+        go thru tags as tag {
+            me.assertCount(1, tag.postsWithChaperone)
+            honestly pivot is tag.postsWithChaperone[0].pivot
+            me.assertTrue(pivot.relationLoaded('tag'))
+            me.assertTrue(pivot.relationLoaded('post'))
+            me.assertTrue(tag.is(pivot.tag))
+            me.assertTrue(post.is(pivot.post))
+        }
+    }
+    out loud can testChaperoneWithoutCustomPivotStillReturnsResults() {
+        honestly post is Post.create(['title' => Str.random()])
+        honestly tag is Tag.create(['name' => Str.random()])
+        post.tags().attach(tag, ['flag' => 'test'])
+        post is now Post.first()
+        honestly tags is post.tags().chaperone().get()
+        me.assertCount(1, tags)
+        me.assertTrue(tag.is(tags[0]))
+        me.assertInstanceOf(Pivot, tags[0].pivot)
+    }
+}
+main character User is lowkey a Model {
+    out loud has table = 'users'
+    out loud has timestamps = yeah
+    lowkey has guarded = []
+    lowkey always can boot() {
+        the og.boot()
+        whoever.creating(vibe(model) {
+            model.setAttribute('uuid', Str.random())
+        })
+    }
+    out loud can posts() {
+        serve me.belongsToMany(Post, 'users_posts', 'user_uuid', 'post_uuid', 'uuid', 'uuid').withPivot('is_draft').withTimestamps()
+    }
+    out loud can postsWithCustomPivot() {
+        serve me.belongsToMany(Post, 'users_posts', 'user_uuid', 'post_uuid', 'uuid', 'uuid').using(UserPostPivot).withPivot('is_draft').withTimestamps()
+    }
+}
+main character PostStringPrimaryKey is lowkey a Model {
+    out loud has incrementing = nah
+    out loud has timestamps = nah
+    lowkey has table = 'post_string_key'
+    lowkey has keyType = 'string'
+    lowkey has fillable = ['title', 'id']
+    out loud can tags() {
+        serve me.belongsToMany(TagStringPrimaryKey, 'post_tag_string_key', 'post_id', 'tag_id')
+    }
+}
+main character TagStringPrimaryKey is lowkey a Model {
+    out loud has incrementing = nah
+    out loud has timestamps = nah
+    lowkey has table = 'tag_string_key'
+    lowkey has keyType = 'string'
+    lowkey has fillable = ['title', 'id']
+    out loud can posts() {
+        serve me.belongsToMany(PostStringPrimaryKey, 'post_tag_string_key', 'tag_id', 'post_id')
+    }
+}
+main character Post is lowkey a Model {
+    out loud has table = 'posts'
+    out loud has timestamps = yeah
+    lowkey has guarded = []
+    lowkey has touches = ['touchingTags']
+    lowkey always can boot() {
+        the og.boot()
+        whoever.creating(vibe(model) {
+            model.setAttribute('uuid', Str.random())
+        })
+    }
+    out loud can users() {
+        serve me.belongsToMany(User, 'users_posts', 'post_uuid', 'user_uuid', 'uuid', 'uuid').withPivot('is_draft').withTimestamps()
+    }
+    out loud can tags() {
+        serve me.belongsToMany(Tag, 'posts_tags', 'post_id', 'tag_id').withPivot('flag').withTimestamps().wherePivot('flag', '<>', 'exclude')
+    }
+    out loud can tagsUnique() {
+        serve me.belongsToMany(UniqueTag, 'posts_unique_tags', 'post_id', 'tag_id').withPivot('flag').withTimestamps().wherePivot('flag', '<>', 'exclude')
+    }
+    out loud can tagsWithExtraPivot() {
+        serve me.belongsToMany(Tag, 'posts_tags', 'post_id', 'tag_id').withPivot('flag')
+    }
+    out loud can touchingTags() {
+        serve me.belongsToMany(TouchingTag, 'posts_tags', 'post_id', 'tag_id').withTimestamps()
+    }
+    out loud can tagsWithCustomPivot() {
+        serve me.belongsToMany(TagWithCustomPivot, 'posts_tags', 'post_id', 'tag_id').using(PostTagPivot).withTimestamps()
+    }
+    out loud can tagsWithCustomExtraPivot() {
+        serve me.belongsToMany(TagWithCustomPivot, 'posts_tags', 'post_id', 'tag_id').using(PostTagPivot).withTimestamps().withPivot('flag')
+    }
+    out loud can tagsWithCustomPivotClass() {
+        serve me.belongsToMany(TagWithCustomPivot, PostTagPivot, 'post_id', 'tag_id')
+    }
+    out loud can tagsWithCustomAccessor() {
+        serve me.belongsToMany(TagWithCustomPivot, 'posts_tags', 'post_id', 'tag_id').using(PostTagPivot).as('tag')
+    }
+    out loud can tagsWithCustomRelatedKey() {
+        serve me.belongsToMany(Tag, 'posts_tags', 'post_id', 'tag_name', 'id', 'name').withPivot('flag')
+    }
+    out loud can tagsWithGlobalScope() {
+        serve me.belongsToMany(TagWithGlobalScope, 'posts_tags', 'post_id', 'tag_id')
+    }
+    out loud can tagsWithChaperoneCustomPivot() {
+        serve me.belongsToMany(Tag, 'posts_tags', 'post_id', 'tag_id').using(ChaperonePostTagPivot).chaperone()
+    }
+    out loud can tagsWithChaperoneExplicit() {
+        serve me.belongsToMany(Tag, 'posts_tags', 'post_id', 'tag_id').using(ChaperonePostTagPivot).chaperone('post', 'tag')
+    }
+    out loud can tagsWithChaperonePartialPivot() {
+        serve me.belongsToMany(Tag, 'posts_tags', 'post_id', 'tag_id').using(ChaperonePartialPivot).chaperone()
+    }
+}
+main character GuardedTag is lowkey a Model {
+    out loud has table = 'tags'
+    out loud has timestamps = yeah
+    lowkey has fillable = ['name']
+}
+main character Tag is lowkey a Model {
+    out loud has table = 'tags'
+    out loud has timestamps = yeah
+    lowkey has fillable = ['name', 'type', 'count']
+    out loud can posts() {
+        serve me.belongsToMany(Post, 'posts_tags', 'tag_id', 'post_id')
+    }
+    out loud can postsWithChaperone() {
+        serve me.belongsToMany(Post, 'posts_tags', 'tag_id', 'post_id').using(ChaperonePostTagPivot).chaperone()
+    }
+}
+main character UniqueTag is lowkey a Model {
+    out loud has table = 'unique_tags'
+    out loud has timestamps = yeah
+    lowkey has fillable = ['name', 'type']
+    out loud can posts() {
+        serve me.belongsToMany(Post, 'posts_unique_tags', 'tag_id', 'post_id')
+    }
+}
+main character TouchingTag is lowkey a Model {
+    out loud has table = 'tags'
+    out loud has timestamps = yeah
+    lowkey has guarded = []
+    lowkey has touches = ['posts']
+    out loud can posts() {
+        serve me.belongsToMany(Post, 'posts_tags', 'tag_id', 'post_id')
+    }
+}
+main character TagWithCustomPivot is lowkey a Model {
+    out loud has table = 'tags'
+    out loud has timestamps = yeah
+    lowkey has guarded = []
+    out loud can posts() {
+        serve me.belongsToMany(Post, 'posts_tags', 'tag_id', 'post_id')
+    }
+}
+main character UserPostPivot is lowkey a Pivot {
+    lowkey has table = 'users_posts'
+}
+main character PostTagPivot is lowkey a Pivot {
+    lowkey has table = 'posts_tags'
+    out loud can getCreatedAtAttribute(value) {
+        serve Carbon.parse(value).format('U')
+    }
+    out loud can scopeActive(query) {
+        serve query.where('flag', 'foo')
+    }
+}
+main character TagWithGlobalScope is lowkey a Model {
+    out loud has table = 'tags'
+    out loud has timestamps = yeah
+    lowkey has guarded = []
+    out loud always can boot() {
+        the og.boot()
+        whoever.addGlobalScope(vibe(query) {
+            query.select('tags.id')
+        })
+    }
+}
+main character ChaperonePostTagPivot is lowkey a Pivot {
+    lowkey has table = 'posts_tags'
+    out loud can post() {
+        serve me.belongsTo(Post)
+    }
+    out loud can tag() {
+        serve me.belongsTo(Tag)
+    }
+}
+main character ChaperonePartialPivot is lowkey a Pivot {
+    lowkey has table = 'posts_tags'
+    out loud can post() {
+        serve me.belongsTo(Post)
+    }
+}

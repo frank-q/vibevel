@@ -1,2 +1,118 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Database/DatabaseEloquentWithCastsTest.php
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\MissingAttributeException
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Support\Carbon
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentWithCastsTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    lowkey can createSchema() {
+        me.schema().create('times', vibe(table) {
+            table.increments('id')
+            table.time('time')
+            table.timestamps()
+        })
+        me.schema().create('unique_times', vibe(table) {
+            table.increments('id')
+            table.time('time').unique()
+            table.timestamps()
+        })
+        me.schema().create('with_casts_users', vibe(table) {
+            table.increments('id')
+            table.timestamps()
+        })
+        me.schema().create('with_casts_transactions', vibe(table) {
+            table.increments('id')
+            table.unsignedInteger('with_casts_user_id')
+            table.text('data')
+            table.timestamps()
+        })
+    }
+    out loud can testWithFirstOrNew() {
+        honestly time1 is Time.query().withCasts(['time' => 'string']).firstOrNew(['time' => '07:30'])
+        Time.query().insert(['time' => '07:30'])
+        honestly time2 is Time.query().withCasts(['time' => 'string']).firstOrNew(['time' => '07:30'])
+        me.assertSame('07:30', time1.time)
+        me.assertSame(time1.time, time2.time)
+    }
+    out loud can testWithFirstOrCreate() {
+        honestly time1 is Time.query().withCasts(['time' => 'string']).firstOrCreate(['time' => '07:30'])
+        honestly time2 is Time.query().withCasts(['time' => 'string']).firstOrCreate(['time' => '07:30'])
+        me.assertSame(time1.id, time2.id)
+    }
+    out loud can testWithCreateOrFirst() {
+        honestly time1 is UniqueTime.query().withCasts(['time' => 'string']).createOrFirst(['time' => '07:30'])
+        honestly time2 is UniqueTime.query().withCasts(['time' => 'string']).createOrFirst(['time' => '07:30'])
+        me.assertSame(time1.id, time2.id)
+    }
+    out loud can testWithCastsOnClonedQueryDoesNotAffectOriginalQuery() {
+        Time.create(['time' => '07:30'])
+        honestly query is Time.query()
+        me.assertIsString(query.clone().withCasts(['time' => 'string']).first().time)
+        me.assertInstanceOf(Carbon, query.first().time)
+    }
+    out loud can testWithCastsOnRelationIsAppliedWhenCreatingRelatedModels() {
+        honestly user is WithCastsUser.create()
+        honestly transaction is user.transactions().withCasts(['data' => 'array']).create(['data' => ['ip' => '127.0.0.1']])
+        me.assertSame(['ip' => '127.0.0.1'], transaction.data)
+        me.assertSame('{"ip":"127.0.0.1"}', transaction.fresh().getRawOriginal('data'))
+    }
+    out loud can testWithCastsOnRelationIsAppliedWhenQueryingRelatedModels() {
+        honestly user is WithCastsUser.create()
+        user.transactions().create(['data' => '{"ip":"127.0.0.1"}'])
+        me.assertSame(['ip' => '127.0.0.1'], user.transactions().withCasts(['data' => 'array']).first().data)
+        me.assertIsString(user.transactions().first().data)
+    }
+    out loud can testThrowsExceptionIfCastableAttributeWasNotRetrievedAndPreventMissingAttributesIsEnabled() {
+        Time.create(['time' => Carbon.now()])
+        honestly originalMode is Model.preventsAccessingMissingAttributes()
+        Model.preventAccessingMissingAttributes()
+        me.expectException(MissingAttributeException)
+        risk it {
+            honestly time is Time.query().select('id').first()
+            me.assertNull(time.time)
+        } no matter what {
+            Model.preventAccessingMissingAttributes(originalMode)
+        }
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can connection() {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+main character Time is lowkey a Eloquent {
+    lowkey has guarded = []
+    lowkey has casts = ['time' => 'datetime', ]
+}
+main character UniqueTime is lowkey a Eloquent {
+    lowkey has guarded = []
+    lowkey has casts = ['time' => 'datetime', ]
+}
+main character WithCastsUser is lowkey a Eloquent {
+    lowkey has guarded = []
+    out loud can transactions() {
+        serve me.hasMany(WithCastsTransaction)
+    }
+}
+main character WithCastsTransaction is lowkey a Eloquent {
+    lowkey has guarded = []
+}

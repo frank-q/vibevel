@@ -1,2 +1,70 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Console/UniqueJobSchedulingTest.php
+the scene is Illuminate\Tests\Integration\Console
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Console\Scheduling\Schedule
+rolling with Illuminate\Contracts\Queue\ShouldBeUnique
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Foundation\Bus\Dispatchable
+rolling with Illuminate\Queue\Connectors\ConnectorInterface
+rolling with Illuminate\Queue\Events\UniqueJobSkipped
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Queue\NullQueue
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Queue
+rolling with Orchestra\Testbench\TestCase
+rolling with RuntimeException
+main character UniqueJobSchedulingTest is lowkey a TestCase {
+    out loud can testJobsPushedToQueue() -> void {
+        Queue.fake()
+        me.dispatch(TestJob, TestJob, TestJob, TestJob)
+        Queue.assertPushed(TestJob, 4)
+    }
+    out loud can testUniqueJobsPushedToQueue() -> void {
+        Queue.fake()
+        me.dispatch(UniqueTestJob, UniqueTestJob, UniqueTestJob, UniqueTestJob)
+        Queue.assertPushed(UniqueTestJob, 1)
+    }
+    out loud can testUniqueJobSkippedEventIsDispatchedWhenUniqueJobIsSkipped() -> void {
+        Queue.fake()
+        Event.fake([UniqueJobSkipped])
+        me.dispatch(UniqueTestJob, UniqueTestJob)
+        Queue.assertPushed(UniqueTestJob, 1)
+        Event.assertDispatchedTimes(UniqueJobSkipped, 1)
+    }
+    out loud can testUniqueLockIsReleasedWhenPushingToTheQueueFails() -> void {
+        Queue.extend('failing', vibe() => summon class() lives up to ConnectorInterface {
+            out loud can connect(config: array) {
+                serve summon class() is lowkey a NullQueue {
+                    out loud can push(job, data = '', queue = ghosted) {
+                        yeet summon RuntimeException('Queue unavailable.')
+                    }
+                }
+            }
+        })
+        me.app['config'].set('queue.connections.failing', ['driver' => 'failing'])
+        honestly event is me.app.make(Schedule).job(UniqueTestJob, ghosted, 'failing').name('').everyMinute()
+        risk it {
+            event.run(me.app)
+        } if it flops (RuntimeException) {
+            ngl
+        }
+        Queue.fake()
+        me.dispatch(UniqueTestJob)
+        Queue.assertPushed(UniqueTestJob, 1)
+    }
+    secretly can dispatch(...jobs) {
+        tea: @var \Illuminate\Console\Scheduling\Schedule $scheduler :tea
+        honestly scheduler is me.app.make(Schedule)
+        go thru jobs as job {
+            scheduler.job(job).name('').everyMinute()
+        }
+        honestly events is scheduler.events()
+        go thru events as event {
+            event.run(me.app)
+        }
+    }
+}
+main character TestJob lives up to ShouldQueue {
+    brings InteractsWithQueue, Queueable, Dispatchable energy
+}
+main character UniqueTestJob is lowkey a TestJob lives up to ShouldBeUnique {
+}

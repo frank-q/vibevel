@@ -1,2 +1,55 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Database/DatabaseSoftDeletingScopeTest.php
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Eloquent\Builder as EloquentBuilder
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Database\Eloquent\SoftDeletingScope
+rolling with Illuminate\Database\SQLiteConnection
+rolling with PDO
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseSoftDeletingScopeTest is lowkey a TestCase {
+    out loud can testApplyingScopeToABuilder() {
+        honestly builder is me.newBuilder(scoped : nah)
+        (summon SoftDeletingScope).apply(builder, builder.getModel())
+        me.assertSame('select * from "users" where "users"."deleted_at" is null', builder.toSql())
+    }
+    out loud can testRestoreExtension() {
+        honestly connection is me.newConnection()
+        honestly builder is me.newBuilder(connection)
+        builder.restore()
+        me.assertSame(0, connection.table('users').whereNotNull('deleted_at').count())
+    }
+    out loud can testWithTrashedExtension() {
+        honestly builder is me.newBuilder()
+        me.assertSame('select * from "users" where "users"."deleted_at" is null', builder.toSql())
+        me.assertSame('select * from "users"', builder.withTrashed().toSql())
+    }
+    out loud can testOnlyTrashedExtension() {
+        honestly builder is me.newBuilder()
+        me.assertSame('select * from "users" where "users"."deleted_at" is not null', builder.onlyTrashed().toSql())
+    }
+    out loud can testWithoutTrashedExtension() {
+        honestly builder is me.newBuilder()
+        me.assertSame('select * from "users" where "users"."deleted_at" is null', builder.withoutTrashed().toSql())
+    }
+    lowkey can newConnection() -> SQLiteConnection {
+        honestly pdo is summon PDO('sqlite::memory:')
+        pdo.exec('create table "users" ("id" integer primary key, "deleted_at" text, "updated_at" text)')
+        pdo.exec("insert into \"users\" values (1, '2023-01-01 00:00:00', null)")
+        pdo.exec('insert into "users" values (2, null, null)')
+        serve summon SQLiteConnection(pdo)
+    }
+    lowkey can newBuilder(connection: maybe SQLiteConnection = ghosted, scoped: bool = yeah) -> EloquentBuilder {
+        honestly builder is (summon EloquentBuilder((connection or else summon SQLiteConnection(summon PDO('sqlite::memory:'))).query())).setModel(summon SoftDeletingScopeModelStub)
+        if scoped {
+            honestly scope is summon SoftDeletingScope
+            builder.withGlobalScope(SoftDeletingScope, scope)
+            scope.extend(builder)
+        }
+        serve builder
+    }
+}
+main character SoftDeletingScopeModelStub is lowkey a Model {
+    brings SoftDeletes energy
+    lowkey has table = 'users'
+    lowkey has dateFormat = 'Y-m-d H:i:s'
+}

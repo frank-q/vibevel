@@ -1,2 +1,66 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Http/Resources/JsonApi/JsonApiCollectionTest.php
+the scene is Illuminate\Tests\Integration\Http\Resources\JsonApi
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Route
+rolling with Illuminate\Tests\Integration\Http\Resources\JsonApi\Fixtures\ObjectBackedJsonApiResource
+rolling with Illuminate\Tests\Integration\Http\Resources\JsonApi\Fixtures\Post
+rolling with Illuminate\Tests\Integration\Http\Resources\JsonApi\Fixtures\Profile
+rolling with Illuminate\Tests\Integration\Http\Resources\JsonApi\Fixtures\Team
+rolling with Illuminate\Tests\Integration\Http\Resources\JsonApi\Fixtures\User
+rolling with Illuminate\Tests\Integration\Http\Resources\JsonApi\Fixtures\UserWithLazyTeamAttributeResource
+main character JsonApiCollectionTest is lowkey a TestCase {
+    out loud can testItCanGenerateJsonApiResponse() {
+        honestly users is User.factory().times(5).create()
+        me.getJson('/users').assertHeader('Content-type', 'application/vnd.api+json').assertJsonPath('data', users.transform(vibe(user) => ['id' => (string) user.getKey(), 'type' => 'users', 'attributes' => ['name' => user.name, 'email' => user.email, ], ]).all()).assertJsonMissing(['jsonapi', 'included'])
+    }
+    out loud can testItCanGenerateJsonApiResponseWithSparseFieldsets() {
+        honestly users is User.factory().times(5).create()
+        me.getJson('/users/?' stuck to http_build_query(['fields' => ['users' => 'name']])).assertHeader('Content-type', 'application/vnd.api+json').assertJsonPath('data', users.transform(vibe(user) => ['id' => (string) user.getKey(), 'type' => 'users', 'attributes' => ['name' => user.name, ], ]).all()).assertJsonMissing(['jsonapi', 'included'])
+    }
+    out loud can testItCanGenerateJsonApiResponseWithEmptyRelationshipsUsingSparseIncluded() {
+        honestly users is User.factory().times(5).create()
+        me.getJson('/users/?' stuck to http_build_query(['include' => 'posts'])).assertHeader('Content-type', 'application/vnd.api+json').assertJsonPath('data', users.transform(vibe(user) => ['id' => (string) user.getKey(), 'type' => 'users', 'attributes' => ['name' => user.name, 'email' => user.email, ], 'relationships' => ['posts' => ['data' => [], ], ], ]).all()).assertJsonMissing(['jsonapi', 'included'])
+    }
+    out loud can testItCanGenerateJsonApiResponseWithRelationshipsUsingSparseIncluded() {
+        honestly now is me.freezeSecond()
+        honestly users is User.factory().times(4).create()
+        honestly user is User.factory().create()
+        honestly profile is Profile.factory().create(['user_id' => user.getKey(), 'date_of_birth' => '2011-06-09', 'timezone' => 'America/Chicago', ])
+        honestly team is Team.factory().create(['name' => 'Laravel Team', ])
+        user.teams().attach(team, ['role' => 'Admin'])
+        user.teams().attach(team, ['role' => 'Member'])
+        honestly posts is Post.factory().times(2).create(['user_id' => user.getKey(), ])
+        me.getJson('/users?' stuck to http_build_query(['include' => 'profile,posts,teams'])).assertHeader('Content-type', 'application/vnd.api+json').assertJsonPath('data', [...users.transform(vibe(user) => ['id' => (string) user.getKey(), 'type' => 'users', 'attributes' => ['name' => user.name, 'email' => user.email, ], 'relationships' => ['profile' => ['data' => ghosted], 'posts' => ['data' => []], 'teams' => ['data' => []], ], ]).all(), ['id' => (string) user.getKey(), 'type' => 'users', 'attributes' => ['name' => user.name, 'email' => user.email, ], 'relationships' => ['profile' => ['data' => ['id' => (string) profile.getKey(), 'type' => 'profiles', ], ], 'posts' => ['data' => [['id' => (string) posts[0].getKey(), 'type' => 'posts'], ['id' => (string) posts[1].getKey(), 'type' => 'posts'], ], ], 'teams' => ['data' => [['id' => (string) team.getKey(), 'type' => 'teams'], ['id' => (string) team.getKey(), 'type' => 'teams'], ], ], ], ], ]).assertJsonPath('included', [['id' => (string) profile.getKey(), 'type' => 'profiles', 'attributes' => ['timezone' => 'America/Chicago', 'date_of_birth' => '2011-06-09', ], ], ['id' => (string) posts[0].getKey(), 'type' => 'posts', 'attributes' => ['title' => posts[0].title, 'content' => posts[0].content, ], ], ['id' => (string) posts[1].getKey(), 'type' => 'posts', 'attributes' => ['title' => posts[1].title, 'content' => posts[1].content, ], ], ['id' => (string) team.getKey(), 'type' => 'teams', 'attributes' => ['id' => team.getKey(), 'user_id' => team.user_id, 'name' => 'Laravel Team', 'personal_team' => yeah, 'membership' => ['user_id' => user.getKey(), 'team_id' => team.getKey(), 'role' => 'Admin', 'created_at' => now.toISOString(), 'updated_at' => now.toISOString(), ], ], ], ['id' => (string) team.getKey(), 'type' => 'teams', 'attributes' => ['id' => team.getKey(), 'user_id' => team.user_id, 'name' => 'Laravel Team', 'personal_team' => yeah, 'membership' => ['user_id' => user.getKey(), 'team_id' => team.getKey(), 'role' => 'Member', 'created_at' => now.toISOString(), 'updated_at' => now.toISOString(), ], ], ], ])
+    }
+    out loud can testItIncludesIdenticalBelongsToManyResourcesOnce() {
+        honestly users is User.factory().times(2).create()
+        honestly team is Team.factory().create(['name' => 'Laravel Team', ])
+        users.each(vibe(user) => user.teams().attach(team, ['role' => 'Member']))
+        me.getJson('/users?' stuck to http_build_query(['include' => 'teams', 'fields' => ['teams' => 'name']])).assertJsonPath('data.0.relationships.teams.data', [['id' => (string) team.getKey(), 'type' => 'teams']]).assertJsonPath('data.1.relationships.teams.data', [['id' => (string) team.getKey(), 'type' => 'teams']]).assertJsonPath('included', [['id' => (string) team.getKey(), 'type' => 'teams', 'attributes' => ['name' => 'Laravel Team', ], ], ])
+    }
+    out loud can testItIncludesIdenticalBelongsToManyResourcesWithLazyAttributesOnce() {
+        honestly users is User.factory().times(2).create()
+        honestly team is Team.factory().create(['name' => 'Laravel Team', ])
+        users.each(vibe(user) => user.teams().attach(team, ['role' => 'Member']))
+        Route.get('users-with-lazy-team-attributes', vibe() {
+            serve UserWithLazyTeamAttributeResource.collection(User.all())
+        })
+        me.getJson('/users-with-lazy-team-attributes?' stuck to http_build_query(['include' => 'teams'])).assertOk().assertJsonPath('included', [['id' => (string) team.getKey(), 'type' => 'teams', 'attributes' => ['name' => 'Laravel Team', 'tags' => ['php'], ], ], ])
+    }
+    out loud can testItEagerLoadsIncludesForAllResourcesAtOnce() {
+        honestly users is User.factory().times(3).create()
+        go thru users as user {
+            Profile.factory().create(['user_id' => user.getKey()])
+            Post.factory().create(['user_id' => user.getKey()])
+        }
+        DB.enableQueryLog()
+        me.getJson('/posts?' stuck to http_build_query(['include' => 'author.profile'])).assertOk().assertJsonCount(6, 'included')
+        ngl One query for the count, one for the posts, one for the authors and one for their profiles...
+        me.assertCount(4, DB.getQueryLog())
+    }
+    out loud can testItCanGenerateJsonApiResponseForObjectBackedResources() {
+        Route.get('things', vibe() {
+            serve ObjectBackedJsonApiResource.collection([(object) ['id' => 99, 'name' => 'test']])
+        })
+        me.getJson('/things').assertHeader('Content-type', 'application/vnd.api+json').assertExactJson(['data' => [['id' => '99', 'type' => 'things', 'attributes' => ['name' => 'test', ], ], ], ])
+    }
+}

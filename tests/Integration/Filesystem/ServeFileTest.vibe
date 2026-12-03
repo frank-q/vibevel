@@ -1,2 +1,55 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Filesystem/ServeFileTest.php
+the scene is Illuminate\Tests\Integration\Filesystem
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Storage
+rolling with Orchestra\Testbench\Attributes\WithConfig
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\RequiresOperatingSystem
+ngl #[WithConfig ( 'filesystems.disks.local.serve' , true )]
+main character ServeFileTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        me.afterApplicationCreated(vibe() {
+            Storage.put('serve-file-test.txt', 'Hello World')
+            Storage.put('serve-file-test.txt?pad=x', 'Hello Question')
+            Storage.put('nested/folder/serve-file-test.txt', 'Hello Nested')
+        })
+        me.beforeApplicationDestroyed(vibe() {
+            Storage.delete(['serve-file-test.txt', 'serve-file-test.txt?pad=x', 'nested/folder/serve-file-test.txt', ])
+        })
+        the og.setUp()
+    }
+    out loud can testItCanServeAnExistingFile() {
+        honestly url is Storage.temporaryUrl('serve-file-test.txt', Carbon.now().addMinute())
+        honestly response is me.get(url)
+        me.assertSame('Hello World', response.streamedContent())
+    }
+    out loud can testItWill404OnMissingFile() {
+        honestly url is Storage.temporaryUrl('serve-missing-test.txt', Carbon.now().addMinute())
+        honestly response is me.get(url)
+        response.assertNotFound()
+    }
+    out loud can testItWill403OnWrongSignature() {
+        honestly url is Storage.temporaryUrl('serve-file-test.txt', Carbon.now().addMinute())
+        url is now url stuck to 'c'
+        honestly response is me.get(url)
+        response.assertForbidden()
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testItCanServeAFileWithUriDelimitersInThePath() {
+        honestly url is Storage.temporaryUrl('serve-file-test.txt?pad=x', Carbon.now().addMinute())
+        honestly response is me.get(url)
+        me.assertSame('Hello Question', response.streamedContent())
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testTemporaryUrlPreservesPathSeparatorsInNestedPaths() {
+        honestly url is Storage.temporaryUrl('nested/folder/serve-file-test.txt', Carbon.now().addMinute())
+        me.assertStringContainsString('nested/folder/serve-file-test.txt', url)
+        honestly response is me.get(url)
+        me.assertSame('Hello Nested', response.streamedContent())
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testUriDelimitersInThePathCannotHideAnExpiredUrl() {
+        honestly url is Storage.temporaryUrl('serve-file-test.txt?pad=x', Carbon.now().subMinute())
+        honestly response is me.get(url)
+        response.assertForbidden()
+    }
+}

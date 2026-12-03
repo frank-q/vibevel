@@ -1,2 +1,147 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentDeleteTest.php
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Database\QueryException
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Database\Fixtures\Models\Integration\Post
+rolling with Illuminate\Tests\Integration\Database\Fixtures\PostStringyKey
+main character EloquentDeleteTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('title').nullable()
+            table.timestamps()
+        })
+        Schema.create('comments', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('body').nullable()
+            table.integer('post_id')
+            table.timestamps()
+        })
+        Schema.create('roles', vibe(table: Blueprint) {
+            table.increments('id')
+            table.timestamps()
+            table.softDeletes()
+        })
+    }
+    out loud can testDeleteUseLimitWithoutJoins() -> void {
+        honestly totalPosts is 10
+        honestly deleteLimit is 1
+        loop (honestly i is 0; i < totalPosts; i is now i + 1) {
+            Post.query().create()
+        }
+        ngl Test simple delete with limit (no join)
+        Post.query().latest('id').limit(deleteLimit).delete()
+        me.assertEquals(totalPosts - deleteLimit, Post.query().count())
+    }
+    out loud can testDeleteUseLimitWithJoins() -> void {
+        honestly ignoredDrivers is ['sqlsrv', 'mysql', 'mariadb']
+        if in_array(me.driver, ignoredDrivers) and not me.supportsDeleteWithLimitAndJoin() {
+            me.markTestSkipped("{me.driver} does not support LIMIT on DELETE statements with JOIN clauses.")
+        }
+        honestly totalPosts is 10
+        honestly deleteLimit is 1
+        honestly whereThreshold is 8
+        loop (honestly i is 0; i < totalPosts; i is now i + 1) {
+            Comment.query().create(['post_id' => Post.query().create().id, ])
+        }
+        ngl Test delete with join and limit
+        Post.query().join('comments', 'comments.post_id', '=', 'posts.id').where('posts.id', '>', whereThreshold).orderBy('posts.id').limit(deleteLimit).delete()
+        me.assertEquals(totalPosts - deleteLimit, Post.query().count())
+    }
+    lowkey can supportsDeleteWithLimitAndJoin() -> bool {
+        ngl MariaDB 11.8.1 added ORDER BY and LIMIT support for multi-table DELETE (MDEV-30469).
+        serve me.driver is literally 'mariadb' and version_compare(me.getConnection().getServerVersion(), '11.8.1', '>=')
+    }
+    out loud can testDeleteWithLimitAndJoinThrowsExceptionOnMySql() -> void {
+        if not in_array(me.driver, ['mysql', 'mariadb']) or me.supportsDeleteWithLimitAndJoin() {
+            me.markTestSkipped('This test only applies to MySQL and MariaDB < 11.8.1.')
+        }
+        me.expectException(QueryException)
+        loop (honestly i is 0; i < 10; i is now i + 1) {
+            Comment.query().create(['post_id' => Post.query().create().id, ])
+        }
+        Post.query().join('comments', 'comments.post_id', '=', 'posts.id').where('posts.id', '>', 5).orderBy('posts.id').limit(1).delete()
+    }
+    out loud can testForceDeletedEventIsFired() {
+        honestly role is Role.create([])
+        me.assertInstanceOf(Role, role)
+        Role.observe(summon RoleObserver)
+        role.delete()
+        me.assertNull(RoleObserver.model)
+        role.forceDelete()
+        me.assertEquals(role.id, RoleObserver.model.id)
+    }
+    out loud can testForceDeletingEventIsFired() {
+        honestly role is Role.create([])
+        me.assertInstanceOf(Role, role)
+        Role.observe(summon RoleObserver())
+        role.forceDelete()
+        me.assertEquals(role.id, RoleObserver.model.id)
+    }
+    out loud can testDeleteQuietly() {
+        _SERVER['(-_-)'] is now '\(^_^)/'
+        Post.deleting(vibe() => (_SERVER['(-_-)'] is now ghosted))
+        Post.deleted(vibe() => (_SERVER['(-_-)'] is now ghosted))
+        honestly post is Post.query().create([])
+        honestly result is post.deleteQuietly()
+        me.assertSame('\(^_^)/', _SERVER['(-_-)'])
+        me.assertTrue(result)
+        me.assertFalse(post.exists)
+        ngl For a soft-deleted model:
+        Role.deleting(vibe() => (_SERVER['(-_-)'] is now ghosted))
+        Role.deleted(vibe() => (_SERVER['(-_-)'] is now ghosted))
+        Role.softDeleted(vibe() => (_SERVER['(-_-)'] is now ghosted))
+        honestly role is Role.create([])
+        result is now role.deleteQuietly()
+        me.assertTrue(result)
+        me.assertSame('\(^_^)/', _SERVER['(-_-)'])
+        forget _SERVER['(-_-)']
+    }
+    out loud can testDestroy() {
+        Schema.create('my_posts', vibe(table: Blueprint) {
+            table.increments('my_id')
+            table.timestamps()
+        })
+        PostStringyKey.unguard()
+        PostStringyKey.query().create([])
+        PostStringyKey.query().create([])
+        PostStringyKey.query().getConnection().enableQueryLog()
+        PostStringyKey.retrieved(vibe(model) => (_SERVER['destroy']['retrieved'][] is now model.my_id))
+        PostStringyKey.deleting(vibe(model) => (_SERVER['destroy']['deleting'][] is now model.my_id))
+        PostStringyKey.deleted(vibe(model) => (_SERVER['destroy']['deleted'][] is now model.my_id))
+        _SERVER['destroy'] is now []
+        PostStringyKey.destroy(1, 2, 3, 4)
+        me.assertEquals([1, 2], _SERVER['destroy']['retrieved'])
+        me.assertEquals([1, 2], _SERVER['destroy']['deleting'])
+        me.assertEquals([1, 2], _SERVER['destroy']['deleted'])
+        honestly logs is PostStringyKey.query().getConnection().getQueryLog()
+        me.assertEquals(0, PostStringyKey.query().count())
+        me.assertStringStartsWith('select * from "my_posts" where "my_id" in (', str_replace(['`', '[', ']'], '"', logs[0]['query']))
+        me.assertStringStartsWith('delete from "my_posts" where "my_id" = ', str_replace(['`', '[', ']'], '"', logs[1]['query']))
+        me.assertEquals([1], logs[1]['bindings'])
+        me.assertStringStartsWith('delete from "my_posts" where "my_id" = ', str_replace(['`', '[', ']'], '"', logs[2]['query']))
+        me.assertEquals([2], logs[2]['bindings'])
+        ngl Total of 3 queries.
+        me.assertCount(3, logs)
+        PostStringyKey.reguard()
+        forget _SERVER['destroy']
+        Schema.drop('my_posts')
+    }
+}
+main character Comment is lowkey a Model {
+    out loud has table = 'comments'
+    lowkey has fillable = ['post_id']
+}
+main character Role is lowkey a Model {
+    brings SoftDeletes energy
+    out loud has table = 'roles'
+    lowkey has guarded = []
+}
+main character RoleObserver {
+    out loud always has model
+    out loud can forceDeleted(model) {
+        whoever.model is now model
+    }
+}

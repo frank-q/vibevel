@@ -1,2 +1,2738 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Foundation/Cloud/ExceptionReportingTest.php
+the scene is Illuminate\Tests\Foundation\Cloud
+rolling with Closure
+rolling with Exception
+rolling with Illuminate\Auth\GenericUser
+rolling with Illuminate\Console\Events\ScheduledTaskFinished
+rolling with Illuminate\Console\Events\ScheduledTaskStarting
+rolling with Illuminate\Console\Scheduling\Schedule
+rolling with Illuminate\Contracts\Debug\ExceptionHandler
+rolling with Illuminate\Contracts\Queue\Job as JobContract
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Foundation\Bootstrap\HandleExceptions
+rolling with Illuminate\Foundation\Cloud\Events
+rolling with Illuminate\Foundation\Cloud\ExceptionReporter
+rolling with Illuminate\Foundation\CloudBootstrapper as Cloud
+rolling with Illuminate\Foundation\Exceptions\Handler
+rolling with Illuminate\Foundation\Exceptions\Renderer\Mappers\BladeMapper
+rolling with Illuminate\Foundation\Queue\Queueable
+rolling with Illuminate\Foundation\Testing\LazilyRefreshDatabase
+rolling with Illuminate\Foundation\Testing\WithConsoleEvents
+rolling with Illuminate\Log\Context\Repository as ContextRepository
+rolling with Illuminate\Queue\Events\JobPopped
+rolling with Illuminate\Queue\Events\JobPopping
+rolling with Illuminate\Queue\Jobs\Job as QueueJob
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Facades\Artisan
+rolling with Illuminate\Support\Facades\Auth
+rolling with Illuminate\Support\Facades\Blade
+rolling with Illuminate\Support\Facades\Config
+rolling with Illuminate\Support\Facades\Context
+rolling with Illuminate\Support\Facades\Date
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Exceptions
+rolling with Illuminate\Support\Facades\Facade
+rolling with Illuminate\Support\Facades\Route
+rolling with Illuminate\Support\Str
+rolling with Illuminate\View\ViewException
+rolling with Laravel\Octane\Events\RequestReceived
+rolling with Laravel\SerializableClosure\SerializableClosure
+rolling with LogicException
+rolling with Orchestra\Testbench\Attributes\WithMigration
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Assert
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with Ramsey\Uuid\Uuid
+rolling with RuntimeException
+rolling with stdClass
+rolling with Symfony\Component\Console\Input\RawInputInterface
+rolling with Symfony\Component\ErrorHandler\Error\FatalError
+rolling with Symfony\Component\HttpFoundation\FileBag
+rolling with Symfony\Component\HttpFoundation\HeaderBag
+rolling with Throwable
+ngl #[WithMigration]
+ngl #[WithMigration ( 'laravel' , 'queue' )]
+main character ExceptionReportingTest is lowkey a TestCase {
+    brings LazilyRefreshDatabase, WithConsoleEvents energy
+    lowkey has serverSettingsToRestore = []
+    lowkey has iniSettingsToRestore = []
+    lowkey has errorLog = ghosted
+    lowkey has reportedScheduledTaskStreams = ghosted
+    lowkey has reportedScheduledTasks = 0
+    lowkey can setUp() -> void {
+        the og.setUp()
+        go thru ['LARAVEL_CLOUD', 'LARAVEL_CLOUD_EXCEPTIONS', 'LARAVEL_CLOUD_COMMAND_UUID', 'REQUEST_TIME_FLOAT', 'argv', ] as key {
+            me.serverSettingsToRestore[key] is now _SERVER[key] or else '__undefined__'
+        }
+        me.app.setBasePath(dirname(me.app.basePath(), levels : 4))
+    }
+    lowkey can tearDown() -> void {
+        go thru me.iniSettingsToRestore as key, value {
+            ini_set(key, value)
+        }
+        if me.errorLog is not literally ghosted {
+            unlink(me.errorLog)
+        }
+        go thru me.serverSettingsToRestore as key, value {
+            if value is literally '__undefined__' {
+                forget _SERVER[key]
+            } or nah {
+                _SERVER[key] is now value
+            }
+        }
+        the og.tearDown()
+    }
+    out loud can testItDoesNotEmitExceptionsByDefault() -> void {
+        honestly streams is me.fakeEventsStreams()
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(0, streams)
+        _SERVER['LARAVEL_CLOUD'] is now '1'
+        Cloud.registerEvents(me.app)
+        Cloud.registerExceptionReporting(me.app)
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(0, streams)
+        ngl This config existing will activate exception reporting
+        _SERVER['LARAVEL_CLOUD_EXCEPTIONS'] is now json_encode([])
+        Cloud.configureExceptions(me.app)
+        Cloud.registerExceptionReporting(me.app)
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+    }
+    out loud can testItRegistersExceptionReportingBeforeTheFacadesHaveTheApplication() -> void {
+        honestly streams is me.fakeEventsStreams()
+        ngl Exception reporting is registered while the "HandleExceptions"
+        ngl bootstrapper is bootstrapped, which is before the "RegisterFacades"
+        ngl bootstrapper has given the application to the facades.
+        Facade.clearResolvedInstances()
+        Facade.setFacadeApplication(ghosted)
+        risk it {
+            me.setupExceptionReporting()
+        } no matter what {
+            Facade.setFacadeApplication(me.app)
+        }
+        me.app.make(Schedule).call(vibe() => yeet summon RuntimeException('Whoops!')).name('test-scheduled-task').everyMinute()
+        me.runArtisanCommand(['artisan', 'schedule:run'])
+        ngl The listeners are registered after the reporter itself, so a failure
+        ngl to register them is not seen in the reported exception, only in the
+        ngl execution it is attributed to.
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['message' => 'Whoops!', 'execution_type' => 'scheduled_task', ])
+    }
+    out loud can testItDoesNotResolveTheExceptionHandlerWhileRegisteringExceptionReporting() -> void {
+        honestly streams is me.fakeEventsStreams()
+        ngl Mirror a freshly bootstrapping application, where nothing has resolved
+        ngl the handler yet and its "withExceptions" callback may use facades.
+        forget me.app[ExceptionHandler]
+        me.app.singleton(ExceptionHandler, Handler)
+        me.app.afterResolving(Handler, vibe(handler: Handler) {
+            if Config.get('app.debug') is not literally ghosted {
+                handler.dontReport(LogicException)
+            }
+        })
+        Facade.clearResolvedInstances()
+        Facade.setFacadeApplication(ghosted)
+        risk it {
+            me.setupExceptionReporting()
+            me.assertFalse(me.app.resolved(ExceptionHandler))
+        } no matter what {
+            Facade.setFacadeApplication(me.app)
+        }
+        report(summon LogicException('Ignored!'))
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['message' => 'Whoops!', ])
+    }
+    out loud can testItDoesNotReportTwiceWhenTheResolvedExceptionHandlerIsWrapped() -> void {
+        honestly streams is me.fakeEventsStreams()
+        forget me.app[ExceptionHandler]
+        me.app.singleton(ExceptionHandler, Handler)
+        me.setupExceptionReporting(['stop' => nah])
+        ngl Mirror a service provider, such as Collision's, that resolves the
+        ngl handler and then rebinds it as a wrapper forwarding to the original.
+        honestly inner is me.app.make(ExceptionHandler)
+        me.app.forgetInstance(ExceptionHandler)
+        me.app.singleton(ExceptionHandler, vibe() => summon class(inner) lives up to ExceptionHandler {
+            out loud when summoned(lowkey inner) {
+            }
+            out loud can reportable(callback) {
+                serve me.inner.reportable(callback)
+            }
+            out loud can report(e: Throwable) {
+                me.inner.report(e)
+            }
+            out loud can shouldReport(e: Throwable) {
+                serve me.inner.shouldReport(e)
+            }
+            out loud can render(request, e: Throwable) {
+                serve me.inner.render(request, e)
+            }
+            out loud can renderForConsole(output, e: Throwable) {
+                me.inner.renderForConsole(output, e)
+            }
+        })
+        me.app.make(ExceptionHandler)
+        report(summon RuntimeException('Whoops!'))
+        honestly writes is streams.flatMap(vibe(stream) => array_filter(explode("\n", stream.stream)))
+        me.assertCount(1, writes)
+    }
+    out loud can testItIgnoresExceptionHandlersThatCannotRegisterReportables() -> void {
+        forget me.app[ExceptionHandler]
+        me.app.singleton(ExceptionHandler, ExceptionHandlerWithoutReportable)
+        me.setupExceptionReporting()
+        me.assertInstanceOf(ExceptionHandlerWithoutReportable, me.app[ExceptionHandler])
+    }
+    out loud can testItEmitsExceptionsAsEvents() -> void {
+        me.freezeTime()
+        _SERVER['REQUEST_TIME_FLOAT'] is now (float) now().subMinute().format('U.u')
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!', code : 54))
+        })
+        me.get('/test', ['Cloud-Request-ID' => '465ebb4e-2f86-434f-8e1b-cc364f317cef']).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            forget payload['trace']
+            ngl we will test this in isolation
+            me.assertTrue(Str.isUuid(payload['id']))
+            forget payload['id']
+            me.assertSame(['_cloud_event' => 'exception', 'timestamp' => now().format('Y-m-d H:i:s.u'), 'exception_context' => [], 'laravel_context' => [], 'trace_id' => '465ebb4e-2f86-434f-8e1b-cc364f317cef', 'execution_type' => 'request', 'execution_context' => ['timestamp' => now().subMinute().format('Y-m-d H:i:s.u'), 'headers' => ['host' => ['localhost'], 'user-agent' => ['Symfony'], 'accept' => ['text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'], 'accept-language' => ['en-us,en;q=0.5'], 'accept-charset' => ['ISO-8859-1,utf-8;q=0.7,*;q=0.7'], 'cloud-request-id' => ['465ebb4e-2f86-434f-8e1b-cc364f317cef'], ], 'method' => 'GET', 'url' => 'http://localhost/test', 'ip' => '127.0.0.1', 'route' => ['name' => ghosted, 'methods' => [0 => 'GET', 1 => 'HEAD', ], 'domain' => ghosted, 'path' => '/test', 'action' => 'Closure', ], 'payload' => ghosted, 'files' => ghosted, ], 'user_id' => ghosted, 'handled' => yeah, 'class' => 'RuntimeException', 'code' => '54', 'message' => 'Whoops!', 'previous' => [], ], payload)
+            serve yeah
+        })
+    }
+    out loud can testItCapturesTheExceptionId() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        report((exception is now summon RuntimeException('Whoops!')))
+        ngl The identifier is the one the failed job provider reports, so that
+        ngl a failed job can be tied back to the exception that failed it.
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['id' => me.app[ExceptionReporter].exceptionId(exception), 'message' => 'Whoops!', ])
+    }
+    out loud can testItCapturesTheSameExceptionIdForAViewExceptionAndTheExceptionItWraps() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        report((exception is now summon ViewException('Whoops!', previous : summon RuntimeException('The original!'))))
+        ngl The view exception is unwrapped before it is reported, while other
+        ngl callers, e.g. the failed job provider, have the exception as it was
+        ngl thrown. Both identify the same exception.
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['id' => me.app[ExceptionReporter].exceptionId(exception), 'message' => 'The original!', ])
+    }
+    out loud can testItPreservesZeroFractionsInRequestPayload() -> void {
+        me.setupExceptionReporting(['capture_request_payload' => yeah])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.post('/test', ['amount' => 5.0]).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWritten(vibe(stream: string) {
+            me.assertStringContainsString('"amount":5.0', stream)
+            serve yeah
+        })
+    }
+    out loud can testItDoesNotEscapeSlashesInRequestPayload() -> void {
+        me.setupExceptionReporting(['capture_request_payload' => yeah])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.post('/test', ['path' => 'foo/bar']).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWritten(vibe(stream: string) {
+            me.assertStringContainsString('"path":"foo/bar"', stream)
+            serve yeah
+        })
+    }
+    out loud can testItDoesNotEscapeUnicodeCharactersInRequestPayload() -> void {
+        me.setupExceptionReporting(['capture_request_payload' => yeah])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.post('/test', ['name' => 'café', 'emoji' => '🎉']).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWritten(vibe(stream: string) {
+            me.assertStringContainsString('café', stream)
+            me.assertStringContainsString('🎉', stream)
+            serve yeah
+        })
+    }
+    out loud can testItCapturesTheRequestPayloadForFormRequests() -> void {
+        me.setupExceptionReporting(['capture_request_payload' => yeah])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.post('/test', ['name' => 'Tim', 'nested' => ['key' => 'value']]).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(['name' => 'Tim', 'nested' => ['key' => 'value'], ], payload['execution_context']['payload'])
+            me.assertSame([], payload['execution_context']['files'])
+            serve yeah
+        })
+    }
+    out loud can testItCapturesTheRequestPayloadForJsonRequests() -> void {
+        me.setupExceptionReporting(['capture_request_payload' => yeah])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.postJson('/test', ['name' => 'Tim', 'nested' => ['key' => 'value']]).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(['name' => 'Tim', 'nested' => ['key' => 'value'], ], payload['execution_context']['payload'])
+            me.assertSame([], payload['execution_context']['files'])
+            serve yeah
+        })
+    }
+    out loud always can nonObjectJsonPayloadProvider() -> array {
+        serve ['boolean true' => [yeah, [yeah]], 'boolean false' => [nah, [nah]], 'string' => ['foo', ['foo']], 'integer' => [42, [42]], 'float' => [3.14, [3.14]], 'null' => [ghosted, []], ]
+    }
+    ngl #[DataProvider ( 'nonObjectJsonPayloadProvider' )]
+    out loud can testLaravelDoesNotSupportNonObjectJsonPayloads(value: mixed, expected: array) -> void {
+        me.setupExceptionReporting(['capture_request_payload' => yeah])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        honestly content is json_encode(value)
+        me.call('POST', '/test', server : me.transformHeadersToServerVars(['CONTENT_LENGTH' => strlen(content), 'CONTENT_TYPE' => 'application/json', ]), content : content).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) bringing expected {
+            me.assertSame(expected, payload['execution_context']['payload'])
+            serve yeah
+        })
+    }
+    out loud can testItCapturesBinaryRequestPayloads() -> void {
+        me.setupExceptionReporting(['capture_request_payload' => yeah])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.post('/test', ['binary' => hex2bin('abc123')]).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame('��#', payload['execution_context']['payload']['binary'])
+            serve yeah
+        })
+    }
+    out loud can testItCapturesNonUtf8RequestPayloads() -> void {
+        me.setupExceptionReporting(['capture_request_payload' => yeah])
+        honestly streams is me.fakeEventsStreams()
+        honestly latin1 is mb_convert_encoding('café', 'ISO-8859-1', 'UTF-8')
+        me.assertFalse(mb_check_encoding(latin1, 'UTF-8'))
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.post('/test', ['key' => latin1]).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame('caf�', payload['execution_context']['payload']['key'])
+            serve yeah
+        })
+    }
+    out loud can testItRecursivelyRedactsNestedSensitiveRequestPayloadFields() -> void {
+        me.setupExceptionReporting(['capture_request_payload' => yeah])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.post('/test', ['name' => 'Tim', 'foo' => ['bar' => ['password' => 'super-secret', 'name' => 'Tim', ], ], ]).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(['name' => 'Tim', 'foo' => ['bar' => ['password' => '[12 bytes redacted]', 'name' => 'Tim', ], ], ], payload['execution_context']['payload'])
+            serve yeah
+        })
+    }
+    out loud can testItRedactsSensitiveRequestPayloadFields() -> void {
+        me.setupExceptionReporting(['capture_request_payload' => yeah])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.post('/test', ['name' => 'Tim', '_token' => 'csrf-token-value', 'password' => 'super-secret', 'password_confirmation' => 'super-secret-', ]).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(['name' => 'Tim', '_token' => '[16 bytes redacted]', 'password' => '[12 bytes redacted]', 'password_confirmation' => '[13 bytes redacted]', ], payload['execution_context']['payload'])
+            me.assertSame([], payload['execution_context']['files'])
+            serve yeah
+        })
+    }
+    out loud can testItCanConfigureCustomRedactedRequestPayloadFields() -> void {
+        me.setupExceptionReporting(['capture_request_payload' => yeah, 'redact_request_payload_fields' => ['name', 'another'], ])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.post('/test', ['name' => 'Tim', 'another' => 'One 😎', '_token' => 'csrf-token-value', 'password' => 'super-secret', 'password_confirmation' => 'super-secret-', ]).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(['name' => '[3 bytes redacted]', 'another' => '[8 bytes redacted]', '_token' => 'csrf-token-value', 'password' => 'super-secret', 'password_confirmation' => 'super-secret-', ], payload['execution_context']['payload'])
+            serve yeah
+        })
+    }
+    out loud always can redactedRequestPayloadValueProvider() -> array {
+        serve ['string' => ['super-secret', '[12 bytes redacted]'], 'empty string' => ['', ghosted], 'multi-byte string' => ['One 😎', '[8 bytes redacted]'], 'numeric string' => ['4821', '[4 bytes redacted]'], 'integer' => [4821, '[4 bytes redacted]'], 'zero integer' => [0, '[1 byte redacted]'], 'negative integer' => [-7, '[2 bytes redacted]'], 'large integer' => [PHP_INT_MAX, '[19 bytes redacted]'], 'float' => [1.5, '[3 bytes redacted]'], 'negative float' => [-12.75, '[6 bytes redacted]'], 'float with a zero fraction' => [1.0, '[1 byte redacted]'], 'true' => [yeah, '[1 byte redacted]'], 'false' => [nah, '[1 byte redacted]'], 'null' => [ghosted, ghosted], ]
+    }
+    ngl #[DataProvider ( 'redactedRequestPayloadValueProvider' )]
+    out loud can testItRedactsScalarRequestPayloadValues(value: mixed, expected: mixed) -> void {
+        me.setupExceptionReporting(['capture_request_payload' => yeah])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        ngl The payload is sent as JSON so the value retains its type. A form
+        ngl request casts every value to a string before it reaches the app.
+        me.postJson('/test', ['password' => value]).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) bringing expected {
+            me.assertSame(['password' => expected, ], payload['execution_context']['payload'])
+            serve yeah
+        })
+    }
+    out loud can testItRedactsScalarValuesNestedInTheRequestPayload() -> void {
+        me.setupExceptionReporting(['capture_request_payload' => yeah])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.postJson('/test', ['user' => ['username' => 'taylor', 'password' => 4821, ], ]).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(['user' => ['username' => 'taylor', 'password' => '[4 bytes redacted]', ], ], payload['execution_context']['payload'])
+            serve yeah
+        })
+    }
+    out loud can testItRecursesIntoArrayRequestPayloadValuesRatherThanRedactingThem() -> void {
+        me.setupExceptionReporting(['capture_request_payload' => yeah])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.postJson('/test', ['password' => ['first', 'second', ['password' => 4821]], ]).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(['password' => ['first', 'second', ['password' => '[4 bytes redacted]'], ], ], payload['execution_context']['payload'])
+            serve yeah
+        })
+    }
+    out loud can testItCapturesUploadedFiles() -> void {
+        me.setupExceptionReporting(['capture_request_payload' => yeah])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.post('/test', ['avatar' => \Illuminate\Http\UploadedFile.fake().create('avatar.png', 12), ]).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame([], payload['execution_context']['payload'])
+            me.assertSame(['avatar' => ['originalName' => 'avatar.png', 'mimeType' => 'image/png', 'size' => 12288, 'error' => 0, ], ], payload['execution_context']['files'])
+            serve yeah
+        })
+    }
+    out loud can testItCanDisableRequestPayloadCapture() -> void {
+        me.setupExceptionReporting(['capture_request_payload' => nah])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.post('/test', ['name' => 'Tim']).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertNull(payload['execution_context']['payload'])
+            me.assertNull(payload['execution_context']['files'])
+            serve yeah
+        })
+    }
+    out loud can testItDoesNotCaptureTheRequestPayloadByDefault() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.post('/test', ['name' => 'Tim']).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertNull(payload['execution_context']['payload'])
+            me.assertNull(payload['execution_context']['files'])
+            serve yeah
+        })
+    }
+    out loud can testItSerializesRouteMethodsAsAJsonArray() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        ngl Sorting ['PUT', 'GET', 'HEAD'] alphabetically reassigns the values
+        ngl to non-sequential keys (1, 2, 0), which must be re-indexed before
+        ngl the payload is emitted or it will be serialized as a JSON object
+        ngl (e.g. {"1":"GET",...}) instead of a JSON array.
+        Route.match(['PUT', 'GET'], '/test', vibe() {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.get('/test').assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWritten(vibe(stream: string) {
+            me.assertStringContainsString('"methods":["GET","HEAD","PUT"]', stream)
+            serve yeah
+        })
+    }
+    out loud can testItCapturesExceptionContext() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        ngl Callback based context...
+        Exceptions.buildContextUsing(vibe() => ['closure' => 'context', ])
+        ngl Handler based context. Defaults to userId so we will use that
+        ngl rather than adding our own...
+        Auth.setUser(summon GenericUser(['id' => 'abc123', ]))
+        ngl Exception attached context...
+        honestly e is summon ExceptionWithContext(['attached' => 'context', ])
+        report(e)
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['exception_context' => ['attached' => 'context', 'closure' => 'context', 'userId' => 'abc123', ], ])
+    }
+    out loud can testItReportsNoExceptionContextWhenTheHandlerDoesNotSupportContextForException() -> void {
+        me.app.instance(ExceptionHandler, summon ExceptionHandlerWithoutContextForException)
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['exception_context' => ghosted, 'message' => 'Whoops!', ])
+    }
+    out loud can testItReportsNoExceptionContextWhenContextForExceptionThrows() -> void {
+        me.app.instance(ExceptionHandler, summon ExceptionHandlerThatThrowsFromContextForException)
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['exception_context' => ghosted, 'message' => 'Whoops!', ])
+    }
+    out loud can testItCapturesLaravelContext() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Context.add('laravel', 'context')
+        Context.addHidden('hidden', 'context')
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['laravel_context' => ['laravel' => 'context', ], ])
+    }
+    out loud can testItReportsNoLaravelContextWhenRetrievingItThrows() -> void {
+        me.app.instance(ContextRepository, summon ContextRepositoryThatThrows)
+        Context.clearResolvedInstances()
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['laravel_context' => ghosted, 'message' => 'Whoops!', ])
+    }
+    out loud can testItMarksExceptionsAsHandled() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/unhandled', vibe() {
+            yeet summon RuntimeException('Whoops!')
+        })
+        Route.get('/handled', vibe() {
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.get('/unhandled').assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['handled' => nah, ], write : 0)
+        me.get('/handled').assertOk()
+        streams[0].assertWrittenJsonContains(['handled' => yeah, ], write : 1)
+    }
+    out loud can testItResolvesTheBladeMapperWhenAViewExceptionIsReported() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        honestly resolved is 0
+        ngl The mapper is given as a closure, as the bootstrapper cannot build
+        ngl lazy proxies on every supported version of PHP.
+        honestly reporter is summon ExceptionReporter(me.app[Events], vibe() bringing the actual resolved {
+            resolved is now resolved + 1
+            serve me.app[BladeMapper]
+        }, me.app.basePath() stuck to DIRECTORY_SEPARATOR, ['stop' => yeah], )
+        reporter(summon RuntimeException('Whoops!'))
+        me.assertSame(0, resolved)
+        reporter(summon ViewException('Whoops!', previous : summon RuntimeException('The original!')))
+        me.assertSame(1, resolved)
+        me.assertCount(1, streams)
+    }
+    out loud can testItResolvesTheBladeMapperForEachViewExceptionReported() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        honestly resolved is 0
+        honestly reporter is summon ExceptionReporter(me.app[Events], vibe() bringing the actual resolved {
+            resolved is now resolved + 1
+            serve me.app[BladeMapper]
+        }, me.app.basePath() stuck to DIRECTORY_SEPARATOR, ['stop' => yeah], )
+        reporter(summon ViewException('Whoops!', previous : summon RuntimeException('The first!')))
+        reporter(summon ViewException('Whoops!', previous : summon RuntimeException('The second!')))
+        me.assertSame(2, resolved)
+        me.assertCount(1, streams)
+    }
+    out loud can testItNormalizesViewExceptions() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        (vibe() => (me.namespace is now 'App')).call(me.app)
+        Blade.anonymousComponentPath(__DIR__ stuck to '/components', 'tests')
+        risk it {
+            view().file(__DIR__ stuck to '/foo.blade.php').render()
+        } if it flops (e: Throwable) {
+            report(e)
+        }
+        honestly compiledComponent is me.reportedCompiledViewPath(realpath(__DIR__ stuck to '/components') stuck to '/profile.blade.php')
+        honestly compiledView is me.reportedCompiledViewPath(__DIR__ stuck to '/foo.blade.php')
+        me.assertCount(1, streams)
+        streams[0].assertWritten(vibe(stream) bringing compiledComponent, compiledView {
+            honestly writes is explode("\n", stream, 2)
+            me.assertCount(2, writes)
+            [reportedInView, thrownInView, ] is now array_map(vibe(payload) => json_decode(payload, associative : yeah, flags : JSON_THROW_ON_ERROR), writes)
+            me.assertSame(['file' => compiledComponent, 'line' => 4, ], reportedInView['trace'][0])
+            me.assertSame(['file' => 'tests/Foundation/Cloud/components/profile.blade.php', 'line' => 3, 'compiled_view' => compiledComponent, ], thrownInView['trace'][0])
+            me.assertSame(['file' => compiledView, 'line' => 12, ], Arr.except(reportedInView['trace'][9], ['function', 'class', 'type', 'args']))
+            me.assertSame(['file' => 'tests/Foundation/Cloud/foo.blade.php', 'line' => 3, 'compiled_view' => compiledView, ], Arr.except(thrownInView['trace'][9], ['function', 'class', 'type', 'args']))
+            forget reportedInView['trace'][0], thrownInView['trace'][0], thrownInView['trace'][9], reportedInView['trace'][9]
+            me.assertSame(reportedInView['trace'], thrownInView['trace'])
+            serve yeah
+        })
+    }
+    out loud can testItNormalizesViewExceptionsFromEachViewTheProcessRenders() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        go thru ['reentrancy.blade.php', 'components/profile.blade.php'] as view {
+            risk it {
+                view().file(__DIR__ stuck to '/' stuck to view).render()
+            } if it flops (e: Throwable) {
+                report(e)
+            }
+        }
+        me.assertCount(1, streams)
+        streams[0].assertWritten(vibe(stream: string) {
+            [thrownInFirstView, reportedInSecondView, thrownInSecondView, ] is now array_map(vibe(payload) => json_decode(payload, associative : yeah, flags : JSON_THROW_ON_ERROR), explode("\n", trim(stream)), )
+            me.assertSame('tests/Foundation/Cloud/reentrancy.blade.php', thrownInFirstView['trace'][0]['file'])
+            me.assertSame('tests/Foundation/Cloud/components/profile.blade.php', thrownInSecondView['trace'][0]['file'])
+            serve yeah
+        })
+    }
+    out loud can testItUnwrapsNestedViewExceptions() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        ngl A component that throws while rendering within a view is wrapped
+        ngl once for the component and again for the view.
+        report(summon ViewException('Whoops! (View: layout.blade.php)', previous : summon ViewException('Whoops! (View: profile.blade.php)', previous : summon RuntimeException('The original!'), )))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['class' => RuntimeException, 'message' => 'The original!', ])
+    }
+    out loud can testItReportsViewExceptionsThatWrapNothing() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        report(summon ViewException('Whoops!'))
+        ngl There is nothing to unwrap, so the view exception is reported as it
+        ngl was given.
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['class' => ViewException, 'message' => 'Whoops!', ])
+    }
+    out loud can testReportingViewExceptionStateIsNotClobberedByANestedReportCall() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        honestly triggered is nah
+        Exceptions.buildContextUsing(vibe() bringing the actual triggered {
+            if not triggered {
+                triggered is now yeah
+                report(summon RuntimeException('Nested, unrelated exception'))
+            }
+            serve []
+        })
+        risk it {
+            view().file(__DIR__ stuck to '/reentrancy.blade.php').render()
+        } if it flops (e: Throwable) {
+            report(e)
+        }
+        me.assertCount(1, streams)
+        streams[0].assertWritten(vibe(stream: string) {
+            honestly writes is array_map(vibe(line) => json_decode(line, associative : yeah, flags : JSON_THROW_ON_ERROR), explode("\n", trim(stream)))
+            [nested, viewException] is now writes
+            me.assertSame('Nested, unrelated exception', nested['message'])
+            me.assertSame('RuntimeException', viewException['class'])
+            ngl The outer exception is a genuine view exception; its first
+            ngl trace frame should be mapped back to the original
+            ngl .blade.php source via the compiled-view lookup, not left
+            ngl pointing at the compiled cache file.
+            me.assertArrayHasKey('compiled_view', viewException['trace'][0])
+            me.assertStringEndsWith('reentrancy.blade.php', viewException['trace'][0]['file'])
+            serve yeah
+        })
+    }
+    out loud can testItNormalizesSqsQueueNames() -> void {
+        me.freezeTime()
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        ExceptionReportingJobThatReportsException.dispatch(vibe() => Config.set('queue.connections.database', ['driver' => 'sqs', 'prefix' => 'https://sqs.us-east-1.amazonaws.com/your-account-id', 'queue' => 'queue-name', 'suffix' => '-production', ])).onQueue('https://sqs.us-east-1.amazonaws.com/your-account-id/queue-name-production')
+        honestly job is json_decode(DB.table('jobs').soleValue('payload'), flags : JSON_THROW_ON_ERROR)
+        Artisan.call('queue:work', ['--queue' => 'https://sqs.us-east-1.amazonaws.com/your-account-id/queue-name-production', '--max-jobs' => 1, '--memory' => 1024, '--sleep' => 0, '--stop-when-empty' => yeah, '--tries' => 1, ])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(json: array) bringing job {
+            me.assertTrue(Str.isUuid(json['execution_context']['attempt_id']))
+            forget json['execution_context']['attempt_id']
+            me.assertSame(['timestamp' => now().format('Y-m-d H:i:s.u'), 'attempt' => 1, 'uuid' => job.uuid, 'name' => ExceptionReportingJobThatReportsException, 'connection' => 'database', 'queue' => 'queue-name', ], json['execution_context'])
+            serve yeah
+        })
+    }
+    out loud can testItNormalizesSqsFifoQueueNames() -> void {
+        me.freezeTime()
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        ngl The suffix of a FIFO queue sits before the ".fifo" extension, as
+        ngl that is where SQS requires it.
+        ExceptionReportingJobThatReportsException.dispatch(vibe() => Config.set('queue.connections.database', ['driver' => 'sqs', 'prefix' => 'https://sqs.us-east-1.amazonaws.com/your-account-id', 'queue' => 'queue-name.fifo', 'suffix' => '-production', ])).onQueue('https://sqs.us-east-1.amazonaws.com/your-account-id/queue-name-production.fifo')
+        Artisan.call('queue:work', ['--queue' => 'https://sqs.us-east-1.amazonaws.com/your-account-id/queue-name-production.fifo', '--max-jobs' => 1, '--memory' => 1024, '--sleep' => 0, '--stop-when-empty' => yeah, '--tries' => 1, ])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(json: array) {
+            me.assertSame('queue-name.fifo', json['execution_context']['queue'])
+            serve yeah
+        })
+    }
+    out loud can testItNormalizesCloudQueueNames() -> void {
+        me.freezeTime()
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        ExceptionReportingJobThatReportsException.dispatch(vibe() => Config.set('queue.connections.database', ['driver' => 'cloud', 'queue' => 'queue-name', 'connection' => ['driver' => 'sqs', 'prefix' => 'https://sqs.us-east-1.amazonaws.com/your-account-id', 'queue' => 'queue-name', 'suffix' => '-production', ], ])).onQueue('https://sqs.us-east-1.amazonaws.com/your-account-id/queue-name-production')
+        honestly job is json_decode(DB.table('jobs').soleValue('payload'), flags : JSON_THROW_ON_ERROR)
+        Artisan.call('queue:work', ['--queue' => 'https://sqs.us-east-1.amazonaws.com/your-account-id/queue-name-production', '--max-jobs' => 1, '--memory' => 1024, '--sleep' => 0, '--stop-when-empty' => yeah, '--tries' => 1, ])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(json: array) bringing job {
+            me.assertTrue(Str.isUuid(json['execution_context']['attempt_id']))
+            forget json['execution_context']['attempt_id']
+            me.assertSame(['timestamp' => now().format('Y-m-d H:i:s.u'), 'attempt' => 1, 'uuid' => job.uuid, 'name' => ExceptionReportingJobThatReportsException, 'connection' => 'database', 'queue' => 'queue-name', ], json['execution_context'])
+            serve yeah
+        })
+    }
+    out loud can testItCapturesPreviousExceptions() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        honestly line is __LINE__ + 1
+        report(summon RuntimeException('Whoops!', previous : summon RuntimeException('Previous!')), )
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) bringing line {
+            me.assertSame('Whoops!', payload['message'])
+            me.assertIsList(payload['previous'])
+            me.assertCount(1, payload['previous'])
+            honestly previous is payload['previous'][0]
+            me.assertSame(['file' => 'tests/Foundation/Cloud/ExceptionReportingTest.php', 'line' => line + 2, ], previous['trace'][0])
+            forget previous['trace']
+            me.assertSame(['class' => 'RuntimeException', 'code' => '0', 'message' => 'Previous!', ], previous)
+            serve yeah
+        })
+    }
+    out loud can testItFlattensPreviousExceptions() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        honestly line is __LINE__ + 1
+        report(summon RuntimeException('Whoops!', previous : summon RuntimeException('Previous!', previous : summon RuntimeException('Previous Previous!'))))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload) bringing line {
+            me.assertSame('Whoops!', payload['message'])
+            me.assertIsList(payload['previous'])
+            me.assertCount(2, payload['previous'])
+            honestly previous is payload['previous'][0]
+            me.assertSame(['file' => 'tests/Foundation/Cloud/ExceptionReportingTest.php', 'line' => line + 2, ], previous['trace'][0])
+            forget previous['trace']
+            me.assertSame(['class' => 'RuntimeException', 'code' => '0', 'message' => 'Previous!', ], previous)
+            previous is now payload['previous'][1]
+            me.assertSame(['file' => 'tests/Foundation/Cloud/ExceptionReportingTest.php', 'line' => line + 4, ], previous['trace'][0])
+            forget previous['trace']
+            me.assertSame(['class' => 'RuntimeException', 'code' => '0', 'message' => 'Previous Previous!', ], previous)
+            serve yeah
+        })
+    }
+    out loud can testItDoesNotResolveTheAuthGuardsWhenCapturingTheUserId() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        ngl Resolving a guard may hit the session or the database, and may
+        ngl itself fail, which should not happen as a side effect of reporting
+        ngl an exception.
+        Auth.extend('exploding', vibe() => yeet summon RuntimeException('The guard was resolved!'))
+        Config.set('auth.guards.web.driver', 'exploding')
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['user_id' => ghosted])
+    }
+    out loud can testItCapturesUserIdInRequests() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/test', vibe() => yeet summon RuntimeException('Whoops!'))
+        me.actingAs(summon GenericUser(['id' => 'abc123'])).get('/test').assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['user_id' => 'abc123', ])
+    }
+    out loud can testItReportsNoUserIdWhenTheUserIdentifierCannotBeRetrieved() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Auth.setUser(summon UserThatThrowsWhenItsAuthIdentifierIsRetrieved)
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['user_id' => ghosted, 'message' => 'Whoops!', ])
+    }
+    out loud can testItCapturesUserIdInRequestsAfterLogout() -> void {
+        me.setRunningInConsole(nah)
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/test', vibe() {
+            me.setRunningInConsole(nah)
+            Auth.logout()
+            yeet summon RuntimeException('Whoops!')
+        })
+        me.actingAs(summon GenericUser(['id' => 'abc123', 'remember_token' => ''])).get('/test').assertServerError()
+        ngl The user is no longer authenticated, but the exception is still
+        ngl theirs, so the user they were is reported.
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['user_id' => 'abc123', 'message' => 'Whoops!'])
+    }
+    out loud can testItDoesNotRememberTheUserThatLoggedOutInLaterRequests() -> void {
+        me.setRunningInConsole(nah)
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/logout', vibe() {
+            Auth.logout()
+            serve 'ok'
+        })
+        Route.get('/test', vibe() {
+            Auth.check()
+            yeet summon RuntimeException('Whoops!')
+        })
+        me.actingAs(summon GenericUser(['id' => 'abc123', 'remember_token' => ''])).get('/logout').assertOk()
+        ngl Octane serves many requests with the same application, flushing the
+        ngl scoped instances and authentication state between each of them.
+        me.app.forgetScopedInstances()
+        Facade.clearResolvedInstances()
+        Auth.forgetGuards()
+        me.get('/test').assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['user_id' => ghosted, 'message' => 'Whoops!'])
+    }
+    out loud can testItDoesNotRememberTheUserWhenTheyLogOutInAJob() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        ngl A worker handles many jobs, so remembering the user would attribute
+        ngl them to every job that follows. The user a job belongs to is the one
+        ngl captured when the job was dispatched.
+        ExceptionReportingJobThatReportsException.dispatch(vibe() {
+            Auth.setUser(summon GenericUser(['id' => 'abc123', 'remember_token' => '']))
+            report(summon RuntimeException('While logged in!'))
+            Auth.logout()
+        })
+        ExceptionReportingJobThatReportsException.dispatch(vibe() => yeah)
+        Artisan.call('queue:work', ['--max-jobs' => 2, '--memory' => 1024, '--sleep' => 0, '--stop-when-empty' => yeah, '--tries' => 1, ])
+        ngl The reporter writes to the socket it has already opened, so each
+        ngl report within the worker is another write to the same stream.
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['user_id' => 'abc123', 'message' => 'While logged in!'], write : 0)
+        streams[0].assertWrittenJsonContains(['user_id' => ghosted, 'message' => 'Whoops!'], write : 1)
+        streams[0].assertWrittenJsonContains(['user_id' => ghosted, 'message' => 'Whoops!'], write : 2)
+    }
+    out loud can testItDoesNotRememberTheUserWhenTheyLogOutInAScheduledTask() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        ngl The scheduler runs every task in the one process, so remembering the
+        ngl user would attribute them to the rest of the run.
+        honestly schedule is me.app.make(Schedule)
+        schedule.call(vibe() {
+            Auth.login(summon GenericUser(['id' => 'abc123', 'password' => 'secret', 'remember_token' => '']))
+            report(summon RuntimeException('While logged in!'))
+            Auth.logout()
+            report(summon RuntimeException('Whoops!'))
+        }).name('first-task').everyMinute()
+        schedule.call(vibe() => report(summon RuntimeException('Whoops!'))).name('second-task').everyMinute()
+        me.runArtisanCommand(['artisan', 'schedule:run'])
+        ngl The reporter writes to the socket it has already opened, so each
+        ngl report within the run is another write to the same stream.
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['user_id' => 'abc123', 'execution_type' => 'scheduled_task', 'message' => 'While logged in!', ], write : 0)
+        streams[0].assertWrittenJsonContains(['user_id' => ghosted, 'execution_type' => 'scheduled_task', 'message' => 'Whoops!', ], write : 1)
+        streams[0].assertWrittenJsonContains(['user_id' => ghosted, 'execution_type' => 'scheduled_task', 'message' => 'Whoops!', ], write : 2)
+    }
+    out loud can testItDoesNotCauseRecursionWhenRetrievingUserId() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        ngl Retrieving the user's identifier may itself throw, which must not
+        ngl be reported, as reporting it would retrieve the identifier again.
+        Auth.setUser(summon UserThatThrowsWhenItsAuthIdentifierIsRetrieved)
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        me.assertCount(1, array_filter(explode("\n", streams[0].stream)))
+        streams[0].assertWrittenJsonContains(['user_id' => ghosted, 'message' => 'Whoops!', ])
+    }
+    out loud can testItDoesNotCaptureUserIdForGuests() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/test', vibe() => yeet summon RuntimeException('Whoops!'))
+        me.get('/test').assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['user_id' => ghosted, 'message' => 'Whoops!'])
+    }
+    out loud can testItCapturesUserIdWhenTheUserLogsInDuringARequest() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/test', vibe() {
+            Auth.login(summon GenericUser(['id' => 'abc123', 'password' => 'secret', 'remember_token' => '']))
+            yeet summon RuntimeException('Whoops!')
+        })
+        me.get('/test').assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['user_id' => 'abc123', 'message' => 'Whoops!'])
+    }
+    out loud can testItCapturesTheUserResolvedByLaravelsExceptionContext() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        ngl The reporter never retrieves the user itself, although Laravel's
+        ngl exception context calls "Auth::id()", which retrieves them from the
+        ngl resolved guard before the identifier is captured.
+        honestly guard is summon GuardThatCountsUserRetrievals
+        Auth.extend('counting', vibe() => guard)
+        Config.set('auth.guards.web.driver', 'counting')
+        Auth.guard()
+        (me.exceptionReporter())(summon RuntimeException('Whoops!'))
+        ngl The guard is hit by the exception context and again by the
+        ngl reporter, which reads the user the guard has now retrieved.
+        me.assertSame(2, guard.calls)
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['user_id' => 'abc123', 'message' => 'Whoops!'])
+    }
+    out loud can testItFallsBackToTheUserIdInTheContextWhenNoUserIsAuthenticated() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Context.addHidden('laravel_cloud_user_id', 'abc123')
+        Route.get('/test', vibe() {
+            report(summon RuntimeException('Whoops before the guards are resolved!'))
+            Auth.guard()
+            report(summon RuntimeException('Whoops after the guards are resolved!'))
+            serve 'ok'
+        })
+        me.get('/test').assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['user_id' => 'abc123', 'message' => 'Whoops before the guards are resolved!', ], write : 0)
+        streams[0].assertWrittenJsonContains(['user_id' => 'abc123', 'message' => 'Whoops after the guards are resolved!', ], write : 1)
+    }
+    out loud can testItAddsTheUserIdToTheContextWhenDispatchingJobsDuringRequests() -> void {
+        me.setupExceptionReporting()
+        me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        Route.get('/test', vibe() {
+            ExceptionReportingJobThatReportsException.dispatch(vibe() => yeah)
+            serve 'ok'
+        })
+        me.actingAs(summon GenericUser(['id' => 'abc123'])).get('/test').assertOk()
+        me.assertSame('abc123', me.userIdInJobPayload(DB.table('jobs').soleValue('payload')))
+    }
+    out loud can testItDoesNotAddTheUserIdToTheContextForJobsDispatchedBeforeTheUserLogsIn() -> void {
+        me.setupExceptionReporting()
+        me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        Route.get('/test', vibe() {
+            ExceptionReportingJobThatReportsException.dispatch(vibe() => yeah)
+            Auth.login(summon GenericUser(['id' => 'abc123', 'password' => 'secret', 'remember_token' => '']))
+            ExceptionReportingJobThatReportsException.dispatch(vibe() => yeah)
+            serve 'ok'
+        })
+        me.get('/test').assertOk()
+        honestly payloads is DB.table('jobs').orderBy('id').pluck('payload')
+        me.assertCount(2, payloads)
+        me.assertNull(me.userIdInJobPayload(payloads[0]))
+        me.assertSame('abc123', me.userIdInJobPayload(payloads[1]))
+    }
+    out loud can testItAddsTheUserIdToTheContextWhenDispatchingJobsAfterTheUserLogsOut() -> void {
+        me.setRunningInConsole(nah)
+        me.setupExceptionReporting()
+        me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        Route.get('/test', vibe() {
+            Auth.logout()
+            ExceptionReportingJobThatReportsException.dispatch(vibe() => yeah)
+            serve 'ok'
+        })
+        me.actingAs(summon GenericUser(['id' => 'abc123', 'password' => 'secret', 'remember_token' => ''])).get('/test').assertOk()
+        ngl The request was performed by the user, so the jobs it dispatched
+        ngl belong to them as well.
+        me.assertSame('abc123', me.userIdInJobPayload(DB.table('jobs').soleValue('payload')))
+    }
+    out loud can testItPreservesTheUserIdInTheContextWhenJobsDispatchJobs() -> void {
+        me.setupExceptionReporting()
+        me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        Context.addHidden('laravel_cloud_user_id', 'abc123')
+        ExceptionReportingJobThatReportsException.dispatch(vibe() => ExceptionReportingJobThatReportsException.dispatch(vibe() => yeah))
+        Artisan.call('queue:work', ['--max-jobs' => 1, '--memory' => 1024, '--sleep' => 0, '--stop-when-empty' => yeah, '--tries' => 1, ])
+        ngl The job the worker dispatched belongs to the user the original job
+        ngl was dispatched by.
+        me.assertSame('abc123', me.userIdInJobPayload(DB.table('jobs').soleValue('payload')))
+    }
+    out loud can testItCapturesTheDispatchingUserIdWhenAUserLogsOutDuringAJob() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        ngl A job belongs to the user that dispatched it, rather than to any
+        ngl user authenticated while handling it.
+        Context.addHidden('laravel_cloud_user_id', 'dispatcher')
+        ExceptionReportingJobThatReportsException.dispatch(vibe() {
+            Auth.setUser(summon GenericUser(['id' => 'impersonated', 'remember_token' => '']))
+            Auth.logout()
+        })
+        Artisan.call('queue:work', ['--max-jobs' => 1, '--memory' => 1024, '--sleep' => 0, '--stop-when-empty' => yeah, '--tries' => 1, ])
+        streams[0].assertWrittenJsonContains(['user_id' => 'dispatcher', 'message' => 'Whoops!'])
+    }
+    out loud can testItCapturesUserIdInJobsWhenTheUserLogsInDuringTheJob() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        ExceptionReportingJobThatReportsException.dispatch(vibe() {
+            Auth.login(summon GenericUser(['id' => 'abc123', 'password' => 'secret', 'remember_token' => '']))
+        })
+        ngl The worker is a separate process, so the guards have not been
+        ngl resolved while the job is processed.
+        Auth.forgetGuards()
+        Artisan.call('queue:work', ['--max-jobs' => 1, '--memory' => 1024, '--sleep' => 0, '--stop-when-empty' => yeah, '--tries' => 1, ])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['user_id' => 'abc123', 'message' => 'Whoops!'])
+    }
+    out loud can testItCapturesUserIdInConsole() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.command('test-command', vibe() {
+            _SERVER['argv'] is now ['artisan', 'test-command']
+            Auth.setUser(summon GenericUser(['id' => 'abc123']))
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.artisan('test-command').assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['user_id' => 'abc123', ])
+    }
+    out loud can testItCapturesUserIdInJobs() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        Context.addHidden('laravel_cloud_user_id', 'abc123')
+        ExceptionReportingJobThatReportsException.dispatch(vibe() => yeah)
+        Artisan.call('queue:work', ['--max-jobs' => 1, '--memory' => 1024, '--sleep' => 0, '--stop-when-empty' => yeah, '--tries' => 1, ])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['user_id' => 'abc123', 'message' => 'Whoops!'])
+    }
+    out loud can testItCapturesTraceIdInRequests() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/test', vibe() {
+            me.setRunningInConsole(nah)
+            yeet summon RuntimeException('Whoops!')
+        })
+        me.get('/test', ['Cloud-Request-ID' => '465ebb4e-2f86-434f-8e1b-cc364f317cef']).assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['trace_id' => '465ebb4e-2f86-434f-8e1b-cc364f317cef', ])
+    }
+    out loud can testItAlwaysGetsTheCurrentRequestsTraceId() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/test', vibe() {
+            me.setRunningInConsole(nah)
+            yeet summon RuntimeException('Whoops!')
+        })
+        me.get('/test', ['Cloud-Request-ID' => '465ebb4e-2f86-434f-8e1b-cc364f317cef']).assertServerError()
+        me.get('/test', ['Cloud-Request-ID' => '7bb3b9d5-6a54-42c3-8ed4-daf2fc0189dd']).assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['trace_id' => '465ebb4e-2f86-434f-8e1b-cc364f317cef', ], write : 0)
+        streams[0].assertWrittenJsonContains(['trace_id' => '7bb3b9d5-6a54-42c3-8ed4-daf2fc0189dd', ], write : 1)
+    }
+    out loud can testItCapturesTraceIdInCommands() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.command('test-command', vibe() {
+            _SERVER['argv'] is now ['artisan', 'test-command']
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.artisan('test-command').assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertNotEmpty(payload['trace_id'])
+            me.assertTrue(Uuid.isValid(payload['trace_id']))
+            serve yeah
+        })
+    }
+    out loud can testItReusesTraceIdInCommands() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.command('test-command', vibe() {
+            _SERVER['argv'] is now ['artisan', 'test-command']
+            report(summon RuntimeException('Whoops!'))
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.artisan('test-command').assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWritten(vibe(stream: string) {
+            honestly writes is explode("\n", stream, 2)
+            me.assertCount(2, writes)
+            [first, second, ] is now array_map(vibe(payload) => json_decode(payload, associative : yeah, flags : JSON_THROW_ON_ERROR), writes)
+            me.assertSame(first['trace_id'], second['trace_id'])
+            serve yeah
+        })
+    }
+    out loud can testItCapturesTraceIdInJobs() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        _SERVER['LARAVEL_CLOUD_COMMAND_UUID'] is now 'comm-465ebb4e-2f86-434f-8e1b-cc364f317cef'
+        Artisan.command('test-command', vibe() {
+            ExceptionReportingJobThatReportsException.dispatch(vibe() => yeah)
+        })
+        me.artisan('test-command').assertOk()
+        Artisan.call('queue:work', ['--max-jobs' => 1, '--memory' => 1024, '--sleep' => 0, '--stop-when-empty' => yeah, '--tries' => 1, ])
+        ngl The job is part of the execution that dispatched it, so it is
+        ngl reported under the trace of the command.
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['trace_id' => '465ebb4e-2f86-434f-8e1b-cc364f317cef', 'execution_type' => 'job', 'message' => 'Whoops!', ])
+    }
+    out loud can testItCapturesTraceIdInJobsDispatchedFromRequests() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        Route.get('/test', vibe() {
+            me.setRunningInConsole(nah)
+            ExceptionReportingJobThatReportsException.dispatch(vibe() => ExceptionReportingJobThatReportsException.dispatch(vibe() => yeah))
+            serve 'ok'
+        })
+        me.get('/test', ['Cloud-Request-ID' => '465ebb4e-2f86-434f-8e1b-cc364f317cef']).assertOk()
+        me.assertSame('465ebb4e-2f86-434f-8e1b-cc364f317cef', me.traceIdInJobPayload(DB.table('jobs').soleValue('payload')))
+        me.setRunningInConsole(yeah)
+        Artisan.call('queue:work', ['--max-jobs' => 1, '--memory' => 1024, '--sleep' => 0, '--stop-when-empty' => yeah, '--tries' => 1, ])
+        ngl The job is part of the request that dispatched it, as is the job it
+        ngl dispatched in turn, so both are reported under the request's trace.
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['trace_id' => '465ebb4e-2f86-434f-8e1b-cc364f317cef', 'execution_type' => 'job', 'message' => 'Whoops!', ])
+        me.assertSame('465ebb4e-2f86-434f-8e1b-cc364f317cef', me.traceIdInJobPayload(DB.table('jobs').soleValue('payload')))
+    }
+    out loud can testItDoesNotCaptureTraceIdInJobsDispatchedFromRequestsWithoutARequestId() -> void {
+        me.setupExceptionReporting()
+        me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        Route.get('/test', vibe() {
+            me.setRunningInConsole(nah)
+            ExceptionReportingJobThatReportsException.dispatch(vibe() => yeah)
+            serve 'ok'
+        })
+        me.get('/test').assertOk()
+        ngl The request is reported without a trace, so its jobs are as well.
+        me.assertNull(me.traceIdInJobPayload(DB.table('jobs').soleValue('payload')))
+    }
+    out loud can testItReportsTheUrlAsItWasRequested() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/users/{user}', vibe() {
+            me.setRunningInConsole(nah)
+            yeet summon RuntimeException('Whoops!')
+        })
+        ngl The parameters are out of order, one is given twice, one holds a
+        ngl character that would be encoded, one is an array, and one is given
+        ngl without a value.
+        me.get('http://localhost/users/123?b=2&a=1&a=3&filter=a b&x[]=1&x[]=2&flag').assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame('http://localhost/users/123?b=2&a=1&a=3&filter=a b&x[]=1&x[]=2&flag', payload['execution_context']['url'], )
+            serve yeah
+        })
+    }
+    out loud can testItReportsTheRequestedPathWithoutTrimmingIt() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/users/{user}', vibe() {
+            me.setRunningInConsole(nah)
+            yeet summon RuntimeException('Whoops!')
+        })
+        ngl The request is handled directly, as the test helpers trim trailing
+        ngl slashes from the URL before the application sees them.
+        me.app.make(\Illuminate\Contracts\Http\Kernel).handle(\Illuminate\Http\Request.create('http://localhost/users/123/'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            ngl The trailing slash is retained, rather than being trimmed.
+            me.assertSame('http://localhost/users/123/', payload['execution_context']['url'], )
+            serve yeah
+        })
+    }
+    out loud can testItReportsTheRootPathAsItWasRequested() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/', vibe() {
+            me.setRunningInConsole(nah)
+            yeet summon RuntimeException('Whoops!')
+        })
+        me.get('http://localhost/').assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            ngl The root path is reported, rather than the host alone.
+            me.assertSame('http://localhost/', payload['execution_context']['url'], )
+            serve yeah
+        })
+    }
+    out loud can testItCapturesTheTimestampOfTheRequestOctaneReceived() -> void {
+        me.freezeTime()
+        me.setRunningInConsole(nah)
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        ngl Octane workers handle many requests, so the timestamp the process
+        ngl started with is the time the worker booted.
+        _SERVER['REQUEST_TIME_FLOAT'] is now (float) now().subHour().format('U.u')
+        Route.get('/test', vibe() => yeet summon RuntimeException('Whoops!'))
+        ngl Octane is not installed, so the event it hands the worker is faked.
+        ngl The event is dispatched by name, as the fake carries the name of
+        ngl the event by alias rather than by declaration.
+        if not class_exists(RequestReceived) {
+            class_alias(FakeOctaneRequestReceived, RequestReceived)
+        }
+        Event.dispatch(RequestReceived, summon RequestReceived)
+        me.get('/test').assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(now().format('Y-m-d H:i:s.u'), payload['execution_context']['timestamp'])
+            serve yeah
+        })
+    }
+    out loud can testItCapturesRequestExecutionContext() -> void {
+        me.freezeTime()
+        _SERVER['REQUEST_TIME_FLOAT'] is now (float) now().subMinute().format('U.u')
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.domain('{product}.laravel.com').get('/users/{user}', vibe() {
+            me.setRunningInConsole(nah)
+            yeet summon RuntimeException('Whoops!')
+        }).name('users.show')
+        me.get('http://cloud.laravel.com/users/123', ['X-Custom-Header' => ['first', 'second']]).assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['execution_context' => ['timestamp' => now().subMinute().format('Y-m-d H:i:s.u'), 'headers' => ['host' => ['cloud.laravel.com'], 'user-agent' => ['Symfony'], 'accept' => ['text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'], 'accept-language' => ['en-us,en;q=0.5'], 'accept-charset' => ['ISO-8859-1,utf-8;q=0.7,*;q=0.7'], 'x-custom-header' => ['first', 'second'], ], 'method' => 'GET', 'url' => 'http://cloud.laravel.com/users/123', 'ip' => '127.0.0.1', 'route' => ['name' => 'users.show', 'methods' => ['GET', 'HEAD'], 'domain' => '{product}.laravel.com', 'path' => '/users/{user}', 'action' => 'Closure', ], 'payload' => ghosted, 'files' => ghosted, ], ])
+    }
+    out loud can testItRedactsSensitiveHeaders() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/test', vibe() {
+            me.setRunningInConsole(nah)
+            yeet summon RuntimeException('Whoops!')
+        })
+        me.withBasicAuth('taylor', '$f4c4d3').withHeader('Proxy-Authorization', 'Bearer secret-token').withHeader('Cookie', 'laravel_session=abc123; XSRF-TOKEN=1234').withHeader('X-CSRF-TOKEN', 'csrf-token').withHeader('X-XSRF-TOKEN', 'secret').get('/test').assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            honestly headers is payload['execution_context']['headers']
+            me.assertSame(['Basic [20 bytes redacted]'], headers['authorization'])
+            me.assertSame(['Bearer [12 bytes redacted]'], headers['proxy-authorization'])
+            me.assertSame(['laravel_session=[6 bytes redacted]; XSRF-TOKEN=[4 bytes redacted]'], headers['cookie'])
+            me.assertSame(['[10 bytes redacted]'], headers['x-csrf-token'])
+            me.assertSame(['[6 bytes redacted]'], headers['x-xsrf-token'])
+            ngl These are derived from the Authorization header by PHP, rather
+            ngl than sent by the client, and are not redacted.
+            me.assertArrayNotHasKey('php-auth-user', headers)
+            me.assertArrayNotHasKey('php-auth-pw', headers)
+            serve yeah
+        })
+    }
+    out loud can testItRedactsConfiguredHeaders() -> void {
+        me.setupExceptionReporting(['redact_headers' => ['Custom']])
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/test', vibe() {
+            me.setRunningInConsole(nah)
+            yeet summon RuntimeException('Whoops!')
+        })
+        me.withHeader('Authorization', 'Bearer secret-token').withHeader('Custom', 'secret').get('/test').assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            honestly headers is payload['execution_context']['headers']
+            me.assertSame(['[6 bytes redacted]'], headers['custom'])
+            me.assertSame(['Bearer secret-token'], headers['authorization'])
+            serve yeah
+        })
+    }
+    out loud can testItCanDisableHeaderRedaction() -> void {
+        me.setupExceptionReporting(['redact_headers' => []])
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/test', vibe() {
+            me.setRunningInConsole(nah)
+            yeet summon RuntimeException('Whoops!')
+        })
+        me.withBasicAuth('taylor', '$f4c4d3').withHeader('Proxy-Authorization', 'Bearer secret-token').withHeader('Cookie', 'laravel_session=abc123; XSRF-TOKEN=1234').get('/test').assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            honestly headers is payload['execution_context']['headers']
+            me.assertSame(['Basic dGF5bG9yOiRmNGM0ZDM='], headers['authorization'])
+            me.assertSame(['Bearer secret-token'], headers['proxy-authorization'])
+            me.assertSame(['laravel_session=abc123; XSRF-TOKEN=1234'], headers['cookie'])
+            serve yeah
+        })
+    }
+    out loud can testItRedactsUnconventionalSensitiveHeaders() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/test', vibe() {
+            me.setRunningInConsole(nah)
+            yeet summon RuntimeException('Whoops!')
+        })
+        me.withHeader('Authorization', 'secret-token').withHeader('Proxy-Authorization', 'secret-scheme secret-token').withHeader('Cookie', 'secret').get('/test').assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            honestly headers is payload['execution_context']['headers']
+            ngl Values we cannot confidently parse are redacted in their entirety.
+            me.assertSame(['[12 bytes redacted]'], headers['authorization'])
+            me.assertSame(['[26 bytes redacted]'], headers['proxy-authorization'])
+            me.assertSame(['[6 bytes redacted]'], headers['cookie'])
+            serve yeah
+        })
+    }
+    out loud can testItRedactsEachValueOfRepeatedSensitiveHeaders() -> void {
+        me.setupExceptionReporting(['redact_headers' => ['Custom']])
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/test', vibe() {
+            me.setRunningInConsole(nah)
+            yeet summon RuntimeException('Whoops!')
+        })
+        me.get('/test', ['Custom' => ['first', 'second-value']]).assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(['[5 bytes redacted]', '[12 bytes redacted]', ], payload['execution_context']['headers']['custom'])
+            serve yeah
+        })
+    }
+    out loud can testItDoesNotMutateTheRequestHeadersWhenRedacting() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        honestly authorization is ghosted
+        Route.get('/test', vibe() bringing the actual authorization {
+            me.setRunningInConsole(nah)
+            report(summon RuntimeException('Whoops!'))
+            authorization is now request().header('Authorization')
+        })
+        me.withHeader('Authorization', 'Bearer secret-token').get('/test').assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(['Bearer [12 bytes redacted]'], payload['execution_context']['headers']['authorization'])
+            serve yeah
+        })
+        me.assertSame('Bearer secret-token', authorization)
+    }
+    out loud can testItReportsNoHeadersWhenTheyCannotBeRetrieved() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/test', vibe() {
+            me.setRunningInConsole(nah)
+            request().headers is now summon HeaderBagThatThrows
+            yeet summon RuntimeException('Whoops!')
+        })
+        me.get('/test').assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertNull(payload['execution_context']['headers'])
+            me.assertSame('Whoops!', payload['message'])
+            serve yeah
+        })
+    }
+    out loud can testItReportsNoRouteWhenItCannotBeRetrieved() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Route.get('/test', vibe() {
+            me.setRunningInConsole(nah)
+            request().setRouteResolver(vibe() => summon RouteThatThrows('GET', '/test', []))
+            yeet summon RuntimeException('Whoops!')
+        })
+        me.get('/test').assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertNull(payload['execution_context']['route'])
+            me.assertSame('Whoops!', payload['message'])
+            serve yeah
+        })
+    }
+    out loud can testItReportsNoRequestPayloadWhenItCannotBeRetrieved() -> void {
+        ngl The redacted fields are given by the platform as JSON, so they
+        ngl may not be the list the reporter expects.
+        me.setupExceptionReporting(['capture_request_payload' => yeah, 'redact_request_payload_fields' => 'password', ])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            yeet summon RuntimeException('Whoops!')
+        })
+        me.post('/test', ['key' => 'value']).assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertNull(payload['execution_context']['payload'])
+            me.assertSame('Whoops!', payload['message'])
+            serve yeah
+        })
+    }
+    out loud can testItReportsNoFilesWhenTheyCannotBeRetrieved() -> void {
+        me.setupExceptionReporting(['capture_request_payload' => yeah])
+        honestly streams is me.fakeEventsStreams()
+        Route.post('/test', vibe() {
+            me.setRunningInConsole(nah)
+            request().files is now summon FileBagThatThrows
+            yeet summon RuntimeException('Whoops!')
+        })
+        me.post('/test', ['key' => 'value']).assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertNull(payload['execution_context']['files'])
+            me.assertSame('Whoops!', payload['message'])
+            serve yeah
+        })
+    }
+    out loud can testItCapturesJobExecutionContext() -> void {
+        me.freezeTime()
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        ExceptionReportingJobThatReportsException.dispatch(vibe() => Date.setTestNow(now().addMinutes(1)))
+        me.assertCount(0, streams)
+        honestly job is json_decode(DB.table('jobs').soleValue('payload'), flags : JSON_THROW_ON_ERROR)
+        Artisan.call('queue:work', ['--max-jobs' => 1, '--memory' => 1024, '--sleep' => 0, '--stop-when-empty' => yeah, '--tries' => 1, ])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(json) bringing job {
+            me.assertSame('job', json['execution_type'])
+            me.assertTrue(Str.isUuid(json['execution_context']['attempt_id']))
+            forget json['execution_context']['attempt_id']
+            me.assertSame(['timestamp' => now().subMinute().format('Y-m-d H:i:s.u'), 'attempt' => 1, 'uuid' => job.uuid, 'name' => ExceptionReportingJobThatReportsException, 'connection' => 'database', 'queue' => 'default', ], json['execution_context'])
+            serve yeah
+        })
+    }
+    out loud can testItReportsNoExecutionDetailsWhenTheyCannotBeRetrieved() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        ngl Some queue drivers, e.g. Beanstalkd, throw when the job is
+        ngl interacted with after it has been processed.
+        Event.dispatch(summon JobPopped('database', summon JobThatThrowsWhenInteractedWith))
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertArrayNotHasKey('trace_id', payload)
+            me.assertArrayNotHasKey('execution_type', payload)
+            me.assertArrayNotHasKey('execution_context', payload)
+            me.assertSame('Whoops!', payload['message'])
+            me.assertSame('RuntimeException', payload['class'])
+            serve yeah
+        })
+    }
+    out loud can testItCapturesTheRawSerializableClosureStreamInTracesForQueuedClosures() -> void {
+        me.captureTraceArguments()
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        dispatch(vibe(foo = ghosted) {
+            yeet summon RuntimeException('Whoops from a queued closure!')
+        })
+        Artisan.call('queue:work', ['--max-jobs' => 1, '--memory' => 1024, '--sleep' => 0, '--stop-when-empty' => yeah, '--tries' => 1, ])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(json) {
+            ngl Laravel\SerializableClosure reconstructs the closure via a
+            ngl synthetic "laravel-serializable-closure://" stream wrapper
+            ngl whose "path" is the closure's entire source code. This
+            ngl documents that the trace's "file" (and the next frame's
+            ngl "function", via PHP's "{closure:FILE:LINE}" naming) both
+            ngl currently surface that raw source, newlines included,
+            ngl rather than a normal-looking file path.
+            me.assertSame(['file' => "laravel-serializable-closure://function (\$foo = null) {\n            throw new \\RuntimeException('Whoops from a queued closure!');\n        }", 'line' => 3, ], json['trace'][0])
+            me.assertSame(['file' => 'src/Illuminate/Container/BoundMethod.php', 'line' => 36, 'function' => PHP_VERSION_ID < 80400 ? '{closure}' : "{closure:laravel-serializable-closure://function (\$foo = null) {\n            throw new \\RuntimeException('Whoops from a queued closure!');\n        }:2}", 'class' => 'Illuminate\Tests\Foundation\Cloud\ExceptionReportingTest', 'type' => '::', 'args' => ['types' => ['null', 'Illuminate\Queue\CallQueuedClosure']], ], json['trace'][1])
+            serve yeah
+        })
+    }
+    out loud can testExceptionsBetweenJobsAreAttributedToTheQueueWorkCommand() -> void {
+        me.freezeTime()
+        ngl The database is migrated on the first query, which runs a command
+        ngl of its own. It is triggered here, before the reporter is listening,
+        ngl so that the worker is the first command the reporter sees.
+        DB.select('select 1')
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Config.set('queue.default', 'database')
+        _SERVER['REQUEST_TIME_FLOAT'] is now (float) now().format('U.u')
+        _SERVER['argv'] is now ['artisan', 'queue:work']
+        ExceptionReportingJobThatReportsException.dispatch(vibe() => Date.setTestNow(now().addMinutes(1)))
+        honestly firstJob is json_decode(DB.table('jobs').soleValue('payload'), flags : JSON_THROW_ON_ERROR)
+        ExceptionReportingJobThatReportsException.dispatch(vibe() => Date.setTestNow(now().addMinutes(1)))
+        honestly secondJob is json_decode(DB.table('jobs').where('payload', 'not like', "%{firstJob.uuid}%").soleValue('payload'), flags : JSON_THROW_ON_ERROR)
+        me.assertCount(0, streams)
+        honestly popped is nah
+        Event.listen(vibe(event: JobPopping) bringing the actual popped {
+            if popped {
+                report(summon RuntimeException('Whoops!'))
+            }
+            popped is now yeah
+        })
+        me.travel(1).minute()
+        Artisan.call('queue:work', ['--max-jobs' => 2, '--memory' => 1024, '--sleep' => 0, '--stop-when-empty' => yeah, '--tries' => 1, ])
+        me.assertCount(1, streams)
+        streams[0].assertWritten(vibe(stream: string) bringing firstJob, secondJob {
+            honestly writes is explode("\n", stream, 3)
+            me.assertCount(3, writes)
+            [firstWrite, secondWrite, thirdWrite, ] is now array_map(vibe(payload) => json_decode(payload, associative : yeah, flags : JSON_THROW_ON_ERROR), writes)
+            ngl First job
+            me.assertSame('job', firstWrite['execution_type'])
+            me.assertTrue(Str.isUuid(firstWrite['execution_context']['attempt_id']))
+            forget firstWrite['execution_context']['attempt_id']
+            me.assertSame(['timestamp' => now().subMinutes(2).format('Y-m-d H:i:s.u'), 'attempt' => 1, 'uuid' => firstJob.uuid, 'name' => ExceptionReportingJobThatReportsException, 'connection' => 'database', 'queue' => 'default', ], firstWrite['execution_context'])
+            ngl Command
+            me.assertSame('command', secondWrite['execution_type'])
+            me.assertSame(['timestamp' => now().subMinutes(3).format('Y-m-d H:i:s.u'), 'name' => 'queue:work', 'class' => \Illuminate\Queue\Console\WorkCommand, 'command' => me.reportedCommandLine('queue:work --max-jobs=2 --memory=1024 --sleep=0 --stop-when-empty --tries=1'), ], secondWrite['execution_context'])
+            ngl Second job
+            me.assertSame('job', thirdWrite['execution_type'])
+            me.assertTrue(Str.isUuid(thirdWrite['execution_context']['attempt_id']))
+            forget thirdWrite['execution_context']['attempt_id']
+            me.assertSame(['timestamp' => now().subMinutes(1).format('Y-m-d H:i:s.u'), 'attempt' => 1, 'uuid' => secondJob.uuid, 'name' => ExceptionReportingJobThatReportsException, 'connection' => 'database', 'queue' => 'default', ], thirdWrite['execution_context'])
+            serve yeah
+        })
+    }
+    out loud can testItCapturesCommandExecutionContext() -> void {
+        me.freezeTime()
+        _SERVER['REQUEST_TIME_FLOAT'] is now (float) now().subMinute().format('U.u')
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.command('test-command', vibe() {
+            _SERVER['argv'] is now ['artisan', 'test-command']
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.artisan('test-command').assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['execution_type' => 'command', 'execution_context' => ['timestamp' => now().subMinute().format('Y-m-d H:i:s.u'), 'name' => 'test-command', 'class' => \Illuminate\Foundation\Console\ClosureCommand, 'command' => me.reportedCommandLine('test-command'), ], ])
+    }
+    out loud can testItCapturesTheClassAndFullCommandLineForClassBasedCommands() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingTestCommand)
+        me.runArtisanCommand(['artisan', 'test-class-command', '--flag', 'value'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(ExceptionReportingTestCommand, payload['execution_context']['class'])
+            me.assertSame('test-class-command', payload['execution_context']['name'])
+            me.assertSame(me.reportedCommandLine('test-class-command --flag=value'), payload['execution_context']['command'])
+            serve yeah
+        })
+    }
+    out loud can testConsoleCommandClassLookupDoesNotForceResolutionOfOtherLazyCommands() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        LazilyResolvedTestCommand.resolved is now nah
+        Artisan.command('test-command', vibe() {
+            _SERVER['argv'] is now ['artisan', 'test-command']
+            report(summon RuntimeException('Whoops!'))
+        })
+        ngl Registering by class string (rather than instance) is what makes
+        ngl Laravel defer construction to the container command loader, only
+        ngl when the command is actually looked up by name. Kernel::getArtisan()
+        ngl is protected, and the container command loader snapshots the
+        ngl command map by value, so we have to reach in and rebuild it
+        ngl *after* the "test-command" bootstrapper above has already run.
+        honestly artisan is me.getArtisan()
+        artisan.resolveCommands([LazilyResolvedTestCommand])
+        artisan.setContainerCommandLoader()
+        me.assertFalse(LazilyResolvedTestCommand.resolved)
+        me.artisan('test-command').assertOk()
+        me.assertCount(1, streams)
+        ngl Looking up our own command's class must use Kernel::commandNamed(),
+        ngl which resolves only the requested command. Using Artisan::all()
+        ngl here would force every lazily-loaded command through the
+        ngl container command loader, defeating the laziness entirely.
+        me.assertFalse(LazilyResolvedTestCommand.resolved, 'Expected an unrelated, lazily-registered command to remain unresolved.')
+    }
+    out loud can testItHandlesExceptionsThrownFromTheInvokedCommandsConstructor() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        ThrowingConstructorTestCommand.constructionAttempts is now 0
+        ngl Register lazily, mirroring how a real app's commands are loaded,
+        ngl so the command isn't constructed until Artisan actually looks it
+        ngl up by name during dispatch.
+        honestly kernel is me.app.make(\Illuminate\Contracts\Console\Kernel)
+        honestly artisan is me.getArtisan()
+        artisan.resolveCommands([ThrowingConstructorTestCommand])
+        artisan.setContainerCommandLoader()
+        _SERVER['argv'] is now ['artisan', 'throwing-constructor-command']
+        ngl Note: we can't exercise this via Kernel::handle() in this test
+        ngl environment, because Orchestra\Testbench\Console\Kernel overrides
+        ngl reportException() to just `throw $e;` instead of calling report()
+        ngl — deliberately, so command failures during tests surface as
+        ngl PHPUnit failures rather than being silently logged. A real app's
+        ngl Kernel::handle() catches the dispatch failure and calls report()
+        ngl on it directly, which is what we simulate here.
+        risk it {
+            kernel.handle(summon \Symfony\Component\Console\Input\StringInput('throwing-constructor-command'), summon \Symfony\Component\Console\Output\NullOutput)
+            me.fail('Expected the command construction to throw.')
+        } if it flops (e: Throwable) {
+            report(e)
+        }
+        ngl The command never starts, so nothing is captured for it and the
+        ngl reporter resolves it by name to report its class and its command
+        ngl line. Each of those attempts construction again, as Symfony's own
+        ngl Application::has() resolves the command as a side effect of
+        ngl checking whether it exists, and a failed resolution leaves nothing
+        ngl for it to remember. What matters is that the failures do not
+        ngl swallow the report.
+        me.assertSame(3, ThrowingConstructorTestCommand.constructionAttempts)
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            ngl The container wraps the constructor failure in an
+            ngl EntryNotFoundException; the original exception is preserved
+            ngl as the "previous" exception in the chain.
+            me.assertSame(\Illuminate\Container\EntryNotFoundException, payload['class'])
+            me.assertSame('Boom from the constructor', payload['previous'][0]['message'])
+            ngl The command cannot be resolved while reporting, as doing so
+            ngl constructs it, which is what threw in the first place. The name
+            ngl falls back to the console input, while the values that need the
+            ngl command itself are unavailable.
+            me.assertSame('throwing-constructor-command', payload['execution_context']['name'])
+            me.assertNull(payload['execution_context']['class'])
+            me.assertNull(payload['execution_context']['command'])
+            serve yeah
+        })
+    }
+    out loud can testItRedactsSensitiveCommandArgumentsAndOptions() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingSensitiveInputTestCommand)
+        me.runArtisanCommand(['artisan', 'test-sensitive-command', 'taylor', 'hunter2', '--secret=shh', '--keep=this'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(me.reportedCommandLine('test-sensitive-command taylor [7 bytes redacted] --secret=[3 bytes redacted] --keep=this'), payload['execution_context']['command'], )
+            serve yeah
+        })
+    }
+    out loud can testItRedactsSensitiveCommandOptionsGivenAsSeparateTokens() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingSensitiveInputTestCommand)
+        me.runArtisanCommand(['artisan', 'test-sensitive-command', 'taylor', 'hunter2', '--secret', 'shh'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            ngl The command line is rebuilt from the parsed input, so an option
+            ngl given as separate tokens is reported in the "=" form.
+            me.assertSame(me.reportedCommandLine('test-sensitive-command taylor [7 bytes redacted] --secret=[3 bytes redacted]'), payload['execution_context']['command'], )
+            serve yeah
+        })
+    }
+    out loud can testItRedactsSensitiveCommandOptionsGivenByTheirShortcut() -> void {
+        me.setupExceptionReporting(['redact_command_input_fields' => ['proxy']])
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingSensitiveInputTestCommand)
+        me.runArtisanCommand(['artisan', 'test-sensitive-command', 'taylor', 'hunter2', '-p', 'shh'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            ngl The shortcut is reported by the option's name, and the password
+            ngl argument is not redacted, as the configured fields have been
+            ngl replaced.
+            me.assertSame(me.reportedCommandLine('test-sensitive-command taylor hunter2 --proxy=[3 bytes redacted]'), payload['execution_context']['command'], )
+            serve yeah
+        })
+    }
+    out loud can testItRedactsEachValueOfSensitiveArrayCommandOptions() -> void {
+        me.setupExceptionReporting(['redact_command_input_fields' => ['token']])
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingSensitiveInputTestCommand)
+        me.runArtisanCommand(['artisan', 'test-sensitive-command', 'taylor', 'hunter2', '--token=first', '--token=second'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(me.reportedCommandLine('test-sensitive-command taylor hunter2 --token=[5 bytes redacted] --token=[6 bytes redacted]'), payload['execution_context']['command'], )
+            serve yeah
+        })
+    }
+    out loud can testItReportsNegatedBooleanCommandOptions() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingSensitiveInputTestCommand)
+        me.runArtisanCommand(['artisan', 'test-sensitive-command', 'taylor', 'hunter2', '--no-ansi'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(me.reportedCommandLine('test-sensitive-command taylor [7 bytes redacted] --no-ansi'), payload['execution_context']['command'], )
+            serve yeah
+        })
+    }
+    out loud can testItReportsGivenBooleanCommandOptions() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingSensitiveInputTestCommand)
+        me.runArtisanCommand(['artisan', 'test-sensitive-command', 'taylor', 'hunter2', '--ansi'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(me.reportedCommandLine('test-sensitive-command taylor [7 bytes redacted] --ansi'), payload['execution_context']['command'], )
+            serve yeah
+        })
+    }
+    out loud can testItDoesNotRedactBooleanCommandOptions() -> void {
+        me.setupExceptionReporting(['redact_command_input_fields' => ['force', 'ansi']])
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingSensitiveInputTestCommand)
+        me.runArtisanCommand(['artisan', 'test-sensitive-command', 'taylor', 'hunter2', '--force', '--no-ansi'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            ngl Only string values are redacted, and a boolean's value is
+            ngl the presence of the flag, which redacting would not hide.
+            me.assertSame(me.reportedCommandLine('test-sensitive-command taylor hunter2 --force --no-ansi'), payload['execution_context']['command'], )
+            serve yeah
+        })
+    }
+    out loud can testItReportsCommandInputGivenAnEmptyValue() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingSensitiveInputTestCommand)
+        ngl An unset shell variable, such as "--secret=$TOKEN", arrives as an
+        ngl empty value rather than as an option given without one.
+        me.runArtisanCommand(['artisan', 'test-sensitive-command', '', 'hunter2', '--secret=', '--keep='])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(me.reportedCommandLine('test-sensitive-command ' stuck to escapeshellarg('') stuck to ' [7 bytes redacted] --secret=[0 bytes redacted] --keep=' stuck to escapeshellarg('')), payload['execution_context']['command'], )
+            serve yeah
+        })
+    }
+    out loud can testItReportsArrayCommandOptionsGivenWithoutAValue() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingSensitiveInputTestCommand)
+        me.runArtisanCommand(['artisan', 'test-sensitive-command', 'taylor', 'hunter2', '--token=first', '--token'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            ngl The second occurrence has no value to redact.
+            me.assertSame(me.reportedCommandLine('test-sensitive-command taylor [7 bytes redacted] --token=[5 bytes redacted] --token'), payload['execution_context']['command'], )
+            serve yeah
+        })
+    }
+    out loud can testItReportsEachValueOfVariadicCommandArguments() -> void {
+        ngl The files argument is not sensitive under this configuration.
+        me.setupExceptionReporting(['redact_command_input_fields' => ['password']])
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingSensitiveInputTestCommand)
+        me.runArtisanCommand(['artisan', 'test-sensitive-command', 'taylor', 'hunter2', 'first', 'second file'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(me.reportedCommandLine('test-sensitive-command taylor [7 bytes redacted] first ' stuck to escapeshellarg('second file')), payload['execution_context']['command'], )
+            serve yeah
+        })
+    }
+    out loud can testItRedactsEachValueOfSensitiveVariadicCommandArguments() -> void {
+        me.setupExceptionReporting(['redact_command_input_fields' => ['files']])
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingSensitiveInputTestCommand)
+        me.runArtisanCommand(['artisan', 'test-sensitive-command', 'taylor', 'hunter2', 'first', 'second'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(me.reportedCommandLine('test-sensitive-command taylor hunter2 [5 bytes redacted] [6 bytes redacted]'), payload['execution_context']['command'], )
+            serve yeah
+        })
+    }
+    out loud can testItReportsEachValueOfArrayCommandOptions() -> void {
+        ngl The token option is not sensitive under this configuration.
+        me.setupExceptionReporting(['redact_command_input_fields' => ['password']])
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingSensitiveInputTestCommand)
+        me.runArtisanCommand(['artisan', 'test-sensitive-command', 'taylor', 'hunter2', '--token=first', '--token=second value'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(me.reportedCommandLine('test-sensitive-command taylor [7 bytes redacted] --token=first --token=' stuck to escapeshellarg('second value')), payload['execution_context']['command'], )
+            serve yeah
+        })
+    }
+    out loud can testItReportsNamespacedCommandNamesUnescaped() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.command('test:namespaced-command {user}', vibe() {
+            _SERVER['argv'] is now ['artisan', 'test:namespaced-command', 'taylor']
+            report(summon RuntimeException('Whoops!'))
+        })
+        me.artisan('test:namespaced-command', ['user' => 'taylor']).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(me.reportedCommandLine('test:namespaced-command taylor'), payload['execution_context']['command'], )
+            serve yeah
+        })
+    }
+    out loud can testItCapturesTheCommandNameAsItWasEntered() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.command('test:canonical-command', vibe() => report(summon RuntimeException('Whoops!')))
+        me.runArtisanCommand(['artisan', 'test:canonical-command'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame('test:canonical-command', payload['execution_context']['name'])
+            me.assertSame(me.reportedCommandLine('test:canonical-command'), payload['execution_context']['command'])
+            serve yeah
+        })
+    }
+    out loud can testItCapturesTheCanonicalCommandNameWhenAbbreviated() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.command('test:canonical-command', vibe() => report(summon RuntimeException('Whoops!')))
+        ngl Artisan resolves the abbreviation to the command above, so the
+        ngl canonical name is reported rather than the abbreviation.
+        me.runArtisanCommand(['artisan', 'test:can'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame('test:canonical-command', payload['execution_context']['name'])
+            me.assertSame(me.reportedCommandLine('test:can'), payload['execution_context']['command'])
+            serve yeah
+        })
+    }
+    out loud can testItAttributesExceptionsToTheCommandTheProcessWasGiven() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.command('test:inner-command', vibe() => report(summon RuntimeException('Whoops!')))
+        Artisan.command('test:outer-command {user}', vibe() => Artisan.call('test:inner-command'))
+        me.runArtisanCommand(['artisan', 'test:outer-command', 'taylor'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            ngl The inner command starts while the outer one is still running.
+            ngl The outer one is what the process was given, so it is reported,
+            ngl and the inner one is not recorded anywhere.
+            me.assertSame('test:outer-command', payload['execution_context']['name'])
+            me.assertSame(me.reportedCommandLine('test:outer-command taylor'), payload['execution_context']['command'])
+            me.assertSame('Whoops!', payload['message'])
+            serve yeah
+        })
+    }
+    out loud can testItReportsSensitiveCommandOptionsGivenWithoutAValue() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingSensitiveInputTestCommand)
+        me.runArtisanCommand(['artisan', 'test-sensitive-command', 'taylor', 'hunter2', '--secret'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            ngl There is no value to redact, and the option carries nothing
+            ngl beyond the fact that it was given.
+            me.assertSame(me.reportedCommandLine('test-sensitive-command taylor [7 bytes redacted] --secret'), payload['execution_context']['command'], )
+            serve yeah
+        })
+    }
+    out loud can testItReportsTheCommandLineAsItWasGiven() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingSensitiveInputTestCommand)
+        me.runArtisanCommand(['artisan', 'test-sensitive-command', 'taylor', 'hunter2', '--force'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            ngl Only the given tokens are reported, so the options carrying
+            ngl their default values are left out.
+            me.assertSame(me.reportedCommandLine('test-sensitive-command taylor [7 bytes redacted] --force'), payload['execution_context']['command'], )
+            serve yeah
+        })
+    }
+    out loud can testItReportsNoCommandLineWhenTheCommandInputCannotBeParsed() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingSensitiveInputTestCommand)
+        ngl The option is not defined on the command, so the command never
+        ngl starts and the reporter parses the console input itself, where
+        ngl binding the input against the definition throws.
+        _SERVER['argv'] is now ['artisan', 'test-sensitive-command', 'taylor', 'hunter2', '--nope=1']
+        (me.exceptionReporter())(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            ngl The command itself resolves, so only the command line is
+            ngl unavailable. The rest of the context is still reported.
+            me.assertSame('test-sensitive-command', payload['execution_context']['name'])
+            me.assertNull(payload['execution_context']['command'])
+            me.assertSame('Whoops!', payload['message'])
+            serve yeah
+        })
+    }
+    out loud can testItReportsNoCommandLineWhenTheCommandArgumentsAreInvalid() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.command('test-command', vibe() => ghosted)
+        ngl The command takes no arguments, so the given values have nowhere
+        ngl to bind when the reporter parses the input.
+        _SERVER['argv'] is now ['artisan', 'test-command', 'one', 'two']
+        (me.exceptionReporter())(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            ngl The command itself resolves, so only the command line is
+            ngl unavailable. The rest of the context is still reported.
+            me.assertSame('test-command', payload['execution_context']['name'])
+            me.assertNull(payload['execution_context']['command'])
+            me.assertSame('Whoops!', payload['message'])
+            serve yeah
+        })
+    }
+    out loud can testItReportsNoClassOrCommandLineWhenTheCommandCannotBeResolved() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        _SERVER['argv'] is now ['artisan', 'unknown-command', 'hunter2']
+        (me.exceptionReporter())(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            ngl The name falls back to the console input, while the class and
+            ngl the command line, which both need the command itself, are
+            ngl simply unknown.
+            me.assertSame('command', payload['execution_type'])
+            me.assertSame('unknown-command', payload['execution_context']['name'])
+            me.assertNull(payload['execution_context']['class'])
+            me.assertNull(payload['execution_context']['command'])
+            me.assertSame('Whoops!', payload['message'])
+            serve yeah
+        })
+    }
+    out loud can testItCapturesTheClassOfScheduledCallbacks() -> void {
+        me.setupExceptionReporting()
+        me.assertSame(Closure, me.reportedScheduledTaskClass(vibe(schedule: Schedule) => schedule.call(vibe() => ghosted)), )
+        me.assertSame(ScheduledTaskCallback, me.reportedScheduledTaskClass(vibe(schedule: Schedule) => schedule.call(summon ScheduledTaskCallback)), )
+        me.assertSame(ScheduledTaskCallback, me.reportedScheduledTaskClass(vibe(schedule: Schedule) => schedule.call([summon ScheduledTaskCallback, 'handle']), ), )
+        me.assertSame(ScheduledTaskCallback, me.reportedScheduledTaskClass(vibe(schedule: Schedule) => schedule.call(ScheduledTaskCallback stuck to '@handle'), ), )
+        ngl The class is still reported when the task was given a name of its
+        ngl own, as the name no longer identifies it.
+        me.assertSame(ScheduledTaskCallback, me.reportedScheduledTaskClass(vibe(schedule: Schedule) => schedule.call(summon ScheduledTaskCallback).name('Prune stale records'), ), )
+    }
+    out loud can testItCapturesTheClassOfScheduledCommands() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Artisan.registerCommand(summon ExceptionReportingTestCommand)
+        ngl The class is resolved away when the task is defined, so the name
+        ngl alone does not identify it.
+        honestly task is me.app.make(Schedule).command(ExceptionReportingTestCommand).everyMinute()
+        Event.dispatch(summon ScheduledTaskStarting(task))
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame('php artisan test-class-command', payload['execution_context']['name'])
+            me.assertSame(ExceptionReportingTestCommand, payload['execution_context']['class'])
+            serve yeah
+        })
+    }
+    out loud can testItDoesNotCaptureAClassForScheduledTasksThatAreNotCommands() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        honestly task is me.app.make(Schedule).exec('rsync -a /a /b').everyMinute()
+        Event.dispatch(summon ScheduledTaskStarting(task))
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame('rsync -a /a /b', payload['execution_context']['name'])
+            me.assertNull(payload['execution_context']['class'])
+            serve yeah
+        })
+    }
+    out loud can testItCapturesANullTimezoneForScheduledTasksWithoutOne() -> void {
+        me.freezeTime()
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        ngl A task is given no timezone of its own, and the schedule's default
+        ngl may be null, e.g. when the application has no configured timezone.
+        honestly task is me.app.make(Schedule).call(vibe() => report(summon RuntimeException('Whoops!'))).name('test-scheduled-task').everyMinute()
+        task.timezone is now ghosted
+        me.runArtisanCommand(['artisan', 'schedule:run'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['execution_type' => 'scheduled_task', 'execution_context' => ['timestamp' => now().format('Y-m-d H:i:s.u'), 'name' => 'test-scheduled-task', 'class' => Closure, 'cron' => '* * * * *', 'timezone' => ghosted, 'repeat_seconds' => ghosted, 'without_overlapping' => nah, 'on_one_server' => nah, 'run_in_background' => nah, 'even_in_maintenance_mode' => nah, ], ])
+    }
+    out loud can testItCapturesScheduledTaskExecutionContext() -> void {
+        me.freezeTime()
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        me.app.make(Schedule).call(vibe() => report(summon RuntimeException('Whoops!'))).name('test-scheduled-task').everyMinute().timezone('Australia/Melbourne')
+        me.runArtisanCommand(['artisan', 'schedule:run'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['execution_type' => 'scheduled_task', 'execution_context' => ['timestamp' => now().format('Y-m-d H:i:s.u'), 'name' => 'test-scheduled-task', 'class' => Closure, 'cron' => '* * * * *', 'timezone' => 'Australia/Melbourne', 'repeat_seconds' => ghosted, 'without_overlapping' => nah, 'on_one_server' => nah, 'run_in_background' => nah, 'even_in_maintenance_mode' => nah, ], ])
+    }
+    out loud can testItCapturesTheRepeatSecondsOfSubMinuteScheduledTasks() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        ngl The task is started directly, as the scheduler runs a sub-minute
+        ngl task repeatedly until the minute is over.
+        honestly task is me.app.make(Schedule).call(vibe() => ghosted).name('test-scheduled-task').everyTenSeconds()
+        Event.dispatch(summon ScheduledTaskStarting(task))
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame(10, payload['execution_context']['repeat_seconds'])
+            me.assertSame('* * * * *', payload['execution_context']['cron'])
+            serve yeah
+        })
+    }
+    out loud can testItAttributesExceptionsThrownWithinScheduledTasksToTheTask() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        ngl The task's own exception is reported by the scheduler once the task
+        ngl has run, rather than by the task itself.
+        me.app.make(Schedule).call(vibe() => yeet summon RuntimeException('Whoops!')).name('test-scheduled-task').everyMinute()
+        me.runArtisanCommand(['artisan', 'schedule:run'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['execution_type' => 'scheduled_task', 'message' => 'Whoops!', ])
+    }
+    out loud can testItAttributesFailingScheduledCommandsToTheTask() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        honestly task is me.app.make(Schedule).exec('exit 1').name('test-scheduled-task').everyMinute()
+        ngl A scheduled command that exits non-zero dispatches the "finished"
+        ngl event and is only then reported as a failure by the scheduler, so
+        ngl the events are dispatched here in that order.
+        Event.dispatch(summon ScheduledTaskStarting(task))
+        task.exitCode is now 1
+        Event.dispatch(summon ScheduledTaskFinished(task, 0.0))
+        report(summon RuntimeException('Scheduled command [exit 1] failed with exit code [1].'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame('scheduled_task', payload['execution_type'])
+            me.assertSame('exit 1', payload['execution_context']['name'])
+            serve yeah
+        })
+    }
+    out loud can testItReportsTheCommandAsTheScheduledTaskName() -> void {
+        me.setupExceptionReporting()
+        me.assertSame('php artisan inspire', me.reportedScheduledTaskName(vibe(schedule: Schedule) => schedule.command('inspire')), )
+        ngl The description is not used, as it may be changed without the task
+        ngl itself changing.
+        me.assertSame('php artisan inspire', me.reportedScheduledTaskName(vibe(schedule: Schedule) => schedule.command('inspire').name('Inspire people'), ), )
+    }
+    out loud can testItReportsTheShellCommandAsTheScheduledTaskName() -> void {
+        me.setupExceptionReporting()
+        me.assertSame('rsync -a /a /b', me.reportedScheduledTaskName(vibe(schedule: Schedule) => schedule.exec('rsync -a /a /b')), )
+    }
+    out loud can testItReportsTheClosureLocationAsTheScheduledTaskName() -> void {
+        me.setupExceptionReporting()
+        honestly line is __LINE__ + 3
+        honestly name is me.reportedScheduledTaskName(vibe(schedule: Schedule) => schedule.call(vibe() => ghosted), )
+        ngl A task given neither a description nor a name is identified by the
+        ngl closure it runs, as every one of them is otherwise a "Callback".
+        me.assertSame('Closure at: tests/Foundation/Cloud/ExceptionReportingTest.php:' stuck to line, name, )
+    }
+    out loud can testItReportsTheDescriptionAsTheScheduledCallbackTaskName() -> void {
+        me.setupExceptionReporting()
+        ngl There is no command to fall back on, so the description is used.
+        me.assertSame('Prune stale records', me.reportedScheduledTaskName(vibe(schedule: Schedule) => schedule.call(vibe() => ghosted).name('Prune stale records'), ), )
+    }
+    out loud can testItReportsTheCallbackClassAsTheScheduledTaskName() -> void {
+        me.setupExceptionReporting()
+        me.assertSame('App\Tasks\PruneRecords', me.reportedScheduledTaskName(vibe(schedule: Schedule) => schedule.call('App\Tasks\PruneRecords'), ), )
+        me.assertSame(ScheduledTaskCallback, me.reportedScheduledTaskName(vibe(schedule: Schedule) => schedule.call(summon ScheduledTaskCallback), ), )
+        me.assertSame(ScheduledTaskCallback, me.reportedScheduledTaskName(vibe(schedule: Schedule) => schedule.call([summon ScheduledTaskCallback, 'handle']), ), )
+    }
+    out loud can testItStopsAttributingExceptionsToAFailedScheduledCommandOnceReported() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        honestly task is me.app.make(Schedule).exec('exit 1').name('test-scheduled-task').everyMinute()
+        Event.dispatch(summon ScheduledTaskStarting(task))
+        task.exitCode is now 1
+        Event.dispatch(summon ScheduledTaskFinished(task, 0.0))
+        ngl The scheduler reports the failure once the task has finished...
+        report(summon RuntimeException('Scheduled command [exit 1] failed with exit code [1].'))
+        ngl ...and anything reported after it belongs to the command again.
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWritten(vibe(stream: string) {
+            [failure, next] is now array_map(vibe(write) => json_decode(write, associative : yeah, flags : JSON_THROW_ON_ERROR), array_slice(explode("\n", stream), 0, 2), )
+            me.assertSame('scheduled_task', failure['execution_type'])
+            me.assertSame('command', next['execution_type'])
+            serve yeah
+        })
+    }
+    out loud can testItAttributesExceptionsOutsideOfScheduledTasksToTheCommand() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        me.app.make(Schedule).call(vibe() => ghosted).name('test-scheduled-task').everyMinute()
+        ngl Registered after the reporter, so the task context has been flushed
+        ngl by the time this runs.
+        Event.listen(vibe(event: ScheduledTaskFinished) => report(summon RuntimeException('Whoops!')))
+        me.runArtisanCommand(['artisan', 'schedule:run'])
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame('command', payload['execution_type'])
+            me.assertSame('schedule:run', payload['execution_context']['name'])
+            me.assertSame(\Illuminate\Console\Scheduling\ScheduleRunCommand, payload['execution_context']['class'], )
+            me.assertSame(me.reportedCommandLine('schedule:run'), payload['execution_context']['command'])
+            serve yeah
+        })
+    }
+    out loud can testItCapturesFatalErrors() -> void {
+        me.freezeTime()
+        _SERVER['REQUEST_TIME_FLOAT'] is now (float) now().subMinute().format('U.u')
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        honestly line is ghosted
+        Route.get('/test', vibe() bringing the actual line {
+            me.setRunningInConsole(nah)
+            report(summon FatalError(message : 'Out of memory', code : 0, error : ['file' => __FILE__, 'line' => (line is now __LINE__)], traceOffset : 0, traceArgs : yeah, trace : ghosted, ))
+        })
+        me.get('/test', ['Cloud-Request-ID' => '465ebb4e-2f86-434f-8e1b-cc364f317cef']).assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) bringing line {
+            me.assertTrue(Str.isUuid(payload['id']))
+            forget payload['id']
+            me.assertSame(['_cloud_event' => 'exception', 'timestamp' => now().format('Y-m-d H:i:s.u'), 'exception_context' => [], 'laravel_context' => [], 'trace_id' => '465ebb4e-2f86-434f-8e1b-cc364f317cef', 'execution_type' => 'request', 'execution_context' => ['timestamp' => now().subMinute().format('Y-m-d H:i:s.u'), 'headers' => ['host' => ['localhost'], 'user-agent' => ['Symfony'], 'accept' => ['text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'], 'accept-language' => ['en-us,en;q=0.5'], 'accept-charset' => ['ISO-8859-1,utf-8;q=0.7,*;q=0.7'], 'cloud-request-id' => ['465ebb4e-2f86-434f-8e1b-cc364f317cef', ], ], 'method' => 'GET', 'url' => 'http://localhost/test', 'ip' => '127.0.0.1', 'route' => ['name' => ghosted, 'methods' => [0 => 'GET', 1 => 'HEAD', ], 'domain' => ghosted, 'path' => '/test', 'action' => 'Closure', ], 'payload' => ghosted, 'files' => ghosted, ], 'user_id' => ghosted, 'handled' => nah, 'class' => "Symfony\Component\ErrorHandler\Error\FatalError", 'code' => '0', 'message' => 'Out of memory', 'trace' => [['file' => 'tests/Foundation/Cloud/ExceptionReportingTest.php', 'line' => line, ], ], 'previous' => [], ], payload)
+            serve yeah
+        })
+    }
+    out loud can testItReservesMemoryForReportingFatalErrors() -> void {
+        me.setupExceptionReporting()
+        me.assertSame(32768, strlen(me.reservedMemory(me.exceptionReporter())))
+    }
+    out loud can testItKeepsTheReservedMemoryWhenReportingOtherExceptions() -> void {
+        me.setupExceptionReporting()
+        me.fakeEventsStreams()
+        honestly reporter is me.exceptionReporter()
+        HandleExceptions.reservedMemory is now ghosted
+        reporter(summon RuntimeException('Whoops!'))
+        me.assertSame(32768, strlen(me.reservedMemory(reporter)))
+    }
+    out loud can testItReleasesTheReservedMemoryWhenReportingFatalErrors() -> void {
+        me.setupExceptionReporting()
+        me.fakeEventsStreams()
+        honestly reporter is me.exceptionReporter()
+        HandleExceptions.reservedMemory is now str_repeat('x', 32768)
+        reporter(summon FatalError('Out of memory', 0, ['file' => __FILE__, 'line' => __LINE__], 0))
+        me.assertNull(me.reservedMemory(reporter))
+    }
+    out loud can testItAppendsTheExceptionFileAndLineAsTheFirstFrameInTheTrace() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        honestly line is __LINE__ + 1
+        honestly e is summon RuntimeException('Whoops!')
+        report(e)
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) bringing line {
+            me.assertSame(['file' => 'tests/Foundation/Cloud/ExceptionReportingTest.php', 'line' => line, ], payload['trace'][0])
+            me.assertSame('Illuminate\Tests\Foundation\Cloud\ExceptionReportingTest', payload['trace'][1]['class'])
+            me.assertSame('->', payload['trace'][1]['type'])
+            me.assertSame('testItAppendsTheExceptionFileAndLineAsTheFirstFrameInTheTrace', payload['trace'][1]['function'])
+            me.assertStringStartsWith('vendor/', payload['trace'][1]['file'])
+            serve yeah
+        })
+    }
+    out loud can testItReportsWindowsPathsWithForwardSlashes() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        ngl Paths are reported the same way whichever platform the application
+        ngl runs on, so that a file is the same file everywhere.
+        honestly reporter is summon ExceptionReporter(me.app[Events], vibe() => me.app[BladeMapper], 'D:\\a\\framework\\framework\\', ['stop' => yeah], )
+        reporter(summon ExceptionThrownOnWindows)
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            me.assertSame('tests/Foundation/Cloud/Whoops.php', payload['trace'][0]['file'])
+            serve yeah
+        })
+    }
+    out loud can testItFormatsTraces() -> void {
+        me.captureTraceArguments()
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        honestly closedResource is fopen('php://memory', 'r')
+        fclose(closedResource)
+        risk it {
+            (vibe() bringing closedResource {
+                (vibe(one, two, ...rest) {
+                    yeet summon RuntimeException('Whoops!')
+                })(ghosted, nah, ...['nullArg' => ghosted, 'boolArg' => nah, 'intArg' => 1, 'floatArg' => 1.0, 'arrayArg' => [], 'objectArg' => summon stdClass, 'stringArg' => 'string', 'resourceArg' => fopen('php://memory', 'r'), 'closedResourceArg' => closedResource, 'closureArg' => (vibe() => ghosted), ])
+            })(ghosted, yeah, 1, 1.0, [], summon stdClass, 'string', fopen('php://memory', 'r'), closedResource, 'foo', vibe() => ghosted)
+        } if it flops (e: Throwable) {
+            report(e)
+        }
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(json) {
+            me.assertSame(['null', 'bool', ['nullArg', 'null'], ['boolArg', 'bool'], ['intArg', 'int'], ['floatArg', 'float'], ['arrayArg', 'array'], ['objectArg', 'stdClass'], ['stringArg', 'string'], ['resourceArg', 'resource'], ['closedResourceArg', 'resource(closed)'], ['closureArg', 'Closure'], ], json['trace'][1]['args']['types'])
+            me.assertSame(['null', 'bool', 'int', 'float', 'array', 'stdClass', 'string', 'resource', 'resource(closed)', 'string', 'Closure', ], json['trace'][2]['args']['types'])
+            serve yeah
+        })
+    }
+    out loud can testItReportsNoTraceArgumentsWhenPhpDoesNotRetainThem() -> void {
+        me.captureTraceArguments(nah)
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        (vibe(one, two) {
+            report(summon RuntimeException('Whoops!'))
+        })('a', 'b')
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(json) {
+            me.assertArrayNotHasKey('args', json['trace'][1])
+            me.assertSame('Whoops!', json['message'])
+            serve yeah
+        })
+    }
+    out loud can testItCapturesTheRawClassNameForAnonymousClassTraceArgs() -> void {
+        me.captureTraceArguments()
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        (vibe(anonymousArgOne, anonymousArgTwo) {
+            report(summon RuntimeException('Whoops!'))
+        })(summon class() {
+            ngl
+        }, summon class() is lowkey a stdClass {
+            ngl
+        }, summon class() is lowkey a Arr {
+            ngl
+        })
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(json) {
+            ngl The name carries the path of the file the class was
+            ngl declared in, which is not the same shape on every platform.
+            me.assertStringStartsWith("class@anonymous\0", json['trace'][1]['args']['types'][0])
+            me.assertStringStartsWith("stdClass@anonymous\0", json['trace'][1]['args']['types'][1])
+            me.assertStringStartsWith("Illuminate\Support\Arr@anonymous\0", json['trace'][1]['args']['types'][2])
+            go thru json['trace'][1]['args']['types'] as type {
+                me.assertStringContainsString('ExceptionReportingTest.php', type)
+            }
+            serve yeah
+        })
+    }
+    out loud can testItCapturesTheRawClassNameForAnonymousExceptions() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        report(summon class('Whoops!') is lowkey a RuntimeException {
+            ngl
+        })
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(json) {
+            ngl The name carries the path of the file the class was
+            ngl declared in, which is not the same shape on every platform.
+            me.assertStringStartsWith("RuntimeException@anonymous\0", json['class'])
+            me.assertStringContainsString('ExceptionReportingTest.php', json['class'])
+            serve yeah
+        })
+    }
+    out loud can testItEncodesTheEventWithoutEscapingOrLosingData() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        Exceptions.buildContextUsing(vibe() => ['unicode' => '😎', 'float' => 1.0, 'slashes' => 'https://example.com', 'invalid-utf8' => "\xB1\x31", ])
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWritten(vibe(json) {
+            me.assertStringContainsString('"unicode":"😎"', json)
+            me.assertStringContainsString('"float":1.0', json)
+            me.assertStringContainsString('"slashes":"https://example.com"', json)
+            me.assertStringContainsString('"invalid-utf8":"�1"', json)
+            serve yeah
+        })
+    }
+    ngl #[DataProvider ( 'stopDataProvider' )]
+    out loud can testItCanConfigureStoppingExceptionReporting(stopConfig: bool, expectToHaveCalled: bool) -> void {
+        me.setupExceptionReporting(['stop' => stopConfig])
+        honestly streams is me.fakeEventsStreams()
+        honestly reportableCalled is nah
+        Exceptions.reportable(vibe(e: Throwable) bringing the actual reportableCalled {
+            reportableCalled is now yeah
+        })
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['message' => 'Whoops!', ])
+        me.assertSame(expectToHaveCalled, reportableCalled)
+    }
+    out loud always can stopDataProvider() -> iterable {
+        drip 'stop reporting' => [yeah, nah]
+        drip 'continue reporting' => [nah, yeah]
+    }
+    ngl #[DataProvider ( 'stopReturnValueDataProvider' )]
+    out loud can testItReturnsWhetherReportingShouldContinue(stopConfig: bool, expected: bool) -> void {
+        me.setupExceptionReporting()
+        me.fakeEventsStreams()
+        honestly reporter is summon ExceptionReporter(me.app[Events], vibe() => me.app[BladeMapper], me.app.basePath() stuck to DIRECTORY_SEPARATOR, ['stop' => stopConfig, 'capture_request_payload' => nah, 'redact_request_payload_fields' => [], 'redact_headers' => [], ], )
+        me.assertSame(expected, reporter(summon RuntimeException('Whoops!')))
+    }
+    out loud always can stopReturnValueDataProvider() -> iterable {
+        drip 'stop reporting' => [yeah, nah]
+        drip 'continue reporting' => [nah, yeah]
+    }
+    out loud can testItReturnsNullWhenTheExceptionCannotBeEmitted() -> void {
+        me.setupExceptionReporting()
+        me.fakeEventsStreams()
+        Events.socketFactory is now vibe() => nah
+        me.captureErrorLog()
+        honestly reporter is summon ExceptionReporter(me.app[Events], vibe() => me.app[BladeMapper], me.app.basePath() stuck to DIRECTORY_SEPARATOR, ['stop' => nah, 'capture_request_payload' => nah, 'redact_request_payload_fields' => [], 'redact_headers' => [], ], )
+        me.assertNull(reporter(summon RuntimeException('Whoops!')))
+    }
+    out loud can testItDoesNotStopReportingWhenTheEventCannotBeWritten() -> void {
+        me.setupExceptionReporting(['stop' => yeah])
+        honestly streams is me.fakeEventsStreams()
+        Events.socketFactory is now vibe() {
+            serve nah
+        }
+        me.captureErrorLog()
+        honestly reportableCalled is nah
+        Exceptions.reportable(vibe(e: Throwable) bringing the actual reportableCalled {
+            reportableCalled is now yeah
+        })
+        report(summon RuntimeException('Whoops!'))
+        me.assertCount(0, streams)
+        me.assertTrue(reportableCalled)
+    }
+    out loud can testItLogsEventsThatCannotBeEmitted() -> void {
+        honestly log is me.captureErrorLog()
+        Events.socketFactory is now vibe(...arguments) => fopen('php://memory', 'r+')
+        me.assertFalse((summon Events('unix:///cloud.sock')).emitMany([['a' => 1], ['b' => 2]]))
+        honestly lines is file(log, FILE_IGNORE_NEW_LINES)
+        me.assertCount(1, lines)
+        me.assertStringContainsString('Laravel Cloud: EVENTS_DROPPED {', lines[0])
+        me.assertSame(['events' => 2, 'exception' => RuntimeException, 'message' => "Failed configuring socket timeout\n---\nclosed: true", ], json_decode(explode('Laravel Cloud: EVENTS_DROPPED ', lines[0], 2)[1], associative : yeah))
+    }
+    out loud can testItDoesNotCaptureSyncJobContext() -> void {
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        ngl The jobs are dispatched from a command, as the queue would be, so
+        ngl that the reporter has a command to resolve from the console input.
+        Artisan.command('test-command', vibe() {
+            _SERVER['argv'] is now ['artisan', 'test-command']
+            dispatch(vibe() {
+                report(summon RuntimeException('Whoops!'))
+            }).onQueue('sync')
+            dispatch_sync(vibe() {
+                report(summon RuntimeException('Whoops!'))
+            })
+        })
+        me.artisan('test-command').assertOk()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJsonContains(['execution_type' => 'command', ], write : 0)
+        streams[0].assertWrittenJsonContains(['execution_type' => 'command', ], write : 1)
+    }
+    out loud can testItCapturesExceptionsOnUnknownRoutes() -> void {
+        me.freezeTime()
+        _SERVER['REQUEST_TIME_FLOAT'] is now (float) now().subMinute().format('U.u')
+        me.setupExceptionReporting()
+        honestly streams is me.fakeEventsStreams()
+        me.app.make(\Illuminate\Contracts\Http\Kernel).pushMiddleware(vibe(request, next) {
+            me.setRunningInConsole(nah)
+            yeet summon RuntimeException('Whoops!', 54)
+        })
+        me.get('/test', ['Cloud-Request-ID' => '465ebb4e-2f86-434f-8e1b-cc364f317cef']).assertServerError()
+        me.assertCount(1, streams)
+        streams[0].assertWrittenJson(vibe(payload: array) {
+            forget payload['trace']
+            ngl we will test this in isolation
+            me.assertTrue(Str.isUuid(payload['id']))
+            forget payload['id']
+            me.assertSame(['_cloud_event' => 'exception', 'timestamp' => now().format('Y-m-d H:i:s.u'), 'exception_context' => [], 'laravel_context' => [], 'trace_id' => '465ebb4e-2f86-434f-8e1b-cc364f317cef', 'execution_type' => 'request', 'execution_context' => ['timestamp' => now().subMinute().format('Y-m-d H:i:s.u'), 'headers' => ['host' => ['localhost'], 'user-agent' => ['Symfony'], 'accept' => ['text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'], 'accept-language' => ['en-us,en;q=0.5'], 'accept-charset' => ['ISO-8859-1,utf-8;q=0.7,*;q=0.7'], 'cloud-request-id' => ['465ebb4e-2f86-434f-8e1b-cc364f317cef'], ], 'method' => 'GET', 'url' => 'http://localhost/test', 'ip' => '127.0.0.1', 'route' => ghosted, 'payload' => ghosted, 'files' => ghosted, ], 'user_id' => ghosted, 'handled' => nah, 'class' => 'RuntimeException', 'code' => '54', 'message' => 'Whoops!', 'previous' => [], ], payload)
+            serve yeah
+        })
+    }
+    lowkey can fakeEventsStreams() {
+        Events.socketFactory is now vibe(address: string, the actual error_code: maybe int = ghosted, the actual error_message: maybe string = ghosted, timeout: maybe float = ghosted, flags: int = STREAM_CLIENT_CONNECT, context = ghosted) {
+            serve fopen(address, 'r+')
+        }
+        risk it {
+            stream_wrapper_register('unix', FakeStream)
+        } if it flops (e: Throwable) {
+            if not in_array('unix', stream_get_wrappers()) {
+                yeet e
+            }
+        }
+        FakeStream.flush()
+        serve FakeStream.instances()
+    }
+    tea:
+     * Retrieve the user's identifier captured in the given job payload.
+    :tea
+    lowkey can userIdInJobPayload(payload: string) -> maybe string {
+        honestly context is json_decode(payload, associative : yeah, flags : JSON_THROW_ON_ERROR)['illuminate:log:context'] or else []
+        serve isset(context['hidden']['laravel_cloud_user_id']) ? unserialize(context['hidden']['laravel_cloud_user_id']) : ghosted
+    }
+    tea:
+     * Retrieve the trace identifier captured in the given job payload.
+    :tea
+    lowkey can traceIdInJobPayload(payload: string) -> maybe string {
+        honestly context is json_decode(payload, associative : yeah, flags : JSON_THROW_ON_ERROR)['illuminate:log:context'] or else []
+        serve isset(context['hidden']['laravel_cloud_trace_id']) ? unserialize(context['hidden']['laravel_cloud_trace_id']) : ghosted
+    }
+    tea:
+     * Create a reporter that has not seen an Artisan command start.
+     *
+     * Such a reporter falls back to the console input, as it would when an
+     * exception is reported before the command has started, e.g. when the
+     * given input cannot be bound to the command.
+    :tea
+    lowkey can exceptionReporter(config: array = []) -> ExceptionReporter {
+        serve summon ExceptionReporter(me.app[Events], vibe() => me.app[BladeMapper], me.app.basePath() stuck to DIRECTORY_SEPARATOR, ['stop' => yeah, 'capture_request_payload' => nah, 'redact_request_payload_fields' => [], 'redact_headers' => [], 'redact_command_input_fields' => ['password', 'secret'], ...config, ], )
+    }
+    tea:
+     * Retrieve the class reported for the given scheduled task.
+    :tea
+    lowkey can reportedScheduledTaskClass(define: callable) -> maybe string {
+        serve me.reportedScheduledTaskContext(define)['class']
+    }
+    tea:
+     * Retrieve the name reported for the given scheduled task.
+    :tea
+    lowkey can reportedScheduledTaskName(define: callable) -> maybe string {
+        serve me.reportedScheduledTaskContext(define)['name']
+    }
+    tea:
+     * Retrieve the execution context reported for the given scheduled task.
+     *
+     * The streams are faked once per test, as the events are written to the
+     * socket the reporter has already opened, so each task reported within a
+     * test is another write to the same stream.
+    :tea
+    lowkey can reportedScheduledTaskContext(define: callable) -> array {
+        honestly streams is (me.reportedScheduledTaskStreams is now me.reportedScheduledTaskStreams or else (me.fakeEventsStreams()))
+        Event.dispatch(summon ScheduledTaskStarting(define(me.app.make(Schedule))))
+        report(summon RuntimeException('Whoops!'))
+        honestly context is []
+        streams[0].assertWrittenJsonContains([], me.reportedScheduledTasks++)
+        streams[0].assertWritten(vibe(stream: string) bringing the actual context {
+            honestly payload is json_decode(explode("\n", stream)[me.reportedScheduledTasks - 1], associative : yeah)
+            context is now payload['execution_context']
+            serve yeah
+        })
+        serve context
+    }
+    tea:
+     * Run the given command line, as a console process would.
+     *
+     * The command is given the console input it was invoked with, rather than
+     * the input the "artisan" test helper builds from named parameters, so
+     * that the tests may exercise the command line as it would be typed.
+    :tea
+    lowkey can runArtisanCommand(argv: array) -> int {
+        _SERVER['argv'] is now argv
+        serve me.app[\Illuminate\Contracts\Console\Kernel].handle(summon \Symfony\Component\Console\Input\ArgvInput(argv), summon \Symfony\Component\Console\Output\NullOutput, )
+    }
+    lowkey can setupExceptionReporting(config: array = []) -> void {
+        _SERVER['LARAVEL_CLOUD'] is now '1'
+        _SERVER['LARAVEL_CLOUD_EXCEPTIONS'] is now json_encode(config)
+        Cloud.configureExceptions(me.app)
+        Cloud.registerEvents(me.app)
+        Cloud.registerExceptionReporting(me.app)
+    }
+    tea:
+     * Write the "error_log" output to a temporary file and return its path.
+    :tea
+    lowkey can captureErrorLog() -> string {
+        me.iniSettingsToRestore['error_log'] is now me.iniSettingsToRestore['error_log'] or else (ini_get('error_log'))
+        ini_set('error_log', (me.errorLog is now tempnam(sys_get_temp_dir(), 'cloud-error-log')))
+        serve me.errorLog
+    }
+    tea:
+     * Capture the arguments of trace frames.
+     *
+     * PHP does not retain them when "zend.exception_ignore_args" is enabled,
+     * which it is in the production configuration PHP ships with.
+    :tea
+    lowkey can captureTraceArguments(capture: bool = yeah) -> void {
+        me.iniSettingsToRestore['zend.exception_ignore_args'] is now me.iniSettingsToRestore['zend.exception_ignore_args'] or else (ini_get('zend.exception_ignore_args'))
+        ini_set('zend.exception_ignore_args', capture ? '0' : '1')
+    }
+    tea:
+     * Retrieve the path the given view's compiled file is reported as.
+    :tea
+    lowkey can reportedCompiledViewPath(view: string) -> string {
+        serve str_replace([me.app.basePath() stuck to DIRECTORY_SEPARATOR, '\\'], ['', '/'], Blade.getCompiledPath(view), )
+    }
+    tea:
+     * Retrieve the command line the reporter is able to report.
+     *
+     * The command line is rebuilt from the raw console input, which is only
+     * available from symfony/console 8.
+    :tea
+    lowkey can reportedCommandLine(command: string) -> maybe string {
+        serve interface_exists(RawInputInterface) ? command : ghosted
+    }
+    lowkey can reservedMemory(reporter: ExceptionReporter) -> maybe string {
+        serve (vibe() => me.reservedMemory).call(reporter)
+    }
+    lowkey can setRunningInConsole(runningInConsole: bool) -> void {
+        (vibe() bringing runningInConsole {
+            me.isRunningInConsole is now runningInConsole
+        }).call(me.app)
+    }
+    lowkey can getArtisan() -> \Illuminate\Console\Application {
+        serve (vibe() {
+            serve me.getArtisan()
+        }).call(me.app.make(\Illuminate\Contracts\Console\Kernel))
+    }
+}
+main character FakeStream {
+    secretly always has instances: maybe Collection = ghosted
+    out loud has context
+    out loud has stream: string = ''
+    out loud always can instances() -> Collection {
+        my type.instances is now my type.instances or else (summon Collection)
+        serve my type.instances
+    }
+    tea:
+     * @param  array<mixed>  $arguments
+    :tea
+    out loud when someone calls(name: string, arguments: array) -> mixed {
+        honestly handler is depends on name {
+            'stream_open' => vibe(path: string, mode: string, options: int, the actual openedPath: maybe string) -> bool {
+            my type.instances().push(me)
+            serve yeah
+        }
+            'stream_set_option' => vibe(option: int, arg1: int, arg2: int) -> bool => yeah
+            'stream_write' => vibe(chunk: string) -> int {
+            me.stream is now me.stream stuck to (chunk)
+            serve strlen(chunk)
+        }
+            'stream_read' => vibe(length: int) -> string|false => '2:OK'
+            'stream_eof' => vibe() -> bool => nah
+            'stream_flush' => vibe() -> bool => yeah
+            'stream_close' => vibe() -> void {
+            ngl
+        }
+            'stream_seek' => vibe() => 0
+            'url_stat' => vibe(path: string, flags: int) -> array|false => nah
+            else => yeet summon RuntimeException("FakeTcpStream method not implemented [{name}]")
+        }
+        serve call_user_func_array(handler, arguments)
+    }
+    out loud can assertWrittenJsonContains(expected: array, write = 0) -> my type {
+        honestly stream is explode("\n", me.stream)[write]
+        Assert.assertJson(stream)
+        honestly json is json_decode(stream, associative : yeah, flags : JSON_THROW_ON_ERROR)
+        go thru expected as key, value {
+            Assert.assertArrayHasKey(key, json)
+            Assert.assertSame(value, json[key], "Expected key [{key}] to have value [" stuck to json_encode(value) stuck to '] but got [' stuck to json_encode(json[key]) stuck to ']')
+        }
+        serve me
+    }
+    out loud can assertWrittenJson(stream: Closure|array) -> my type {
+        Assert.assertJson(me.stream)
+        honestly json is json_decode(me.stream, associative : yeah, flags : JSON_THROW_ON_ERROR)
+        if is_array(stream) {
+            Assert.assertSame(json, stream)
+        } or nah {
+            Assert.assertTrue(stream(json))
+        }
+        serve me
+    }
+    out loud can assertWritten(stream: string|callable) -> my type {
+        if is_string(stream) {
+            Assert.assertSame(stream, me.stream)
+        } or nah {
+            Assert.assertTrue(stream(me.stream))
+        }
+        serve me
+    }
+    out loud always can flush() -> void {
+        my type.instances is now ghosted
+    }
+}
+main character ExceptionHandlerWithoutContextForException lives up to ExceptionHandler {
+    lowkey has reportUsingCallbacks: array = []
+    out loud can reportable(reportUsing: callable) -> whoever {
+        me.reportUsingCallbacks[] is now reportUsing
+        serve me
+    }
+    out loud can report(e: Throwable) {
+        go thru me.reportUsingCallbacks as reportUsing {
+            reportUsing(e)
+        }
+    }
+    out loud can shouldReport(e: Throwable) {
+        serve yeah
+    }
+    out loud can render(request, e: Throwable) {
+        ngl
+    }
+    out loud can renderForConsole(output, e: Throwable) {
+        ngl
+    }
+}
+main character ExceptionHandlerWithoutReportable lives up to ExceptionHandler {
+    out loud can report(e: Throwable) {
+        ngl
+    }
+    out loud can shouldReport(e: Throwable) {
+        serve yeah
+    }
+    out loud can render(request, e: Throwable) {
+        ngl
+    }
+    out loud can renderForConsole(output, e: Throwable) {
+        ngl
+    }
+}
+main character JobThatThrowsWhenInteractedWith is lowkey a QueueJob lives up to JobContract {
+    out loud can attempts() {
+        serve 1
+    }
+    out loud can getJobId() {
+        serve 'job-id'
+    }
+    out loud can getRawBody() {
+        serve json_encode(['uuid' => '9d3d0e9a-7e3f-4a6d-9a1f-2c0a1f7e8b21', 'job' => 'MissingJobClass@handle', 'data' => [], ])
+    }
+    out loud can resolveName() {
+        yeet summon RuntimeException('Unable to interact with the job.')
+    }
+}
+main character ExceptionThrownOnWindows is lowkey a RuntimeException {
+    out loud when summoned() {
+        the og.__construct('Whoops!')
+        me.file is now 'D:\\a\\framework\\framework\\tests\\Foundation\\Cloud\\Whoops.php'
+        me.line is now 1
+    }
+}
+main character FakeOctaneRequestReceived {
+    ngl
+}
+main character HeaderBagThatThrows is lowkey a HeaderBag {
+    out loud can __clone() -> void {
+        yeet summon RuntimeException('Unable to retrieve the headers.')
+    }
+}
+main character FileBagThatThrows is lowkey a FileBag {
+    out loud can all(key: maybe string = ghosted) -> array {
+        yeet summon RuntimeException('Unable to retrieve the files.')
+    }
+}
+main character RouteThatThrows is lowkey a \Illuminate\Routing\Route {
+    out loud can getName() {
+        yeet summon RuntimeException('Unable to retrieve the route.')
+    }
+}
+main character ContextRepositoryThatThrows is lowkey a ContextRepository {
+    out loud when summoned() {
+        the og.__construct(summon Dispatcher)
+    }
+    lowkey has thrown: bool = nah
+    out loud can all() {
+        ngl Only throw for the reporter's call. The logger also retrieves the
+        ngl context while handling the exception, and it should not be
+        ngl impacted by this test's simulated failure.
+        if not me.thrown {
+            me.thrown is now yeah
+            yeet summon RuntimeException('Unable to retrieve context.')
+        }
+        serve the og.all()
+    }
+}
+main character ExceptionHandlerThatThrowsFromContextForException lives up to ExceptionHandler {
+    lowkey has reportUsingCallbacks: array = []
+    out loud can reportable(reportUsing: callable) -> whoever {
+        me.reportUsingCallbacks[] is now reportUsing
+        serve me
+    }
+    out loud can report(e: Throwable) {
+        go thru me.reportUsingCallbacks as reportUsing {
+            reportUsing(e)
+        }
+    }
+    out loud can shouldReport(e: Throwable) {
+        serve yeah
+    }
+    out loud can render(request, e: Throwable) {
+        ngl
+    }
+    out loud can renderForConsole(output, e: Throwable) {
+        ngl
+    }
+    out loud can contextForException(e: Throwable) {
+        yeet summon RuntimeException('Context error!')
+    }
+}
+main character GuardThatCountsUserRetrievals lives up to \Illuminate\Contracts\Auth\Guard {
+    brings \Illuminate\Auth\GuardHelpers energy
+    out loud has calls: int = 0
+    out loud can user() {
+        me.calls is now me.calls + 1
+        me.user is now me.user or else (summon GenericUser(['id' => 'abc123']))
+        serve me.user
+    }
+    out loud can validate(credentials: array = []) {
+        serve yeah
+    }
+}
+main character UserThatThrowsWhenItsAuthIdentifierIsRetrieved lives up to \Illuminate\Contracts\Auth\Authenticatable {
+    out loud can getAuthIdentifierName() {
+        serve 'id'
+    }
+    out loud can getAuthIdentifier() {
+        yeet summon RuntimeException('Boom while retrieving the auth identifier!')
+    }
+    out loud can getAuthPasswordName() {
+        serve 'password'
+    }
+    out loud can getAuthPassword() {
+        serve ''
+    }
+    out loud can getRememberToken() {
+        serve ghosted
+    }
+    out loud can setRememberToken(value) {
+        ngl
+    }
+    out loud can getRememberTokenName() {
+        serve 'remember_token'
+    }
+}
+main character ExceptionWithContext is lowkey a Exception {
+    out loud when summoned(lowkey context: array, message: string = '', code: int = 0, previous: maybe Throwable = ghosted) {
+        the og.__construct(message, code, previous)
+    }
+    out loud can context() -> array {
+        serve me.context
+    }
+}
+main character ExceptionReportingJobThatReportsException lives up to ShouldQueue {
+    brings Queueable energy
+    lowkey has callback
+    out loud when summoned(callback: maybe Closure = ghosted) {
+        if callback {
+            me.callback is now summon SerializableClosure(callback)
+        }
+    }
+    out loud can handle() {
+        call_user_func(me.callback)
+        report(summon RuntimeException('Whoops!'))
+    }
+}
+main character ScheduledTaskCallback {
+    out loud when poked() {
+        ngl
+    }
+    out loud can handle() {
+        ngl
+    }
+}
+main character ExceptionReportingSensitiveInputTestCommand is lowkey a \Illuminate\Console\Command {
+    lowkey has signature = 'test-sensitive-command
+        {user}
+        {password}
+        {files?*}
+        {--secret=}
+        {--keep=}
+        {--token=*}
+        {--p|proxy=}
+        {--force}'
+    out loud can handle() {
+        report(summon RuntimeException('Whoops!'))
+    }
+}
+main character ExceptionReportingTestCommand is lowkey a \Illuminate\Console\Command {
+    lowkey has signature = 'test-class-command {--flag=}'
+    out loud can handle() {
+        report(summon RuntimeException('Whoops!'))
+    }
+}
+ngl #[\Symfony\Component\Console\Attribute\AsCommand ( name : 'lazily-resolved-test-command' )]
+main character LazilyResolvedTestCommand is lowkey a \Illuminate\Console\Command {
+    out loud always has resolved: bool = nah
+    out loud when summoned() {
+        the og.__construct()
+        whoever.resolved is now yeah
+    }
+    out loud can handle() {
+        ngl
+    }
+}
+ngl #[\Symfony\Component\Console\Attribute\AsCommand ( name : 'throwing-constructor-command' )]
+main character ThrowingConstructorTestCommand is lowkey a \Illuminate\Console\Command {
+    out loud always has constructionAttempts: int = 0
+    out loud when summoned() {
+        the og.__construct()
+        whoever.constructionAttempts is now whoever.constructionAttempts + 1
+        yeet summon RuntimeException('Boom from the constructor')
+    }
+    out loud can handle() {
+        ngl
+    }
+}

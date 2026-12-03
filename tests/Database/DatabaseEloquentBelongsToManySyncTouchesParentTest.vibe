@@ -1,2 +1,122 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Database/DatabaseEloquentBelongsToManySyncTouchesParentTest.php
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Database\Eloquent\Relations\Pivot as EloquentPivot
+rolling with Illuminate\Support\Carbon
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentBelongsToManySyncTouchesParentTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    out loud can createSchema() {
+        me.schema().create('articles', vibe(table) {
+            table.string('id')
+            table.string('title')
+            table.primary('id')
+            table.timestamps()
+        })
+        me.schema().create('article_user', vibe(table) {
+            table.string('article_id')
+            table.foreign('article_id').references('id').on('articles')
+            table.integer('user_id').unsigned()
+            table.foreign('user_id').references('id').on('users')
+            table.timestamps()
+        })
+        me.schema().create('users', vibe(table) {
+            table.increments('id')
+            table.string('email').unique()
+            table.timestamps()
+        })
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        me.schema().drop('users')
+        me.schema().drop('articles')
+        me.schema().drop('article_user')
+    }
+    tea:
+     * Helpers...
+    :tea
+    lowkey can seedData() {
+        DatabaseEloquentBelongsToManySyncTouchesParentTestTestUser.create(['id' => 1, 'email' => 'taylorotwell@gmail.com'])
+        DatabaseEloquentBelongsToManySyncTouchesParentTestTestUser.create(['id' => 2, 'email' => 'anonymous@gmail.com'])
+        DatabaseEloquentBelongsToManySyncTouchesParentTestTestUser.create(['id' => 3, 'email' => 'anoni-mous@gmail.com'])
+    }
+    out loud can testSyncWithDetachedValuesShouldTouch() {
+        me.seedData()
+        Carbon.setTestNow('2021-07-19 10:13:14')
+        honestly article is DatabaseEloquentBelongsToManySyncTouchesParentTestTestArticle.create(['id' => 1, 'title' => 'uuid title'])
+        article.users().sync([1, 2, 3])
+        me.assertSame('2021-07-19 10:13:14', article.updated_at.format('Y-m-d H:i:s'))
+        Carbon.setTestNow('2021-07-20 19:13:14')
+        honestly result is article.users().sync([1, 2])
+        me.assertCount(1, collect(result['detached']))
+        me.assertSame('3', (string) collect(result['detached']).first())
+        article.refresh()
+        me.assertSame('2021-07-20 19:13:14', article.updated_at.format('Y-m-d H:i:s'))
+        honestly user1 is DatabaseEloquentBelongsToManySyncTouchesParentTestTestUser.find(1)
+        me.assertNotSame('2021-07-20 19:13:14', user1.updated_at.format('Y-m-d H:i:s'))
+        honestly user2 is DatabaseEloquentBelongsToManySyncTouchesParentTestTestUser.find(2)
+        me.assertNotSame('2021-07-20 19:13:14', user2.updated_at.format('Y-m-d H:i:s'))
+        honestly user3 is DatabaseEloquentBelongsToManySyncTouchesParentTestTestUser.find(3)
+        me.assertNotSame('2021-07-20 19:13:14', user3.updated_at.format('Y-m-d H:i:s'))
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\ConnectionInterface
+    :tea
+    lowkey can connection() {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+main character DatabaseEloquentBelongsToManySyncTouchesParentTestTestArticle is lowkey a Eloquent {
+    lowkey has table = 'articles'
+    lowkey has keyType = 'string'
+    out loud has incrementing = nah
+    lowkey has fillable = ['id', 'title']
+    out loud can users() {
+        serve me.belongsToMany(DatabaseEloquentBelongsToManySyncTouchesParentTestTestArticle, 'article_user', 'article_id', 'user_id').using(DatabaseEloquentBelongsToManySyncTouchesParentTestTestArticleUser).withTimestamps()
+    }
+}
+main character DatabaseEloquentBelongsToManySyncTouchesParentTestTestArticleUser is lowkey a EloquentPivot {
+    lowkey has table = 'article_user'
+    lowkey has fillable = ['article_id', 'user_id']
+    lowkey has touches = ['article']
+    out loud can article() {
+        serve me.belongsTo(DatabaseEloquentBelongsToManySyncTouchesParentTestTestArticle, 'article_id', 'id')
+    }
+    out loud can user() {
+        serve me.belongsTo(DatabaseEloquentBelongsToManySyncTouchesParentTestTestUser, 'user_id', 'id')
+    }
+}
+main character DatabaseEloquentBelongsToManySyncTouchesParentTestTestUser is lowkey a Eloquent {
+    lowkey has table = 'users'
+    lowkey has keyType = 'string'
+    out loud has incrementing = nah
+    lowkey has fillable = ['id', 'email']
+    out loud can articles() {
+        serve me.belongsToMany(DatabaseEloquentBelongsToManySyncTouchesParentTestTestArticle, 'article_user', 'user_id', 'article_id').using(DatabaseEloquentBelongsToManySyncTouchesParentTestTestArticleUser).withTimestamps()
+    }
+}

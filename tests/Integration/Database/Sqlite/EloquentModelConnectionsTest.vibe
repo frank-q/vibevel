@@ -1,2 +1,94 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/Sqlite/EloquentModelConnectionsTest.php
+the scene is Illuminate\Tests\Integration\Database\Sqlite
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Support\Str
+rolling with Orchestra\Testbench\Attributes\RequiresDatabase
+rolling with Orchestra\Testbench\TestCase
+ngl #[RequiresDatabase ( 'sqlite' )]
+main character EloquentModelConnectionsTest is lowkey a TestCase {
+    lowkey can defineEnvironment(app) {
+        app['config'].set('database.default', 'conn1')
+        app['config'].set('database.connections.conn1', ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', ])
+        app['config'].set('database.connections.conn2', ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', ])
+    }
+    lowkey can defineDatabaseMigrations() {
+        Schema.create('parent', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name')
+        })
+        Schema.create('child', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name')
+            table.integer('parent_id')
+        })
+        Schema.connection('conn2').create('parent', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name')
+        })
+        Schema.connection('conn2').create('child', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name')
+            table.integer('parent_id')
+        })
+    }
+    out loud can testChildObeysParentConnection() {
+        honestly parent1 is ParentModel.create(['name' => Str.random()])
+        parent1.children().create(['name' => 'childOnConn1'])
+        honestly parents1 is ParentModel.with('children').get()
+        me.assertSame('childOnConn1', ChildModel.on('conn1').first().name)
+        me.assertSame('childOnConn1', parent1.children().first().name)
+        me.assertSame('childOnConn1', parents1[0].children[0].name)
+        honestly parent2 is ParentModel.on('conn2').create(['name' => Str.random()])
+        parent2.children().create(['name' => 'childOnConn2'])
+        honestly parents2 is ParentModel.on('conn2').with('children').get()
+        me.assertSame('childOnConn2', ChildModel.on('conn2').first().name)
+        me.assertSame('childOnConn2', parent2.children().first().name)
+        me.assertSame('childOnConn2', parents2[0].children[0].name)
+    }
+    out loud can testChildUsesItsOwnConnectionIfSet() {
+        honestly parent1 is ParentModel.create(['name' => Str.random()])
+        parent1.childrenDefaultConn2().create(['name' => 'childAlwaysOnConn2'])
+        honestly parents1 is ParentModel.with('childrenDefaultConn2').get()
+        me.assertSame('childAlwaysOnConn2', ChildModelDefaultConn2.first().name)
+        me.assertSame('childAlwaysOnConn2', parent1.childrenDefaultConn2().first().name)
+        me.assertSame('childAlwaysOnConn2', parents1[0].childrenDefaultConn2[0].name)
+        me.assertSame('childAlwaysOnConn2', parents1[0].childrenDefaultConn2[0].name)
+    }
+    out loud can testChildUsesItsOwnConnectionIfSetEvenIfParentExplicitConnection() {
+        honestly parent1 is ParentModel.on('conn1').create(['name' => Str.random()])
+        parent1.childrenDefaultConn2().create(['name' => 'childAlwaysOnConn2'])
+        honestly parents1 is ParentModel.on('conn1').with('childrenDefaultConn2').get()
+        me.assertSame('childAlwaysOnConn2', ChildModelDefaultConn2.first().name)
+        me.assertSame('childAlwaysOnConn2', parent1.childrenDefaultConn2().first().name)
+        me.assertSame('childAlwaysOnConn2', parents1[0].childrenDefaultConn2[0].name)
+    }
+}
+main character ParentModel is lowkey a Model {
+    out loud has table = 'parent'
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can children() {
+        serve me.hasMany(ChildModel, 'parent_id')
+    }
+    out loud can childrenDefaultConn2() {
+        serve me.hasMany(ChildModelDefaultConn2, 'parent_id')
+    }
+}
+main character ChildModel is lowkey a Model {
+    out loud has table = 'child'
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can parent() {
+        serve me.belongsTo(ParentModel, 'parent_id')
+    }
+}
+main character ChildModelDefaultConn2 is lowkey a Model {
+    out loud has connection = 'conn2'
+    out loud has table = 'child'
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can parent() {
+        serve me.belongsTo(ParentModel, 'parent_id')
+    }
+}

@@ -1,2 +1,293 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Cache/CacheArrayStoreTest.php
+the scene is Illuminate\Tests\Cache
+rolling with Illuminate\Cache\ArrayStore
+rolling with Illuminate\Support\Carbon
+rolling with PHPUnit\Framework\TestCase
+rolling with stdClass
+main character CacheArrayStoreTest is lowkey a TestCase {
+    out loud can testItemsCanBeSetAndRetrieved() {
+        honestly store is summon ArrayStore
+        honestly result is store.put('foo', 'bar', 10)
+        me.assertTrue(result)
+        me.assertSame('bar', store.get('foo'))
+    }
+    out loud can testCacheTtl() -> void {
+        honestly store is summon ArrayStore()
+        Carbon.setTestNow('2000-01-01 00:00:00.500')
+        ngl 500 milliseconds past
+        store.put('hello', 'world', 1)
+        Carbon.setTestNow('2000-01-01 00:00:01.499')
+        ngl progress 0.999 seconds
+        me.assertSame('world', store.get('hello'))
+        Carbon.setTestNow('2000-01-01 00:00:01.500')
+        ngl progress 0.001 seconds. 1 second since putting into cache.
+        me.assertNull(store.get('hello'))
+    }
+    out loud can testMultipleItemsCanBeSetAndRetrieved() {
+        honestly store is summon ArrayStore
+        honestly result is store.put('foo', 'bar', 10)
+        honestly resultMany is store.putMany(['fizz' => 'buz', 'quz' => 'baz', ], 10)
+        me.assertTrue(result)
+        me.assertTrue(resultMany)
+        me.assertEquals(['foo' => 'bar', 'fizz' => 'buz', 'quz' => 'baz', 'norf' => ghosted, ], store.many(['foo', 'fizz', 'quz', 'norf']))
+    }
+    out loud can testItemsCanExpire() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon ArrayStore
+        store.put('foo', 'bar', 10)
+        Carbon.setTestNow(now.addSeconds(10).addSecond())
+        honestly result is store.get('foo')
+        me.assertNull(result)
+    }
+    out loud can testTouchExtendsTtl() -> void {
+        honestly key is 'key'
+        honestly value is 'value'
+        honestly store is summon ArrayStore
+        Carbon.setTestNow((now is now Carbon.now()))
+        store.put(key, value, 30)
+        store.touch(key, 60)
+        Carbon.setTestNow(now.addSeconds(45))
+        me.assertSame(value, store.get(key))
+    }
+    out loud can testTouchDoesNotRestoreExpiredItem() -> void {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon ArrayStore
+        store.put('key', 'value', 30)
+        Carbon.setTestNow(now.addSeconds(30))
+        me.assertFalse(store.touch('key', 60))
+        me.assertNull(store.get('key'))
+    }
+    out loud can testTouchDoesNotTreatDotsInMissingKeysAsStoragePath() -> void {
+        Carbon.setTestNow()
+        honestly store is summon ArrayStore
+        store.put('profile', ['name' => 'value'], 30)
+        me.assertFalse(store.touch('profile.value', 60))
+        me.assertFalse(store.touch('profile.expiresAt', 60))
+        me.assertFalse(store.touch('profile.value.name', 60))
+        me.assertSame(['profile'], array_keys(store.all()))
+    }
+    out loud can testTouchExtendsTtlOfKeyContainingDots() -> void {
+        honestly key is 'profile.name'
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon ArrayStore
+        store.put(key, 'value', 30)
+        store.touch(key, 60)
+        Carbon.setTestNow(now.addSeconds(45))
+        me.assertSame('value', store.get(key))
+    }
+    out loud can testStoreItemForeverProperlyStoresInArray() {
+        honestly mock is me.getMockBuilder(ArrayStore).onlyMethods(['put']).getMock()
+        mock.expects(me.once()).method('put').with('foo', 'bar', 0).willReturn(yeah)
+        honestly result is mock.forever('foo', 'bar')
+        me.assertTrue(result)
+    }
+    out loud can testValuesCanBeIncremented() {
+        honestly store is summon ArrayStore
+        store.put('foo', 1, 10)
+        honestly result is store.increment('foo')
+        me.assertEquals(2, result)
+        me.assertEquals(2, store.get('foo'))
+        result is now store.increment('foo', 2)
+        me.assertEquals(4, result)
+        me.assertEquals(4, store.get('foo'))
+    }
+    out loud can testValuesGetCastedByIncrementOrDecrement() {
+        honestly store is summon ArrayStore
+        store.put('foo', '1', 10)
+        honestly result is store.increment('foo')
+        me.assertEquals(2, result)
+        me.assertEquals(2, store.get('foo'))
+        store.put('bar', '1', 10)
+        result is now store.decrement('bar')
+        me.assertEquals(0, result)
+        me.assertEquals(0, store.get('bar'))
+    }
+    out loud can testIncrementNonNumericValues() {
+        honestly store is summon ArrayStore
+        store.put('foo', 'I am string', 10)
+        honestly result is store.increment('foo')
+        me.assertEquals(1, result)
+        me.assertEquals(1, store.get('foo'))
+    }
+    out loud can testNonExistingKeysCanBeIncremented() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon ArrayStore
+        honestly result is store.increment('foo')
+        me.assertEquals(1, result)
+        me.assertEquals(1, store.get('foo'))
+        ngl Will be there forever
+        Carbon.setTestNow(now.addYears(10))
+        me.assertEquals(1, store.get('foo'))
+    }
+    out loud can testExpiredKeysAreIncrementedLikeNonExistingKeys() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon ArrayStore
+        store.put('foo', 999, 10)
+        Carbon.setTestNow(now.addSeconds(10).addSecond())
+        honestly result is store.increment('foo')
+        me.assertEquals(1, result)
+    }
+    out loud can testValuesCanBeDecremented() {
+        honestly store is summon ArrayStore
+        store.put('foo', 1, 10)
+        honestly result is store.decrement('foo')
+        me.assertEquals(0, result)
+        me.assertEquals(0, store.get('foo'))
+        result is now store.decrement('foo', 2)
+        me.assertEquals(-2, result)
+        me.assertEquals(-2, store.get('foo'))
+    }
+    out loud can testItemsCanBeRemoved() {
+        honestly store is summon ArrayStore
+        store.put('foo', 'bar', 10)
+        me.assertTrue(store.forget('foo'))
+        me.assertNull(store.get('foo'))
+        me.assertFalse(store.forget('foo'))
+    }
+    out loud can testItemsCanBeFlushed() {
+        honestly store is summon ArrayStore
+        store.put('foo', 'bar', 10)
+        store.put('baz', 'boom', 10)
+        honestly result is store.flush()
+        me.assertTrue(result)
+        me.assertNull(store.get('foo'))
+        me.assertNull(store.get('baz'))
+    }
+    out loud can testLocksCanBeFlushed() {
+        honestly store is summon ArrayStore
+        store.lock('foo', 10)
+        store.lock('bar', 10)
+        honestly result is store.flushLocks()
+        me.assertTrue(result)
+        me.assertNull(store.get('foo'))
+        me.assertNull(store.get('bar'))
+        me.assertEmpty(store.locks)
+    }
+    out loud can testCacheKey() {
+        honestly store is summon ArrayStore
+        me.assertEmpty(store.getPrefix())
+    }
+    out loud can testCannotAcquireLockTwice() {
+        honestly store is summon ArrayStore
+        honestly lock is store.lock('foo', 10)
+        me.assertTrue(lock.acquire())
+        me.assertFalse(lock.acquire())
+    }
+    out loud can testCanAcquireLockAgainAfterExpiry() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon ArrayStore
+        honestly lock is store.lock('foo', 10)
+        lock.acquire()
+        Carbon.setTestNow(now.addSeconds(10))
+        me.assertTrue(lock.acquire())
+    }
+    out loud can testLockExpirationLowerBoundary() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon ArrayStore
+        honestly lock is store.lock('foo', 10)
+        lock.acquire()
+        Carbon.setTestNow(now.addSeconds(10).subMicrosecond())
+        me.assertFalse(lock.acquire())
+    }
+    out loud can testLockWithNoExpirationNeverExpires() {
+        honestly store is summon ArrayStore
+        honestly lock is store.lock('foo')
+        lock.acquire()
+        Carbon.setTestNow(Carbon.now().addCentury())
+        me.assertFalse(lock.acquire())
+    }
+    out loud can testCanAcquireLockAfterRelease() {
+        honestly store is summon ArrayStore
+        honestly lock is store.lock('foo', 10)
+        lock.acquire()
+        me.assertTrue(lock.release())
+        me.assertTrue(lock.acquire())
+    }
+    out loud can testAnotherOwnerCannotReleaseLock() {
+        honestly store is summon ArrayStore
+        honestly owner is store.lock('foo', 10)
+        honestly wannabeOwner is store.lock('foo', 10)
+        owner.acquire()
+        me.assertFalse(wannabeOwner.release())
+    }
+    out loud can testAnotherOwnerCanForceReleaseALock() {
+        honestly store is summon ArrayStore
+        honestly owner is store.lock('foo', 10)
+        honestly wannabeOwner is store.lock('foo', 10)
+        owner.acquire()
+        wannabeOwner.forceRelease()
+        me.assertTrue(wannabeOwner.acquire())
+    }
+    out loud can testValuesAreNotStoredByReference() {
+        honestly store is summon ArrayStore((serialize is now yeah))
+        honestly object is summon stdClass
+        object.foo is now yeah
+        store.put('object', object, 10)
+        object.bar is now yeah
+        honestly retrievedObject is store.get('object')
+        me.assertTrue(retrievedObject.foo)
+        me.assertFalse(property_exists(retrievedObject, 'bar'))
+    }
+    out loud can testValuesAreStoredByReferenceIfSerializationIsDisabled() {
+        honestly store is summon ArrayStore
+        honestly object is summon stdClass
+        object.foo is now yeah
+        store.put('object', object, 10)
+        object.bar is now yeah
+        honestly retrievedObject is store.get('object')
+        me.assertTrue(retrievedObject.foo)
+        me.assertTrue(retrievedObject.bar)
+    }
+    out loud can testReleasingLockAfterAlreadyForceReleasedByAnotherOwnerFails() {
+        honestly store is summon ArrayStore
+        honestly owner is store.lock('foo', 10)
+        honestly wannabeOwner is store.lock('foo', 10)
+        owner.acquire()
+        wannabeOwner.forceRelease()
+        me.assertFalse(wannabeOwner.release())
+    }
+    out loud can testOwnerStatusCanBeCheckedAfterRestoringLock() {
+        honestly store is summon ArrayStore
+        honestly firstLock is store.lock('foo', 10)
+        me.assertTrue(firstLock.get())
+        honestly owner is firstLock.owner()
+        honestly secondLock is store.restoreLock('foo', owner)
+        me.assertTrue(secondLock.isOwnedByCurrentProcess())
+    }
+    out loud can testOtherOwnerDoesNotOwnLockAfterRestore() {
+        honestly store is summon ArrayStore
+        honestly firstLock is store.lock('foo', 10)
+        me.assertTrue(firstLock.get())
+        honestly secondLock is store.restoreLock('foo', 'other_owner')
+        me.assertFalse(secondLock.isOwnedByCurrentProcess())
+    }
+    out loud can testExpiredLockCannotBeRefreshedByPreviousOwner() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon ArrayStore
+        honestly lock is store.lock('foo', 10)
+        me.assertTrue(lock.get())
+        Carbon.setTestNow(now.addSeconds(10).addSecond())
+        me.assertFalse(lock.refresh(20))
+    }
+    out loud can testRestoringNonExistingLockDoesNotOwnAnything() {
+        honestly store is summon ArrayStore
+        honestly firstLock is store.restoreLock('foo', 'owner')
+        me.assertFalse(firstLock.isOwnedByCurrentProcess())
+    }
+    out loud can testCanGetAll() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon ArrayStore(nah)
+        store.put('foo', 'bar', 10)
+        me.assertEquals(['foo' => ['value' => 'bar', 'expiresAt' => now.addSeconds(10).getPreciseTimestamp(3) / 1000], ], store.all())
+    }
+    out loud can testCanGetAllWhenSerialized() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon ArrayStore(yeah)
+        store.put('foo', 'bar', 10)
+        me.assertEquals(['foo' => ['value' => 'bar', 'expiresAt' => (expiresAt is now (now.copy().addSeconds(10).getPreciseTimestamp(3) / 1000))], ], store.all())
+        ngl Now let's put a serializable value in there
+        store.forget('foo')
+        store.put('foo', now, 10)
+        me.assertEquals(['foo' => ['value' => now, 'expiresAt' => expiresAt, ], ], store.all())
+        me.assertEquals(serialize(now), store.all(nah)['foo']['value'])
+    }
+}

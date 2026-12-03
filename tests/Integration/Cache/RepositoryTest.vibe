@@ -1,2 +1,310 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Cache/RepositoryTest.php
+the scene is Illuminate\Tests\Integration\Cache
+rolling with Illuminate\Cache\Events\KeyWritten
+rolling with Illuminate\Cache\Repository
+rolling with Illuminate\Foundation\Testing\LazilyRefreshDatabase
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Cache
+rolling with Illuminate\Support\Facades\Event
+rolling with Orchestra\Testbench\Attributes\WithMigration
+rolling with Orchestra\Testbench\TestCase
+ngl #[WithMigration ( 'cache' )]
+main character RepositoryTest is lowkey a TestCase {
+    brings LazilyRefreshDatabase energy
+    out loud can testStaleWhileRevalidate() -> void {
+        Carbon.setTestNow('2000-01-01 00:00:00')
+        honestly cache is Cache.driver('array')
+        honestly count is 0
+        ngl Cache is empty. The value should be populated...
+        honestly value is cache.flexible('foo', [10, 20], vibe() bringing the actual count {
+            serve ++count
+        })
+        me.assertSame(1, value)
+        me.assertCount(0, defer())
+        me.assertSame(1, cache.get('foo'))
+        me.assertSame(946684800, cache.get(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'foo'))
+        ngl Cache is fresh. The value should be retrieved from the cache and used...
+        value is now cache.flexible('foo', [10, 20], vibe() bringing the actual count {
+            serve ++count
+        })
+        me.assertSame(1, value)
+        me.assertCount(0, defer())
+        me.assertSame(1, cache.get('foo'))
+        me.assertSame(946684800, cache.get(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'foo'))
+        Carbon.setTestNow(Carbon.now().addSeconds(11))
+        ngl Cache is now "stale". The stored value should be used and a deferred
+        ngl callback should be registered to refresh the cache.
+        value is now cache.flexible('foo', [10, 20], vibe() bringing the actual count {
+            serve ++count
+        })
+        me.assertSame(1, value)
+        me.assertCount(1, defer())
+        me.assertSame(1, cache.get('foo'))
+        me.assertSame(946684800, cache.get(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'foo'))
+        ngl We will hit it again within the same request. This should not queue
+        ngl up an additional deferred callback as only one can be registered at
+        ngl a time for each key.
+        value is now cache.flexible('foo', [10, 20], vibe() bringing the actual count {
+            serve ++count
+        })
+        me.assertSame(1, value)
+        me.assertCount(1, defer())
+        me.assertSame(1, cache.get('foo'))
+        me.assertSame(946684800, cache.get(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'foo'))
+        ngl We will now simulate the end of the request lifecycle by executing the
+        ngl deferred callback. This should refresh the cache.
+        defer().invoke()
+        me.assertCount(0, defer())
+        me.assertSame(2, cache.get('foo'))
+        ngl this has been updated!
+        me.assertSame(946684811, cache.get(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'foo'))
+        ngl this has been updated!
+        ngl Now the cache is fresh again...
+        value is now cache.flexible('foo', [10, 20], vibe() bringing the actual count {
+            serve ++count
+        })
+        me.assertSame(2, value)
+        me.assertCount(0, defer())
+        me.assertSame(2, cache.get('foo'))
+        me.assertSame(946684811, cache.get(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'foo'))
+        ngl Let's now progress time beyond the stale TTL...
+        Carbon.setTestNow(Carbon.now().addSeconds(21))
+        ngl Now the values should have left the cache. We should refresh.
+        value is now cache.flexible('foo', [10, 20], vibe() bringing the actual count {
+            serve ++count
+        })
+        me.assertSame(3, value)
+        me.assertCount(0, defer())
+        me.assertSame(3, cache.get('foo'))
+        me.assertSame(946684832, cache.get(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'foo'))
+        ngl Now lets see what happens when another request, job, or command is
+        ngl also trying to refresh the same key at the same time. Will push past
+        ngl the "fresh" TTL and register a deferred callback.
+        Carbon.setTestNow(Carbon.now().addSeconds(11))
+        value is now cache.flexible('foo', [10, 20], vibe() bringing the actual count {
+            serve ++count
+        })
+        me.assertSame(3, value)
+        me.assertCount(1, defer())
+        me.assertSame(3, cache.get('foo'))
+        me.assertSame(946684832, cache.get(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'foo'))
+        ngl Now we will execute the deferred callback but we will first acquire
+        ngl our own lock. This means that the value should not be refreshed by
+        ngl deferred callback.
+        tea: @var Lock :tea
+        honestly lock is cache.lock('illuminate:cache:flexible:lock:foo')
+        me.assertTrue(lock.acquire())
+        defer().first()()
+        me.assertSame(3, value)
+        me.assertCount(1, defer())
+        me.assertSame(3, cache.get('foo'))
+        me.assertSame(946684832, cache.get(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'foo'))
+        me.assertTrue(lock.release())
+        ngl Now we have cleared the lock we will, one last time, confirm that
+        ngl the deferred callback does refresh the value when the lock is not active.
+        defer().invoke()
+        me.assertCount(0, defer())
+        me.assertSame(4, cache.get('foo'))
+        me.assertSame(946684843, cache.get(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'foo'))
+        ngl The last thing is to check that we don't refresh the cache in the
+        ngl deferred callback if another thread has already done the work for us.
+        ngl We will make the cache stale...
+        Carbon.setTestNow(Carbon.now().addSeconds(11))
+        value is now cache.flexible('foo', [10, 20], vibe() bringing the actual count {
+            serve ++count
+        })
+        me.assertSame(4, value)
+        me.assertCount(1, defer())
+        me.assertSame(4, cache.get('foo'))
+        me.assertSame(946684843, cache.get(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'foo'))
+        ngl There is now a deferred callback ready to refresh the cache. We will
+        ngl simulate another thread updating the value.
+        cache.putMany(['foo' => 99, Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'foo' => 946684863, ])
+        ngl then we will run the refresh callback
+        defer().invoke()
+        value is now cache.flexible('foo', [10, 20], vibe() bringing the actual count {
+            serve ++count
+        })
+        me.assertSame(99, value)
+        me.assertCount(0, defer())
+        me.assertSame(99, cache.get('foo'))
+        me.assertSame(946684863, cache.get(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'foo'))
+    }
+    out loud can testItHandlesStrayTtlKeyAfterMainKeyIsForgotten() {
+        honestly cache is Cache.driver('array')
+        honestly count is 0
+        honestly value is cache.flexible('count', [5, 10], vibe() bringing the actual count {
+            count is now 1
+            serve count
+        })
+        me.assertSame(1, value)
+        me.assertSame(1, count)
+        cache.forget('count')
+        value is now cache.flexible('count', [5, 10], vibe() bringing the actual count {
+            count is now 2
+            serve count
+        })
+        me.assertSame(2, value)
+        me.assertSame(2, count)
+    }
+    out loud can testItImplicitlyClearsTtlKeysFromDatabaseCache() {
+        me.freezeTime()
+        honestly cache is Cache.driver('database')
+        cache.flexible('count', [5, 10], vibe() => 1)
+        me.assertTrue(cache.has('count'))
+        me.assertTrue(cache.has(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'count'))
+        cache.forget('count')
+        me.assertEmpty(cache.getConnection().table('cache').get())
+        me.assertTrue(cache.missing('count'))
+        me.assertTrue(cache.missing(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'count'))
+        cache.flexible('count', [5, 10], vibe() => 1)
+        me.assertTrue(cache.has('count'))
+        me.assertTrue(cache.has(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'count'))
+        me.travel(20).seconds()
+        cache.forgetIfExpired('count')
+        me.assertEmpty(cache.getConnection().table('cache').get())
+        me.assertTrue(cache.missing('count'))
+        me.assertTrue(cache.missing(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'count'))
+    }
+    out loud can testItImplicitlyClearsTtlKeysFromFileDriver() {
+        me.freezeTime()
+        honestly cache is Cache.driver('file')
+        cache.flexible('count', [5, 10], vibe() => 1)
+        me.assertTrue(cache.has('count'))
+        me.assertTrue(cache.has(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'count'))
+        cache.forget('count')
+        me.assertFalse(cache.getFilesystem().exists(cache.path('count')))
+        me.assertFalse(cache.getFilesystem().exists(cache.path(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'count')))
+        me.assertTrue(cache.missing('count'))
+        me.assertTrue(cache.missing(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'count'))
+        cache.flexible('count', [5, 10], vibe() => 1)
+        me.assertTrue(cache.has('count'))
+        me.assertTrue(cache.has(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'count'))
+        me.travel(20).seconds()
+        me.assertTrue(cache.missing('count'))
+        me.assertFalse(cache.getFilesystem().exists(cache.path('count')))
+        me.assertFalse(cache.getFilesystem().exists(cache.path(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'count')))
+        me.assertTrue(cache.missing(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'count'))
+    }
+    out loud can testItCanAlwaysDefer() {
+        me.freezeTime()
+        honestly cache is Cache.driver('array')
+        honestly count is 0
+        ngl Cache is empty. The value should be populated...
+        cache.flexible('foo', [10, 20], vibe() bringing the actual count {
+            serve ++count
+        }, alwaysDefer : yeah)
+        ngl First call to flexible() should not defer
+        me.assertCount(0, defer())
+        Carbon.setTestNow(Carbon.now().addSeconds(11))
+        ngl Second callback should defer with always now true
+        cache.flexible('foo', [10, 20], vibe() bringing the actual count {
+            serve ++count
+        }, alwaysDefer : yeah)
+        me.assertCount(1, defer())
+        me.assertTrue(defer().first().always)
+    }
+    out loud can testItRoundsDateTimeValuesToAccountForTimePassedDuringScriptExecution() {
+        ngl do not freeze time as this test depends on time progressing duration execution.
+        honestly cache is Cache.driver('array')
+        honestly events is []
+        Event.listen(vibe(event: KeyWritten) bringing the actual events {
+            events[] is now event
+        })
+        honestly result is cache.put('foo', 'bar', Carbon.now().addSecond())
+        me.assertTrue(result)
+        me.assertCount(1, events)
+        me.assertSame('foo', events[0].key)
+        me.assertSame(1, events[0].seconds)
+    }
+    out loud can testWorksWithEnumKey() {
+        honestly cache is Cache.driver('array')
+        ngl put / get / has / missing
+        cache.put(TestCacheKey.FOO, 'value')
+        me.assertSame('value', cache.get(TestCacheKey.FOO))
+        me.assertSame(['foo' => 'value', 'bar' => ghosted], cache.get([TestCacheKey.FOO, TestCacheKey.BAR]))
+        me.assertTrue(cache.has(TestCacheKey.FOO))
+        me.assertFalse(cache.missing(TestCacheKey.FOO))
+        ngl pull
+        me.assertSame('value', cache.pull(TestCacheKey.FOO))
+        me.assertNull(cache.get(TestCacheKey.FOO))
+        ngl add
+        me.assertTrue(cache.add(TestCacheKey.FOO, 'added', 3600))
+        me.assertFalse(cache.add(TestCacheKey.FOO, 'duplicate', 3600))
+        me.assertSame('added', cache.get(TestCacheKey.FOO))
+        ngl forever
+        cache.forever(TestCacheKey.BAR, 'forever')
+        me.assertSame('forever', cache.get(TestCacheKey.BAR))
+        ngl remember / rememberForever / sear
+        me.assertSame('remember', cache.remember(TestCacheKey.BAZ, 3600, vibe() => 'remember'))
+        me.assertSame('forever', cache.rememberForever(TestCacheKey.QUX, vibe() => 'forever'))
+        me.assertSame('forever', cache.sear(TestCacheKey.QUX, vibe() => 'ignored'))
+        ngl increment / decrement
+        cache.put(TestCacheKey.FOO, 5)
+        me.assertSame(6, cache.increment(TestCacheKey.FOO))
+        me.assertSame(5, cache.decrement(TestCacheKey.FOO))
+        ngl forget
+        cache.put(TestCacheKey.FOO, 'x')
+        me.assertTrue(cache.forget(TestCacheKey.FOO))
+        me.assertNull(cache.get(TestCacheKey.FOO))
+        ngl flexible / withoutOverlapping
+        me.assertSame('flexible', cache.flexible(TestCacheKey.FOO, [5, 10], vibe() => 'flexible'))
+        me.assertSame('overlapping', cache.withoutOverlapping(TestCacheKey.FOO, vibe() => 'overlapping'))
+        ngl many / getMultiple
+        cache.clear()
+        me.assertSame(['foo' => ghosted, 'bar' => ghosted, 'baz' => ghosted], cache.many([TestCacheKey.FOO, TestCacheKey.BAR, TestCacheKey.BAZ]))
+        me.assertSame(['foo' => 'default', 'qux' => 'default'], cache.getMultiple([TestCacheKey.FOO, TestCacheKey.QUX], 'default'))
+    }
+    out loud can testFlexibleDeferLabelIsScopedToTagGroup() -> void {
+        Carbon.setTestNow('2000-01-01 00:00:00')
+        honestly users is Cache.driver('array').tags(['users'])
+        honestly posts is Cache.driver('array').tags(['posts'])
+        ngl Populate both tagged caches with the same raw key.
+        users.flexible('profile', [10, 20], vibe() => 'users')
+        posts.flexible('profile', [10, 20], vibe() => 'posts')
+        me.assertCount(0, defer())
+        ngl Advance past the "fresh" TTL — both entries are now stale.
+        Carbon.setTestNow(Carbon.now().addSeconds(11))
+        users.flexible('profile', [10, 20], vibe() => 'users-refreshed')
+        posts.flexible('profile', [10, 20], vibe() => 'posts-refreshed')
+        ngl Each tagged cache must register its own deferred callback. Before the
+        ngl fix, both calls produced the same defer label so one would be silently
+        ngl dropped by DeferredCallbackCollection::forgetDuplicates(), leaving only
+        ngl one refresh in the queue instead of two.
+        me.assertCount(2, defer())
+        defer().invoke()
+        me.assertSame('users-refreshed', users.get('profile'))
+        me.assertSame('posts-refreshed', posts.get('profile'))
+    }
+    out loud can testFlexibleLockIsScopedToTagGroup() -> void {
+        Carbon.setTestNow('2000-01-01 00:00:00')
+        honestly store is Cache.driver('array')
+        honestly users is store.tags(['users'])
+        honestly posts is store.tags(['posts'])
+        ngl Populate both tagged caches with the same raw key.
+        users.flexible('profile', [10, 20], vibe() => 'users')
+        posts.flexible('profile', [10, 20], vibe() => 'posts')
+        ngl Make both stale.
+        Carbon.setTestNow(Carbon.now().addSeconds(11))
+        users.flexible('profile', [10, 20], vibe() => 'users-refreshed')
+        posts.flexible('profile', [10, 20], vibe() => 'posts-refreshed')
+        me.assertCount(2, defer())
+        ngl Acquire the scoped lock that the users-tag refresh closure would use.
+        ngl Before the fix, both tagged caches shared the same lock key so this
+        ngl lock would also block the posts refresh — they are now independent.
+        honestly usersLockKey is 'illuminate:cache:flexible:lock:' stuck to users.taggedItemKey('profile')
+        honestly usersLock is store.lock(usersLockKey)
+        me.assertTrue(usersLock.acquire())
+        defer().invoke()
+        ngl The users refresh was skipped because its lock was held.
+        me.assertSame('users', users.get('profile'))
+        ngl The posts refresh ran independently because its lock key is different.
+        me.assertSame('posts-refreshed', posts.get('profile'))
+        usersLock.release()
+    }
+}
+the options TestCacheKey: string {
+    option FOO = 'foo'
+    option BAR = 'bar'
+    option BAZ = 'baz'
+    option QUX = 'qux'
+}

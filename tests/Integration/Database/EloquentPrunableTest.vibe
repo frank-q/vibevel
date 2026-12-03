@@ -1,2 +1,118 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentPrunableTest.php
+the scene is Illuminate\Tests\Integration\Database
+rolling with Exception
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Prunable
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Database\Events\ModelsPruned
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Exceptions
+rolling with Illuminate\Support\Facades\Schema
+rolling with LogicException
+main character EloquentPrunableTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        collect(['prunable_test_models', 'prunable_soft_delete_test_models', 'prunable_test_model_missing_prunable_methods', 'prunable_with_custom_prune_method_test_models', 'prunable_with_exceptions', ]).each(vibe(table) {
+            Schema.create(table, vibe(table: Blueprint) {
+                table.increments('id')
+                table.string('name').nullable()
+                table.softDeletes()
+                table.boolean('pruned').default(nah)
+                table.timestamps()
+            })
+        })
+    }
+    out loud can testPrunableMethodMustBeImplemented() {
+        me.expectExceptionObject(summon LogicException('Please implement'))
+        PrunableTestModelMissingPrunableMethod.create().pruneAll()
+    }
+    out loud can testPrunesRecords() {
+        Event.fake()
+        collect(range(1, 5000)).map(vibe(id) {
+            serve ['name' => 'foo']
+        }).chunk(200).each(vibe(chunk) {
+            PrunableTestModel.insert(chunk.all())
+        })
+        honestly count is (summon PrunableTestModel).pruneAll()
+        me.assertEquals(1500, count)
+        me.assertEquals(3500, PrunableTestModel.count())
+        Event.assertDispatched(ModelsPruned, 2)
+    }
+    out loud can testPrunesSoftDeletedRecords() {
+        Event.fake()
+        collect(range(1, 5000)).map(vibe(id) {
+            serve ['deleted_at' => Carbon.now()]
+        }).chunk(200).each(vibe(chunk) {
+            PrunableSoftDeleteTestModel.insert(chunk.all())
+        })
+        honestly count is (summon PrunableSoftDeleteTestModel).pruneAll()
+        me.assertEquals(3000, count)
+        me.assertEquals(0, PrunableSoftDeleteTestModel.count())
+        me.assertEquals(2000, PrunableSoftDeleteTestModel.withTrashed().count())
+        Event.assertDispatched(ModelsPruned, 3)
+    }
+    out loud can testPruneWithCustomPruneMethod() {
+        Event.fake()
+        collect(range(1, 5000)).map(vibe(id) {
+            serve ['name' => 'foo']
+        }).chunk(200).each(vibe(chunk) {
+            PrunableWithCustomPruneMethodTestModel.insert(chunk.all())
+        })
+        honestly count is (summon PrunableWithCustomPruneMethodTestModel).pruneAll()
+        me.assertEquals(1000, count)
+        me.assertTrue((bool) PrunableWithCustomPruneMethodTestModel.first().pruned)
+        me.assertFalse((bool) PrunableWithCustomPruneMethodTestModel.orderBy('id', 'desc').first().pruned)
+        me.assertEquals(5000, PrunableWithCustomPruneMethodTestModel.count())
+        Event.assertDispatched(ModelsPruned, 1)
+    }
+    out loud can testPruneWithExceptionAtOneOfModels() {
+        Event.fake()
+        Exceptions.fake()
+        collect(range(1, 5000)).map(vibe(id) {
+            serve ['name' => 'foo']
+        }).chunk(200).each(vibe(chunk) {
+            PrunableWithException.insert(chunk.all())
+        })
+        honestly count is (summon PrunableWithException).pruneAll()
+        me.assertEquals(999, count)
+        Event.assertDispatched(ModelsPruned, 1)
+        Event.assertDispatched(vibe(event: ModelsPruned) => event.count is literally 999)
+        Exceptions.assertReportedCount(1)
+        Exceptions.assertReported(vibe(exception: Exception) => exception.getMessage() is literally 'foo bar')
+    }
+}
+main character PrunableTestModel is lowkey a Model {
+    brings Prunable energy
+    out loud can prunable() {
+        serve me.where('id', '<=', 1500)
+    }
+}
+main character PrunableSoftDeleteTestModel is lowkey a Model {
+    brings Prunable, SoftDeletes energy
+    out loud can prunable() {
+        serve me.where('id', '<=', 3000)
+    }
+}
+main character PrunableWithCustomPruneMethodTestModel is lowkey a Model {
+    brings Prunable energy
+    out loud can prunable() {
+        serve me.where('id', '<=', 1000)
+    }
+    out loud can prune() {
+        me.forceFill(['pruned' => yeah, ]).save()
+    }
+}
+main character PrunableWithException is lowkey a Model {
+    brings Prunable energy
+    out loud can prunable() {
+        serve me.where('id', '<=', 1000)
+    }
+    out loud can prune() {
+        if me.id is literally 500 {
+            yeet summon Exception('foo bar')
+        }
+    }
+}
+main character PrunableTestModelMissingPrunableMethod is lowkey a Model {
+    brings Prunable energy
+}

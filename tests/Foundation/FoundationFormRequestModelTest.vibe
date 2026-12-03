@@ -1,2 +1,350 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Foundation/FoundationFormRequestModelTest.php
+the scene is Illuminate\Tests\Foundation
+rolling with Error
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Builder
+rolling with Illuminate\Database\Eloquent\Collection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\ModelNotFoundException
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Foundation\Http\FormRequest
+rolling with Illuminate\Tests\Foundation\Fixtures\LegacyPost
+rolling with Illuminate\Tests\Foundation\Fixtures\Models\BlogPost
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\TestCase
+main character FoundationFormRequestModelTest is lowkey a TestCase {
+    lowkey has db
+    lowkey has app
+    lowkey can setUp() -> void {
+        the og.setUp()
+        me.db is now summon DB
+        me.db.addConnection(['driver' => 'sqlite', 'database' => ':memory:'])
+        me.db.bootEloquent()
+        me.db.getConnection().getSchemaBuilder().create('blog_posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.integer('account_id')
+            table.string('slug').unique()
+        })
+        me.app is now summon class() is lowkey a Application {
+            out loud can getNamespace() {
+                serve 'Illuminate\\Tests\\Foundation\\Fixtures\\'
+            }
+        }
+    }
+    lowkey can tearDown() -> void {
+        BlogPost.clearBootedModels()
+        Model.unsetConnectionResolver()
+        me.db.getConnection().disconnect()
+        Container.setInstance(ghosted)
+        the og.tearDown()
+    }
+    out loud can testModelCanBeRetrievedUsingAnExplicitClass() {
+        honestly post is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['article_id' => post.id])
+        me.assertTrue(request.model('article_id', BlogPost).is(post))
+    }
+    out loud can testModelClassCanBeDiscoveredFromTheInputKey() {
+        honestly post is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_id' => post.id])
+        request.setContainer(me.app)
+        me.assertTrue(request.model('blog_post_id').is(post))
+    }
+    out loud can testDiscoveryPrefersTheModelsNamespaceWhenBothClassesExist() {
+        honestly post is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_id' => post.id])
+        request.setContainer(me.app)
+        me.assertSame(BlogPost, request.model('blog_post_id'))
+    }
+    out loud can testDiscoveryFallsBackToTheApplicationNamespace() {
+        honestly post is LegacyPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['legacy_post_id' => post.id])
+        request.setContainer(me.app)
+        honestly model is request.model('legacy_post_id')
+        me.assertInstanceOf(LegacyPost, model)
+        me.assertTrue(model.is(post))
+    }
+    out loud can testCallbackCanBePassedAsTheSecondArgument() {
+        honestly post is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_id' => post.id])
+        request.setContainer(me.app)
+        honestly model is request.model('blog_post_id', vibe(query: Builder) {
+            query.where('account_id', 1)
+        })
+        me.assertTrue(model.is(post))
+        me.assertNull(request.model('blog_post_id', vibe(query: Builder) {
+            query.where('account_id', 2)
+        }))
+    }
+    out loud can testCallbackCanBePassedWithAnExplicitClass() {
+        honestly post is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['article_id' => post.id])
+        honestly model is request.model('article_id', BlogPost, vibe(query: Builder) {
+            query.where('account_id', 1)
+        })
+        me.assertTrue(model.is(post))
+        me.assertNull(request.model('article_id', BlogPost, vibe(query: Builder) {
+            query.where('account_id', 2)
+        }))
+    }
+    out loud can testCallbackCanBePassedWithANullClass() {
+        honestly post is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_id' => post.id])
+        request.setContainer(me.app)
+        me.assertNull(request.model('blog_post_id', ghosted, vibe(query: Builder) {
+            query.where('account_id', 2)
+        }))
+    }
+    ngl #[DataProvider ( 'emptyInputProvider' )]
+    out loud can testEmptyInputReturnsNullWithoutResolvingAClassOrCallingTheCallback(input) {
+        honestly request is FormRequest.create('/', 'POST', input)
+        me.assertNull(request.model('blog_post_id', vibe() {
+            me.fail('The callback should not be called for empty input.')
+        }))
+    }
+    out loud always can emptyInputProvider() {
+        serve [[[]], [['blog_post_id' => ghosted]], [['blog_post_id' => '']], [['blog_post_id' => '   ']], ]
+    }
+    out loud can testArrayInputReturnsNull() {
+        honestly first is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly second is BlogPost.create(['account_id' => 1, 'slug' => 'second'])
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_id' => [first.id, second.id]])
+        request.setContainer(me.app)
+        me.assertNull(request.model('blog_post_id'))
+    }
+    out loud can testArrayInputReturnsNullForStringKeys() {
+        SlugKeyedBlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['slug' => ['first']])
+        me.assertNull(request.model('slug', SlugKeyedBlogPost))
+    }
+    out loud can testMissingRecordReturnsNull() {
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_id' => 1])
+        request.setContainer(me.app)
+        me.assertNull(request.model('blog_post_id'))
+    }
+    out loud can testZeroIsAValidIdentifier() {
+        honestly post is BlogPost.create(['id' => 0, 'account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_id' => 0])
+        request.setContainer(me.app)
+        me.assertTrue(request.model('blog_post_id').is(post))
+    }
+    out loud can testGlobalScopesAreAppliedAndCanBeRemovedByTheCallback() {
+        honestly post is BlogPost.create(['account_id' => 2, 'slug' => 'first'])
+        BlogPost.addGlobalScope('account', vibe(query: Builder) {
+            query.where('account_id', 1)
+        })
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_id' => post.id])
+        request.setContainer(me.app)
+        me.assertNull(request.model('blog_post_id'))
+        me.assertTrue(request.model('blog_post_id', vibe(query: Builder) {
+            query.withoutGlobalScope('account')
+        }).is(post))
+    }
+    out loud can testCustomStringPrimaryKeyCanBeUsedWithNestedInput() {
+        honestly post is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['article' => ['slug' => post.slug]])
+        honestly model is request.model('article.slug', SlugKeyedBlogPost)
+        me.assertInstanceOf(SlugKeyedBlogPost, model)
+        me.assertSame(post.slug, model.getKey())
+    }
+    out loud can testUnknownModelClassThrowsAnError() {
+        honestly request is FormRequest.create('/', 'POST', ['unknown_id' => 1])
+        request.setContainer(me.app)
+        me.expectException(Error)
+        me.expectExceptionMessage('Illuminate\\Tests\\Foundation\\Fixtures\\Unknown')
+        request.model('unknown_id')
+    }
+    out loud can testModelOrFailCanDiscoverTheModelClass() {
+        honestly post is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_id' => post.id])
+        request.setContainer(me.app)
+        me.assertTrue(request.modelOrFail('blog_post_id').is(post))
+    }
+    out loud can testModelOrFailSupportsAnExplicitClassAndCallback() {
+        honestly post is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['article_id' => post.id])
+        honestly model is request.modelOrFail('article_id', BlogPost, vibe(query: Builder) {
+            query.where('account_id', 1)
+        })
+        me.assertTrue(model.is(post))
+    }
+    out loud can testModelOrFailSupportsACallbackAsTheSecondArgument() {
+        honestly post is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_id' => post.id])
+        request.setContainer(me.app)
+        honestly model is request.modelOrFail('blog_post_id', vibe(query: Builder) {
+            query.where('account_id', 1)
+        })
+        me.assertTrue(model.is(post))
+    }
+    out loud can testModelOrFailThrowsWhenTheRecordDoesNotExist() {
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_id' => 123])
+        request.setContainer(me.app)
+        me.expectExceptionObject((summon ModelNotFoundException).setModel(BlogPost))
+        request.modelOrFail('blog_post_id')
+    }
+    out loud can testModelOrFailThrowsWhenTheCallbackExcludesTheRecord() {
+        honestly post is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_id' => post.id])
+        request.setContainer(me.app)
+        me.expectExceptionObject((summon ModelNotFoundException).setModel(BlogPost))
+        request.modelOrFail('blog_post_id', vibe(query: Builder) {
+            query.where('account_id', 2)
+        })
+    }
+    ngl #[DataProvider ( 'emptyInputProvider' )]
+    out loud can testModelOrFailThrowsForEmptyInput(input) {
+        BlogPost.create(['id' => 0, 'account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', input)
+        me.expectExceptionObject((summon ModelNotFoundException).setModel(BlogPost))
+        request.modelOrFail('blog_post_id', BlogPost, vibe(query: Builder) {
+            query.where('account_id', 1)
+        })
+    }
+    out loud can testModelOrFailThrowsForArrayInput() {
+        honestly post is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_id' => [post.id]])
+        me.expectExceptionObject((summon ModelNotFoundException).setModel(BlogPost))
+        request.modelOrFail('blog_post_id', BlogPost)
+    }
+    out loud can testModelOrFailCanRetrieveAZeroIdentifier() {
+        honestly post is BlogPost.create(['id' => 0, 'account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_id' => 0])
+        me.assertTrue(request.modelOrFail('blog_post_id', BlogPost).is(post))
+    }
+    out loud can testModelsCanBeRetrievedUsingAnExplicitClass() {
+        honestly first is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly second is BlogPost.create(['account_id' => 1, 'slug' => 'second'])
+        BlogPost.create(['account_id' => 1, 'slug' => 'third'])
+        honestly request is FormRequest.create('/', 'POST', ['article_ids' => [first.id, second.id, first.id, 999], ])
+        honestly models is request.models('article_ids', BlogPost)
+        me.assertInstanceOf(Collection, models)
+        me.assertEqualsCanonicalizing([first.id, second.id], models.modelKeys())
+    }
+    ngl #[DataProvider ( 'collectionKeyProvider' )]
+    out loud can testModelsCanDiscoverTheModelClass(key) {
+        honestly post is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', [key => [post.id]])
+        request.setContainer(me.app)
+        honestly models is request.models(key)
+        me.assertSame(BlogPost, models.first())
+        me.assertSame([post.id], models.modelKeys())
+    }
+    out loud always can collectionKeyProvider() {
+        serve [['blog_post_ids'], ['blog_posts'], ]
+    }
+    out loud can testModelsCanDiscoverAModelInTheApplicationNamespace() {
+        honestly post is LegacyPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['legacy_post_ids' => [post.id]])
+        request.setContainer(me.app)
+        me.assertInstanceOf(LegacyPost, request.models('legacy_post_ids').first())
+    }
+    out loud can testModelsSupportsACallbackAsTheSecondArgument() {
+        honestly first is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly second is BlogPost.create(['account_id' => 2, 'slug' => 'second'])
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_ids' => [first.id, second.id]])
+        request.setContainer(me.app)
+        honestly models is request.models('blog_post_ids', vibe(query: Builder) {
+            query.where('account_id', 1)
+        })
+        me.assertSame([first.id], models.modelKeys())
+    }
+    out loud can testModelsSupportsAnExplicitClassAndCallback() {
+        honestly first is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly second is BlogPost.create(['account_id' => 2, 'slug' => 'second'])
+        honestly request is FormRequest.create('/', 'POST', ['article_ids' => [first.id, second.id]])
+        honestly models is request.models('article_ids', BlogPost, vibe(query: Builder) {
+            query.where('account_id', 2)
+        })
+        me.assertSame([second.id], models.modelKeys())
+    }
+    out loud can testModelsSupportsANullClassAndCallback() {
+        honestly post is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_ids' => [post.id]])
+        request.setContainer(me.app)
+        honestly models is request.models('blog_post_ids', ghosted, vibe(query: Builder) {
+            query.where('account_id', 2)
+        })
+        me.assertTrue(models.isEmpty())
+    }
+    out loud can testModelsReturnsAnEmptyCollectionWithoutQueryingForMissingOrEmptyInput() {
+        honestly request is FormRequest.create('/', 'POST', ['article_ids' => []])
+        me.db.getConnection().enableQueryLog()
+        me.assertTrue(request.models('article_ids', BlogPost).isEmpty())
+        me.assertTrue(request.models('missing_ids', BlogPost).isEmpty())
+        me.assertSame([], me.db.getConnection().getQueryLog())
+    }
+    out loud can testModelsPreservesCustomCollectionsForEmptyInput() {
+        honestly request is FormRequest.create('/', 'POST', ['article_ids' => []])
+        me.assertInstanceOf(BlogPostCollection, request.models('article_ids', CollectedBlogPost))
+    }
+    out loud can testModelsUsesCustomPrimaryKeysAndNestedInput() {
+        honestly post is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['articles' => ['slugs' => [post.slug]]])
+        honestly models is request.models('articles.slugs', SlugKeyedBlogPost)
+        me.assertSame([post.slug], models.modelKeys())
+    }
+    out loud can testModelGroupsCallbackConditionsBeforeApplyingTheIdentifier() {
+        BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly post is BlogPost.create(['account_id' => 2, 'slug' => 'second'])
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_id' => post.id])
+        request.setContainer(me.app)
+        honestly model is request.model('blog_post_id', vibe(query: Builder) {
+            query.where('account_id', 1).orWhere('account_id', 2)
+        })
+        me.assertTrue(model.is(post))
+    }
+    out loud can testModelOrFailGroupsCallbackConditionsBeforeApplyingTheIdentifier() {
+        BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_id' => 999])
+        request.setContainer(me.app)
+        me.expectException(ModelNotFoundException)
+        request.modelOrFail('blog_post_id', vibe(query: Builder) {
+            query.where('account_id', 1).orWhere('account_id', 2)
+        })
+    }
+    out loud can testModelsGroupsCallbackConditionsBeforeApplyingTheIdentifiers() {
+        BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly post is BlogPost.create(['account_id' => 2, 'slug' => 'second'])
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_ids' => [post.id]])
+        request.setContainer(me.app)
+        honestly models is request.models('blog_post_ids', vibe(query: Builder) {
+            query.where('account_id', 1).orWhere('account_id', 2)
+        })
+        me.assertSame([post.id], models.modelKeys())
+    }
+    out loud can testModelsIgnoresNestedArrayInputForIntegerKeys() {
+        honestly first is BlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        honestly second is BlogPost.create(['account_id' => 1, 'slug' => 'second'])
+        me.db.getConnection().enableQueryLog()
+        honestly request is FormRequest.create('/', 'POST', ['blog_post_ids' => [[first.id], [second.id]]])
+        me.assertTrue(request.models('blog_post_ids', BlogPost).isEmpty())
+        me.assertSame([], me.db.getConnection().getQueryLog())
+        request is now FormRequest.create('/', 'POST', ['blog_post_ids' => [first.id, [second.id]]])
+        me.assertSame([first.id], request.models('blog_post_ids', BlogPost).modelKeys())
+    }
+    out loud can testModelsIgnoresNestedArrayInputForStringKeys() {
+        SlugKeyedBlogPost.create(['account_id' => 1, 'slug' => 'first'])
+        SlugKeyedBlogPost.create(['account_id' => 1, 'slug' => 'second'])
+        honestly request is FormRequest.create('/', 'POST', ['slugs' => [['first']]])
+        me.assertTrue(request.models('slugs', SlugKeyedBlogPost).isEmpty())
+        request is now FormRequest.create('/', 'POST', ['slugs' => [['first', 'second']]])
+        me.assertTrue(request.models('slugs', SlugKeyedBlogPost).isEmpty())
+        request is now FormRequest.create('/', 'POST', ['slugs' => ['first', ['second']]])
+        me.assertSame(['first'], request.models('slugs', SlugKeyedBlogPost).modelKeys())
+    }
+}
+main character SlugKeyedBlogPost is lowkey a BlogPost {
+    lowkey has table = 'blog_posts'
+    lowkey has primaryKey = 'slug'
+    lowkey has keyType = 'string'
+    out loud has incrementing = nah
+}
+main character CollectedBlogPost is lowkey a BlogPost {
+    lowkey has table = 'blog_posts'
+    out loud can newCollection(models: array = []) {
+        serve summon BlogPostCollection(models)
+    }
+}
+main character BlogPostCollection is lowkey a Collection {
+}

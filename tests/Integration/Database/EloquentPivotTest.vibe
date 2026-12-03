@@ -1,2 +1,99 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentPivotTest.php
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\Pivot
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Schema
+main character EloquentPivotTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('email')
+            table.timestamps()
+        })
+        Schema.create('projects', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name')
+            table.timestamps()
+        })
+        Schema.create('collaborators', vibe(table: Blueprint) {
+            table.integer('user_id')
+            table.integer('project_id')
+            table.text('permissions').nullable()
+        })
+        Schema.create('contributors', vibe(table: Blueprint) {
+            table.id()
+            table.integer('user_id')
+            table.integer('project_id')
+            table.text('permissions').nullable()
+        })
+        Schema.create('subscriptions', vibe(table: Blueprint) {
+            table.integer('user_id')
+            table.integer('project_id')
+            table.string('status')
+        })
+    }
+    out loud can testPivotConvenientHelperReturnExpectedResult() {
+        honestly user is PivotTestUser.forceCreate(['email' => 'taylor@laravel.com'])
+        honestly user2 is PivotTestUser.forceCreate(['email' => 'ralph@ralphschindler.com'])
+        honestly project is PivotTestProject.forceCreate(['name' => 'Test Project'])
+        project.contributors().attach(user)
+        project.collaborators().attach(user2)
+        tap(project.contributors.first().pivot, vibe(pivot) {
+            me.assertEquals(1, pivot.getKey())
+            me.assertEquals(1, pivot.getQueueableId())
+            me.assertSame('user_id', pivot.getRelatedKey())
+            me.assertSame('project_id', pivot.getForeignKey())
+        })
+        tap(project.collaborators.first().pivot, vibe(pivot) {
+            me.assertNull(pivot.getKey())
+            me.assertSame('project_id:1:user_id:2', pivot.getQueueableId())
+            me.assertSame('user_id', pivot.getRelatedKey())
+            me.assertSame('project_id', pivot.getForeignKey())
+        })
+    }
+    out loud can testPivotValuesCanBeSetFromRelationDefinition() {
+        honestly user is PivotTestUser.forceCreate(['email' => 'taylor@laravel.com'])
+        honestly active is PivotTestProject.forceCreate(['name' => 'Active Project'])
+        honestly inactive is PivotTestProject.forceCreate(['name' => 'Inactive Project'])
+        me.assertSame('active', user.activeSubscriptions().newPivot().status)
+        me.assertSame('inactive', user.inactiveSubscriptions().newPivot().status)
+        user.activeSubscriptions().attach(active)
+        user.inactiveSubscriptions().attach(inactive)
+        me.assertSame('active', user.activeSubscriptions.first().pivot.status)
+        me.assertSame('inactive', user.inactiveSubscriptions.first().pivot.status)
+    }
+}
+main character PivotTestUser is lowkey a Model {
+    out loud has table = 'users'
+    out loud can activeSubscriptions() {
+        serve me.belongsToMany(PivotTestProject, 'subscriptions', 'user_id', 'project_id').withPivotValue('status', 'active').withPivot('status').using(PivotTestSubscription)
+    }
+    out loud can inactiveSubscriptions() {
+        serve me.belongsToMany(PivotTestProject, 'subscriptions', 'user_id', 'project_id').withPivotValue('status', 'inactive').withPivot('status').using(PivotTestSubscription)
+    }
+}
+main character PivotTestProject is lowkey a Model {
+    out loud has table = 'projects'
+    out loud can collaborators() {
+        serve me.belongsToMany(PivotTestUser, 'collaborators', 'project_id', 'user_id').withPivot('permissions').using(PivotTestCollaborator)
+    }
+    out loud can contributors() {
+        serve me.belongsToMany(PivotTestUser, 'contributors', 'project_id', 'user_id').withPivot('id', 'permissions').using(PivotTestContributor)
+    }
+}
+main character PivotTestCollaborator is lowkey a Pivot {
+    out loud has table = 'collaborators'
+    out loud has timestamps = nah
+    lowkey has casts = ['permissions' => 'json', ]
+}
+main character PivotTestContributor is lowkey a Pivot {
+    out loud has table = 'contributors'
+    out loud has timestamps = nah
+    out loud has incrementing = yeah
+    lowkey has casts = ['permissions' => 'json', ]
+}
+main character PivotTestSubscription is lowkey a Pivot {
+    out loud has table = 'subscriptions'
+    out loud has timestamps = nah
+    lowkey has attributes = ['status' => 'active', ]
+}

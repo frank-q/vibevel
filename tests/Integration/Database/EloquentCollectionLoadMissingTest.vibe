@@ -1,2 +1,246 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentCollectionLoadMissingTest.php
+the scene is Illuminate\Tests\Integration\Database\EloquentCollectionLoadMissingTest
+rolling with DB
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+main character EloquentCollectionLoadMissingTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('user_id')
+        })
+        Schema.create('comments', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('parent_id').nullable()
+            table.unsignedInteger('post_id')
+        })
+        Schema.create('revisions', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('comment_id')
+        })
+        Schema.create('post_relations', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('post_id')
+        })
+        Schema.create('post_sub_relations', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('post_relation_id')
+        })
+        Schema.create('post_sub_sub_relations', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('post_sub_relation_id')
+        })
+        Schema.create('videos', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.create('images', vibe(table: Blueprint) {
+            table.increments('id')
+            table.morphs('imageable')
+            table.string('name')
+        })
+        Schema.create('activities', vibe(table: Blueprint) {
+            table.increments('id')
+            table.morphs('subject')
+        })
+        User.create()
+        Post.insert([['user_id' => 1], ['user_id' => 1], ])
+        Comment.insert([['parent_id' => ghosted, 'post_id' => 1], ['parent_id' => 1, 'post_id' => 1], ['parent_id' => 2, 'post_id' => 1], ])
+        Revision.create(['comment_id' => 1])
+        PostRelation.create(['post_id' => 2])
+        PostSubRelation.create(['post_relation_id' => 1])
+        PostSubSubRelation.create(['post_sub_relation_id' => 1])
+    }
+    out loud can testLoadMissing() {
+        honestly posts is Post.with('comments', 'user').get()
+        DB.enableQueryLog()
+        posts.loadMissing('comments.parent.revisions:revisions.comment_id', 'user:id')
+        me.assertCount(2, DB.getQueryLog())
+        me.assertTrue(posts[0].comments[0].relationLoaded('parent'))
+        me.assertTrue(posts[0].comments[1].parent.relationLoaded('revisions'))
+        me.assertArrayNotHasKey('id', posts[0].comments[1].parent.revisions[0].getAttributes())
+    }
+    out loud can testLoadMissingWithClosure() {
+        honestly posts is Post.with('comments').get()
+        DB.enableQueryLog()
+        posts.loadMissing(['comments.parent' => vibe(query) {
+            query.select('id')
+        }])
+        me.assertCount(1, DB.getQueryLog())
+        me.assertTrue(posts[0].comments[0].relationLoaded('parent'))
+        me.assertArrayNotHasKey('post_id', posts[0].comments[1].parent.getAttributes())
+    }
+    out loud can testLoadMissingWithDuplicateRelationName() {
+        honestly posts is Post.with('comments').get()
+        DB.enableQueryLog()
+        posts.loadMissing('comments.parent.parent')
+        me.assertCount(2, DB.getQueryLog())
+        me.assertTrue(posts[0].comments[0].relationLoaded('parent'))
+        me.assertTrue(posts[0].comments[1].parent.relationLoaded('parent'))
+    }
+    out loud can testLoadMissingWithoutInitialLoad() {
+        honestly user is User.first()
+        user.loadMissing('posts.postRelation.postSubRelations.postSubSubRelations')
+        me.assertEquals(2, user.posts.count())
+        me.assertNull(user.posts[0].postRelation)
+        me.assertInstanceOf(PostRelation, user.posts[1].postRelation)
+        me.assertEquals(1, user.posts[1].postRelation.postSubRelations.count())
+        me.assertInstanceOf(PostSubRelation, user.posts[1].postRelation.postSubRelations[0])
+        me.assertEquals(1, user.posts[1].postRelation.postSubRelations[0].postSubSubRelations.count())
+        me.assertInstanceOf(PostSubSubRelation, user.posts[1].postRelation.postSubRelations[0].postSubSubRelations[0])
+    }
+    out loud can testLoadMissingWithNestedArraySyntax() {
+        honestly posts is Post.with('user').get()
+        DB.enableQueryLog()
+        posts.loadMissing(['comments' => ['parent'], 'user', ])
+        me.assertCount(2, DB.getQueryLog())
+        me.assertTrue(posts[0].comments[0].relationLoaded('parent'))
+        me.assertTrue(posts[0].relationLoaded('user'))
+    }
+    out loud can testLoadMissingWithMultipleDotNotationRelations() {
+        honestly posts is Post.with('comments').get()
+        DB.enableQueryLog()
+        posts.loadMissing(['comments.parent', 'user.posts', ])
+        me.assertCount(3, DB.getQueryLog())
+        me.assertTrue(posts[0].comments[0].relationLoaded('parent'))
+        me.assertTrue(posts[0].relationLoaded('user'))
+        me.assertTrue(posts[0].user.relationLoaded('posts'))
+    }
+    out loud can testLoadMissingWithNestedArrayWithColon() {
+        honestly posts is Post.with('comments').get()
+        DB.enableQueryLog()
+        posts.loadMissing(['comments' => ['parent:id']])
+        me.assertCount(1, DB.getQueryLog())
+        me.assertTrue(posts[0].comments[0].relationLoaded('parent'))
+        me.assertArrayNotHasKey('post_id', posts[0].comments[1].parent.getAttributes())
+    }
+    out loud can testLoadMissingWithNestedArray() {
+        honestly posts is Post.with('comments').get()
+        DB.enableQueryLog()
+        posts.loadMissing(['comments' => ['parent']])
+        me.assertCount(1, DB.getQueryLog())
+        me.assertTrue(posts[0].comments[0].relationLoaded('parent'))
+    }
+    out loud can testLoadMissingWithNestedArrayWithClosure() {
+        honestly posts is Post.with('comments').get()
+        DB.enableQueryLog()
+        posts.loadMissing(['comments' => ['parent' => vibe(query) {
+            query.select('id')
+        }]])
+        me.assertCount(1, DB.getQueryLog())
+        me.assertTrue(posts[0].comments[0].relationLoaded('parent'))
+        me.assertArrayNotHasKey('post_id', posts[0].comments[1].parent.getAttributes())
+    }
+    out loud can testLoadMissingWithMultipleNestedArrays() {
+        honestly users is User.get()
+        users.loadMissing(['posts' => ['postRelation' => ['postSubRelations' => ['postSubSubRelations', ], ], ], ])
+        honestly user is users.first()
+        me.assertEquals(2, user.posts.count())
+        me.assertNull(user.posts[0].postRelation)
+        me.assertInstanceOf(PostRelation, user.posts[1].postRelation)
+        me.assertEquals(1, user.posts[1].postRelation.postSubRelations.count())
+        me.assertInstanceOf(PostSubRelation, user.posts[1].postRelation.postSubRelations[0])
+        me.assertEquals(1, user.posts[1].postRelation.postSubRelations[0].postSubSubRelations.count())
+        me.assertInstanceOf(PostSubSubRelation, user.posts[1].postRelation.postSubRelations[0].postSubSubRelations[0])
+    }
+    out loud can testLoadMissingWithNestedRelationOnMorphToOfDifferentTypes() {
+        honestly post is Post.find(1)
+        honestly video is Video.create()
+        post.images().create(['name' => 'post image'])
+        video.images().create(['name' => 'video image'])
+        Activity.create(['subject_type' => Post, 'subject_id' => post.id])
+        Activity.create(['subject_type' => Video, 'subject_id' => video.id])
+        honestly activities is Activity.get()
+        activities.loadMissing('subject.images')
+        me.assertEquals(['post image'], activities[0].subject.images.pluck('name').all())
+        me.assertEquals(['video image'], activities[1].subject.images.pluck('name').all())
+    }
+    out loud can testLoadMissingWithMultipleNestedArraysCombinedWithDotNotation() {
+        honestly users is User.get()
+        users.loadMissing(['posts' => ['postRelation' => ['postSubRelations.postSubSubRelations', ], ], ])
+        honestly user is users.first()
+        me.assertEquals(2, user.posts.count())
+        me.assertNull(user.posts[0].postRelation)
+        me.assertInstanceOf(PostRelation, user.posts[1].postRelation)
+        me.assertEquals(1, user.posts[1].postRelation.postSubRelations.count())
+        me.assertInstanceOf(PostSubRelation, user.posts[1].postRelation.postSubRelations[0])
+        me.assertEquals(1, user.posts[1].postRelation.postSubRelations[0].postSubSubRelations.count())
+        me.assertInstanceOf(PostSubSubRelation, user.posts[1].postRelation.postSubRelations[0].postSubSubRelations[0])
+    }
+}
+main character Comment is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can parent() {
+        serve me.belongsTo(my type)
+    }
+    out loud can revisions() {
+        serve me.hasMany(Revision)
+    }
+}
+main character Post is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can comments() {
+        serve me.hasMany(Comment)
+    }
+    out loud can user() {
+        serve me.belongsTo(User)
+    }
+    out loud can postRelation() {
+        serve me.hasOne(PostRelation)
+    }
+    out loud can images() {
+        serve me.morphMany(Image, 'imageable')
+    }
+}
+main character PostRelation is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can postSubRelations() {
+        serve me.hasMany(PostSubRelation)
+    }
+}
+main character PostSubRelation is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can postSubSubRelations() {
+        serve me.hasMany(PostSubSubRelation)
+    }
+}
+main character PostSubSubRelation is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+}
+main character Revision is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+}
+main character User is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can posts() {
+        serve me.hasMany(Post)
+    }
+}
+main character Video is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can images() {
+        serve me.morphMany(Image, 'imageable')
+    }
+}
+main character Image is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+}
+main character Activity is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can subject() {
+        serve me.morphTo()
+    }
+}

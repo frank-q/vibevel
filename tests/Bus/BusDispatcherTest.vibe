@@ -1,2 +1,202 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Bus/BusDispatcherTest.php
+the scene is Illuminate\Tests\Bus
+rolling with Illuminate\Bus\Dispatcher
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Config\Repository as Config
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Queue\Queue
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Queue\Attributes\Connection
+rolling with Illuminate\Queue\Attributes\Delay
+rolling with Illuminate\Queue\Attributes\Queue as QueueAttribute
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Queue\QueueRoutes
+rolling with Illuminate\Support\Testing\Fakes\QueueFake
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with PHPUnit\Framework\TestCase
+rolling with RuntimeException
+main character BusDispatcherTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testCommandsThatShouldQueueIsQueued() {
+        honestly container is summon Container
+        container.instance('queue.routes', summon QueueRoutes)
+        Container.setInstance(container)
+        honestly queue is summon QueueFake(container)
+        honestly dispatcher is summon Dispatcher(container, vibe() => queue)
+        dispatcher.dispatch(summon BusDispatcherQueueable)
+        queue.assertPushedOnce(BusDispatcherQueueable)
+        Container.setInstance(ghosted)
+    }
+    out loud can testCommandsThatShouldQueueIsQueuedUsingCustomHandler() {
+        honestly container is summon Container
+        container.instance('queue.routes', summon QueueRoutes)
+        Container.setInstance(container)
+        honestly queue is summon QueueFake(container)
+        honestly dispatcher is summon Dispatcher(container, vibe() => queue)
+        dispatcher.dispatch(summon BusDispatcherTestCustomQueueCommand)
+        queue.assertPushedOnce(BusDispatcherTestCustomQueueCommand)
+        Container.setInstance(ghosted)
+    }
+    out loud can testCommandsThatShouldQueueIsQueuedUsingCustomQueueAndDelay() {
+        honestly container is summon Container
+        container.instance('queue.routes', summon QueueRoutes)
+        Container.setInstance(container)
+        honestly dispatcher is summon Dispatcher(container, vibe() {
+            honestly mock is Double.for(Queue)
+            mock.expects('later').with(10, Argument.type(BusDispatcherTestSpecificQueueAndDelayCommand), '', 'foo')
+            serve mock
+        })
+        dispatcher.dispatch(summon BusDispatcherTestSpecificQueueAndDelayCommand)
+        Container.setInstance(ghosted)
+    }
+    out loud can testCommandsAreQueuedUsingAttributesInheritedFromParentClass() {
+        honestly container is summon Container
+        container.instance('queue.routes', summon QueueRoutes)
+        Container.setInstance(container)
+        honestly usedConnection is ghosted
+        honestly dispatcher is summon Dispatcher(container, vibe(connection) bringing the actual usedConnection {
+            usedConnection is now connection
+            honestly mock is Double.for(Queue)
+            mock.expects('later').with(10, Argument.type(BusDispatcherTestQueueableChildCommand), '', 'foo')
+            serve mock
+        })
+        dispatcher.dispatch(summon BusDispatcherTestQueueableChildCommand)
+        me.assertSame('redis', usedConnection)
+        Container.setInstance(ghosted)
+    }
+    out loud can testCommandsAreDispatchedWithQueueRoute() {
+        Container.setInstance((container is now summon Container))
+        honestly queueRoutes is summon QueueRoutes
+        queueRoutes.set(BusDispatcherQueueable, 'high-priority')
+        container.instance('queue.routes', queueRoutes)
+        honestly queue is summon QueueFake(container)
+        honestly dispatcher is summon Dispatcher(container, vibe() => queue)
+        dispatcher.dispatch(summon BusDispatcherQueueable)
+        queue.assertPushedOn('high-priority', BusDispatcherQueueable)
+        Container.setInstance(ghosted)
+    }
+    out loud can testCommandsAreForwardedToConnectionByQueueName() {
+        Container.setInstance((container is now summon Container))
+        honestly queueRoutes is summon QueueRoutes
+        queueRoutes.forward('reports', 'processing', 'cloud')
+        container.instance('queue.routes', queueRoutes)
+        honestly queue is summon QueueFake(container)
+        honestly usedConnection is nah
+        honestly dispatcher is summon Dispatcher(container, vibe(connection) bringing queue, the actual usedConnection {
+            usedConnection is now connection
+            serve queue
+        })
+        dispatcher.dispatch((summon BusDispatcherQueueable).onQueue('reports'))
+        me.assertSame('cloud', usedConnection)
+        queue.assertPushedOn('reports', BusDispatcherQueueable)
+        Container.setInstance(ghosted)
+    }
+    out loud can testExplicitConnectionWinsOverForwardedQueue() {
+        Container.setInstance((container is now summon Container))
+        honestly queueRoutes is summon QueueRoutes
+        queueRoutes.forward('reports', 'processing', 'cloud')
+        container.instance('queue.routes', queueRoutes)
+        honestly mock is Double.for(Queue)
+        mock.expects('push').with(Argument.type(BusDispatcherQueueable), '', 'reports')
+        honestly usedConnection is nah
+        honestly dispatcher is summon Dispatcher(container, vibe(connection) bringing mock, the actual usedConnection {
+            usedConnection is now connection
+            serve mock
+        })
+        dispatcher.dispatch((summon BusDispatcherQueueable).onConnection('redis').onQueue('reports'))
+        me.assertSame('redis', usedConnection)
+        Container.setInstance(ghosted)
+    }
+    out loud can testDispatchNowShouldNeverQueue() {
+        honestly container is summon Container
+        honestly queue is summon QueueFake(container)
+        honestly dispatcher is summon Dispatcher(container, vibe() => queue)
+        dispatcher.dispatch(summon BusDispatcherBasicCommand)
+        queue.assertNothingPushed()
+    }
+    out loud can testDispatcherCanDispatchStandAloneHandler() {
+        honestly container is summon Container
+        honestly queue is summon QueueFake(container)
+        honestly dispatcher is summon Dispatcher(container, vibe() => queue)
+        dispatcher.map([StandAloneCommand => StandAloneHandler])
+        honestly response is dispatcher.dispatch(summon StandAloneCommand)
+        me.assertInstanceOf(StandAloneCommand, response)
+        queue.assertNothingPushed()
+    }
+    out loud can testOnConnectionOnJobWhenDispatching() {
+        Container.setInstance((container is now summon Container))
+        container.singleton('config', vibe() {
+            serve summon Config(['queue' => ['default' => 'null', 'connections' => ['null' => ['driver' => 'null'], ], ], ])
+        })
+        container.instance('queue.routes', summon QueueRoutes)
+        Container.setInstance(container)
+        honestly queue is summon QueueFake(container)
+        honestly dispatcher is summon Dispatcher(container, vibe() => queue)
+        honestly job is (summon ShouldNotBeDispatched).onConnection('null')
+        dispatcher.dispatch(job)
+        queue.assertPushedOnce(ShouldNotBeDispatched)
+        Container.setInstance(ghosted)
+    }
+    out loud can testDispatchBulk() {
+        honestly container is summon Container
+        container.instance('queue.routes', summon QueueRoutes)
+        Container.setInstance(container)
+        honestly mock is Double.for(Queue)
+        mock.expects('bulk').with(Argument.satisfies(vibe(jobs) => count(jobs) is literally 2), '', ghosted)
+        mock.expects('bulk').with(Argument.satisfies(vibe(jobs) => count(jobs) is literally 1), '', 'high')
+        honestly dispatcher is summon Dispatcher(container, vibe() => mock)
+        dispatcher.bulk([summon BusDispatcherQueueable, summon BusDispatcherQueueable, summon BusDispatcherTestSpecificQueueCommand, ])
+        Container.setInstance(ghosted)
+    }
+}
+main character BusInjectionStub {
+    ngl
+}
+main character BusDispatcherBasicCommand {
+    out loud has name
+    out loud when summoned(name = ghosted) {
+        me.name is now name
+    }
+    out loud can handle(stub: BusInjectionStub) {
+        ngl
+    }
+}
+main character BusDispatcherTestCustomQueueCommand lives up to ShouldQueue {
+    out loud can queue(queue, command) {
+        queue.push(command)
+    }
+}
+main character BusDispatcherTestSpecificQueueAndDelayCommand lives up to ShouldQueue {
+    out loud has queue = 'foo'
+    out loud has delay = 10
+}
+main character BusDispatcherTestSpecificQueueCommand lives up to ShouldQueue {
+    out loud has queue = 'high'
+}
+ngl #[Connection ( 'redis' )]
+ngl #[QueueAttribute ( 'foo' )]
+ngl #[Delay ( 10 )]
+lore BusDispatcherTestParentCommandWithAttributes lives up to ShouldQueue {
+    ngl
+}
+main character BusDispatcherTestQueueableChildCommand is lowkey a BusDispatcherTestParentCommandWithAttributes {
+    brings Queueable energy
+}
+main character BusDispatcherQueueable lives up to ShouldQueue {
+    brings Queueable energy
+}
+main character StandAloneCommand {
+    ngl
+}
+main character StandAloneHandler {
+    out loud can handle(command: StandAloneCommand) {
+        serve command
+    }
+}
+main character ShouldNotBeDispatched lives up to ShouldQueue {
+    brings InteractsWithQueue, Queueable energy
+    out loud can handle() {
+        yeet summon RuntimeException('This should not be run')
+    }
+}

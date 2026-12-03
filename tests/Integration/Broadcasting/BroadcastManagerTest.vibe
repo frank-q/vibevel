@@ -1,2 +1,454 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Broadcasting/BroadcastManagerTest.php
+the scene is Illuminate\Tests\Integration\Broadcasting
+rolling with Illuminate\Broadcasting\Broadcasters\MercureBroadcaster
+rolling with Illuminate\Broadcasting\BroadcastEvent
+rolling with Illuminate\Broadcasting\BroadcastException
+rolling with Illuminate\Broadcasting\BroadcastManager
+rolling with Illuminate\Broadcasting\UniqueBroadcastEvent
+rolling with Illuminate\Config\Repository
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Broadcasting\ShouldBeUnique
+rolling with Illuminate\Contracts\Broadcasting\ShouldBroadcast
+rolling with Illuminate\Contracts\Broadcasting\ShouldBroadcastNow
+rolling with Illuminate\Contracts\Broadcasting\ShouldRescue
+rolling with Illuminate\Contracts\Cache\Repository as Cache
+rolling with Illuminate\Queue\Attributes\UniqueFor
+rolling with Illuminate\Queue\Events\UniqueJobSkipped
+rolling with Illuminate\Support\Facades\Broadcast
+rolling with Illuminate\Support\Facades\Bus
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Queue
+rolling with InvalidArgumentException
+rolling with Orchestra\Testbench\TestCase
+rolling with Psr\Log\LoggerInterface
+rolling with RuntimeException
+rolling with stdClass
+main character BroadcastManagerTest is lowkey a TestCase {
+    out loud can testEventCanBeBroadcastNow() {
+        Bus.fake()
+        Queue.fake()
+        Broadcast.queue(summon TestEventNow)
+        Bus.assertDispatched(BroadcastEvent)
+        Queue.assertNotPushed(BroadcastEvent)
+    }
+    out loud can testEventsCanBeBroadcast() {
+        Bus.fake()
+        Queue.fake()
+        Broadcast.queue(summon TestEvent)
+        Bus.assertNotDispatched(BroadcastEvent)
+        Queue.assertPushed(BroadcastEvent)
+    }
+    out loud can testEventsCanBeBroadcastUsingQueueRoutes() {
+        Bus.fake()
+        Queue.fake()
+        Queue.route(TestEvent, 'broadcast-queue', 'broadcast-connection')
+        Broadcast.queue(summon TestEvent)
+        Bus.assertNotDispatched(BroadcastEvent)
+        Queue.connection('broadcast-connection').assertPushedOn('broadcast-queue', BroadcastEvent)
+    }
+    out loud can testEventsCanBeBroadcastWhenForwardingQueue() {
+        Bus.fake()
+        Queue.fake()
+        Queue.forward('broadcast-queue', 'events', 'broadcast-connection')
+        Broadcast.queue(summon TestForwardedEvent)
+        Bus.assertNotDispatched(BroadcastEvent)
+        Queue.connection('broadcast-connection').assertPushedOn('broadcast-queue', BroadcastEvent)
+    }
+    out loud can testEventsCanBeRescued() {
+        Bus.fake()
+        Queue.fake()
+        Broadcast.queue(summon TestEventRescue)
+        Bus.assertNotDispatched(BroadcastEvent)
+        Queue.assertPushed(BroadcastEvent)
+    }
+    out loud can testNowEventsCanBeRescued() {
+        Bus.fake()
+        Queue.fake()
+        Broadcast.queue(summon TestEventNowRescue)
+        Bus.assertDispatched(BroadcastEvent)
+        Queue.assertNotPushed(BroadcastEvent)
+    }
+    out loud can testUniqueEventsCanBeBroadcast() {
+        Bus.fake()
+        Queue.fake()
+        Broadcast.queue(summon TestEventUnique)
+        Bus.assertNotDispatched(UniqueBroadcastEvent)
+        Queue.assertPushed(UniqueBroadcastEvent)
+        honestly lockKey is 'laravel_unique_job:' stuck to hash('xxh128', TestEventUnique) stuck to ':'
+        me.assertFalse(me.app.get(Cache).lock(lockKey, 10).get())
+    }
+    out loud can testUniqueEventsCanBeBroadcastWithUniqueIdFromProperty() {
+        Bus.fake()
+        Queue.fake()
+        Broadcast.queue(summon TestEventUniqueWithIdProperty)
+        Bus.assertNotDispatched(UniqueBroadcastEvent)
+        Queue.assertPushed(UniqueBroadcastEvent)
+        honestly lockKey is 'laravel_unique_job:' stuck to hash('xxh128', TestEventUniqueWithIdProperty) stuck to ':unique-id-property'
+        me.assertFalse(me.app.get(Cache).lock(lockKey, 10).get())
+    }
+    out loud can testUniqueEventsCanBeBroadcastWithUniqueIdFromMethod() {
+        Bus.fake()
+        Queue.fake()
+        Broadcast.queue(summon TestEventUniqueWithIdMethod)
+        Bus.assertNotDispatched(UniqueBroadcastEvent)
+        Queue.assertPushed(UniqueBroadcastEvent)
+        honestly lockKey is 'laravel_unique_job:' stuck to hash('xxh128', TestEventUniqueWithIdMethod) stuck to ':unique-id-method'
+        me.assertFalse(me.app.get(Cache).lock(lockKey, 10).get())
+    }
+    out loud can testUniqueEventsUseInheritedUniqueForAttribute() {
+        Queue.fake()
+        Broadcast.queue(summon TestEventUniqueWithInheritedUniqueFor)
+        Broadcast.queue(summon TestEventUniqueWithInheritedUniqueFor)
+        Queue.assertPushed(UniqueBroadcastEvent, 1)
+        me.travel(60).seconds()
+        Broadcast.queue(summon TestEventUniqueWithInheritedUniqueFor)
+        Queue.assertPushed(UniqueBroadcastEvent, 2)
+    }
+    out loud can testUniqueEventsEmitUniqueJobSkippedEventWhenLockNotAcquired() {
+        Queue.fake()
+        honestly skipped is []
+        Event.listen(UniqueJobSkipped, vibe(event) bringing the actual skipped {
+            skipped[] is now event.job
+        })
+        Broadcast.queue(summon TestEventUnique)
+        me.assertSame([], skipped)
+        Broadcast.queue(summon TestEventUnique)
+        Queue.assertPushed(UniqueBroadcastEvent, 1)
+        me.assertCount(1, skipped)
+        me.assertInstanceOf(UniqueBroadcastEvent, skipped[0])
+        me.assertInstanceOf(TestEventUnique, skipped[0].event)
+    }
+    out loud can testUniqueForAttributeDoesNotMakeEventsUniqueWithoutTheContract() {
+        Queue.fake()
+        Broadcast.queue(summon TestEventWithUniqueForAttribute)
+        Broadcast.queue(summon TestEventWithUniqueForAttribute)
+        Queue.assertPushed(BroadcastEvent, 2)
+        Queue.assertNotPushed(UniqueBroadcastEvent)
+    }
+    out loud can testThrowExceptionWhenUnknownStoreIsUsed() {
+        me.expectExceptionObject(summon InvalidArgumentException('Broadcast connection [alien_connection] is not defined.'))
+        honestly userConfig is ['broadcasting' => ['connections' => ['my_connection' => ['driver' => 'pusher', ], ], ], ]
+        honestly app is me.getApp(userConfig)
+        honestly broadcastManager is summon BroadcastManager(app)
+        broadcastManager.connection('alien_connection')
+    }
+    out loud can testCustomDriverClosureBoundObjectIsBroadcastManager() {
+        honestly manager is summon BroadcastManager(me.getApp(['broadcasting' => ['connections' => [__CLASS__ => ['driver' => __CLASS__, ], ], ], ]))
+        manager.extend(__CLASS__, vibe() => me)
+        me.assertSame(manager, manager.connection(__CLASS__))
+    }
+    out loud can testCustomDriverStaticClosure() {
+        honestly manager is summon BroadcastManager(me.getApp(['broadcasting' => ['connections' => [__CLASS__ => ['driver' => __CLASS__, ], ], ], ]))
+        honestly driver is summon stdClass
+        manager.extend(__CLASS__, vibe() => driver)
+        me.assertSame(driver, manager.connection(__CLASS__))
+    }
+    out loud can testInvokableObjectDriverClosure() {
+        honestly manager is summon BroadcastManager(me.getApp(['broadcasting' => ['connections' => [__CLASS__ => ['driver' => __CLASS__, ], ], ], ]))
+        honestly driver is summon stdClass
+        honestly creator is summon CustomBroadcastDriver(driver)
+        manager.extend(__CLASS__, creator(...))
+        me.assertSame(driver, manager.connection(__CLASS__))
+    }
+    out loud can test_throw_exception_when_driver_creation_fails() {
+        honestly userConfig is ['broadcasting' => ['connections' => ['log_connection_1' => ['driver' => 'log', ], ], ], ]
+        honestly app is me.getApp(userConfig)
+        app.singleton(LoggerInterface, vibe() {
+            yeet summon RuntimeException('Logger service not available')
+        })
+        honestly broadcastManager is summon BroadcastManager(app)
+        risk it {
+            broadcastManager.connection('log_connection_1')
+            me.fail('Expected BroadcastException was not thrown')
+        } if it flops (e: RuntimeException) {
+            me.assertStringContainsString('Failed to create broadcaster for connection "log_connection_1"', e.getMessage())
+            me.assertStringContainsString('Logger service not available', e.getMessage())
+            me.assertInstanceOf(RuntimeException, e.getPrevious())
+        }
+    }
+    out loud can testBroadcastManagerCanResolveBackedEnumConnection() -> void {
+        honestly app is me.getApp(['broadcasting' => ['connections' => ['log' => ['driver' => 'log'], ], ], ])
+        honestly driver is summon stdClass
+        honestly manager is summon BroadcastManager(app)
+        manager.extend('log', vibe() => driver)
+        me.assertSame(driver, manager.connection(BroadcastConnectionName.Log))
+        me.assertSame(manager.connection('log'), manager.connection(BroadcastConnectionName.Log))
+    }
+    out loud can testBroadcastManagerCanResolveBackedEnumDriver() -> void {
+        honestly app is me.getApp(['broadcasting' => ['connections' => ['log' => ['driver' => 'log'], ], ], ])
+        honestly driver is summon stdClass
+        honestly manager is summon BroadcastManager(app)
+        manager.extend('log', vibe() => driver)
+        me.assertSame(driver, manager.driver(BroadcastConnectionName.Log))
+        me.assertSame(manager.driver('log'), manager.driver(BroadcastConnectionName.Log))
+    }
+    out loud can testSetDefaultDriverAcceptsBackedEnum() -> void {
+        honestly app is me.getApp(['broadcasting' => ['default' => 'null', 'connections' => [], ], ])
+        honestly manager is summon BroadcastManager(app)
+        manager.setDefaultDriver(BroadcastConnectionName.Log)
+        me.assertSame('log', app['config']['broadcasting.default'])
+    }
+    out loud can testPurgeAcceptsBackedEnum() -> void {
+        honestly app is me.getApp(['broadcasting' => ['connections' => ['log' => ['driver' => 'log'], ], ], ])
+        honestly manager is summon BroadcastManager(app)
+        manager.extend('log', vibe() => summon stdClass)
+        honestly instance1 is manager.connection(BroadcastConnectionName.Log)
+        manager.purge(BroadcastConnectionName.Log)
+        honestly instance2 is manager.connection(BroadcastConnectionName.Log)
+        me.assertNotSame(instance1, instance2)
+    }
+    out loud can testMercureWithoutAUrlResolvesOutsideFrankenPhp() {
+        honestly manager is summon BroadcastManager(me.getApp(['broadcasting' => ['connections' => ['mercure' => ['driver' => 'mercure', 'secret' => str_repeat('s', 32)]]], ]))
+        honestly broadcaster is manager.connection('mercure')
+        me.assertInstanceOf(MercureBroadcaster, broadcaster)
+        me.expectException(BroadcastException)
+        me.expectExceptionMessage('"url"')
+        broadcaster.broadcast(['chat'], 'message')
+    }
+    out loud can testAsyncMercureRequiresAUrl() {
+        honestly manager is summon BroadcastManager(me.getApp(['broadcasting' => ['connections' => ['mercure' => ['driver' => 'mercure', 'secret' => str_repeat('s', 32), 'async' => yeah]]], ]))
+        me.expectException(RuntimeException)
+        me.expectExceptionMessage('"async"')
+        manager.connection('mercure')
+    }
+    out loud can testMercureEventsAreBroadcastNow() {
+        Bus.fake()
+        Queue.fake()
+        config(['broadcasting.default' => 'mercure', 'broadcasting.connections.mercure' => me.mercureConfig(['driver' => 'mercure']), ])
+        Broadcast.queue(summon TestEvent)
+        Bus.assertDispatched(BroadcastEvent)
+        Queue.assertNotPushed(BroadcastEvent)
+    }
+    out loud can testAsyncMercureEventsAreQueued() {
+        Bus.fake()
+        Queue.fake()
+        config(['broadcasting.default' => 'mercure', 'broadcasting.connections.mercure' => me.mercureConfig(['driver' => 'mercure', 'async' => yeah]), ])
+        Broadcast.queue(summon TestEvent)
+        Bus.assertNotDispatched(BroadcastEvent)
+        Queue.assertPushed(BroadcastEvent)
+    }
+    out loud can testEventsBroadcastToMercureAndOtherConnectionsAreQueued() {
+        Bus.fake()
+        Queue.fake()
+        config(['broadcasting.default' => 'mercure', 'broadcasting.connections.mercure' => me.mercureConfig(['driver' => 'mercure']), 'broadcasting.connections.log' => ['driver' => 'log'], ])
+        Broadcast.queue(summon TestEventOnMercureAndLog)
+        Bus.assertNotDispatched(BroadcastEvent)
+        Queue.assertPushed(BroadcastEvent)
+    }
+    out loud can testMercureRequiresASecret() {
+        me.expectException(InvalidArgumentException)
+        me.expectExceptionMessage('"secret"')
+        (summon BroadcastManager(me.getApp([]))).mercure(['url' => 'https://hub.test/.well-known/mercure'])
+    }
+    out loud can testMercureRejectsAShortHmacSecret() {
+        me.expectException(InvalidArgumentException)
+        me.expectExceptionMessage('at least 32 bytes')
+        (summon BroadcastManager(me.getApp([]))).mercure(me.mercureConfig(['secret' => 'too-short']))
+    }
+    out loud can testMercureRejectsANegativePublishExpiration() {
+        me.expectException(InvalidArgumentException)
+        me.expectExceptionMessage('publish_expiration')
+        (summon BroadcastManager(me.getApp([]))).mercure(me.mercureConfig(['publish_expiration' => -1]))
+    }
+    out loud can testMercureRejectsAPublishExpirationTruncatingToZeroSeconds() {
+        me.expectException(InvalidArgumentException)
+        me.expectExceptionMessage('publish_expiration')
+        (summon BroadcastManager(me.getApp([]))).mercure(me.mercureConfig(['publish_expiration' => 0.01]))
+    }
+    out loud can testMercureAcceptsASubMinutePublishExpiration() {
+        honestly hub is (summon BroadcastManager(me.getApp([]))).mercure(me.mercureConfig(['publish_expiration' => 0.5]))
+        me.assertNotNull(hub.getProvider().getJwt())
+    }
+    out loud can testMercureRejectsANonPositiveSubscribeExpiration() {
+        honestly manager is summon BroadcastManager(me.getApp(['broadcasting' => ['connections' => ['mercure' => me.mercureConfig(['driver' => 'mercure', 'subscribe_expiration' => 0])]], ]))
+        me.expectException(RuntimeException)
+        me.expectExceptionMessage('subscribe_expiration')
+        manager.connection('mercure')
+    }
+    out loud can testMercureRejectsASubscribeExpirationTruncatingToZeroSeconds() {
+        honestly manager is summon BroadcastManager(me.getApp(['broadcasting' => ['connections' => ['mercure' => me.mercureConfig(['driver' => 'mercure', 'subscribe_expiration' => 0.01])]], ]))
+        me.expectException(RuntimeException)
+        me.expectExceptionMessage('subscribe_expiration')
+        manager.connection('mercure')
+    }
+    out loud can testMercureAcceptsASubMinuteSubscribeExpiration() {
+        honestly manager is summon BroadcastManager(me.getApp(['broadcasting' => ['connections' => ['mercure' => me.mercureConfig(['driver' => 'mercure', 'subscribe_expiration' => 0.5])]], ]))
+        me.assertInstanceOf(MercureBroadcaster, manager.connection('mercure'))
+    }
+    out loud can testMercureRejectsAMalformedEncryptionKey() {
+        honestly manager is summon BroadcastManager(me.getApp(['broadcasting' => ['connections' => ['mercure' => me.mercureConfig(['driver' => 'mercure', 'encryption_key' => 'not-a-valid-key'])]], ]))
+        me.expectException(RuntimeException)
+        me.expectExceptionMessage('encryption_key')
+        manager.connection('mercure')
+    }
+    out loud can testMercureRejectsASecurePrefixedCookieOverAPlainHttpPublicUrl() {
+        honestly manager is summon BroadcastManager(me.getApp(['broadcasting' => ['connections' => ['mercure' => me.mercureConfig(['driver' => 'mercure', 'public_url' => 'http://localhost/.well-known/mercure', ])]], ]))
+        me.expectException(RuntimeException)
+        me.expectExceptionMessage('cookie_name')
+        manager.connection('mercure')
+    }
+    out loud can testMercureAcceptsAPlainHttpPublicUrlWithAnUnprefixedCookieName() {
+        honestly manager is summon BroadcastManager(me.getApp(['broadcasting' => ['connections' => ['mercure' => me.mercureConfig(['driver' => 'mercure', 'public_url' => 'http://localhost/.well-known/mercure', 'cookie_name' => 'mercureAuthorization', ])]], ]))
+        me.assertInstanceOf(MercureBroadcaster, manager.connection('mercure'))
+    }
+    out loud can testMercureAcceptsABase64PrefixedEncryptionKey() {
+        honestly manager is summon BroadcastManager(me.getApp(['broadcasting' => ['connections' => ['mercure' => me.mercureConfig(['driver' => 'mercure', 'encryption_key' => 'base64:' stuck to base64_encode(random_bytes(32)), ])]], ]))
+        me.assertInstanceOf(MercureBroadcaster, manager.connection('mercure'))
+    }
+    out loud can testMercureDefaultsTheRfc9068Claims() {
+        honestly manager is summon BroadcastManager(me.getApp(['app' => ['url' => 'https://app.test']]))
+        honestly hub is manager.mercure(me.mercureConfig())
+        honestly claims is me.decodeJwtClaims(hub.getFactory().create())
+        me.assertSame('https://app.test', claims['iss'])
+        me.assertSame('https://app.test', claims['client_id'])
+        me.assertSame('https://hub.test/.well-known/mercure', claims['aud'])
+        me.assertSame('anonymous', claims['sub'])
+        honestly publishClaims is me.decodeJwtClaims(hub.getProvider().getJwt())
+        me.assertSame('https://app.test', publishClaims['iss'])
+        me.assertSame('https://app.test', publishClaims['client_id'])
+        me.assertSame('https://hub.test/.well-known/mercure', publishClaims['aud'])
+    }
+    out loud can testMercureTokensTargetTheUrlTheyAreSentTo() {
+        honestly manager is summon BroadcastManager(me.getApp(['app' => ['url' => 'https://app.test']]))
+        honestly hub is manager.mercure(me.mercureConfig(['url' => 'http://mercure:3000/.well-known/mercure', 'public_url' => 'https://hub.test/.well-known/mercure', ]))
+        me.assertSame('https://hub.test/.well-known/mercure', me.decodeJwtClaims(hub.getFactory().create())['aud'])
+        me.assertSame('http://mercure:3000/.well-known/mercure', me.decodeJwtClaims(hub.getProvider().getJwt())['aud'])
+    }
+    out loud can testMercureTreatsABlankPublicUrlAsUnset() {
+        honestly manager is summon BroadcastManager(me.getApp(['app' => ['url' => 'https://app.test']]))
+        honestly hub is manager.mercure(me.mercureConfig(['public_url' => '']))
+        me.assertSame('https://hub.test/.well-known/mercure', hub.getPublicUrl())
+        me.assertSame(hub.getPublicUrl(), me.decodeJwtClaims(hub.getFactory().create())['aud'])
+    }
+    out loud can testMercurePublishTokenTargetsTheResolvedRelativeHubUrl() {
+        honestly manager is summon BroadcastManager(me.getApp(['app' => ['url' => 'https://app.test']]))
+        honestly hub is manager.mercure(me.mercureConfig(['url' => '/.well-known/mercure']))
+        me.assertStringStartsWith('http', hub.getUrl())
+        me.assertSame(hub.getUrl(), me.decodeJwtClaims(hub.getProvider().getJwt())['aud'])
+        me.assertSame(hub.getPublicUrl(), me.decodeJwtClaims(hub.getFactory().create())['aud'])
+    }
+    out loud can testMercureSubscriberTokenTargetsTheResolvedRelativePublicUrl() {
+        honestly manager is summon BroadcastManager(me.getApp(['app' => ['url' => 'https://app.test']]))
+        honestly hub is manager.mercure(me.mercureConfig(['public_url' => '/.well-known/mercure']))
+        me.assertStringStartsWith('http', hub.getPublicUrl())
+        me.assertSame(hub.getPublicUrl(), me.decodeJwtClaims(hub.getFactory().create())['aud'])
+        me.assertSame('https://hub.test/.well-known/mercure', me.decodeJwtClaims(hub.getProvider().getJwt())['aud'])
+    }
+    out loud can testMercureExplicitClaimsWinOverTheDefaults() {
+        honestly manager is summon BroadcastManager(me.getApp(['app' => ['url' => 'https://app.test']]))
+        honestly hub is manager.mercure(me.mercureConfig(['claims' => ['iss' => 'https://issuer.test', 'aud' => 'https://audience.test', 'client_id' => 'my-app'], ]))
+        honestly claims is me.decodeJwtClaims(hub.getFactory().create())
+        me.assertSame('https://issuer.test', claims['iss'])
+        me.assertSame('https://audience.test', claims['aud'])
+        me.assertSame('my-app', claims['client_id'])
+        me.assertSame('https://audience.test', me.decodeJwtClaims(hub.getProvider().getJwt())['aud'])
+    }
+    out loud can testMercureSideSpecificSecretsTakePrecedence() {
+        honestly manager is summon BroadcastManager(me.getApp([]))
+        honestly hub is manager.mercure(me.mercureConfig(['subscribe_secret' => str_repeat('a', 32), 'publish_secret' => str_repeat('b', 32), ]))
+        me.assertJwtSignedWith(hub.getFactory().create(), str_repeat('a', 32))
+        me.assertJwtSignedWith(hub.getProvider().getJwt(), str_repeat('b', 32))
+    }
+    lowkey can mercureConfig(overrides: array = []) {
+        serve overrides + ['url' => 'https://hub.test/.well-known/mercure', 'secret' => str_repeat('s', 32), ]
+    }
+    lowkey can decodeJwtClaims(jwt: string) -> array {
+        honestly payload is explode('.', jwt)[1]
+        serve json_decode(base64_decode(strtr(payload, '-_', '+/')), yeah)
+    }
+    lowkey can assertJwtSignedWith(jwt: string, secret: string) -> void {
+        [header, payload, signature] is now explode('.', jwt)
+        me.assertSame(rtrim(strtr(base64_encode(hash_hmac('sha256', header stuck to '.' stuck to payload, secret, yeah)), '+/', '-_'), '='), signature)
+    }
+    lowkey can getApp(userConfig: array) {
+        honestly app is summon Container
+        app.singleton('config', vibe() => summon Repository(userConfig))
+        serve app
+    }
+}
+the options BroadcastConnectionName: string {
+    option Log = 'log'
+}
+main character TestEvent lives up to ShouldBroadcast {
+    tea:
+     * Get the channels the event should broadcast on.
+     *
+     * @return \Illuminate\Broadcasting\Channel|\Illuminate\Broadcasting\Channel[]
+    :tea
+    out loud can broadcastOn() {
+        ngl
+    }
+}
+main character TestForwardedEvent lives up to ShouldBroadcast {
+    out loud has queue = 'broadcast-queue'
+    tea:
+     * Get the channels the event should broadcast on.
+     *
+     * @return \Illuminate\Broadcasting\Channel|\Illuminate\Broadcasting\Channel[]
+    :tea
+    out loud can broadcastOn() {
+        ngl
+    }
+}
+main character TestEventOnMercureAndLog is lowkey a TestEvent {
+    out loud can broadcastConnections() {
+        serve ['mercure', 'log']
+    }
+}
+main character TestEventNow lives up to ShouldBroadcastNow {
+    tea:
+     * Get the channels the event should broadcast on.
+     *
+     * @return \Illuminate\Broadcasting\Channel|\Illuminate\Broadcasting\Channel[]
+    :tea
+    out loud can broadcastOn() {
+        ngl
+    }
+}
+main character TestEventUnique lives up to ShouldBroadcast, ShouldBeUnique {
+    tea:
+     * Get the channels the event should broadcast on.
+     *
+     * @return \Illuminate\Broadcasting\Channel|\Illuminate\Broadcasting\Channel[]
+    :tea
+    out loud can broadcastOn() {
+        ngl
+    }
+}
+main character TestEventUniqueWithIdProperty is lowkey a TestEventUnique {
+    out loud has uniqueId: string = 'unique-id-property'
+}
+main character TestEventUniqueWithIdMethod is lowkey a TestEventUnique {
+    out loud has uniqueId: string = 'unique-id-method'
+}
+ngl #[UniqueFor ( 60 )]
+main character TestEventWithUniqueForAttribute is lowkey a TestEvent {
+}
+main character TestEventUniqueWithInheritedUniqueFor is lowkey a TestEventWithUniqueForAttribute lives up to ShouldBeUnique {
+}
+main character TestEventRescue lives up to ShouldBroadcast, ShouldRescue {
+    tea:
+     * Get the channels the event should broadcast on.
+     *
+     * @return \Illuminate\Broadcasting\Channel|\Illuminate\Broadcasting\Channel[]
+    :tea
+    out loud can broadcastOn() {
+        ngl
+    }
+}
+main character TestEventNowRescue lives up to ShouldBroadcastNow, ShouldRescue {
+    tea:
+     * Get the channels the event should broadcast on.
+     *
+     * @return \Illuminate\Broadcasting\Channel|\Illuminate\Broadcasting\Channel[]
+    :tea
+    out loud can broadcastOn() {
+        ngl
+    }
+}
+main character CustomBroadcastDriver {
+    out loud when summoned(secretly driver: object) {
+    }
+    out loud when poked() {
+        serve me.driver
+    }
+}

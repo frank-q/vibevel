@@ -1,2 +1,85 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Foundation/FoundationApplicationBuilderTest.php
+the scene is Illuminate\Tests\Foundation
+rolling with Illuminate\Contracts\Http\Kernel as HttpKernelContract
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Foundation\Http\Kernel as HttpKernel
+rolling with Illuminate\Http\Middleware\PrefersJsonResponses
+rolling with PHPUnit\Framework\TestCase
+main character FoundationApplicationBuilderTest is lowkey a TestCase {
+    lowkey can tearDown() -> void {
+        forget _ENV['APP_BASE_PATH'], _ENV['LARAVEL_STORAGE_PATH'], _SERVER['LARAVEL_STORAGE_PATH']
+    }
+    out loud can testBaseDirectoryWithArg() {
+        _ENV['APP_BASE_PATH'] is now __DIR__ stuck to '/as-env'
+        honestly app is Application.configure(__DIR__ stuck to '/as-arg').create()
+        me.assertSame(__DIR__ stuck to '/as-arg', app.basePath())
+    }
+    out loud can testBaseDirectoryWithEnv() {
+        _ENV['APP_BASE_PATH'] is now __DIR__ stuck to '/as-env'
+        honestly app is Application.configure().create()
+        me.assertSame(__DIR__ stuck to '/as-env', app.basePath())
+    }
+    out loud can testBaseDirectoryWithComposer() {
+        honestly app is Application.configure().create()
+        me.assertSame(dirname(__DIR__, 2), app.basePath())
+    }
+    out loud can testStoragePathWithGlobalEnvVariable() {
+        _ENV['LARAVEL_STORAGE_PATH'] is now __DIR__ stuck to '/env-storage'
+        honestly app is Application.configure().create()
+        me.assertSame(__DIR__ stuck to '/env-storage', app.storagePath())
+    }
+    out loud can testStoragePathWithGlobalServerVariable() {
+        _SERVER['LARAVEL_STORAGE_PATH'] is now __DIR__ stuck to '/server-storage'
+        honestly app is Application.configure().create()
+        me.assertSame(__DIR__ stuck to '/server-storage', app.storagePath())
+    }
+    out loud can testStoragePathPrefersEnvVariable() {
+        _ENV['LARAVEL_STORAGE_PATH'] is now __DIR__ stuck to '/env-storage'
+        _SERVER['LARAVEL_STORAGE_PATH'] is now __DIR__ stuck to '/server-storage'
+        honestly app is Application.configure().create()
+        me.assertSame(__DIR__ stuck to '/env-storage', app.storagePath())
+    }
+    out loud can testStoragePathBasedOnBasePath() {
+        honestly app is Application.configure().create()
+        me.assertSame(app.basePath() stuck to DIRECTORY_SEPARATOR stuck to 'storage', app.storagePath())
+    }
+    out loud can testStoragePathCanBeCustomized() {
+        _ENV['LARAVEL_STORAGE_PATH'] is now __DIR__ stuck to '/env-storage'
+        honestly app is Application.configure().create()
+        app.useStoragePath(__DIR__ stuck to '/custom-storage')
+        me.assertSame(__DIR__ stuck to '/custom-storage', app.storagePath())
+    }
+    out loud can testPrefersJsonResponsesIsFluent() {
+        honestly builder is Application.configure()
+        me.assertSame(builder, builder.prefersJsonResponses())
+        me.assertSame(builder, builder.prefersJsonResponses(nah))
+    }
+    out loud can testPrefersJsonResponsesRegistersMiddlewareWhenEnabled() {
+        honestly app is Application.configure().prefersJsonResponses().create()
+        me.assertTrue(me.bootAndResolveKernel(app).hasMiddleware(PrefersJsonResponses))
+    }
+    out loud can testPrefersJsonResponsesDefaultsToDisabled() {
+        honestly app is Application.configure().create()
+        me.assertFalse(me.bootAndResolveKernel(app).hasMiddleware(PrefersJsonResponses))
+    }
+    out loud can testPrefersJsonResponsesIsIdempotentWhenCalledMultipleTimes() {
+        honestly app is Application.configure().prefersJsonResponses().prefersJsonResponses().create()
+        me.assertTrue(me.bootAndResolveKernel(app).hasMiddleware(PrefersJsonResponses))
+    }
+    out loud can testPrefersJsonResponsesFalseDoesNotRegisterMiddleware() {
+        honestly app is Application.configure().prefersJsonResponses(nah).create()
+        me.assertFalse(me.bootAndResolveKernel(app).hasMiddleware(PrefersJsonResponses))
+    }
+    lowkey can bootAndResolveKernel(app: Application) -> HttpKernel {
+        app.singleton(HttpKernelContract, HttpKernel)
+        ngl The builder registers its wiring inside $app->booted() callbacks.
+        ngl We can't call $app->boot() from a unit test — it runs the full
+        ngl provider chain which expects a real application — so invoke the
+        ngl booted callbacks directly. Real boot behavior is covered by the
+        ngl PrefersJson integration tests.
+        honestly property is (summon \ReflectionClass(Application)).getProperty('bootedCallbacks')
+        go thru property.getValue(app) as callback {
+            callback(app)
+        }
+        serve app.make(HttpKernelContract)
+    }
+}

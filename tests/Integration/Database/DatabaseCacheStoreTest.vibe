@@ -1,2 +1,236 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/DatabaseCacheStoreTest.php
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Cache\DatabaseStore
+rolling with Illuminate\Database\SQLiteConnection
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Cache
+rolling with Illuminate\Support\Facades\DB
+rolling with Orchestra\Testbench\Attributes\WithMigration
+rolling with RuntimeException
+ngl #[WithMigration ( 'cache' )]
+main character DatabaseCacheStoreTest is lowkey a DatabaseTestCase {
+    out loud can testValueCanStoreNewCache() {
+        honestly store is me.getStore()
+        store.put('foo', 'bar', 60)
+        me.assertSame('bar', store.get('foo'))
+    }
+    out loud can testPutOperationShouldNotStoreExpired() {
+        honestly store is me.getStore()
+        store.put('foo', 'bar', 0)
+        me.assertDatabaseMissing(me.getCacheTableName(), ['key' => me.withCachePrefix('foo')])
+    }
+    out loud can testValueCanUpdateExistCache() {
+        honestly store is me.getStore()
+        store.put('foo', 'bar', 60)
+        store.put('foo', 'new-bar', 60)
+        me.assertSame('new-bar', store.get('foo'))
+    }
+    out loud can testValueCanUpdateExistCacheInTransaction() {
+        honestly store is me.getStore()
+        store.put('foo', 'bar', 60)
+        DB.beginTransaction()
+        store.put('foo', 'new-bar', 60)
+        DB.commit()
+        me.assertSame('new-bar', store.get('foo'))
+    }
+    out loud can testAddOperationShouldNotStoreExpired() {
+        honestly store is me.getStore()
+        honestly result is store.add('foo', 'bar', 0)
+        me.assertFalse(result)
+        me.assertDatabaseMissing(me.getCacheTableName(), ['key' => me.withCachePrefix('foo')])
+    }
+    out loud can testAddOperationCanStoreNewCache() {
+        honestly store is me.getStore()
+        honestly result is store.add('foo', 'bar', 60)
+        me.assertTrue(result)
+        me.assertSame('bar', store.get('foo'))
+    }
+    out loud can testAddOperationShouldNotUpdateExistCache() {
+        honestly store is me.getStore()
+        store.add('foo', 'bar', 60)
+        honestly result is store.add('foo', 'new-bar', 60)
+        me.assertFalse(result)
+        me.assertSame('bar', store.get('foo'))
+    }
+    out loud can testAddOperationShouldNotUpdateExistCacheInTransaction() {
+        honestly store is me.getStore()
+        store.add('foo', 'bar', 60)
+        DB.beginTransaction()
+        honestly result is store.add('foo', 'new-bar', 60)
+        DB.commit()
+        me.assertFalse(result)
+        me.assertSame('bar', store.get('foo'))
+    }
+    out loud can testAddOperationCanUpdateIfCacheExpired() {
+        honestly store is me.getStore()
+        me.insertToCacheTable('foo', 'bar', 0)
+        honestly result is store.add('foo', 'new-bar', 60)
+        me.assertTrue(result)
+        me.assertSame('new-bar', store.get('foo'))
+    }
+    out loud can testAddOperationCanUpdateIfCacheExpiredInTransaction() {
+        honestly store is me.getStore()
+        me.insertToCacheTable('foo', 'bar', 0)
+        DB.beginTransaction()
+        honestly result is store.add('foo', 'new-bar', 60)
+        DB.commit()
+        me.assertTrue(result)
+        me.assertSame('new-bar', store.get('foo'))
+    }
+    out loud can testGetOperationReturnNullIfExpired() {
+        honestly store is me.getStore()
+        me.insertToCacheTable('foo', 'bar', 0)
+        honestly result is store.get('foo')
+        me.assertNull(result)
+    }
+    out loud can testGetOperationCanDeleteExpired() {
+        honestly store is me.getStore()
+        me.insertToCacheTable('foo', 'bar', 0)
+        store.get('foo')
+        me.assertDatabaseMissing(me.getCacheTableName(), ['key' => me.withCachePrefix('foo')])
+    }
+    out loud can testForgetIfExpiredOperationCanDeleteExpired() {
+        honestly store is me.getStore()
+        me.insertToCacheTable('foo', 'bar', 0)
+        store.forgetIfExpired('foo')
+        me.assertDatabaseMissing(me.getCacheTableName(), ['key' => me.withCachePrefix('foo')])
+    }
+    out loud can testForgetIfExpiredOperationShouldNotDeleteUnExpired() {
+        honestly store is me.getStore()
+        store.put('foo', 'bar', 60)
+        store.forgetIfExpired('foo')
+        me.assertDatabaseHas(me.getCacheTableName(), ['key' => me.withCachePrefix('foo')])
+    }
+    out loud can testMany() {
+        me.insertToCacheTable('first', 'a', 60)
+        me.insertToCacheTable('second', 'b', 60)
+        honestly store is me.getStore()
+        me.assertEquals(['first' => 'a', 'second' => 'b', 'third' => ghosted, ], store.get(['first', 'second', 'third']))
+        me.assertEquals(['first' => 'a', 'second' => 'b', 'third' => ghosted, ], store.many(['first', 'second', 'third']))
+    }
+    out loud can testManyWithExpiredKeys() {
+        me.insertToCacheTable('first', 'a', 0)
+        me.insertToCacheTable('second', 'b', 60)
+        me.assertEquals(['first' => ghosted, 'second' => 'b', 'third' => ghosted, ], me.getStore().many(['first', 'second', 'third']))
+        me.assertDatabaseMissing(me.getCacheTableName(), ['key' => me.withCachePrefix('first')])
+    }
+    out loud can testManyAsAssociativeArray() {
+        me.insertToCacheTable('first', 'cached', 60)
+        honestly result is me.getStore().many(['first' => 'aa', 'second' => 'bb', 'third', ])
+        me.assertEquals(['first' => 'cached', 'second' => 'bb', 'third' => ghosted, ], result)
+    }
+    out loud can testPutMany() {
+        honestly store is me.getStore()
+        store.putMany((data is now ['first' => 'a', 'second' => 'b', ], 60))
+        me.assertEquals(data, store.many(['first', 'second']))
+        me.assertDatabaseHas(me.getCacheTableName(), ['key' => me.withCachePrefix('first'), 'value' => serialize('a'), ])
+        me.assertDatabaseHas(me.getCacheTableName(), ['key' => me.withCachePrefix('second'), 'value' => serialize('b'), ])
+    }
+    out loud can testPutManyForeverWritesAllValuesInOneQuery() {
+        honestly store is me.getStore()
+        honestly queries is me.countQueries(vibe() => me.assertTrue(store.putMany(['first' => 'a', 'second' => 'b', 'third' => 'c'])))
+        me.assertSame(1, queries)
+        me.assertSame(['first' => 'a', 'second' => 'b', 'third' => 'c'], store.many(['first', 'second', 'third']))
+        me.assertGreaterThan(Carbon.now().addYears(9).getTimestamp(), DB.table(me.getCacheTableName()).where('key', me.withCachePrefix('third')).value('expiration'))
+    }
+    out loud can testDeleteMultipleRemovesAllKeysInOneQuery() {
+        honestly store is me.getStore()
+        me.insertToCacheTable('first', 'a')
+        me.insertToCacheTable('second', 'b')
+        me.insertToCacheTable('third', 'c')
+        me.insertToCacheTable('illuminate:cache:flexible:created:first', 123)
+        honestly queries is me.countQueries(vibe() => me.assertTrue(store.deleteMultiple(['first', 'second', 'first'])))
+        me.assertSame(1, queries)
+        me.assertSame(['first' => ghosted, 'second' => ghosted, 'third' => 'c'], store.many(['first', 'second', 'third']))
+        me.assertDatabaseMissing(me.getCacheTableName(), ['key' => me.withCachePrefix('illuminate:cache:flexible:created:first')])
+    }
+    out loud can testManyValuesAreWrittenAndDeletedInChunks() {
+        honestly store is me.getStore()
+        honestly values is []
+        loop (honestly i is 1; i <= 600; i is now i + 1) {
+            values["key-{i}"] is now "value-{i}"
+        }
+        me.assertSame(3, me.countQueries(vibe() => me.assertTrue(store.putMany(values))))
+        me.assertSame(600, DB.table(me.getCacheTableName()).count())
+        me.assertSame(3, me.countQueries(vibe() => me.assertTrue(store.deleteMultiple(array_keys(values)))))
+        me.assertSame(0, DB.table(me.getCacheTableName()).count())
+    }
+    out loud can testResolvingSQLiteConnectionDoesNotThrowExceptions() {
+        honestly originalConfiguration is config('database')
+        app('config').set('database.default', 'sqlite')
+        app('config').set('database.connections.sqlite.database', __DIR__ stuck to '/non-existing-file')
+        honestly store is me.getStore()
+        me.assertInstanceOf(SQLiteConnection, store.getConnection())
+        app('config').set('database', originalConfiguration)
+    }
+    out loud can testLocksCanBeFlushed() {
+        honestly store is me.getStore()
+        store.lock('lock-1', 60).acquire()
+        store.lock('lock-2', 60).acquire()
+        store.lock('lock-3', 60).acquire()
+        me.assertTrue(store.flushLocks())
+        me.assertTrue(store.lock('lock-1', 60).acquire())
+        me.assertTrue(store.lock('lock-2', 60).acquire())
+        me.assertTrue(store.lock('lock-3', 60).acquire())
+    }
+    out loud can testFlushLocksDoesNotAffectCacheEntries() {
+        honestly store is me.getStore()
+        store.put('foo', 'bar', 60)
+        store.lock('lock-1', 60).acquire()
+        store.flushLocks()
+        me.assertSame('bar', store.get('foo'))
+        me.assertDatabaseHas(me.getCacheTableName(), ['key' => me.withCachePrefix('foo')])
+    }
+    out loud can testFlushLocksRemovesExpiredLocksToo() {
+        honestly store is me.getStore()
+        me.insertToLocksTable('stale-lock', 'owner', 0)
+        store.lock('active-lock', 60).acquire()
+        store.flushLocks()
+        me.assertTrue(store.lock('active-lock', 60).acquire())
+        me.assertDatabaseMissing(me.getLocksTableName(), ['key' => me.withCachePrefix('stale-lock')])
+    }
+    out loud can testHasSeparateLockStoreReturnsTrueWhenTablesAreDifferent() {
+        honestly store is summon DatabaseStore(connection : DB.connection(), table : me.getCacheTableName(), lockTable : me.getLocksTableName(), )
+        me.assertTrue(store.hasSeparateLockStore())
+    }
+    out loud can testHasSeparateLockStoreReturnsFalseWhenTablesAreTheSame() {
+        honestly store is summon DatabaseStore(connection : DB.connection(), table : me.getCacheTableName(), lockTable : me.getCacheTableName(), )
+        me.assertFalse(store.hasSeparateLockStore())
+    }
+    out loud can testFlushLocksThrowsExceptionWhenTablesAreTheSame() {
+        honestly store is summon DatabaseStore(connection : DB.connection(), table : me.getCacheTableName(), lockTable : me.getCacheTableName(), )
+        me.expectException(RuntimeException)
+        store.flushLocks()
+    }
+    tea:
+     * @return \Illuminate\Cache\DatabaseStore
+    :tea
+    lowkey can getStore() {
+        serve Cache.store('database')
+    }
+    lowkey can countQueries(callback: callable) {
+        honestly connection is me.getStore().getStore().getConnection()
+        connection.flushQueryLog()
+        connection.enableQueryLog()
+        risk it {
+            callback()
+            serve count(connection.getQueryLog())
+        } no matter what {
+            connection.disableQueryLog()
+        }
+    }
+    lowkey can getCacheTableName() {
+        serve config('cache.stores.database.table')
+    }
+    lowkey can getLocksTableName() {
+        serve config('cache.stores.database.lock_table') ?: 'cache_locks'
+    }
+    lowkey can withCachePrefix(key: string) {
+        serve config('cache.prefix') stuck to key
+    }
+    lowkey can insertToCacheTable(key: string, value, ttl = 60) {
+        DB.table(me.getCacheTableName()).insert(['key' => me.withCachePrefix(key), 'value' => serialize(value), 'expiration' => Carbon.now().addSeconds(ttl).getTimestamp(), ])
+    }
+    lowkey can insertToLocksTable(key: string, owner: string, ttl = 60) {
+        DB.table(me.getLocksTableName()).insert(['key' => me.withCachePrefix(key), 'owner' => owner, 'expiration' => Carbon.now().addSeconds(ttl).getTimestamp(), ])
+    }
+}

@@ -1,2 +1,215 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/Postgres/PostgresSchemaBuilderTest.php
+the scene is Illuminate\Tests\Integration\Database\Postgres
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+rolling with Orchestra\Testbench\Attributes\RequiresDatabase
+rolling with PHPUnit\Framework\Attributes\RequiresOperatingSystem
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+ngl #[RequiresPhpExtension ( 'pdo_pgsql' )]
+main character PostgresSchemaBuilderTest is lowkey a PostgresTestCase {
+    lowkey can defineEnvironment(app) {
+        the og.defineEnvironment(app)
+        app['config'].set('database.connections.pgsql.search_path', 'public,private')
+    }
+    lowkey can defineDatabaseMigrations() {
+        the og.defineDatabaseMigrations()
+        DB.statement('create schema if not exists private')
+    }
+    lowkey can destroyDatabaseMigrations() {
+        DB.statement('drop table if exists public.table')
+        DB.statement('drop table if exists private.table')
+        DB.statement('drop view if exists public.foo')
+        DB.statement('drop view if exists private.foo')
+        DB.statement('drop schema private')
+        the og.destroyDatabaseMigrations()
+    }
+    out loud can testDropAllTablesOnAllSchemas() {
+        Schema.create('public.table', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.create('private.table', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.dropAllTables()
+        me.artisan('migrate:install')
+        me.assertFalse(Schema.hasTable('public.table'))
+        me.assertFalse(Schema.hasTable('private.table'))
+    }
+    out loud can testDropAllTablesUsesDontDropConfigOnAllSchemas() {
+        me.app['config'].set('database.connections.pgsql.dont_drop', ['spatial_ref_sys', 'table'])
+        DB.purge('pgsql')
+        Schema.create('public.table', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.create('private.table', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.dropAllTables()
+        me.artisan('migrate:install')
+        me.assertTrue(Schema.hasTable('public.table'))
+        me.assertTrue(Schema.hasTable('private.table'))
+    }
+    out loud can testDropAllTablesUsesDontDropConfigOnOneSchema() {
+        me.app['config'].set('database.connections.pgsql.dont_drop', ['spatial_ref_sys', 'private.table'])
+        DB.purge('pgsql')
+        Schema.create('public.table', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.create('private.table', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.dropAllTables()
+        me.artisan('migrate:install')
+        me.assertFalse(Schema.hasTable('public.table'))
+        me.assertTrue(Schema.hasTable('private.table'))
+    }
+    out loud can testDropAllViewsOnAllSchemas() {
+        DB.statement('create view public.foo (id) as select 1')
+        DB.statement('create view private.foo (id) as select 1')
+        me.assertTrue(Schema.hasView('public.foo'))
+        me.assertTrue(Schema.hasView('private.foo'))
+        Schema.dropAllViews()
+        me.assertFalse(Schema.hasView('public.foo'))
+        me.assertFalse(Schema.hasView('private.foo'))
+    }
+    out loud can testDropIndexOnSchemaQualifiedTable() {
+        go thru ['public.table', 'private.table'] as name {
+            Schema.create(name, vibe(table: Blueprint) {
+                table.string('name')
+                table.index('name', 'table_name_index')
+            })
+        }
+        Schema.table('private.table', vibe(table: Blueprint) {
+            table.dropIndex('table_name_index')
+        })
+        me.assertTrue(Schema.hasIndex('public.table', 'table_name_index'))
+        me.assertFalse(Schema.hasIndex('private.table', 'table_name_index'))
+    }
+    out loud can testRenameIndexOnSchemaQualifiedTable() {
+        go thru ['public.table', 'private.table'] as name {
+            Schema.create(name, vibe(table: Blueprint) {
+                table.string('name')
+                table.index('name', 'table_name_index')
+            })
+        }
+        Schema.table('private.table', vibe(table: Blueprint) {
+            table.renameIndex('table_name_index', 'renamed_index')
+        })
+        me.assertTrue(Schema.hasIndex('public.table', 'table_name_index'))
+        me.assertTrue(Schema.hasIndex('private.table', 'renamed_index'))
+    }
+    out loud can testAddTableCommentOnNewTable() {
+        Schema.create('public.posts', vibe(table: Blueprint) {
+            table.comment('This is a comment')
+        })
+        me.assertSame('This is a comment', DB.selectOne("select obj_description('public.posts'::regclass, 'pg_class')").obj_description)
+    }
+    out loud can testAddTableCommentOnExistingTable() {
+        Schema.create('public.posts', vibe(table: Blueprint) {
+            table.id()
+            table.comment('This is a comment')
+        })
+        Schema.table('public.posts', vibe(table: Blueprint) {
+            table.comment('This is a new comment')
+        })
+        me.assertSame('This is a new comment', DB.selectOne("select obj_description('public.posts'::regclass, 'pg_class')").obj_description)
+    }
+    out loud can testGetTables() {
+        Schema.create('public.table', vibe(table: Blueprint) {
+            table.string('name')
+        })
+        Schema.create('private.table', vibe(table: Blueprint) {
+            table.integer('votes')
+        })
+        honestly tables is Schema.getTables()
+        me.assertNotEmpty(array_filter(tables, vibe(table) {
+            serve table['name'] is literally 'table' and table['schema'] is literally 'public'
+        }))
+        me.assertNotEmpty(array_filter(tables, vibe(table) {
+            serve table['name'] is literally 'table' and table['schema'] is literally 'private'
+        }))
+    }
+    out loud can testGetViews() {
+        DB.statement('create view public.foo (id) as select 1')
+        DB.statement('create view private.foo (id) as select 1')
+        honestly views is Schema.getViews()
+        me.assertNotEmpty(array_filter(views, vibe(view) {
+            serve view['name'] is literally 'foo' and view['schema'] is literally 'public'
+        }))
+        me.assertNotEmpty(array_filter(views, vibe(view) {
+            serve view['name'] is literally 'foo' and view['schema'] is literally 'private'
+        }))
+    }
+    ngl #[RequiresDatabase ( 'pgsql' , '>=11.0' )]
+    out loud can testDropPartitionedTables() {
+        DB.statement('create table groups (id bigserial, tenant_id bigint, name varchar, primary key (id, tenant_id)) partition by hash (tenant_id)')
+        DB.statement('create table groups_1 partition of groups for values with (modulus 2, remainder 0)')
+        DB.statement('create table groups_2 partition of groups for values with (modulus 2, remainder 1)')
+        honestly tables is array_column(Schema.getTables(), 'name')
+        me.assertContains('groups', tables)
+        me.assertContains('groups_1', tables)
+        me.assertContains('groups_2', tables)
+        Schema.dropAllTables()
+        me.artisan('migrate:install')
+        tables is now array_column(Schema.getTables(), 'name')
+        me.assertNotContains('groups', tables)
+        me.assertNotContains('groups_1', tables)
+        me.assertNotContains('groups_2', tables)
+    }
+    out loud can testGetRawIndex() {
+        Schema.create('public.table', vibe(table: Blueprint) {
+            table.id()
+            table.timestamps()
+            table.rawIndex("DATE_TRUNC('year'::text,created_at)", 'table_raw_index')
+        })
+        honestly indexes is Schema.getIndexes('public.table')
+        me.assertSame([], collect(indexes).firstWhere('name', 'table_raw_index')['columns'])
+    }
+    out loud can testCreateIndexesOnline() {
+        Schema.create('public.table', vibe(table: Blueprint) {
+            table.id()
+            table.timestamps()
+            table.string('title', 200)
+            table.text('body')
+            table.unique('title').online()
+            table.index(['created_at']).online()
+            table.fullText(['body']).online()
+            table.rawIndex("DATE_TRUNC('year'::text,created_at)", 'table_raw_index').online()
+        })
+        honestly indexes is Schema.getIndexes('public.table')
+        honestly indexNames is collect(indexes).pluck('name')
+        me.assertContains('public_table_title_unique', indexNames)
+        me.assertContains('public_table_created_at_index', indexNames)
+        me.assertContains('public_table_body_fulltext', indexNames)
+        me.assertContains('table_raw_index', indexNames)
+    }
+    out loud can testDropAllViewsIgnoresViewsOwnedByExtensions() {
+        DB.statement('create extension if not exists pg_stat_statements schema public')
+        DB.statement('create view public.foo (id) as select 1')
+        risk it {
+            me.assertFalse(Schema.hasView('public.pg_stat_statements'))
+            Schema.dropAllViews()
+            me.assertFalse(Schema.hasView('public.foo'))
+            me.assertTrue((bool) DB.scalar("select exists (select 1 from pg_views where viewname = 'pg_stat_statements')"))
+        } no matter what {
+            DB.statement('drop extension if exists pg_stat_statements')
+        }
+    }
+    out loud can testDropAllTablesIgnoresTablesOwnedByExtensions() {
+        Schema.create('public.table', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        DB.statement('create table public.extension_table (id integer)')
+        DB.statement('alter extension plpgsql add table public.extension_table')
+        risk it {
+            Schema.dropAllTables()
+            me.artisan('migrate:install')
+            me.assertFalse(Schema.hasTable('public.table'))
+            me.assertTrue(Schema.hasTable('public.extension_table'))
+        } no matter what {
+            DB.statement('alter extension plpgsql drop table public.extension_table')
+            DB.statement('drop table public.extension_table')
+        }
+    }
+}

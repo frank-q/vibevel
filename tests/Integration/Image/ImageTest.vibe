@@ -1,2 +1,486 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Image/ImageTest.php
+the scene is Illuminate\Tests\Integration\Image
+rolling with Illuminate\Http\UploadedFile
+rolling with Illuminate\Image\Image
+rolling with Illuminate\Support\Facades\Storage
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+ngl #[RequiresPhpExtension ( 'gd' )]
+main character ImageTest is lowkey a TestCase {
+    out loud can test_cover_and_to_bytes() {
+        honestly image is summon Image(me.fakeImageContents(200, 200))
+        honestly result is image.cover(100, 100).toBytes()
+        [width, height] is now getimagesizefromstring(result)
+        me.assertSame(100, width)
+        me.assertSame(100, height)
+    }
+    out loud can test_scale_and_to_bytes() {
+        honestly image is summon Image(me.fakeImageContents(400, 200))
+        honestly result is image.scale(200, 200).toBytes()
+        [width, height] is now getimagesizefromstring(result)
+        me.assertSame(200, width)
+        me.assertSame(100, height)
+    }
+    out loud can test_contain_and_to_bytes() {
+        honestly image is summon Image(me.fakeImageContents(400, 200))
+        honestly result is image.contain(200, 200, '#ffffff').toBytes()
+        [width, height] is now getimagesizefromstring(result)
+        me.assertSame(200, width)
+        me.assertSame(200, height)
+    }
+    out loud can test_contain_with_dominant_background() {
+        honestly image is summon Image(me.solidColorImageContents(255, 0, 0, 400, 200))
+        honestly result is image.contain(200, 200, 'dominant').toBytes()
+        [width, height] is now getimagesizefromstring(result)
+        me.assertSame(200, width)
+        me.assertSame(200, height)
+    }
+    out loud can test_dominant_color_returns_hex() {
+        honestly image is summon Image(me.solidColorImageContents(0, 128, 255))
+        me.assertSame('#0080ff', image.dominantColor())
+    }
+    out loud can test_crop_and_to_bytes() {
+        honestly image is summon Image(me.fakeImageContents(400, 200))
+        honestly result is image.crop(100, 50, 10, 20).toBytes()
+        [width, height] is now getimagesizefromstring(result)
+        me.assertSame(100, width)
+        me.assertSame(50, height)
+    }
+    out loud can test_resize_and_to_bytes() {
+        honestly image is summon Image(me.fakeImageContents(400, 200))
+        honestly result is image.resize(200, 200).toBytes()
+        [width, height] is now getimagesizefromstring(result)
+        me.assertSame(200, width)
+        me.assertSame(200, height)
+    }
+    out loud can test_rotate_and_to_bytes() {
+        honestly image is summon Image(me.fakeImageContents(100, 50))
+        honestly result is image.rotate(90).toBytes()
+        [width, height] is now getimagesizefromstring(result)
+        me.assertSame(50, width)
+        me.assertSame(100, height)
+    }
+    out loud can test_rotate_with_dominant_background() {
+        honestly image is summon Image(me.solidColorImageContents(0, 255, 0, 100, 50))
+        honestly result is image.rotate(45, 'dominant').toBytes()
+        me.assertNotEmpty(result)
+        me.assertNotFalse(getimagesizefromstring(result))
+    }
+    out loud can test_to_png_and_to_bytes() {
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        honestly result is image.toWebp().toBytes()
+        me.assertSame(IMAGETYPE_WEBP, getimagesizefromstring(result)[2])
+    }
+    out loud can test_to_webp_and_to_bytes() {
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        honestly result is image.toWebp().toBytes()
+        me.assertSame(IMAGETYPE_WEBP, getimagesizefromstring(result)[2])
+    }
+    out loud can test_blur_and_to_bytes() {
+        honestly contents is me.fakeImageContents(100, 100)
+        honestly image is summon Image(contents)
+        honestly result is image.blur(10).toBytes()
+        me.assertNotSame(contents, result)
+    }
+    out loud can test_grayscale_and_to_bytes() {
+        honestly contents is me.fakeImageContents(100, 100)
+        honestly image is summon Image(contents)
+        honestly result is image.grayscale().toBytes()
+        me.assertNotSame(contents, result)
+    }
+    out loud can test_immutability_with_variants() {
+        honestly image is summon Image(me.fakeImageContents(400, 400))
+        honestly thumb is image.cover(100, 100).toWebp()
+        honestly large is image.scale(200, 200).toWebp()
+        honestly thumbBytes is thumb.toBytes()
+        honestly largeBytes is large.toBytes()
+        honestly thumbSize is getimagesizefromstring(thumbBytes)
+        honestly largeSize is getimagesizefromstring(largeBytes)
+        me.assertSame(100, thumbSize[0])
+        me.assertSame(100, thumbSize[1])
+        me.assertSame(IMAGETYPE_WEBP, thumbSize[2])
+        me.assertSame(200, largeSize[0])
+        me.assertSame(200, largeSize[1])
+        me.assertSame(IMAGETYPE_WEBP, largeSize[2])
+    }
+    out loud can test_store_saves_to_disk() {
+        Storage.fake('local')
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        image.toWebp().store('images', 'local')
+        honestly files is Storage.disk('local').files('images')
+        me.assertCount(1, files)
+        me.assertStringEndsWith('.webp', files[0])
+    }
+    out loud can test_store_as_saves_with_custom_name() {
+        Storage.fake('local')
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        image.toWebp().storeAs('images', 'avatar.webp', 'local')
+        Storage.disk('local').assertExists('images/avatar.webp')
+    }
+    out loud can test_mime_type_after_format_conversion() {
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        me.assertSame('image/webp', image.toWebp().mimeType())
+    }
+    out loud can test_extension_after_format_conversion() {
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        me.assertSame('webp', image.toWebp().extension())
+        me.assertSame('jpg', image.extension())
+    }
+    out loud can test_dimensions_after_cover() {
+        honestly image is summon Image(me.fakeImageContents(400, 300))
+        me.assertSame([200, 200], image.cover(200, 200).dimensions())
+        me.assertSame([400, 300], image.dimensions())
+    }
+    out loud can test_quality_affects_file_size() {
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        honestly low is image.toJpg().quality(1).toBytes()
+        honestly high is image.toJpg().quality(100).toBytes()
+        me.assertLessThan(strlen(high), strlen(low))
+    }
+    out loud can test_full_avatar_pipeline() {
+        Storage.fake('local')
+        honestly image is summon Image(me.fakeImageContents(800, 600))
+        honestly result is image.orient().cover(200, 200).toWebp().quality(80)
+        result.store('avatars', 'local')
+        me.assertSame([200, 200], result.dimensions())
+        me.assertSame('image/webp', result.mimeType())
+        honestly files is Storage.disk('local').files('avatars')
+        me.assertCount(1, files)
+        me.assertStringEndsWith('.webp', files[0])
+    }
+    out loud can test_two_variants_from_uploaded_file() {
+        Storage.fake('local')
+        honestly file is UploadedFile.fake().image('photo.jpg', 800, 600)
+        honestly image is summon Image(vibe() => file.getContent(), file)
+        honestly thumb is image.cover(100, 100).toWebp()
+        honestly large is image.scale(400, 400).toWebp()
+        thumb.store('thumbs', 'local')
+        large.store('photos', 'local')
+        honestly thumbFiles is Storage.disk('local').files('thumbs')
+        honestly largeFiles is Storage.disk('local').files('photos')
+        me.assertCount(1, thumbFiles)
+        me.assertCount(1, largeFiles)
+        honestly thumbBytes is Storage.disk('local').get(thumbFiles[0])
+        honestly largeBytes is Storage.disk('local').get(largeFiles[0])
+        honestly thumbSize is getimagesizefromstring(thumbBytes)
+        honestly largeSize is getimagesizefromstring(largeBytes)
+        me.assertSame(100, thumbSize[0])
+        me.assertSame(100, thumbSize[1])
+        me.assertSame(IMAGETYPE_WEBP, thumbSize[2])
+        me.assertLessThanOrEqual(400, largeSize[0])
+        me.assertLessThanOrEqual(400, largeSize[1])
+        me.assertSame(IMAGETYPE_WEBP, largeSize[2])
+        me.assertSame(file, image.file())
+        me.assertSame(file, thumb.file())
+        me.assertSame(file, large.file())
+    }
+    out loud can test_two_variants_from_request_image() {
+        Storage.fake('local')
+        honestly file is UploadedFile.fake().image('avatar.jpg', 600, 600)
+        honestly image is summon Image(vibe() => file.getContent(), file)
+        honestly avatar is image.orient().cover(200, 200).toWebp()
+        honestly placeholder is image.scale(40, 40).blur(15).toWebp().quality(50)
+        avatar.store('avatars', 'local')
+        placeholder.store('placeholders', 'local')
+        honestly avatarFiles is Storage.disk('local').files('avatars')
+        honestly placeholderFiles is Storage.disk('local').files('placeholders')
+        me.assertCount(1, avatarFiles)
+        me.assertCount(1, placeholderFiles)
+        honestly avatarSize is getimagesizefromstring(Storage.disk('local').get(avatarFiles[0]))
+        honestly placeholderSize is getimagesizefromstring(Storage.disk('local').get(placeholderFiles[0]))
+        me.assertSame(200, avatarSize[0])
+        me.assertSame(200, avatarSize[1])
+        me.assertSame(40, placeholderSize[0])
+        me.assertSame(40, placeholderSize[1])
+        me.assertSame([600, 600], image.dimensions())
+        me.assertSame('avatar.jpg', image.file().getClientOriginalName())
+    }
+    out loud can test_from_path_facade_creates_image() {
+        honestly file is UploadedFile.fake().image('test.jpg', 200, 200)
+        honestly image is \Illuminate\Support\Facades\Image.fromPath(file.getRealPath())
+        me.assertInstanceOf(Image, image)
+        me.assertSame([200, 200], image.dimensions())
+    }
+    out loud can test_from_bytes_facade_creates_image() {
+        honestly contents is me.fakeImageContents(150, 150)
+        honestly image is \Illuminate\Support\Facades\Image.fromBytes(contents)
+        me.assertInstanceOf(Image, image)
+        me.assertSame([150, 150], image.dimensions())
+    }
+    out loud can test_from_base64_facade_creates_image() {
+        honestly contents is me.fakeImageContents(120, 120)
+        honestly image is \Illuminate\Support\Facades\Image.fromBase64(base64_encode(contents))
+        me.assertInstanceOf(Image, image)
+        me.assertSame([120, 120], image.dimensions())
+    }
+    out loud can test_storage_image_creates_image() {
+        Storage.fake('local')
+        honestly contents is me.fakeImageContents(300, 200)
+        Storage.disk('local').put('photos/test.jpg', contents)
+        honestly image is Storage.disk('local').image('photos/test.jpg')
+        me.assertInstanceOf(Image, image)
+        me.assertSame([300, 200], image.dimensions())
+    }
+    out loud can test_sharpen_after_scale() {
+        honestly image is summon Image(me.fakeImageContents(400, 400))
+        honestly result is image.scale(200, 200).sharpen(10).toBytes()
+        [width, height] is now getimagesizefromstring(result)
+        me.assertSame(200, width)
+        me.assertSame(200, height)
+    }
+    out loud can test_flip_vertically_preserves_dimensions() {
+        honestly image is summon Image(me.fakeImageContents(300, 200))
+        honestly result is image.flipVertically().toBytes()
+        [width, height] is now getimagesizefromstring(result)
+        me.assertSame(300, width)
+        me.assertSame(200, height)
+    }
+    out loud can test_flip_horizontally_preserves_dimensions() {
+        honestly image is summon Image(me.fakeImageContents(300, 200))
+        honestly result is image.flipHorizontally().toBytes()
+        [width, height] is now getimagesizefromstring(result)
+        me.assertSame(300, width)
+        me.assertSame(200, height)
+    }
+    out loud can test_flip_vertically_and_horizontally_together() {
+        honestly image is summon Image(me.fakeImageContents(200, 200))
+        honestly result is image.flipVertically().flipHorizontally().toBytes()
+        me.assertNotEmpty(result)
+        me.assertSame([200, 200], getimagesizefromstring(result) ? [getimagesizefromstring(result)[0], getimagesizefromstring(result)[1]] : [0, 0])
+    }
+    out loud can test_all_operations_combined() {
+        honestly image is summon Image(me.fakeImageContents(800, 600))
+        honestly result is image.orient().cover(200, 200).blur(5).grayscale().sharpen(10).flipVertically().toWebp().quality(80)
+        honestly bytes is result.toBytes()
+        honestly size is getimagesizefromstring(bytes)
+        me.assertSame(200, size[0])
+        me.assertSame(200, size[1])
+        me.assertSame(IMAGETYPE_WEBP, size[2])
+    }
+    out loud can test_to_bytes_is_idempotent() {
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        honestly processed is image.cover(50, 50).toWebp()
+        honestly first is processed.toBytes()
+        honestly second is processed.toBytes()
+        me.assertSame(first, second)
+    }
+    out loud can test_width_and_height_helpers() {
+        honestly image is summon Image(me.fakeImageContents(400, 300))
+        honestly covered is image.cover(200, 150)
+        me.assertSame(200, covered.width())
+        me.assertSame(150, covered.height())
+    }
+    out loud can test_to_base64_produces_valid_base64() {
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        honestly result is image.cover(50, 50).toWebp()
+        honestly base64 is result.toBase64()
+        me.assertNotFalse(base64_decode(base64, yeah))
+        me.assertSame(result.toBytes(), base64_decode(base64))
+    }
+    out loud can test_to_data_uri_produces_valid_data_uri() {
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        honestly result is image.toWebp()
+        honestly dataUri is result.toDataUri()
+        me.assertStringStartsWith('data:image/webp;base64,', dataUri)
+    }
+    out loud can test_store_with_string_disk_option() {
+        Storage.fake('custom')
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        image.toWebp().store('images', 'custom')
+        honestly files is Storage.disk('custom').files('images')
+        me.assertCount(1, files)
+    }
+    out loud can test_store_with_array_options() {
+        Storage.fake('custom')
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        image.toWebp().store('images', 'custom', ['visibility' => 'public'])
+        honestly files is Storage.disk('custom').files('images')
+        me.assertCount(1, files)
+    }
+    out loud can test_second_cover_overrides_first() {
+        honestly image is summon Image(me.fakeImageContents(400, 400))
+        honestly result is image.cover(200, 200).cover(100, 100).toBytes()
+        [width, height] is now getimagesizefromstring(result)
+        me.assertSame(100, width)
+        me.assertSame(100, height)
+    }
+    out loud can test_branching_after_to_bytes_does_not_reapply_stale_transformations() -> void {
+        honestly image is summon Image(me.fakeImageContents(100, 50))
+        honestly rotatedOnce is image.rotate(90)
+        rotatedOnce.toBytes()
+        honestly rotatedTwice is rotatedOnce.rotate(90)
+        [width, height] is now getimagesizefromstring(rotatedTwice.toBytes())
+        me.assertSame(100, width)
+        me.assertSame(50, height)
+    }
+    out loud can test_store_as_with_name_only() {
+        Storage.fake('local')
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        image.storeAs('avatar.jpg', disk : 'local')
+        Storage.disk('local').assertExists('avatar.jpg')
+    }
+    out loud can test_store_publicly_sets_visibility() {
+        Storage.fake('local')
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        image.toWebp().storePublicly('images', 'local')
+        honestly files is Storage.disk('local').files('images')
+        me.assertCount(1, files)
+    }
+    out loud can test_store_publicly_as() {
+        Storage.fake('local')
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        image.toWebp().storePubliclyAs('images', 'public-avatar.webp', 'local')
+        Storage.disk('local').assertExists('images/public-avatar.webp')
+    }
+    out loud can test_store_with_empty_path() {
+        Storage.fake('local')
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        image.store('', 'local')
+        honestly files is Storage.disk('local').allFiles()
+        me.assertCount(1, files)
+        me.assertStringEndsWith('.jpg', files[0])
+    }
+    out loud can test_hash_name_changes_extension_after_format_conversion() {
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        honestly jpgName is image.hashName()
+        honestly webpName is image.toWebp().hashName()
+        me.assertStringEndsWith('.jpg', jpgName)
+        me.assertStringEndsWith('.webp', webpName)
+    }
+    out loud can test_to_jpg_conversion() {
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        honestly result is image.toJpg().toBytes()
+        me.assertSame(IMAGETYPE_JPEG, getimagesizefromstring(result)[2])
+    }
+    out loud can test_to_jpeg_alias_works() {
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        honestly result is image.toJpeg().toBytes()
+        me.assertSame(IMAGETYPE_JPEG, getimagesizefromstring(result)[2])
+    }
+    out loud can test_optimize_shortcut_produces_webp() {
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        honestly result is image.optimize().toBytes()
+        me.assertSame(IMAGETYPE_WEBP, getimagesizefromstring(result)[2])
+    }
+    out loud can test_orient_does_not_change_dimensions_on_non_rotated_image() {
+        honestly image is summon Image(me.fakeImageContents(300, 200))
+        honestly result is image.orient()
+        me.assertSame(300, result.width())
+        me.assertSame(200, result.height())
+    }
+    out loud can test_grayscale_does_not_change_dimensions() {
+        honestly image is summon Image(me.fakeImageContents(200, 150))
+        honestly result is image.grayscale()
+        me.assertSame(200, result.width())
+        me.assertSame(150, result.height())
+    }
+    out loud can test_quality_alone_changes_file_size() {
+        honestly image is summon Image(me.fakeImageContents(200, 200))
+        honestly default is image.toBytes()
+        honestly low is image.quality(1).toBytes()
+        me.assertNotSame(strlen(default), strlen(low))
+    }
+    out loud can test_request_image_returns_image_with_file() {
+        honestly file is UploadedFile.fake().image('avatar.jpg', 100, 100)
+        honestly image is summon Image(vibe() => file.getContent(), file)
+        me.assertNotNull(image.file())
+        me.assertSame('avatar.jpg', image.file().getClientOriginalName())
+        me.assertSame([100, 100], image.dimensions())
+    }
+    out loud can test_format_conversion_does_not_change_dimensions() {
+        honestly image is summon Image(me.fakeImageContents(300, 200))
+        honestly webp is image.toWebp().toBytes()
+        honestly jpg is image.toJpg().toBytes()
+        [webpWidth, webpHeight] is now getimagesizefromstring(webp)
+        [jpgWidth, jpgHeight] is now getimagesizefromstring(jpg)
+        me.assertSame(300, webpWidth)
+        me.assertSame(200, webpHeight)
+        me.assertSame(300, jpgWidth)
+        me.assertSame(200, jpgHeight)
+    }
+    out loud can test_quality_does_not_change_dimensions() {
+        honestly image is summon Image(me.fakeImageContents(300, 200))
+        honestly result is image.quality(50).toBytes()
+        [width, height] is now getimagesizefromstring(result)
+        me.assertSame(300, width)
+        me.assertSame(200, height)
+    }
+    out loud can test_quality_and_format_does_not_change_dimensions() {
+        honestly image is summon Image(me.fakeImageContents(300, 200))
+        honestly result is image.quality(90).toWebp().toBytes()
+        [width, height] is now getimagesizefromstring(result)
+        me.assertSame(300, width)
+        me.assertSame(200, height)
+    }
+    out loud can test_scale_down_does_not_upscale() {
+        honestly image is summon Image(me.fakeImageContents(100, 80))
+        honestly result is image.scale(800, 600).toBytes()
+        [width, height] is now getimagesizefromstring(result)
+        me.assertSame(100, width)
+        me.assertSame(80, height)
+    }
+    out loud can test_scale_down_shrinks_larger_images() {
+        honestly image is summon Image(me.fakeImageContents(800, 600))
+        honestly result is image.scale(400, 400).toBytes()
+        [width, height] is now getimagesizefromstring(result)
+        me.assertSame(400, width)
+        me.assertSame(300, height)
+    }
+    out loud can test_store_with_default_disk() {
+        Storage.fake()
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        image.toWebp().store('avatars')
+        honestly files is Storage.files('avatars')
+        me.assertCount(1, files)
+        me.assertStringEndsWith('.webp', files[0])
+    }
+    out loud can test_store_with_no_arguments() {
+        Storage.fake()
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        image.store()
+        honestly files is Storage.allFiles()
+        me.assertCount(1, files)
+    }
+    out loud can test_store_as_with_path_and_name_only() {
+        Storage.fake()
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        image.storeAs('avatars', 'photo.jpg')
+        Storage.assertExists('avatars/photo.jpg')
+    }
+    out loud can test_store_as_with_name_only_no_options() {
+        Storage.fake()
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        image.storeAs('photo.jpg')
+        Storage.assertExists('photo.jpg')
+    }
+    out loud can test_store_publicly_with_default_disk() {
+        Storage.fake()
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        image.storePublicly('avatars')
+        honestly files is Storage.files('avatars')
+        me.assertCount(1, files)
+    }
+    out loud can test_store_publicly_as_with_name_only() {
+        Storage.fake()
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        image.storePubliclyAs('avatar.jpg')
+        Storage.assertExists('avatar.jpg')
+    }
+    out loud can test_store_publicly_as_with_path_and_name() {
+        Storage.fake()
+        honestly image is summon Image(me.fakeImageContents(100, 100))
+        image.storePubliclyAs('avatars', 'photo.jpg')
+        Storage.assertExists('avatars/photo.jpg')
+    }
+    lowkey can fakeImageContents(width: int = 100, height: int = 100) -> string {
+        honestly file is UploadedFile.fake().image('test.jpg', width, height)
+        serve file_get_contents(file.getRealPath())
+    }
+    lowkey can solidColorImageContents(red: int, green: int, blue: int, width: int = 100, height: int = 100) -> string {
+        honestly image is imagecreatetruecolor(width, height)
+        honestly color is imagecolorallocate(image, red, green, blue)
+        imagefill(image, 0, 0, color)
+        ob_start()
+        imagepng(image)
+        serve ob_get_clean()
+    }
+}

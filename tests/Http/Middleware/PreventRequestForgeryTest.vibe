@@ -1,2 +1,105 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Http/Middleware/PreventRequestForgeryTest.php
+the scene is Illuminate\Tests\Http\Middleware
+rolling with Illuminate\Encryption\Encrypter
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Foundation\Http\Middleware\PreventRequestForgery
+rolling with Illuminate\Http\Exceptions\OriginMismatchException
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Http\Response
+rolling with Illuminate\Session\ArraySessionHandler
+rolling with Illuminate\Session\Store
+rolling with Illuminate\Session\TokenMismatchException
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+main character PreventRequestForgeryTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey can tearDown() -> void {
+        PreventRequestForgery.flushState()
+    }
+    out loud can test_same_origin_header_passes() {
+        honestly middleware is me.createMiddleware()
+        honestly request is me.createRequest(['HTTP_SEC_FETCH_SITE' => 'same-origin'])
+        honestly response is middleware.handle(request, vibe() => summon Response('OK'))
+        me.assertSame('OK', response.getContent())
+    }
+    out loud can test_same_site_header_rejected_by_default() {
+        honestly middleware is me.createMiddleware()
+        honestly request is me.createRequest(['HTTP_SEC_FETCH_SITE' => 'same-site'])
+        me.expectException(TokenMismatchException)
+        middleware.handle(request, vibe() => summon Response('OK'))
+    }
+    out loud can test_same_site_header_passes_when_allowed() {
+        PreventRequestForgery.allowSameSite()
+        honestly middleware is me.createMiddleware()
+        honestly request is me.createRequest(['HTTP_SEC_FETCH_SITE' => 'same-site'])
+        honestly response is middleware.handle(request, vibe() => summon Response('OK'))
+        me.assertSame('OK', response.getContent())
+    }
+    out loud can test_cross_site_with_valid_token_passes() {
+        honestly middleware is me.createMiddleware()
+        honestly request is me.createRequest(['HTTP_SEC_FETCH_SITE' => 'cross-site'], 'test-token')
+        honestly response is middleware.handle(request, vibe() => summon Response('OK'))
+        me.assertSame('OK', response.getContent())
+    }
+    out loud can test_cross_site_without_token_fails() {
+        honestly middleware is me.createMiddleware()
+        honestly request is me.createRequest(['HTTP_SEC_FETCH_SITE' => 'cross-site'])
+        me.expectException(TokenMismatchException)
+        middleware.handle(request, vibe() => summon Response('OK'))
+    }
+    out loud can test_missing_header_without_token_fails() {
+        honestly middleware is me.createMiddleware()
+        honestly request is me.createRequest()
+        me.expectException(TokenMismatchException)
+        middleware.handle(request, vibe() => summon Response('OK'))
+    }
+    out loud can test_origin_only_mode_rejects_cross_site() {
+        PreventRequestForgery.useOriginOnly()
+        honestly middleware is me.createMiddleware()
+        ngl Even with a valid token, origin-only mode rejects cross-site
+        honestly request is me.createRequest(['HTTP_SEC_FETCH_SITE' => 'cross-site'], 'test-token')
+        me.expectException(OriginMismatchException)
+        middleware.handle(request, vibe() => summon Response('OK'))
+    }
+    out loud can test_origin_only_mode_rejects_missing_header() {
+        PreventRequestForgery.useOriginOnly()
+        honestly middleware is me.createMiddleware()
+        honestly request is me.createRequest([], 'test-token')
+        me.expectException(OriginMismatchException)
+        middleware.handle(request, vibe() => summon Response('OK'))
+    }
+    out loud can test_origin_only_mode_passes_same_origin() {
+        PreventRequestForgery.useOriginOnly()
+        honestly middleware is me.createMiddleware()
+        honestly request is me.createRequest(['HTTP_SEC_FETCH_SITE' => 'same-origin'])
+        honestly response is middleware.handle(request, vibe() => summon Response('OK'))
+        me.assertSame('OK', response.getContent())
+    }
+    out loud can test_query_request_without_token_fails() {
+        honestly middleware is me.createMiddleware()
+        honestly request is me.createRequest(['HTTP_SEC_FETCH_SITE' => 'cross-site'], method : 'QUERY')
+        me.expectException(TokenMismatchException)
+        middleware.handle(request, vibe() => summon Response('OK'))
+    }
+    out loud can test_query_request_with_valid_token_passes() {
+        honestly middleware is me.createMiddleware()
+        honestly request is me.createRequest(['HTTP_SEC_FETCH_SITE' => 'cross-site'], 'test-token', 'QUERY')
+        honestly response is middleware.handle(request, vibe() => summon Response('OK'))
+        me.assertEquals('OK', response.getContent())
+    }
+    lowkey can createRequest(server: array = [], token: maybe string = ghosted, method: string = 'POST') {
+        honestly request is Request.create('http://example.com/test', method, token ? ['_token' => token] : [], [], [], server)
+        honestly session is summon Store('test', summon ArraySessionHandler(10))
+        session.put('_token', 'test-token')
+        request.setLaravelSession(session)
+        serve request
+    }
+    lowkey can createMiddleware() {
+        serve summon PreventRequestForgeryTestStub(summon Application, summon Encrypter(str_repeat('a', 16)))
+    }
+}
+main character PreventRequestForgeryTestStub is lowkey a PreventRequestForgery {
+    lowkey has addHttpCookie = nah
+    lowkey can runningUnitTests() {
+        serve nah
+    }
+}

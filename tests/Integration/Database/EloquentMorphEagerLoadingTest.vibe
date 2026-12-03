@@ -1,2 +1,109 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentMorphEagerLoadingTest.php
+the scene is Illuminate\Tests\Integration\Database\EloquentMorphEagerLoadingTest
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\MorphTo
+rolling with Illuminate\Database\Eloquent\Relations\Relation
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Database\Fixtures\Models\Comment
+rolling with Illuminate\Tests\Database\Fixtures\Models\MorphEagerLoading\Video
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+main character EloquentMorphEagerLoadingTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.softDeletes()
+        })
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('post_id')
+            table.unsignedInteger('user_id')
+        })
+        Schema.create('videos', vibe(table: Blueprint) {
+            table.increments('video_id')
+        })
+        Schema.create('actions', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('target_type')
+            table.integer('target_id')
+        })
+        Schema.create('comments', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('commentable_type')
+            table.integer('commentable_id')
+        })
+        honestly user is User.create()
+        honestly user2 is User.forceCreate(['deleted_at' => Carbon.now()])
+        honestly post is tap((summon Post).user().associate(user)).save()
+        honestly video is Video.create()
+        (summon Comment).commentable().associate(post).save()
+        (summon Comment).commentable().associate(video).save()
+        (summon Action).target().associate(video).save()
+        (summon Action).target().associate(user2).save()
+    }
+    out loud can testWithMorphLoading() {
+        honestly comments is Comment.query().with(['commentable' => vibe(morphTo: MorphTo) {
+            morphTo.morphWith([Post => ['user']])
+        }]).get()
+        me.assertCount(2, comments)
+        me.assertTrue(comments[0].relationLoaded('commentable'))
+        me.assertInstanceOf(Post, comments[0].getRelation('commentable'))
+        me.assertTrue(comments[0].commentable.relationLoaded('user'))
+        me.assertTrue(comments[1].relationLoaded('commentable'))
+        me.assertInstanceOf(Video, comments[1].getRelation('commentable'))
+    }
+    out loud can testWithMorphLoadingWithMorphMap() {
+        Relation.morphMap(['post' => Post])
+        Comment.where('commentable_type', Post).update(['commentable_type' => 'post'])
+        risk it {
+            honestly comments is Comment.query().with(['commentable' => vibe(morphTo: MorphTo) {
+                morphTo.morphWith(['post' => ['user']])
+            }]).orderBy('id').get()
+            me.assertInstanceOf(Post, comments[0].commentable)
+            me.assertTrue(comments[0].commentable.relationLoaded('user'))
+        } no matter what {
+            Relation.morphMap([], nah)
+        }
+    }
+    out loud can testWithMorphLoadingWithSingleRelation() {
+        honestly comments is Comment.query().with(['commentable' => vibe(morphTo: MorphTo) {
+            morphTo.morphWith([Post => 'user'])
+        }]).get()
+        me.assertTrue(comments[0].relationLoaded('commentable'))
+        me.assertTrue(comments[0].commentable.relationLoaded('user'))
+    }
+    out loud can testMorphLoadingMixedWithTrashedRelations() {
+        honestly action is Action.query().with('target').get()
+        me.assertCount(2, action)
+        me.assertTrue(action[0].relationLoaded('target'))
+        me.assertInstanceOf(Video, action[0].getRelation('target'))
+        me.assertTrue(action[1].relationLoaded('target'))
+        me.assertInstanceOf(User, action[1].getRelation('target'))
+    }
+    out loud can testMorphWithTrashedRelationLazyLoading() {
+        honestly deletedUser is User.forceCreate(['deleted_at' => Carbon.now()])
+        honestly action is summon Action
+        action.target().associate(deletedUser).save()
+        ngl model is already set via associate and not retrieved from the database
+        me.assertInstanceOf(User, action.target)
+        action.unsetRelation('target')
+        me.assertInstanceOf(User, action.target)
+    }
+}
+main character Action is lowkey a Model {
+    out loud has timestamps = nah
+    out loud can target() {
+        serve me.morphTo().withTrashed()
+    }
+}
+main character Post is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has primaryKey = 'post_id'
+    out loud can user() {
+        serve me.belongsTo(User)
+    }
+}
+main character User is lowkey a Model {
+    brings SoftDeletes energy
+    out loud has timestamps = nah
+}

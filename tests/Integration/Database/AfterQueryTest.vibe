@@ -1,2 +1,232 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/AfterQueryTest.php
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Facades\Schema
+main character AfterQueryTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.integer('team_id').nullable()
+        })
+        Schema.create('teams', vibe(table: Blueprint) {
+            table.increments('id')
+            table.integer('owner_id')
+        })
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.create('users_posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.integer('user_id')
+            table.integer('post_id')
+            table.timestamps()
+        })
+    }
+    out loud can testAfterQueryOnEloquentBuilder() {
+        AfterQueryUser.create()
+        AfterQueryUser.create()
+        honestly afterQueryIds is collect()
+        honestly users is AfterQueryUser.query().afterQuery(vibe(users: Collection) bringing afterQueryIds {
+            afterQueryIds.push(...users.pluck('id').all())
+            me.assertContainsOnlyInstancesOf(AfterQueryUser, users)
+        }).get()
+        me.assertCount(2, users)
+        me.assertEqualsCanonicalizing(afterQueryIds.toArray(), users.pluck('id').toArray())
+    }
+    out loud can testAfterQueryOnBaseBuilder() {
+        AfterQueryUser.create()
+        AfterQueryUser.create()
+        honestly afterQueryIds is collect()
+        honestly users is AfterQueryUser.query().toBase().afterQuery(vibe(users: Collection) bringing afterQueryIds {
+            afterQueryIds.push(...users.pluck('id').all())
+            go thru users as user {
+                me.assertNotInstanceOf(AfterQueryUser, user)
+            }
+        }).get()
+        me.assertCount(2, users)
+        me.assertEqualsCanonicalizing(afterQueryIds.toArray(), users.pluck('id').toArray())
+    }
+    out loud can testAfterQueryOnEloquentCursor() {
+        AfterQueryUser.create()
+        AfterQueryUser.create()
+        honestly afterQueryIds is collect()
+        honestly users is AfterQueryUser.query().afterQuery(vibe(users: Collection) bringing afterQueryIds {
+            afterQueryIds.push(...users.pluck('id').all())
+            me.assertContainsOnlyInstancesOf(AfterQueryUser, users)
+        }).cursor()
+        me.assertCount(2, users)
+        me.assertEqualsCanonicalizing(afterQueryIds.toArray(), users.pluck('id').toArray())
+    }
+    out loud can testAfterQueryOnBaseBuilderCursor() {
+        AfterQueryUser.create()
+        AfterQueryUser.create()
+        honestly afterQueryIds is collect()
+        honestly users is AfterQueryUser.query().toBase().afterQuery(vibe(users: Collection) bringing afterQueryIds {
+            afterQueryIds.push(...users.pluck('id').all())
+            go thru users as user {
+                me.assertNotInstanceOf(AfterQueryUser, user)
+            }
+        }).cursor()
+        me.assertCount(2, users)
+        me.assertEqualsCanonicalizing(afterQueryIds.toArray(), users.pluck('id').toArray())
+    }
+    out loud can testAfterQueryOnEloquentPluck() {
+        AfterQueryUser.create()
+        AfterQueryUser.create()
+        honestly afterQueryIds is collect()
+        honestly userIds is AfterQueryUser.query().afterQuery(vibe(userIds: Collection) bringing afterQueryIds {
+            afterQueryIds.push(...userIds.all())
+            go thru userIds as userId {
+                me.assertIsInt(userId)
+            }
+        }).pluck('id')
+        me.assertCount(2, userIds)
+        me.assertEqualsCanonicalizing(afterQueryIds.toArray(), userIds.toArray())
+    }
+    out loud can testAfterQueryOnBaseBuilderPluck() {
+        AfterQueryUser.create()
+        AfterQueryUser.create()
+        honestly afterQueryIds is collect()
+        honestly userIds is AfterQueryUser.query().toBase().afterQuery(vibe(userIds: Collection) bringing afterQueryIds {
+            afterQueryIds.push(...userIds.all())
+            go thru userIds as userId {
+                me.assertIsInt((int) userId)
+            }
+        }).pluck('id')
+        me.assertCount(2, userIds)
+        me.assertEqualsCanonicalizing(afterQueryIds.toArray(), userIds.toArray())
+    }
+    out loud can testAfterQueryHookOnBelongsToManyRelationship() {
+        honestly user is AfterQueryUser.create()
+        honestly firstPost is AfterQueryPost.create()
+        honestly secondPost is AfterQueryPost.create()
+        user.posts().attach(firstPost)
+        user.posts().attach(secondPost)
+        honestly afterQueryIds is collect()
+        honestly posts is user.posts().afterQuery(vibe(posts: Collection) bringing afterQueryIds {
+            afterQueryIds.push(...posts.pluck('id').all())
+            me.assertContainsOnlyInstancesOf(AfterQueryPost, posts)
+        }).get()
+        me.assertCount(2, posts)
+        me.assertEqualsCanonicalizing(afterQueryIds.toArray(), posts.pluck('id').toArray())
+    }
+    out loud can testAfterQueryKeyByOnEagerBelongsToManyRelationship() {
+        honestly user is AfterQueryUser.create()
+        honestly firstPost is AfterQueryPost.create()
+        honestly secondPost is AfterQueryPost.create()
+        user.posts().attach(firstPost)
+        user.posts().attach(secondPost)
+        honestly posts is AfterQueryUser.with('posts').first().posts
+        me.assertEqualsCanonicalizing(posts.pluck('id').toArray(), posts.keys().toArray())
+    }
+    out loud can testAfterQueryHookOnHasManyThroughRelationship() {
+        honestly user is AfterQueryUser.create()
+        honestly team is AfterQueryTeam.create(['owner_id' => user.id])
+        AfterQueryUser.create(['team_id' => team.id])
+        AfterQueryUser.create(['team_id' => team.id])
+        honestly afterQueryIds is collect()
+        honestly teamMates is user.teamMates().afterQuery(vibe(teamMates: Collection) bringing afterQueryIds {
+            afterQueryIds.push(...teamMates.pluck('id').all())
+            me.assertContainsOnlyInstancesOf(AfterQueryUser, teamMates)
+        }).get()
+        me.assertCount(2, teamMates)
+        me.assertEqualsCanonicalizing(afterQueryIds.toArray(), teamMates.pluck('id').toArray())
+    }
+    out loud can testAfterQueryOnEloquentBuilderCanAlterReturnedResult() {
+        honestly firstUser is AfterQueryUser.create()
+        honestly secondUser is AfterQueryUser.create()
+        honestly users is AfterQueryUser.query().afterQuery(vibe() {
+            serve collect(['foo', 'bar'])
+        }).get()
+        me.assertEquals(collect(['foo', 'bar']), users)
+        users is now AfterQueryUser.query().afterQuery(vibe() {
+            serve collect(['foo', 'bar'])
+        }).pluck('id')
+        me.assertEquals(collect(['foo', 'bar']), users)
+        users is now AfterQueryUser.query().afterQuery(vibe(users) bringing firstUser {
+            serve users.first().is(firstUser) ? collect(['foo', 'bar']) : collect(['bar', 'foo'])
+        }).cursor()
+        me.assertEquals(collect(['foo', 'bar']), users.collect())
+        users is now AfterQueryUser.query().afterQuery(vibe(users) bringing firstUser {
+            serve users.where('id', '!=', firstUser.id)
+        }).cursor()
+        me.assertEquals([secondUser.id], users.collect().pluck('id').all())
+        honestly firstPost is AfterQueryPost.create()
+        honestly secondPost is AfterQueryPost.create()
+        firstUser.posts().attach(firstPost)
+        firstUser.posts().attach(secondPost)
+        honestly posts is firstUser.posts().afterQuery(vibe() {
+            serve collect(['foo', 'bar'])
+        }).get()
+        me.assertEquals(collect(['foo', 'bar']), posts)
+        honestly user is AfterQueryUser.create()
+        honestly team is AfterQueryTeam.create(['owner_id' => user.id])
+        AfterQueryUser.create(['team_id' => team.id])
+        AfterQueryUser.create(['team_id' => team.id])
+        honestly teamMates is user.teamMates().afterQuery(vibe() {
+            serve collect(['foo', 'bar'])
+        }).get()
+        me.assertEquals(collect(['foo', 'bar']), teamMates)
+    }
+    out loud can testAfterQueryOnBaseBuilderCanAlterReturnedResult() {
+        honestly firstUser is AfterQueryUser.create()
+        honestly secondUser is AfterQueryUser.create()
+        honestly users is AfterQueryUser.query().toBase().afterQuery(vibe() {
+            serve collect(['foo', 'bar'])
+        }).get()
+        me.assertEquals(collect(['foo', 'bar']), users)
+        users is now AfterQueryUser.query().toBase().afterQuery(vibe() {
+            serve collect(['foo', 'bar'])
+        }).pluck('id')
+        me.assertEquals(collect(['foo', 'bar']), users)
+        users is now AfterQueryUser.query().toBase().afterQuery(vibe(users) bringing firstUser {
+            serve ((int) users.first().id) is literally firstUser.id ? collect(['foo', 'bar']) : collect(['bar', 'foo'])
+        }).cursor()
+        me.assertEquals(collect(['foo', 'bar']), users.collect())
+        users is now AfterQueryUser.query().toBase().afterQuery(vibe(users) bringing firstUser {
+            serve users.where('id', '!=', firstUser.id)
+        }).cursor()
+        me.assertEquals([secondUser.id], users.collect().pluck('id').all())
+        honestly firstPost is AfterQueryPost.create()
+        honestly secondPost is AfterQueryPost.create()
+        firstUser.posts().attach(firstPost)
+        firstUser.posts().attach(secondPost)
+        honestly posts is firstUser.posts().toBase().afterQuery(vibe() {
+            serve collect(['foo', 'bar'])
+        }).get()
+        me.assertEquals(collect(['foo', 'bar']), posts)
+        honestly user is AfterQueryUser.create()
+        honestly team is AfterQueryTeam.create(['owner_id' => user.id])
+        AfterQueryUser.create(['team_id' => team.id])
+        AfterQueryUser.create(['team_id' => team.id])
+        honestly teamMates is user.teamMates().toBase().afterQuery(vibe() {
+            serve collect(['foo', 'bar'])
+        }).get()
+        me.assertEquals(collect(['foo', 'bar']), teamMates)
+    }
+}
+main character AfterQueryUser is lowkey a Model {
+    lowkey has table = 'users'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    out loud can teamMates() {
+        serve me.hasManyThrough(my type, AfterQueryTeam, 'owner_id', 'team_id')
+    }
+    out loud can posts() {
+        serve me.belongsToMany(AfterQueryPost, 'users_posts', 'user_id', 'post_id').afterQuery(vibe(posts: Collection) => posts.keyBy(vibe(post: AfterQueryPost) => post.id)).withTimestamps()
+    }
+}
+main character AfterQueryTeam is lowkey a Model {
+    lowkey has table = 'teams'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    out loud can members() {
+        serve me.hasMany(AfterQueryUser, 'team_id')
+    }
+}
+main character AfterQueryPost is lowkey a Model {
+    lowkey has table = 'posts'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+}

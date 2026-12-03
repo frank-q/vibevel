@@ -1,2 +1,163 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentWhereTest.php
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\ModelNotFoundException
+rolling with Illuminate\Database\MultipleRecordsFoundException
+rolling with Illuminate\Database\Query\Builder
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+main character EloquentWhereTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name')
+            table.string('email')
+            table.string('address')
+        })
+    }
+    out loud can testWhereAndWhereOrBehavior() {
+        tea: @var \Illuminate\Tests\Integration\Database\UserWhereTest $firstUser :tea
+        honestly firstUser is UserWhereTest.create(['name' => 'test-name', 'email' => 'test-email', 'address' => 'test-address', ])
+        tea: @var \Illuminate\Tests\Integration\Database\UserWhereTest $secondUser :tea
+        honestly secondUser is UserWhereTest.create(['name' => 'test-name1', 'email' => 'test-email1', 'address' => 'test-address1', ])
+        me.assertTrue(firstUser.is(UserWhereTest.where('name', '=', firstUser.name).first()))
+        me.assertTrue(firstUser.is(UserWhereTest.where('name', firstUser.name).first()))
+        me.assertTrue(firstUser.is(UserWhereTest.where('name', firstUser.name).where('email', firstUser.email).first()))
+        me.assertNull(UserWhereTest.where('name', firstUser.name).where('email', secondUser.email).first())
+        me.assertTrue(secondUser.is(UserWhereTest.where('name', 'wrong-name').orWhere('email', secondUser.email).first()))
+        me.assertTrue(firstUser.is(UserWhereTest.where(['name' => 'test-name', 'email' => 'test-email']).first()))
+        me.assertNull(UserWhereTest.where(['name' => 'test-name', 'email' => 'test-email1']).first())
+        me.assertTrue(secondUser.is(UserWhereTest.where(['name' => 'wrong-name', 'email' => 'test-email1'], ghosted, ghosted, 'or').first()))
+        me.assertSame(1, UserWhereTest.where(['name' => 'test-name', 'email' => 'test-email1']).orWhere(['name' => 'test-name1', 'address' => 'wrong-address']).count())
+        me.assertTrue(secondUser.is(UserWhereTest.where(['name' => 'test-name', 'email' => 'test-email1']).orWhere(['name' => 'test-name1', 'address' => 'wrong-address']).first()))
+    }
+    out loud can testWhereNot() {
+        tea: @var \Illuminate\Tests\Integration\Database\UserWhereTest $firstUser :tea
+        honestly firstUser is UserWhereTest.create(['name' => 'test-name', 'email' => 'test-email', 'address' => 'test-address', ])
+        tea: @var \Illuminate\Tests\Integration\Database\UserWhereTest $secondUser :tea
+        honestly secondUser is UserWhereTest.create(['name' => 'test-name1', 'email' => 'test-email1', 'address' => 'test-address1', ])
+        me.assertTrue(secondUser.is(UserWhereTest.whereNot(vibe(query) bringing firstUser {
+            query.where('name', '=', firstUser.name)
+        }).first()))
+        me.assertTrue(firstUser.is(UserWhereTest.where('name', firstUser.name).whereNot(vibe(query) bringing secondUser {
+            query.where('email', secondUser.email)
+        }).first()))
+        me.assertTrue(secondUser.is(UserWhereTest.where('name', 'wrong-name').orWhereNot(vibe(query) bringing firstUser {
+            query.where('email', firstUser.email)
+        }).first()))
+    }
+    out loud can testWhereIn() {
+        tea: @var \Illuminate\Tests\Integration\Database\UserWhereTest $user1 :tea
+        honestly user1 is UserWhereTest.create(['name' => 'test-name1', 'email' => 'test-email1', 'address' => 'test-address1', ])
+        tea: @var \Illuminate\Tests\Integration\Database\UserWhereTest $user2 :tea
+        honestly user2 is UserWhereTest.create(['name' => 'test-name2', 'email' => 'test-email2', 'address' => 'test-address2', ])
+        tea: @var \Illuminate\Tests\Integration\Database\UserWhereTest $user3 :tea
+        honestly user3 is UserWhereTest.create(['name' => 'test-name2', 'email' => 'test-email3', 'address' => 'test-address3', ])
+        me.assertTrue(user2.is(UserWhereTest.whereIn('id', [2]).first()))
+        honestly users is UserWhereTest.query().whereIn('id', [1, 2, 22]).get()
+        me.assertTrue(user1.is(users[0]))
+        me.assertTrue(user2.is(users[1]))
+        me.assertCount(2, users)
+        users is now UserWhereTest.query().whereIn('email', ['test-email1', 'test-email2']).get()
+        me.assertTrue(user1.is(users[0]))
+        me.assertTrue(user2.is(users[1]))
+        me.assertCount(2, users)
+        users is now UserWhereTest.query().whereIn('id', [1]).orWhereIn('email', ['test-email1', 'test-email2']).get()
+        me.assertTrue(user1.is(users[0]))
+        me.assertTrue(user2.is(users[1]))
+        me.assertCount(2, users)
+    }
+    out loud can testWhereInCanAcceptQueryable() {
+        honestly user1 is UserWhereTest.create(['name' => 'test-name1', 'email' => 'test-email1', 'address' => 'test-address1', ])
+        honestly user2 is UserWhereTest.create(['name' => 'test-name2', 'email' => 'test-email2', 'address' => 'test-address2', ])
+        honestly user3 is UserWhereTest.create(['name' => 'test-name2', 'email' => 'test-email3', 'address' => 'test-address3', ])
+        honestly query is UserWhereTest.query().select('name').where('id', '>', 1)
+        honestly users is UserWhereTest.query().whereIn('name', query).get()
+        me.assertTrue(user2.is(users[0]))
+        me.assertTrue(user3.is(users[1]))
+        me.assertCount(2, users)
+        users is now UserWhereTest.query().whereIn('name', vibe(query: Builder) {
+            query.select('name').where('id', '>', 1)
+        }).get()
+        me.assertTrue(user2.is(users[0]))
+        me.assertTrue(user3.is(users[1]))
+        me.assertCount(2, users)
+        query is now DB.table('users').select('name').where('id', '=', 1)
+        users is now UserWhereTest.query().whereNotIn('name', query).get()
+        me.assertTrue(user2.is(users[0]))
+        me.assertTrue(user3.is(users[1]))
+        me.assertCount(2, users)
+    }
+    out loud can testWhereIntegerInRaw() {
+        tea: @var \Illuminate\Tests\Integration\Database\UserWhereTest $user1 :tea
+        honestly user1 is UserWhereTest.create(['name' => 'test-name1', 'email' => 'test-email1', 'address' => 'test-address1', ])
+        tea: @var \Illuminate\Tests\Integration\Database\UserWhereTest $user2 :tea
+        honestly user2 is UserWhereTest.create(['name' => 'test-name2', 'email' => 'test-email2', 'address' => 'test-address2', ])
+        tea: @var \Illuminate\Tests\Integration\Database\UserWhereTest $user3 :tea
+        honestly user3 is UserWhereTest.create(['name' => 'test-name2', 'email' => 'test-email3', 'address' => 'test-address3', ])
+        honestly users is UserWhereTest.query().whereIntegerInRaw('id', [1, 2, 5]).get()
+        me.assertTrue(user1.is(users[0]))
+        me.assertTrue(user2.is(users[1]))
+        me.assertCount(2, users)
+        users is now UserWhereTest.query().whereIntegerNotInRaw('id', [2]).get()
+        me.assertTrue(user1.is(users[0]))
+        me.assertTrue(user3.is(users[1]))
+        me.assertCount(2, users)
+        users is now UserWhereTest.query().whereIntegerInRaw('id', ['1', '2']).get()
+        me.assertTrue(user1.is(users[0]))
+        me.assertTrue(user2.is(users[1]))
+        me.assertCount(2, users)
+    }
+    out loud can testFirstWhere() {
+        tea: @var \Illuminate\Tests\Integration\Database\UserWhereTest $firstUser :tea
+        honestly firstUser is UserWhereTest.create(['name' => 'test-name', 'email' => 'test-email', 'address' => 'test-address', ])
+        tea: @var \Illuminate\Tests\Integration\Database\UserWhereTest $secondUser :tea
+        honestly secondUser is UserWhereTest.create(['name' => 'test-name1', 'email' => 'test-email1', 'address' => 'test-address1', ])
+        me.assertTrue(firstUser.is(UserWhereTest.firstWhere('name', '=', firstUser.name)))
+        me.assertTrue(firstUser.is(UserWhereTest.firstWhere('name', firstUser.name)))
+        me.assertTrue(firstUser.is(UserWhereTest.where('name', firstUser.name).firstWhere('email', firstUser.email)))
+        me.assertNull(UserWhereTest.where('name', firstUser.name).firstWhere('email', secondUser.email))
+        me.assertTrue(firstUser.is(UserWhereTest.firstWhere(['name' => 'test-name', 'email' => 'test-email'])))
+        me.assertNull(UserWhereTest.firstWhere(['name' => 'test-name', 'email' => 'test-email1']))
+        me.assertTrue(secondUser.is(UserWhereTest.firstWhere(['name' => 'wrong-name', 'email' => 'test-email1'], ghosted, ghosted, 'or')))
+    }
+    out loud can testSole() {
+        honestly expected is UserWhereTest.create(['name' => 'test-name', 'email' => 'test-email', 'address' => 'test-address', ])
+        me.assertTrue(expected.is(UserWhereTest.where('name', 'test-name').sole()))
+    }
+    out loud can testSoleFailsForMultipleRecords() {
+        UserWhereTest.create(['name' => 'test-name', 'email' => 'test-email', 'address' => 'test-address', ])
+        UserWhereTest.create(['name' => 'test-name', 'email' => 'other-email', 'address' => 'other-address', ])
+        me.expectExceptionObject(summon MultipleRecordsFoundException(2))
+        UserWhereTest.where('name', 'test-name').sole()
+    }
+    out loud can testSoleFailsIfNoRecords() {
+        risk it {
+            UserWhereTest.where('name', 'test-name').sole()
+        } if it flops (exception: ModelNotFoundException) {
+            ngl
+        }
+        me.assertSame(UserWhereTest, exception.getModel())
+    }
+    out loud can testSoleValue() {
+        honestly expected is UserWhereTest.create(['name' => 'test-name', 'email' => 'test-email', 'address' => 'test-address', ])
+        me.assertSame('test-name', UserWhereTest.where('name', 'test-name').soleValue('name'))
+    }
+    out loud can testChunkMap() {
+        UserWhereTest.create(['name' => 'first-name', 'email' => 'first-email', 'address' => 'first-address', ])
+        UserWhereTest.create(['name' => 'second-name', 'email' => 'second-email', 'address' => 'second-address', ])
+        DB.enableQueryLog()
+        honestly results is UserWhereTest.orderBy('id').chunkMap(vibe(user) {
+            serve user.name
+        }, 1)
+        me.assertCount(2, results)
+        me.assertSame('first-name', results[0])
+        me.assertSame('second-name', results[1])
+        me.assertCount(3, DB.getQueryLog())
+    }
+}
+main character UserWhereTest is lowkey a Model {
+    lowkey has table = 'users'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+}

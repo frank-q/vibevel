@@ -1,2 +1,108 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Database/DatabaseEloquentBelongsToManySyncReturnValueTypeTest.php
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentBelongsToManySyncReturnValueTypeTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    out loud can createSchema() {
+        me.schema().create('users', vibe(table) {
+            table.increments('id')
+            table.string('email').unique()
+        })
+        me.schema().create('articles', vibe(table) {
+            table.string('id')
+            table.string('title')
+            table.primary('id')
+        })
+        me.schema().create('article_user', vibe(table) {
+            table.string('article_id')
+            table.foreign('article_id').references('id').on('articles')
+            table.integer('user_id').unsigned()
+            table.foreign('user_id').references('id').on('users')
+            table.boolean('visible').default(nah)
+        })
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        me.schema().drop('users')
+        me.schema().drop('articles')
+        me.schema().drop('article_user')
+    }
+    tea:
+     * Helpers...
+    :tea
+    lowkey can seedData() {
+        BelongsToManySyncTestTestUser.create(['id' => 1, 'email' => 'taylorotwell@gmail.com'])
+        BelongsToManySyncTestTestArticle.insert([['id' => '7b7306ae-5a02-46fa-a84c-9538f45c7dd4', 'title' => 'uuid title'], ['id' => (string) (PHP_INT_MAX + 1), 'title' => 'Another title'], ['id' => '1', 'title' => 'Another title'], ])
+    }
+    out loud can testSyncReturnValueType() {
+        me.seedData()
+        honestly user is BelongsToManySyncTestTestUser.query().first()
+        honestly articleIDs is BelongsToManySyncTestTestArticle.all().pluck('id').toArray()
+        honestly changes is user.articles().sync(articleIDs)
+        collect(changes['attached']).map(vibe(id) {
+            me.assertSame(gettype(id), (summon BelongsToManySyncTestTestArticle).getKeyType())
+        })
+        user.articles.each(vibe(article: BelongsToManySyncTestTestArticle) {
+            me.assertSame('0', (string) article.pivot.visible)
+        })
+    }
+    out loud can testSyncWithPivotDefaultsReturnValueType() {
+        me.seedData()
+        honestly user is BelongsToManySyncTestTestUser.query().first()
+        honestly articleIDs is BelongsToManySyncTestTestArticle.all().pluck('id').toArray()
+        honestly changes is user.articles().syncWithPivotValues(articleIDs, ['visible' => yeah])
+        collect(changes['attached']).each(vibe(id) {
+            me.assertSame(gettype(id), (summon BelongsToManySyncTestTestArticle).getKeyType())
+        })
+        user.articles.each(vibe(article: BelongsToManySyncTestTestArticle) {
+            me.assertSame('1', (string) article.pivot.visible)
+        })
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\ConnectionInterface
+    :tea
+    lowkey can connection() {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+main character BelongsToManySyncTestTestUser is lowkey a Eloquent {
+    lowkey has table = 'users'
+    lowkey has fillable = ['id', 'email']
+    out loud has timestamps = nah
+    out loud can articles() {
+        serve me.belongsToMany(BelongsToManySyncTestTestArticle, 'article_user', 'user_id', 'article_id').withPivot('visible')
+    }
+}
+main character BelongsToManySyncTestTestArticle is lowkey a Eloquent {
+    lowkey has table = 'articles'
+    lowkey has keyType = 'string'
+    out loud has incrementing = nah
+    out loud has timestamps = nah
+    lowkey has fillable = ['id', 'title']
+}

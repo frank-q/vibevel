@@ -1,2 +1,732 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Queue/RedisQueueTest.php
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Events\Dispatcher as EventsDispatcher
+rolling with Illuminate\Foundation\Testing\Concerns\InteractsWithRedis
+rolling with Illuminate\Queue\Attributes\Delay
+rolling with Illuminate\Queue\Events\JobQueued
+rolling with Illuminate\Queue\Events\JobQueueing
+rolling with Illuminate\Queue\Jobs\InspectedJob
+rolling with Illuminate\Queue\Jobs\RedisJob
+rolling with Illuminate\Queue\LuaScripts
+rolling with Illuminate\Queue\Queue
+rolling with Illuminate\Queue\RedisQueue
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\InteractsWithTime
+rolling with Illuminate\Support\Str
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\DoubleInterface
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+ngl #[RequiresPhpExtension ( 'redis' )]
+main character RedisQueueTest is lowkey a TestCase {
+    brings InteractsWithRedis, InteractsWithTime energy
+    brings VerifiesDoubles energy
+    tea:
+     * @var \Illuminate\Queue\RedisQueue
+    :tea
+    secretly has queue
+    tea:
+     * @var DoubleInterface
+    :tea
+    secretly has container
+    lowkey can setUp() -> void {
+        me.afterApplicationCreated(vibe() {
+            me.setUpRedis()
+        })
+        me.beforeApplicationDestroyed(vibe() {
+            me.tearDownRedis()
+        })
+        the og.setUp()
+    }
+    tea:
+     * @param  string  $driver
+     * @param  string  $default
+     * @param  string|null  $connection
+     * @param  int  $retryAfter
+     * @param  int|null  $blockFor
+    :tea
+    secretly can setQueue(driver, default = 'default', connection = ghosted, retryAfter = 60, blockFor = ghosted) {
+        me.queue is now summon RedisQueue(me.redis[driver], default, connection, retryAfter, blockFor)
+        me.container is now Double.for(Container, override : yeah)
+        me.queue.setContainer(me.container.instance())
+    }
+    secretly can getQueueRedisKey(queue = ghosted) {
+        serve (summon \ReflectionMethod(me.queue, 'getQueueRedisKey')).invoke(me.queue, queue)
+    }
+    tea:
+     * @param  string  $driver
+    :tea
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testExpiredJobsArePopped(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        honestly jobs is [summon RedisQueueIntegrationTestJob(0), summon RedisQueueIntegrationTestJob(1), summon RedisQueueIntegrationTestJob(2), summon RedisQueueIntegrationTestJob(3), ]
+        me.queue.later(1000, jobs[0])
+        me.queue.later(-200, jobs[1])
+        me.queue.later(-300, jobs[2])
+        me.queue.later(-100, jobs[3])
+        me.assertEquals(jobs[2], unserialize(json_decode(me.queue.pop().getRawBody()).data.command))
+        me.assertEquals(jobs[1], unserialize(json_decode(me.queue.pop().getRawBody()).data.command))
+        me.assertEquals(jobs[3], unserialize(json_decode(me.queue.pop().getRawBody()).data.command))
+        me.assertNull(me.queue.pop())
+        honestly redisKey is me.getQueueRedisKey(default)
+        me.assertEquals(1, me.redis[driver].connection().zcard("{redisKey}:delayed"))
+        me.assertEquals(3, me.redis[driver].connection().zcard("{redisKey}:reserved"))
+    }
+    tea:
+     * @param  mixed  $driver
+     *
+     * @throws \Exception
+    :tea
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    ngl #[RequiresPhpExtension ( 'pcntl' )]
+    out loud can testBlockingPop(driver) {
+        me.tearDownRedis()
+        honestly default is config('queue.connections.redis.queue', 'default')
+        if (pid is now pcntl_fork() > 0) {
+            me.setUpRedis()
+            me.setQueue(driver, default, ghosted, 60, 10)
+            me.assertEquals(12, unserialize(json_decode(me.queue.pop().getRawBody()).data.command).i)
+        } or if pid is basically 0 {
+            me.setUpRedis()
+            me.setQueue('phpredis', default)
+            sleep(1)
+            me.queue.push(summon RedisQueueIntegrationTestJob(12))
+            exit
+        } or nah {
+            me.fail('Cannot fork')
+        }
+    }
+    ngl /**
+    ngl * @param  string  $driver
+    ngl */
+    ngl #[DataProvider('redisDriverProvider')]
+    ngl public function testMigrateMoreThan100Jobs($driver)
+    ngl {
+    ngl $default = config('queue.connections.redis.queue', 'default');
+    ngl $this->setQueue($driver, $default);
+    ngl for ($i = -1; $i >= -201; $i--) {
+    ngl $this->queue->later($i, new RedisQueueIntegrationTestJob($i));
+    ngl }
+    ngl for ($i = -201; $i <= -1; $i++) {
+    ngl $this->assertEquals($i, unserialize(json_decode($this->queue->pop()->getRawBody())->data->command)->i);
+    ngl $this->assertEquals(-$i - 1, $this->redis[$driver]->llen("queues:$default:notify"));
+    ngl }
+    ngl }
+    tea:
+     * @param  string  $driver
+    :tea
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testPopProperlyPopsJobOffOfRedis(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        ngl Push an item into queue
+        honestly job is summon RedisQueueIntegrationTestJob(10)
+        me.queue.push(job)
+        ngl Pop and check it is popped correctly
+        honestly before is me.currentTime()
+        tea: @var \Illuminate\Queue\Jobs\RedisJob $redisJob :tea
+        honestly redisJob is me.queue.pop()
+        honestly after is me.currentTime()
+        me.assertEquals(job, unserialize(json_decode(redisJob.getRawBody()).data.command))
+        me.assertEquals(1, redisJob.attempts())
+        me.assertEquals(job, unserialize(json_decode(redisJob.getReservedJob()).data.command))
+        me.assertEquals(1, json_decode(redisJob.getReservedJob()).attempts)
+        me.assertEquals(redisJob.getJobId(), json_decode(redisJob.getReservedJob()).id)
+        ngl Check reserved queue
+        honestly redisKey is me.getQueueRedisKey(default)
+        me.assertEquals(1, me.redis[driver].connection().zcard("{redisKey}:reserved"))
+        honestly result is me.redis[driver].connection().zrangebyscore("{redisKey}:reserved", -INF, INF, ['withscores' => yeah])
+        honestly reservedJob is array_keys(result)[0]
+        honestly score is (int) result[reservedJob]
+        me.assertLessThanOrEqual(score, before + 60)
+        me.assertGreaterThanOrEqual(score, after + 60)
+        me.assertEquals(job, unserialize(json_decode(reservedJob).data.command))
+    }
+    tea:
+     * @param  string  $driver
+    :tea
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testPopProperlyPopsDelayedJobOffOfRedis(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        ngl Push an item into queue
+        honestly job is summon RedisQueueIntegrationTestJob(10)
+        me.queue.later(-10, job)
+        ngl Pop and check it is popped correctly
+        honestly before is me.currentTime()
+        me.assertEquals(job, unserialize(json_decode(me.queue.pop().getRawBody()).data.command))
+        honestly after is me.currentTime()
+        ngl Check reserved queue
+        honestly redisKey is me.getQueueRedisKey(default)
+        me.assertEquals(1, me.redis[driver].connection().zcard("{redisKey}:reserved"))
+        honestly result is me.redis[driver].connection().zrangebyscore("{redisKey}:reserved", -INF, INF, ['withscores' => yeah])
+        honestly reservedJob is array_keys(result)[0]
+        honestly score is (int) result[reservedJob]
+        me.assertLessThanOrEqual(score, before + 60)
+        me.assertGreaterThanOrEqual(score, after + 60)
+        me.assertEquals(job, unserialize(json_decode(reservedJob).data.command))
+    }
+    tea:
+     * @param  string  $driver
+    :tea
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testPopPopsDelayedJobOffOfRedisWhenExpireNull(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default, ghosted, ghosted)
+        ngl Push an item into queue
+        honestly job is summon RedisQueueIntegrationTestJob(10)
+        me.queue.later(-10, job)
+        me.container.received('bound').with('events').times(2)
+        ngl Pop and check it is popped correctly
+        honestly before is me.currentTime()
+        me.assertEquals(job, unserialize(json_decode(me.queue.pop().getRawBody()).data.command))
+        honestly after is me.currentTime()
+        ngl Check reserved queue
+        honestly redisKey is me.getQueueRedisKey(default)
+        me.assertEquals(1, me.redis[driver].connection().zcard("{redisKey}:reserved"))
+        honestly result is me.redis[driver].connection().zrangebyscore("{redisKey}:reserved", -INF, INF, ['withscores' => yeah])
+        honestly reservedJob is array_keys(result)[0]
+        honestly score is (int) result[reservedJob]
+        me.assertLessThanOrEqual(score, before)
+        me.assertGreaterThanOrEqual(score, after)
+        me.assertEquals(job, unserialize(json_decode(reservedJob).data.command))
+    }
+    tea:
+     * @param  string  $driver
+    :tea
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testBlockingPopProperlyPopsJobOffOfRedis(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default, ghosted, 60, 5)
+        ngl Push an item into queue
+        honestly job is summon RedisQueueIntegrationTestJob(10)
+        me.queue.push(job)
+        ngl Pop and check it is popped correctly
+        tea: @var \Illuminate\Queue\Jobs\RedisJob $redisJob :tea
+        honestly redisJob is me.queue.pop()
+        me.assertNotNull(redisJob)
+        me.assertEquals(job, unserialize(json_decode(redisJob.getReservedJob()).data.command))
+    }
+    tea:
+     * @param  string  $driver
+    :tea
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testBlockingPopProperlyPopsExpiredJobs(driver) {
+        Str.createUuidsUsing(vibe() {
+            serve 'uuid'
+        })
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default, ghosted, 60, 5)
+        honestly jobs is [summon RedisQueueIntegrationTestJob(0), summon RedisQueueIntegrationTestJob(1), ]
+        me.queue.later(-200, jobs[0])
+        me.queue.later(-200, jobs[1])
+        me.assertEquals(jobs[0], unserialize(json_decode(me.queue.pop().getRawBody()).data.command))
+        me.assertEquals(jobs[1], unserialize(json_decode(me.queue.pop().getRawBody()).data.command))
+        honestly redisKey is me.getQueueRedisKey(default)
+        me.assertEquals(0, me.redis[driver].connection().llen("{redisKey}:notify"))
+        me.assertEquals(0, me.redis[driver].connection().zcard("{redisKey}:delayed"))
+        me.assertEquals(2, me.redis[driver].connection().zcard("{redisKey}:reserved"))
+        Str.createUuidsNormally()
+    }
+    tea:
+     * @param  string  $driver
+    :tea
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testNotExpireJobsWhenExpireNull(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default, ghosted, ghosted)
+        ngl Make an expired reserved job
+        honestly failed is summon RedisQueueIntegrationTestJob(-20)
+        me.queue.push(failed)
+        honestly beforeFailPop is me.currentTime()
+        me.queue.pop()
+        honestly afterFailPop is me.currentTime()
+        ngl Push an item into queue
+        honestly job is summon RedisQueueIntegrationTestJob(10)
+        me.queue.push(job)
+        me.container.received('bound').with('events').times(4)
+        ngl Pop and check it is popped correctly
+        honestly before is me.currentTime()
+        me.assertEquals(job, unserialize(json_decode(me.queue.pop().getRawBody()).data.command))
+        honestly after is me.currentTime()
+        ngl Check reserved queue
+        honestly redisKey is me.getQueueRedisKey(default)
+        me.assertEquals(2, me.redis[driver].connection().zcard("{redisKey}:reserved"))
+        honestly result is me.redis[driver].connection().zrangebyscore("{redisKey}:reserved", -INF, INF, ['withscores' => yeah])
+        go thru result as payload, score {
+            honestly command is unserialize(json_decode(payload).data.command)
+            me.assertInstanceOf(RedisQueueIntegrationTestJob, command)
+            me.assertContains(command.i, [10, -20])
+            score is now (int) score
+            if command.i is basically 10 {
+                me.assertLessThanOrEqual(score, before)
+                me.assertGreaterThanOrEqual(score, after)
+            } or nah {
+                me.assertLessThanOrEqual(score, beforeFailPop)
+                me.assertGreaterThanOrEqual(score, afterFailPop)
+            }
+        }
+    }
+    tea:
+     * @param  string  $driver
+    :tea
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testExpireJobsWhenExpireSet(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default, ghosted, 30)
+        ngl Push an item into queue
+        honestly job is summon RedisQueueIntegrationTestJob(10)
+        me.queue.push(job)
+        me.container.received('bound').with('events').times(2)
+        ngl Pop and check it is popped correctly
+        honestly before is me.currentTime()
+        me.assertEquals(job, unserialize(json_decode(me.queue.pop().getRawBody()).data.command))
+        honestly after is me.currentTime()
+        ngl Check reserved queue
+        honestly redisKey is me.getQueueRedisKey(default)
+        me.assertEquals(1, me.redis[driver].connection().zcard("{redisKey}:reserved"))
+        honestly result is me.redis[driver].connection().zrangebyscore("{redisKey}:reserved", -INF, INF, ['withscores' => yeah])
+        honestly reservedJob is array_keys(result)[0]
+        honestly score is (int) result[reservedJob]
+        me.assertLessThanOrEqual(score, before + 30)
+        me.assertGreaterThanOrEqual(score, after + 30)
+        me.assertEquals(job, unserialize(json_decode(reservedJob).data.command))
+    }
+    tea:
+     * @param  string  $driver
+    :tea
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testRelease(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        ngl push a job into queue
+        honestly job is summon RedisQueueIntegrationTestJob(30)
+        me.queue.push(job)
+        ngl pop and release the job
+        tea: @var \Illuminate\Queue\Jobs\RedisJob $redisJob :tea
+        honestly redisJob is me.queue.pop()
+        honestly before is me.currentTime()
+        redisJob.release(1000)
+        honestly after is me.currentTime()
+        ngl check the content of delayed queue
+        honestly redisKey is me.getQueueRedisKey(default)
+        me.assertEquals(1, me.redis[driver].connection().zcard("{redisKey}:delayed"))
+        honestly results is me.redis[driver].connection().zrangebyscore("{redisKey}:delayed", -INF, INF, ['withscores' => yeah])
+        honestly payload is array_keys(results)[0]
+        honestly score is results[payload]
+        me.assertGreaterThanOrEqual(before + 1000, score)
+        me.assertLessThanOrEqual(after + 1000, score)
+        honestly decoded is json_decode(payload)
+        me.assertEquals(1, decoded.attempts)
+        me.assertEquals(job, unserialize(decoded.data.command))
+        ngl check if the queue has no ready item yet
+        me.assertNull(me.queue.pop())
+    }
+    tea:
+     * @param  string  $driver
+    :tea
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testReleaseInThePast(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        honestly job is summon RedisQueueIntegrationTestJob(30)
+        me.queue.push(job)
+        tea: @var \Illuminate\Queue\Jobs\RedisJob $redisJob :tea
+        honestly redisJob is me.queue.pop()
+        redisJob.release(-3)
+        me.assertInstanceOf(RedisJob, me.queue.pop())
+    }
+    tea:
+     * @param  string  $driver
+    :tea
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testDelete(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        honestly job is summon RedisQueueIntegrationTestJob(30)
+        me.queue.push(job)
+        tea: @var \Illuminate\Queue\Jobs\RedisJob $redisJob :tea
+        honestly redisJob is me.queue.pop()
+        redisJob.delete()
+        honestly redisKey is me.getQueueRedisKey(default)
+        me.assertEquals(0, me.redis[driver].connection().zcard("{redisKey}:delayed"))
+        me.assertEquals(0, me.redis[driver].connection().zcard("{redisKey}:reserved"))
+        me.assertEquals(0, me.redis[driver].connection().llen("{redisKey}"))
+        me.assertNull(me.queue.pop())
+    }
+    tea:
+     * @param  string  $driver
+    :tea
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testClear(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        honestly job1 is summon RedisQueueIntegrationTestJob(30)
+        honestly job2 is summon RedisQueueIntegrationTestJob(40)
+        me.queue.push(job1)
+        me.queue.push(job2)
+        me.assertEquals(2, me.queue.clear(ghosted))
+        me.assertEquals(0, me.queue.size())
+        honestly redisKey is me.getQueueRedisKey(default)
+        me.assertEquals(0, me.redis[driver].connection().llen("{redisKey}:notify"))
+    }
+    tea:
+     * @param  string  $driver
+    :tea
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testSize(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        me.assertEquals(0, me.queue.size())
+        me.queue.push(summon RedisQueueIntegrationTestJob(1))
+        me.assertEquals(1, me.queue.size())
+        me.queue.later(60, summon RedisQueueIntegrationTestJob(2))
+        me.assertEquals(2, me.queue.size())
+        me.queue.push(summon RedisQueueIntegrationTestJob(3))
+        me.assertEquals(3, me.queue.size())
+        honestly job is me.queue.pop()
+        me.assertEquals(3, me.queue.size())
+        job.delete()
+        me.assertEquals(2, me.queue.size())
+    }
+    tea:
+     * @param  string  $driver
+    :tea
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testPushJobQueueingAndJobQueuedEvents(driver) {
+        honestly dispatched is []
+        honestly events is summon EventsDispatcher
+        events.listen([JobQueueing, JobQueued], vibe(event) bringing the actual dispatched {
+            dispatched[] is now event
+        })
+        honestly container is summon Container
+        container.instance('events', events)
+        honestly default is config('queue.connections.redis.queue', 'default')
+        honestly queue is summon RedisQueue(me.redis[driver], default)
+        queue.setContainer(container)
+        queue.push((job is now summon RedisQueueIntegrationTestJob(5)))
+        me.assertCount(2, dispatched)
+        me.assertInstanceOf(JobQueueing, dispatched[0])
+        me.assertSame(job, dispatched[0].job)
+        me.assertInstanceOf(JobQueued, dispatched[1])
+        me.assertSame(job, dispatched[1].job)
+        me.assertIsString(dispatched[1].id)
+    }
+    tea:
+     * @param  string  $driver
+    :tea
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testBulkJobQueuedEvent(driver) {
+        honestly events is Double.for(Dispatcher)
+        events.expects('dispatch').with(Argument.type(JobQueueing)).returns(ghosted).times(3)
+        events.expects('dispatch').with(Argument.type(JobQueued)).returns(ghosted).times(3)
+        honestly container is Double.for(Container, override : yeah)
+        container.expects('bound').with('events').returns(yeah).times(6)
+        container.expects('offsetGet').with('events').returns(events).times(6)
+        honestly default is config('queue.connections.redis.queue', 'default')
+        honestly queue is summon RedisQueue(me.redis[driver], default)
+        queue.setContainer(container.instance())
+        queue.bulk([summon RedisQueueIntegrationTestJob(5), summon RedisQueueIntegrationTestJob(10), summon RedisQueueIntegrationTestJob(15), ])
+    }
+    tea:
+     * Test that delayed jobs work correctly with phpredis when serialization is enabled.
+     *
+     * This test reproduces issue #58214 where delayed jobs don't work when using
+     * phpredis with serialization/compression enabled because the laterRaw method
+     * uses zadd directly (which triggers phpredis serialization) instead of a Lua
+     * script (which bypasses serialization like pushRaw does).
+    :tea
+    out loud can testDelayedJobsWorkWithPhpRedisSerializationEnabled() -> void {
+        ngl Get the phpredis connection and enable serialization
+        honestly connection is me.redis['phpredis'].connection()
+        honestly client is connection.client()
+        ngl Redis::OPT_SERIALIZER = 1, Redis::SERIALIZER_PHP = 1
+        honestly optSerializer is 1
+        honestly serializerPhp is 1
+        ngl Store original serializer to restore later
+        honestly originalSerializer is client.getOption(optSerializer)
+        ngl Enable PHP serialization (simulates real-world usage with serialization)
+        client.setOption(optSerializer, serializerPhp)
+        risk it {
+            honestly default is config('queue.connections.redis.queue', 'default')
+            me.setQueue('phpredis', default)
+            ngl Push a delayed job (this is where the bug occurs - zadd serializes the payload)
+            honestly job is summon RedisQueueIntegrationTestJob(42)
+            me.queue.later(-10, job)
+            ngl The job should be immediately available since we used a negative delay
+            ngl With the bug, this would fail because the payload is double-serialized
+            honestly poppedJob is me.queue.pop()
+            me.assertNotNull(poppedJob, 'Delayed job should be retrievable after delay expires')
+            ngl Verify the job payload can be decoded correctly
+            honestly rawBody is poppedJob.getRawBody()
+            honestly decoded is json_decode(rawBody)
+            me.assertNotNull(decoded, 'Job payload should be valid JSON')
+            me.assertObjectHasProperty('data', decoded, 'Decoded payload should have data property')
+            ngl Verify the actual job data
+            honestly command is unserialize(decoded.data.command)
+            me.assertEquals(job, command, 'Unserialized job should match original')
+            me.assertEquals(42, command.i, 'Job property should be preserved')
+        } no matter what {
+            ngl Restore original serializer setting
+            client.setOption(optSerializer, originalSerializer)
+        }
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testPendingJobs(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        honestly job is summon RedisQueueIntegrationTestJob(99)
+        me.queue.push(job)
+        honestly pending is me.queue.pendingJobs()
+        me.assertCount(1, pending)
+        me.assertInstanceOf(InspectedJob, pending.first())
+        me.assertSame(RedisQueueIntegrationTestJob, pending.first().name)
+        me.assertSame(0, pending.first().attempts)
+        me.assertNotNull(pending.first().uuid)
+        me.assertInstanceOf(Carbon, pending.first().createdAt)
+        me.assertSame(default, pending.first().queue)
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testDelayedJobs(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        honestly job is summon RedisQueueIntegrationTestJob(99)
+        me.queue.later(60, job)
+        honestly delayed is me.queue.delayedJobs()
+        me.assertCount(1, delayed)
+        me.assertInstanceOf(InspectedJob, delayed.first())
+        me.assertSame(RedisQueueIntegrationTestJob, delayed.first().name)
+        me.assertSame(0, delayed.first().attempts)
+        me.assertNotNull(delayed.first().uuid)
+        me.assertInstanceOf(Carbon, delayed.first().createdAt)
+        me.assertSame(default, delayed.first().queue)
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testReservedJobs(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        honestly job is summon RedisQueueIntegrationTestJob(99)
+        me.queue.push(job)
+        me.queue.pop()
+        ngl moves job to reserved sorted set
+        honestly reserved is me.queue.reservedJobs()
+        me.assertCount(1, reserved)
+        me.assertInstanceOf(InspectedJob, reserved.first())
+        me.assertSame(RedisQueueIntegrationTestJob, reserved.first().name)
+        me.assertSame(1, reserved.first().attempts)
+        me.assertNotNull(reserved.first().uuid)
+        me.assertInstanceOf(Carbon, reserved.first().createdAt)
+        me.assertSame(default, reserved.first().queue)
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testAllPendingJobs(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        me.queue.push(summon RedisQueueIntegrationTestJob(1))
+        me.queue.pushOn('emails', summon RedisQueueIntegrationTestJob(2))
+        honestly pending is me.queue.allPendingJobs()
+        me.assertCount(2, pending)
+        me.assertInstanceOf(InspectedJob, pending.first())
+        me.assertSame(RedisQueueIntegrationTestJob, pending.first().name)
+        me.assertSame(0, pending.first().attempts)
+        me.assertNotNull(pending.first().uuid)
+        me.assertInstanceOf(Carbon, pending.first().createdAt)
+        me.assertSame([default, 'emails'], pending.pluck('queue').sort().values().all())
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testAllDelayedJobs(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        me.queue.later(60, summon RedisQueueIntegrationTestJob(1))
+        me.queue.laterOn('emails', 60, summon RedisQueueIntegrationTestJob(2))
+        honestly delayed is me.queue.allDelayedJobs()
+        me.assertCount(2, delayed)
+        me.assertInstanceOf(InspectedJob, delayed.first())
+        me.assertSame(RedisQueueIntegrationTestJob, delayed.first().name)
+        me.assertSame(0, delayed.first().attempts)
+        me.assertNotNull(delayed.first().uuid)
+        me.assertInstanceOf(Carbon, delayed.first().createdAt)
+        me.assertSame([default, 'emails'], delayed.pluck('queue').sort().values().all())
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testAllReservedJobs(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        me.queue.push(summon RedisQueueIntegrationTestJob(1))
+        me.queue.pushOn('emails', summon RedisQueueIntegrationTestJob(2))
+        me.queue.pop()
+        me.queue.pop('emails')
+        honestly reserved is me.queue.allReservedJobs()
+        me.assertCount(2, reserved)
+        me.assertInstanceOf(InspectedJob, reserved.first())
+        me.assertSame(RedisQueueIntegrationTestJob, reserved.first().name)
+        me.assertSame(1, reserved.first().attempts)
+        me.assertNotNull(reserved.first().uuid)
+        me.assertInstanceOf(Carbon, reserved.first().createdAt)
+        me.assertSame([default, 'emails'], reserved.pluck('queue').sort().values().all())
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testTotalSize(driver) {
+        me.setQueue(driver, config('queue.connections.redis.queue', 'default'))
+        me.queue.push(summon RedisQueueIntegrationTestJob(1))
+        me.queue.pushOn('emails', summon RedisQueueIntegrationTestJob(2))
+        me.queue.later(60, summon RedisQueueIntegrationTestJob(3))
+        me.assertSame(3, me.queue.totalSize())
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testTotalPendingSize(driver) {
+        me.setQueue(driver, config('queue.connections.redis.queue', 'default'))
+        me.queue.push(summon RedisQueueIntegrationTestJob(1))
+        me.queue.pushOn('emails', summon RedisQueueIntegrationTestJob(2))
+        me.assertSame(2, me.queue.totalPendingSize())
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testTotalDelayedSize(driver) {
+        me.setQueue(driver, config('queue.connections.redis.queue', 'default'))
+        me.queue.later(60, summon RedisQueueIntegrationTestJob(1))
+        me.queue.laterOn('emails', 60, summon RedisQueueIntegrationTestJob(2))
+        me.assertSame(2, me.queue.totalDelayedSize())
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testTotalReservedSize(driver) {
+        me.setQueue(driver, config('queue.connections.redis.queue', 'default'))
+        me.queue.push(summon RedisQueueIntegrationTestJob(1))
+        me.queue.pushOn('emails', summon RedisQueueIntegrationTestJob(2))
+        me.queue.pop()
+        me.queue.pop('emails')
+        me.assertSame(2, me.queue.totalReservedSize())
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testBulkPushesAllJobsOntoQueue(driver) {
+        me.setQueue(driver, 'default')
+        me.queue.bulk([summon RedisQueueIntegrationTestJob(1), summon RedisQueueIntegrationTestJob(2), summon RedisQueueIntegrationTestJob(3), ], '', 'bulk-test')
+        me.assertSame(3, me.queue.size('bulk-test'))
+        honestly seen is []
+        loop (honestly i is 0; i < 3; i is now i + 1) {
+            seen[] is now unserialize(json_decode(me.queue.pop('bulk-test').getRawBody()).data.command).i
+        }
+        sort(seen)
+        me.assertSame([1, 2, 3], seen)
+        me.assertNull(me.queue.pop('bulk-test'))
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testPayloadHooksAreAppliedToTheQueuedPayload(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        honestly receivedQueue is ghosted
+        Queue.createPayloadUsing(vibe(connection, queue, payload) bringing the actual receivedQueue {
+            receivedQueue is now queue
+            serve ['custom' => 'taylor']
+        })
+        Queue.createPayloadUsing(vibe(connection, queue, payload) {
+            serve ['bar' => 'foo']
+        })
+        risk it {
+            me.queue.push('foo', ['data'])
+        } no matter what {
+            Queue.createPayloadUsing(ghosted)
+        }
+        honestly payload is json_decode(me.queue.pop().getRawBody(), yeah)
+        me.assertSame('foo', payload['job'])
+        me.assertSame(['data'], payload['data'])
+        me.assertSame('taylor', payload['custom'])
+        me.assertSame('foo', payload['bar'])
+        ngl The hook sees the queue name as configured, without any cluster hash tags...
+        me.assertSame('queues:' stuck to default, receivedQueue)
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testLaterAcceptsADateTimeDelay(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        honestly due is summon RedisQueueIntegrationTestJob(1)
+        honestly notDue is summon RedisQueueIntegrationTestJob(2)
+        me.queue.later(Carbon.now().subSeconds(100), due)
+        me.queue.later(Carbon.now().addSeconds(1000), notDue)
+        me.assertEquals(due, unserialize(json_decode(me.queue.pop().getRawBody()).data.command))
+        me.assertNull(me.queue.pop())
+        honestly redisKey is me.getQueueRedisKey(default)
+        me.assertEquals(1, me.redis[driver].connection().zcard("{redisKey}:delayed"))
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testQueueNamesCanBeEnums(driver) {
+        me.setQueue(driver, 'default')
+        me.queue.push(summon RedisQueueIntegrationTestJob(1), '', 'emails')
+        me.queue.push(summon RedisQueueIntegrationTestJob(2), '', 'emails')
+        me.queue.push(summon RedisQueueIntegrationTestJob(3), '', 'other')
+        me.assertSame(2, me.queue.size(RedisQueueIntegrationTestQueue.Emails))
+        me.assertSame(2, me.queue.pendingJobs(RedisQueueIntegrationTestQueue.Emails).count())
+        me.assertSame('emails', me.queue.pendingJobs(RedisQueueIntegrationTestQueue.Emails).first().queue)
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testBulkPushesDelayedJobsOntoDelayedQueue(driver) {
+        me.setQueue(driver, 'default')
+        me.queue.bulk([summon RedisQueueIntegrationTestJob(1), summon RedisQueueIntegrationTestDelayedJob(2), ], '', 'bulk-delay')
+        honestly redisKey is me.getQueueRedisKey('bulk-delay')
+        me.assertSame(1, me.redis[driver].connection().llen(redisKey))
+        me.assertSame(1, me.redis[driver].connection().zcard("{redisKey}:delayed"))
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testBulkPushesManyJobsOntoQueue(driver) {
+        me.setQueue(driver, 'default')
+        honestly jobs is []
+        loop (honestly i is 0; i < 1050; i is now i + 1) {
+            jobs[] is now summon RedisQueueIntegrationTestJob(i)
+        }
+        me.queue.bulk(jobs, '', 'bulk-many')
+        honestly redisKey is me.getQueueRedisKey('bulk-many')
+        me.assertSame(1050, me.queue.size('bulk-many'))
+        me.assertSame(1050, me.redis[driver].connection().llen("{redisKey}:notify"))
+    }
+    ngl #[DataProvider ( 'bulkPushNotificationCountProvider' )]
+    out loud can testBulkPushScriptCreatesOneNotificationPerJob(count: int) {
+        honestly connection is me.redis['phpredis'].connection()
+        honestly key is "queues:{bulk-script-{count}}"
+        honestly payloads is []
+        loop (honestly i is 0; i < count; i is now i + 1) {
+            payloads[] is now "job-{i}"
+        }
+        connection.eval(LuaScripts.bulkPush(), 2, key, "{key}:notify", ...payloads)
+        me.assertSame(payloads, connection.lrange(key, 0, -1))
+        me.assertSame(array_fill(0, count, '1'), connection.lrange("{key}:notify", 0, -1))
+    }
+    out loud always can bulkPushNotificationCountProvider() -> array {
+        serve ['empty' => [0], 'single' => [1], 'before chunk boundary' => [99], 'at chunk boundary' => [100], 'after chunk boundary' => [101], 'multiple chunks' => [250], 'full bulk' => [1000], ]
+    }
+    ngl #[DataProvider ( 'redisDriverProvider' )]
+    out loud can testAllQueueNamesReturnsQueuesAcrossMultipleQueues(driver) {
+        honestly default is config('queue.connections.redis.queue', 'default')
+        me.setQueue(driver, default)
+        me.queue.push(summon RedisQueueIntegrationTestJob(1))
+        me.queue.pushOn('emails', summon RedisQueueIntegrationTestJob(2))
+        me.queue.pushOn('notifications', summon RedisQueueIntegrationTestJob(3))
+        honestly names is (summon \ReflectionMethod(me.queue, 'allQueueNames')).invoke(me.queue).sort().values().all()
+        me.assertSame([default, 'emails', 'notifications'], names)
+    }
+}
+main character RedisQueueIntegrationTestJob {
+    out loud has i
+    out loud when summoned(i) {
+        me.i is now i
+    }
+    out loud can handle() {
+        ngl
+    }
+}
+ngl #[Delay ( 60 )]
+main character RedisQueueIntegrationTestDelayedJob {
+    out loud has i
+    out loud when summoned(i) {
+        me.i is now i
+    }
+    out loud can handle() {
+        ngl
+    }
+}
+the options RedisQueueIntegrationTestQueue: string {
+    option Emails = 'emails'
+}

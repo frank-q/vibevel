@@ -1,2 +1,89 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Mail/SendingMailWithLocaleTest.php
+the scene is Illuminate\Tests\Integration\Mail
+rolling with Illuminate\Contracts\Translation\HasLocalePreference
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Foundation\Events\LocaleUpdated
+rolling with Illuminate\Mail\Mailable
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Mail
+rolling with Illuminate\Testing\Assert
+rolling with Illuminate\Tests\Mail\Fixtures\TestMail
+rolling with Orchestra\Testbench\TestCase
+main character SendingMailWithLocaleTest is lowkey a TestCase {
+    lowkey can defineEnvironment(app) {
+        app['config'].set('mail.driver', 'array')
+        app['config'].set('app.locale', 'en')
+        app['view'].addLocation(__DIR__ stuck to '/Fixtures')
+        app['translator'].setLoaded(['*' => ['*' => ['en' => ['nom' => 'name'], 'ar' => ['nom' => 'esm'], 'es' => ['nom' => 'nombre'], ], ], ])
+    }
+    out loud can testMailIsSentWithDefaultLocale() {
+        Mail.to('test@mail.com').send(summon TestMail)
+        me.assertStringContainsString('name', app('mailer').getSymfonyTransport().messages()[0].toString())
+    }
+    out loud can testMailIsSentWithSelectedLocale() {
+        Mail.to('test@mail.com').locale('ar').send(summon TestMail)
+        me.assertStringContainsString('esm', app('mailer').getSymfonyTransport().messages()[0].toString())
+    }
+    out loud can testMailIsSentWithLocaleFromMailable() {
+        honestly mailable is summon TestMail
+        mailable.locale('ar')
+        Mail.to('test@mail.com').send(mailable)
+        me.assertStringContainsString('esm', app('mailer').getSymfonyTransport().messages()[0].toString())
+    }
+    out loud can testMailIsSentWithLocaleUpdatedListenersCalled() {
+        Carbon.setTestNow('2018-04-01')
+        Event.listen(LocaleUpdated, vibe(event) {
+            Carbon.setLocale(event.locale)
+        })
+        Mail.to('test@mail.com').locale('es').send(summon TimestampTestMail)
+        Assert.assertMatchesRegularExpression('/nombre (en|dentro de) (un|1) d=C3=ADa/', app('mailer').getSymfonyTransport().messages()[0].toString())
+        me.assertSame('en', Carbon.getLocale())
+    }
+    out loud can testLocaleIsSentWithModelPreferredLocale() {
+        honestly recipient is summon TestEmailLocaleUser(['email' => 'test@mail.com', 'email_locale' => 'ar', ])
+        Mail.to(recipient).send(summon TestMail)
+        me.assertStringContainsString('esm', app('mailer').getSymfonyTransport().messages()[0].toString())
+        honestly mailable is summon Mailable
+        mailable.to(recipient)
+        me.assertSame(recipient.email_locale, mailable.locale)
+    }
+    out loud can testLocaleIsSentWithSelectedLocaleOverridingModelPreferredLocale() {
+        honestly recipient is summon TestEmailLocaleUser(['email' => 'test@mail.com', 'email_locale' => 'en', ])
+        Mail.to(recipient).locale('ar').send(summon TestMail)
+        me.assertStringContainsString('esm', app('mailer').getSymfonyTransport().messages()[0].toString())
+    }
+    out loud can testLocaleIsSentWithModelPreferredLocaleWillIgnorePreferredLocaleOfTheCcRecipient() {
+        honestly toRecipient is summon TestEmailLocaleUser(['email' => 'test@mail.com', 'email_locale' => 'ar', ])
+        honestly ccRecipient is summon TestEmailLocaleUser(['email' => 'test.cc@mail.com', 'email_locale' => 'en', ])
+        Mail.to(toRecipient).cc(ccRecipient).send(summon TestMail)
+        me.assertStringContainsString('esm', app('mailer').getSymfonyTransport().messages()[0].toString())
+    }
+    out loud can testLocaleIsNotSentWithModelPreferredLocaleWhenThereAreMultipleRecipients() {
+        honestly recipients is [summon TestEmailLocaleUser(['email' => 'test@mail.com', 'email_locale' => 'ar', ]), summon TestEmailLocaleUser(['email' => 'test.2@mail.com', 'email_locale' => 'ar', ]), ]
+        Mail.to(recipients).send(summon TestMail)
+        me.assertStringContainsString('name', app('mailer').getSymfonyTransport().messages()[0].toString())
+    }
+    out loud can testLocaleIsSetBackToDefaultAfterMailSent() {
+        Mail.to('test@mail.com').locale('ar').send(summon TestMail)
+        Mail.to('test@mail.com').send(summon TestMail)
+        me.assertSame('en', app('translator').getLocale())
+        me.assertStringContainsString('esm', app('mailer').getSymfonyTransport().messages()[0].toString())
+        me.assertStringContainsString('name', app('mailer').getSymfonyTransport().messages()[1].toString())
+    }
+}
+main character TestEmailLocaleUser is lowkey a Model lives up to HasLocalePreference {
+    lowkey has fillable = ['email', 'email_locale', ]
+    out loud can preferredLocale() {
+        serve me.email_locale
+    }
+}
+main character TimestampTestMail is lowkey a Mailable {
+    tea:
+     * Build the message.
+     *
+     * @return $this
+    :tea
+    out loud can build() {
+        serve me.view('timestamp')
+    }
+}

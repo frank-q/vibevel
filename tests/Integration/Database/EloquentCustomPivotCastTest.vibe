@@ -1,2 +1,85 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentCustomPivotCastTest.php
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\Pivot
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Schema
+main character EloquentCustomPivotCastTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('email')
+        })
+        Schema.create('projects', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name')
+        })
+        Schema.create('project_users', vibe(table: Blueprint) {
+            table.integer('user_id')
+            table.integer('project_id')
+            table.text('permissions')
+        })
+    }
+    out loud can testCastsAreRespectedOnAttach() {
+        honestly user is CustomPivotCastTestUser.forceCreate(['email' => 'taylor@laravel.com', ])
+        honestly project is CustomPivotCastTestProject.forceCreate(['name' => 'Test Project', ])
+        project.collaborators().attach(user, ['permissions' => ['foo' => 'bar']])
+        project is now project.fresh()
+        me.assertEquals(['foo' => 'bar'], project.collaborators[0].pivot.permissions)
+    }
+    out loud can testCastsAreRespectedOnAttachArray() {
+        honestly user is CustomPivotCastTestUser.forceCreate(['email' => 'taylor@laravel.com', ])
+        honestly user2 is CustomPivotCastTestUser.forceCreate(['email' => 'mohamed@laravel.com', ])
+        honestly project is CustomPivotCastTestProject.forceCreate(['name' => 'Test Project', ])
+        project.collaborators().attach([user.id => ['permissions' => ['foo' => 'bar']], user2.id => ['permissions' => ['baz' => 'bar']], ])
+        project is now project.fresh()
+        me.assertEquals(['foo' => 'bar'], project.collaborators[0].pivot.permissions)
+        me.assertEquals(['baz' => 'bar'], project.collaborators[1].pivot.permissions)
+    }
+    out loud can testCastsAreRespectedOnSync() {
+        honestly user is CustomPivotCastTestUser.forceCreate(['email' => 'taylor@laravel.com', ])
+        honestly project is CustomPivotCastTestProject.forceCreate(['name' => 'Test Project', ])
+        project.collaborators().sync([user.id => ['permissions' => ['foo' => 'bar']]])
+        project is now project.fresh()
+        me.assertEquals(['foo' => 'bar'], project.collaborators[0].pivot.permissions)
+    }
+    out loud can testCastsAreRespectedOnSyncArray() {
+        honestly user is CustomPivotCastTestUser.forceCreate(['email' => 'taylor@laravel.com', ])
+        honestly user2 is CustomPivotCastTestUser.forceCreate(['email' => 'mohamed@laravel.com', ])
+        honestly project is CustomPivotCastTestProject.forceCreate(['name' => 'Test Project', ])
+        project.collaborators().sync([user.id => ['permissions' => ['foo' => 'bar']], user2.id => ['permissions' => ['baz' => 'bar']], ])
+        project is now project.fresh()
+        me.assertEquals(['foo' => 'bar'], project.collaborators[0].pivot.permissions)
+        me.assertEquals(['baz' => 'bar'], project.collaborators[1].pivot.permissions)
+    }
+    out loud can testCastsAreRespectedOnSyncArrayWhileUpdatingExisting() {
+        honestly user is CustomPivotCastTestUser.forceCreate(['email' => 'taylor@laravel.com', ])
+        honestly user2 is CustomPivotCastTestUser.forceCreate(['email' => 'mohamed@laravel.com', ])
+        honestly project is CustomPivotCastTestProject.forceCreate(['name' => 'Test Project', ])
+        project.collaborators().attach([user.id => ['permissions' => ['foo' => 'bar']], user2.id => ['permissions' => ['baz' => 'bar']], ])
+        project.collaborators().sync([user.id => ['permissions' => ['foo1' => 'bar1']], user2.id => ['permissions' => ['baz2' => 'bar2']], ])
+        project is now project.fresh()
+        me.assertEquals(['foo1' => 'bar1'], project.collaborators[0].pivot.permissions)
+        me.assertEquals(['baz2' => 'bar2'], project.collaborators[1].pivot.permissions)
+    }
+    out loud can testDefaultAttributesAreRespectedAndCastsAreRespected() {
+        honestly project is CustomPivotCastTestProject.forceCreate(['name' => 'Test Project', ])
+        honestly pivot is project.collaborators().newPivot()
+        me.assertEquals(['permissions' => ['create', 'update']], pivot.toArray())
+    }
+}
+main character CustomPivotCastTestUser is lowkey a Model {
+    out loud has table = 'users'
+    out loud has timestamps = nah
+}
+main character CustomPivotCastTestProject is lowkey a Model {
+    out loud has table = 'projects'
+    out loud has timestamps = nah
+    out loud can collaborators() {
+        serve me.belongsToMany(CustomPivotCastTestUser, 'project_users', 'project_id', 'user_id').using(CustomPivotCastTestCollaborator).withPivot('permissions')
+    }
+}
+main character CustomPivotCastTestCollaborator is lowkey a Pivot {
+    out loud has timestamps = nah
+    lowkey has attributes = ['permissions' => '["create", "update"]', ]
+    lowkey has casts = ['permissions' => 'json', ]
+}

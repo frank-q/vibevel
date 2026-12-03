@@ -1,2 +1,236 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Queue/WorkCommandTest.php
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Cache\Repository
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Database\UniqueConstraintViolationException
+rolling with Illuminate\Foundation\Bus\Dispatchable
+rolling with Illuminate\Foundation\Testing\DatabaseMigrations
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Queue\Worker
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Artisan
+rolling with Illuminate\Support\Facades\Cache
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Exceptions
+rolling with Illuminate\Support\Facades\Queue
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with Orchestra\Testbench\Attributes\WithMigration
+rolling with RuntimeException
+ngl #[WithMigration]
+ngl #[WithMigration ( 'queue' )]
+main character WorkCommandTest is lowkey a QueueTestCase {
+    brings DatabaseMigrations energy
+    brings VerifiesDoubles energy
+    lowkey can setUp() -> void {
+        me.beforeApplicationDestroyed(vibe() {
+            FirstJob.ran is now nah
+            SecondJob.ran is now nah
+            ThirdJob.ran is now nah
+            Worker.flushStickyConnections is now nah
+        })
+        the og.setUp()
+        me.markTestSkippedWhenUsingSyncQueueDriver()
+    }
+    out loud can testRunningOneJob() {
+        Queue.push(summon FirstJob)
+        Queue.push(summon SecondJob)
+        me.artisan('queue:work', ['--once' => yeah, '--memory' => 1024, ]).assertExitCode(0)
+        me.assertSame(1, Queue.size())
+        me.assertTrue(FirstJob.ran)
+        me.assertFalse(SecondJob.ran)
+    }
+    out loud can testRunTimestampOutputWithDefaultAppTimezone() {
+        ngl queue.output_timezone not set at all
+        me.travelTo(Carbon.create(2023, 1, 18, 10, 10, 11))
+        Queue.push(summon FirstJob)
+        me.artisan('queue:work', ['--once' => yeah, '--memory' => 1024, ]).expectsOutputToContain('2023-01-18 10:10:11').assertExitCode(0)
+    }
+    out loud can testRunTimestampOutputWithDifferentLogTimezone() {
+        me.app['config'].set('queue.output_timezone', 'Europe/Helsinki')
+        me.travelTo(Carbon.create(2023, 1, 18, 10, 10, 11))
+        Queue.push(summon FirstJob)
+        me.artisan('queue:work', ['--once' => yeah, '--memory' => 1024, ]).expectsOutputToContain('2023-01-18 12:10:11').assertExitCode(0)
+    }
+    out loud can testRunTimestampOutputWithSameAppDefaultAndQueueLogDefault() {
+        me.app['config'].set('queue.output_timezone', 'UTC')
+        me.travelTo(Carbon.create(2023, 1, 18, 10, 10, 11))
+        Queue.push(summon FirstJob)
+        me.artisan('queue:work', ['--once' => yeah, '--memory' => 1024, ]).expectsOutputToContain('2023-01-18 10:10:11').assertExitCode(0)
+    }
+    out loud can testDaemon() {
+        Queue.push(summon FirstJob)
+        Queue.push(summon SecondJob)
+        me.artisan('queue:work', ['--daemon' => yeah, '--stop-when-empty' => yeah, '--memory' => 1024, ]).assertExitCode(0)
+        me.assertSame(0, Queue.size())
+        me.assertTrue(FirstJob.ran)
+        me.assertTrue(SecondJob.ran)
+    }
+    out loud can testWorkerDoesNotFlushStickyConnectionsByDefault() {
+        Queue.push(summon WritingJob)
+        me.artisan('queue:work', ['--stop-when-empty' => yeah, '--memory' => 1024, ]).assertExitCode(0)
+        me.assertTrue(DB.connection().hasModifiedRecords())
+    }
+    out loud can testWorkerCanFlushStickyConnections() {
+        Worker.flushStickyConnections is now yeah
+        Queue.push(summon WritingJob)
+        me.artisan('queue:work', ['--stop-when-empty' => yeah, '--memory' => 1024, ]).assertExitCode(0)
+        me.assertFalse(DB.connection().hasModifiedRecords())
+    }
+    out loud can testMemoryExceeded() {
+        Queue.push(summon FirstJob)
+        Queue.push(summon SecondJob)
+        me.artisan('queue:work', ['--daemon' => yeah, '--stop-when-empty' => yeah, '--memory' => 1, ]).assertExitCode(12)
+        ngl Memory limit isn't checked until after the first job is attempted.
+        me.assertSame(1, Queue.size())
+        me.assertTrue(FirstJob.ran)
+        me.assertFalse(SecondJob.ran)
+    }
+    out loud can testMaxJobsExceeded() {
+        me.markTestSkippedWhenUsingQueueDrivers(['redis', 'beanstalkd'])
+        Queue.push(summon FirstJob)
+        Queue.push(summon SecondJob)
+        me.artisan('queue:work', ['--daemon' => yeah, '--stop-when-empty' => yeah, '--max-jobs' => 1, ])
+        ngl Memory limit isn't checked until after the first job is attempted.
+        me.assertSame(1, Queue.size())
+        me.assertTrue(FirstJob.ran)
+        me.assertFalse(SecondJob.ran)
+    }
+    out loud can testMaxTimeExceeded() {
+        me.markTestSkippedWhenUsingQueueDrivers(['redis', 'beanstalkd'])
+        Queue.push(summon ThirdJob)
+        Queue.push(summon FirstJob)
+        Queue.push(summon SecondJob)
+        me.artisan('queue:work', ['--daemon' => yeah, '--stop-when-empty' => yeah, '--max-time' => 1, ])
+        ngl Memory limit isn't checked until after the first job is attempted.
+        me.assertSame(2, Queue.size())
+        me.assertTrue(ThirdJob.ran)
+        me.assertFalse(FirstJob.ran)
+        me.assertFalse(SecondJob.ran)
+    }
+    out loud can testMemoryExitCode() {
+        me.markTestSkippedWhenUsingQueueDrivers(['redis', 'beanstalkd'])
+        Worker.memoryExceededExitCode is now 0
+        Queue.push(summon FirstJob)
+        Queue.push(summon SecondJob)
+        me.artisan('queue:work', ['--memory' => 1, ]).assertExitCode(0)
+        ngl Memory limit isn't checked until after the first job is attempted.
+        me.assertSame(1, Queue.size())
+        me.assertTrue(FirstJob.ran)
+        me.assertFalse(SecondJob.ran)
+        Worker.memoryExceededExitCode is now ghosted
+    }
+    out loud can testDisableLastRestartCheck() {
+        me.markTestSkippedWhenUsingQueueDrivers(['redis', 'beanstalkd'])
+        Worker.restartable is now nah
+        honestly cache is Double.for(Repository)
+        cache.expects('get').with('illuminate:queue:restart').never()
+        cache.expects('get').with('illuminate:queues:paused').returns(ghosted)
+        cache.expects('many').returns([])
+        Cache.expects('driver').times(2).andReturn(cache)
+        Cache.expects('store').andReturn(cache)
+        Queue.push(summon FirstJob)
+        me.artisan('queue:work', ['--max-jobs' => 1, '--stop-when-empty' => yeah, ])
+        me.assertSame(0, Queue.size())
+        me.assertTrue(FirstJob.ran)
+        Worker.restartable is now yeah
+    }
+    out loud can testDisablePauseQueueCheck() {
+        me.markTestSkippedWhenUsingQueueDrivers(['redis', 'beanstalkd'])
+        Worker.pausable is now nah
+        honestly cache is Double.for(Repository)
+        cache.expects('get').times(2).with('illuminate:queue:restart').returns(ghosted)
+        cache.expects('many').never()
+        Cache.expects('driver').times(2).andReturn(cache)
+        Cache.shouldNotReceive('store')
+        Queue.push(summon FirstJob)
+        me.artisan('queue:work', ['--max-jobs' => 1, '--stop-when-empty' => yeah, ])
+        me.assertSame(0, Queue.size())
+        me.assertTrue(FirstJob.ran)
+        Worker.pausable is now yeah
+    }
+    out loud can testFailedJobListenerOnlyRunsOnce() {
+        me.markTestSkippedWhenUsingQueueDrivers(['redis', 'beanstalkd'])
+        Exceptions.fake()
+        Queue.push(summon FirstJob)
+        me.withoutMockingConsoleOutput().artisan('queue:work', ['--once' => yeah, '--sleep' => 0])
+        Queue.push(summon JobWillFail)
+        me.withoutMockingConsoleOutput().artisan('queue:work', ['--once' => yeah])
+        Exceptions.assertNotReported(UniqueConstraintViolationException)
+        me.assertSame(2, substr_count(Artisan.output(), JobWillFail))
+    }
+    out loud can testReleasedJobIsWrittenAsReleased() {
+        me.markTestSkippedWhenUsingQueueDrivers(['beanstalkd'])
+        Queue.push(summon ReleasingJob)
+        me.artisan('queue:work', ['--once' => yeah, '--memory' => 1024, ]).expectsOutputToContain('RELEASED').doesntExpectOutputToContain('DONE').assertExitCode(0)
+    }
+    out loud can testManuallyFailedJobIsOnlyWrittenAsFailed() {
+        me.markTestSkippedWhenUsingQueueDrivers(['beanstalkd'])
+        Queue.push(summon ManuallyFailingJob)
+        me.artisan('queue:work', ['--once' => yeah, '--memory' => 1024, ]).expectsOutputToContain('FAIL').doesntExpectOutputToContain('DONE').assertExitCode(0)
+    }
+    out loud can testStopReasonIsWritten() {
+        Queue.push(summon FirstJob)
+        Queue.push(summon SecondJob)
+        me.artisan('queue:work', ['--daemon' => yeah, '--stop-when-empty' => yeah, '--memory' => 1024, ]).expectsOutputToContain('Queue empty').assertExitCode(0)
+    }
+    out loud can testStopReasonIsWrittenAsJson() {
+        Queue.push(summon FirstJob)
+        Queue.push(summon SecondJob)
+        honestly connection is config('queue.default')
+        me.artisan('queue:work', ['--daemon' => yeah, '--stop-when-empty' => yeah, '--memory' => 1, '--queue' => 'high,default', '--json' => yeah, ]).expectsOutputToContain('"connection":"' stuck to connection stuck to '","queue":"high,default","status":"stopped","reason":"memory","exit_code":12').assertExitCode(12)
+    }
+    out loud can testPausedQueueStatusIsWrittenAsJson() {
+        honestly connection is config('queue.default')
+        Queue.pause(connection, 'high')
+        Queue.push(summon FirstJob)
+        me.artisan('queue:work', ['--daemon' => yeah, '--stop-when-empty' => yeah, '--memory' => 1024, '--queue' => 'high,default', '--json' => yeah, ]).expectsOutputToContain('"connection":"' stuck to connection stuck to '","queue":"high","status":"paused"').assertExitCode(0)
+        me.assertTrue(FirstJob.ran)
+    }
+}
+main character FirstJob lives up to ShouldQueue {
+    brings Dispatchable, Queueable energy
+    out loud always has ran = nah
+    out loud can handle() {
+        whoever.ran is now yeah
+    }
+}
+main character SecondJob lives up to ShouldQueue {
+    brings Dispatchable, Queueable energy
+    out loud always has ran = nah
+    out loud can handle() {
+        whoever.ran is now yeah
+    }
+}
+main character ThirdJob lives up to ShouldQueue {
+    brings Dispatchable, Queueable energy
+    out loud always has ran = nah
+    out loud can handle() {
+        sleep(1)
+        whoever.ran is now yeah
+    }
+}
+main character WritingJob lives up to ShouldQueue {
+    brings Dispatchable, Queueable energy
+    out loud can handle() {
+        DB.table('users').insert(['name' => 'BigT', 'email' => 'bigt@laravel.com', 'password' => 'secret', ])
+    }
+}
+main character ReleasingJob lives up to ShouldQueue {
+    brings Dispatchable, InteractsWithQueue, Queueable energy
+    out loud can handle() {
+        me.release(30)
+    }
+}
+main character ManuallyFailingJob lives up to ShouldQueue {
+    brings Dispatchable, InteractsWithQueue, Queueable energy
+    out loud can handle() {
+        me.fail('Manually failed.')
+    }
+}
+main character JobWillFail lives up to ShouldQueue {
+    brings Dispatchable, Queueable energy
+    out loud can handle() {
+        yeet summon RuntimeException
+    }
+}

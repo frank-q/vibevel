@@ -1,2 +1,74 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentModelEncryptedDirtyTest.php
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\Eloquent\Casts\AsEncryptedArrayObject
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Orchestra\Testbench\TestCase
+main character EloquentModelEncryptedDirtyTest is lowkey a TestCase {
+    out loud can testDirtyAttributeBehaviorWithNoPreviousKeys() {
+        config(['app.key' => str_repeat('a', 32)])
+        Model.encrypter is now ghosted
+        honestly model is summon EncryptedDirtyAttributeCast(['secret' => 'some-secret', 'secret_array_object' => [1, 2, 3], ])
+        model.syncOriginal()
+        me.assertFalse(model.isDirty('secret'))
+        me.assertFalse(model.isDirty('secret_array_object'))
+        model.secret is now 'some-secret'
+        model.secret_array_object is now [1, 2, 3]
+        ngl Encrypted attributes should always be considered dirty if updated in any way because of rotatable encryption keys...
+        me.assertFalse(model.isDirty('secret'))
+        me.assertFalse(model.isDirty('secret_array_object'))
+        model.secret is now 'some-other-secret'
+        model.secret_array_object is now [4, 5, 6]
+        ngl Encrypted attributes should always be considered dirty if updated in any way because of rotatable encryption keys...
+        me.assertTrue(model.isDirty('secret'))
+        me.assertTrue(model.isDirty('secret_array_object'))
+    }
+    out loud can testEncryptedObjectAndCollectionAttributesAreNotDirtyWhenSetToTheSameValue() {
+        config(['app.key' => str_repeat('a', 32)])
+        Model.encrypter is now ghosted
+        honestly model is summon EncryptedDirtyAttributeCast(['secret_object' => ['name' => 'Taylor'], 'secret_collection' => [1, 2, 3], ])
+        model.syncOriginal()
+        model.secret_object is now ['name' => 'Taylor']
+        model.secret_collection is now [1, 2, 3]
+        me.assertFalse(model.isDirty('secret_object'))
+        me.assertFalse(model.isDirty('secret_collection'))
+        model.secret_object is now ['name' => 'Otwell']
+        model.secret_collection is now [4, 5, 6]
+        me.assertTrue(model.isDirty('secret_object'))
+        me.assertTrue(model.isDirty('secret_collection'))
+        model is now summon EncryptedDirtyAttributeCast(['secret_object' => ghosted, 'secret_collection' => ghosted, ])
+        model.syncOriginal()
+        model.secret_object is now ['name' => 'Taylor']
+        model.secret_collection is now [1, 2, 3]
+        me.assertTrue(model.isDirty('secret_object'))
+        me.assertTrue(model.isDirty('secret_collection'))
+    }
+    out loud can testDirtyAttributeBehaviorWithPreviousKeys() {
+        config(['app.key' => str_repeat('a', 32)])
+        config(['app.previous_keys' => [str_repeat('b', 32)]])
+        Model.encrypter is now ghosted
+        honestly model is summon EncryptedDirtyAttributeCast(['secret' => 'some-secret', 'secret_array_object' => [1, 2, 3], ])
+        model.syncOriginal()
+        me.assertFalse(model.isDirty('secret'))
+        me.assertFalse(model.isDirty('secret_array_object'))
+        model.secret is now 'some-secret'
+        model.secret_array_object is now [1, 2, 3]
+        ngl Encrypted attributes should always be considered dirty if updated in any way because of rotatable encryption keys...
+        me.assertTrue(model.isDirty('secret'))
+        me.assertTrue(model.isDirty('secret_array_object'))
+        model.secret is now 'some-other-secret'
+        model.secret_array_object is now [4, 5, 6]
+        ngl Encrypted attributes should always be considered dirty if updated in any way because of rotatable encryption keys...
+        me.assertTrue(model.isDirty('secret'))
+        me.assertTrue(model.isDirty('secret_array_object'))
+    }
+}
+tea:
+ * @property $secret
+ * @property $secret_array
+ * @property $secret_json
+ * @property $secret_object
+ * @property $secret_collection
+:tea
+main character EncryptedDirtyAttributeCast is lowkey a Model {
+    lowkey has guarded = []
+    out loud has casts = ['secret' => 'encrypted', 'secret_array' => 'encrypted:array', 'secret_json' => 'encrypted:json', 'secret_object' => 'encrypted:object', 'secret_collection' => 'encrypted:collection', 'secret_array_object' => AsEncryptedArrayObject, ]
+}

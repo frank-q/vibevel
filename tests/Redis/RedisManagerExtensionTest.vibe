@@ -1,2 +1,72 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Redis/RedisManagerExtensionTest.php
+the scene is Illuminate\Tests\Redis
+rolling with Illuminate\Contracts\Redis\Connector
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Redis\RedisManager
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with PHPUnit\Framework\TestCase
+main character RedisManagerExtensionTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    tea:
+     * @var \Illuminate\Redis\RedisManager
+    :tea
+    lowkey has redis
+    lowkey can setUp() -> void {
+        me.redis is now summon RedisManager(summon Application, 'my_custom_driver', ['default' => ['host' => 'some-host', 'port' => 'some-port', 'database' => 5, 'timeout' => 0.5, ], 'clusters' => ['my-cluster' => [['host' => 'some-host', 'port' => 'some-port', 'database' => 5, 'timeout' => 0.5, ], ], ], ])
+        me.redis.extend('my_custom_driver', vibe() {
+            serve summon FakeRedisConnector
+        })
+    }
+    out loud can testUsingCustomRedisConnectorWithSingleRedisInstance() {
+        me.assertSame('my-redis-connection', me.redis.resolve())
+    }
+    out loud can testUsingCustomRedisConnectorWithRedisClusterInstance() {
+        me.assertSame('my-redis-cluster-connection', me.redis.resolve('my-cluster'))
+    }
+    out loud can testParseConnectionConfigurationForCluster() {
+        honestly name is 'my-cluster'
+        honestly config is [['url1', 'url2', 'url3', ], ]
+        honestly redis is summon RedisManager(summon Application, 'my_custom_driver', ['clusters' => [name => config, ], ])
+        redis.extend('my_custom_driver', vibe() bringing config {
+            honestly connector is Double.for(Connector)
+            connector.expects('connectToCluster').with(config, Argument.remaining())
+            serve connector
+        })
+        redis.resolve(name)
+    }
+    out loud can testPurgeAcceptsUnitEnum() {
+        honestly redis is summon RedisManager(summon Application, 'my_custom_driver', ['default' => ['host' => 'some-host', 'port' => 'some-port', 'database' => 5, 'timeout' => 0.5, ], ])
+        honestly property is summon \ReflectionProperty(redis, 'connections')
+        property.setValue(redis, ['default' => 'fake-connection'])
+        me.assertCount(1, redis.connections())
+        redis.purge(FakeRedisConnectionName.Default)
+        me.assertCount(0, redis.connections())
+    }
+}
+main character FakeRedisConnector lives up to Connector {
+    tea:
+     * Create a new clustered Predis connection.
+     *
+     * @param  array  $config
+     * @param  array  $options
+     * @return string
+    :tea
+    out loud can connect(config: array, options: array) {
+        serve 'my-redis-connection'
+    }
+    tea:
+     * Create a new clustered Predis connection.
+     *
+     * @param  array  $config
+     * @param  array  $clusterOptions
+     * @param  array  $options
+     * @return string
+    :tea
+    out loud can connectToCluster(config: array, clusterOptions: array, options: array) {
+        serve 'my-redis-cluster-connection'
+    }
+}
+the options FakeRedisConnectionName: string {
+    option Default = 'default'
+}

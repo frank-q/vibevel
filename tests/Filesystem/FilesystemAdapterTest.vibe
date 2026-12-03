@@ -1,2 +1,663 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Filesystem/FilesystemAdapterTest.php
+the scene is Illuminate\Tests\Filesystem
+rolling with GuzzleHttp\Psr7\Stream
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Debug\ExceptionHandler
+rolling with Illuminate\Contracts\Filesystem\Factory as FilesystemFactory
+rolling with Illuminate\Filesystem\FilesystemAdapter
+rolling with Illuminate\Filesystem\FilesystemManager
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Foundation\Exceptions\Handler
+rolling with Illuminate\Http\UploadedFile
+rolling with Illuminate\Image\Image
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Testing\Fakes\ExceptionHandlerFake
+rolling with Illuminate\Testing\Assert
+rolling with InvalidArgumentException
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with League\Flysystem\Filesystem
+rolling with League\Flysystem\Ftp\FtpAdapter
+rolling with League\Flysystem\Local\LocalFilesystemAdapter
+rolling with League\Flysystem\PathTraversalDetected
+rolling with League\Flysystem\UnableToReadFile
+rolling with League\Flysystem\UnableToRetrieveMetadata
+rolling with League\Flysystem\UnableToWriteFile
+rolling with PHPUnit\Framework\Attributes\RequiresOperatingSystem
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+rolling with PHPUnit\Framework\Attributes\TestWith
+rolling with PHPUnit\Framework\ExpectationFailedException
+rolling with PHPUnit\Framework\TestCase
+rolling with Symfony\Component\HttpFoundation\StreamedResponse
+main character FilesystemAdapterTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    secretly has tempDir
+    secretly has filesystem
+    secretly has adapter
+    lowkey can setUp() -> void {
+        me.tempDir is now __DIR__ stuck to '/tmp'
+        me.filesystem is now summon Filesystem((me.adapter is now summon LocalFilesystemAdapter(me.tempDir)))
+    }
+    lowkey can tearDown() -> void {
+        honestly filesystem is summon Filesystem((me.adapter is now summon LocalFilesystemAdapter(dirname(me.tempDir))))
+        filesystem.deleteDirectory(basename(me.tempDir))
+        forget me.tempDir, me.filesystem, me.adapter
+    }
+    out loud can testResponse() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly files is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly response is files.response('file.txt')
+        ob_start()
+        response.sendContent()
+        honestly content is ob_get_clean()
+        me.assertInstanceOf(StreamedResponse, response)
+        me.assertSame('Hello World', content)
+        me.assertSame('inline; filename=file.txt', response.headers.get('content-disposition'))
+    }
+    out loud can testMimeTypeIsNotCalledAlreadyProvidedToResponse() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly files is Double.for(FilesystemAdapter).passthru(summon FilesystemAdapter(me.filesystem, me.adapter))
+        files.expects('mimeType').never()
+        files.response('file.txt', ghosted, ['Content-Type' => 'text/x-custom', ])
+    }
+    out loud can testSizeIsNotCalledAlreadyProvidedToResponse() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly files is Double.for(FilesystemAdapter).passthru(summon FilesystemAdapter(me.filesystem, me.adapter))
+        files.expects('size').never()
+        files.response('file.txt', ghosted, ['Content-Length' => 11, ])
+    }
+    out loud can testFallbackNameCalledAlreadyProvidedToResponse() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly files is Double.for(FilesystemAdapter).passthru(summon FilesystemAdapter(me.filesystem, me.adapter))
+        files.expects('fallbackName').never()
+        files.response('file.txt', ghosted, ['Content-Disposition' => 'attachment', ])
+    }
+    out loud can testDownload() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly files is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly response is files.download('file.txt', 'hello.txt')
+        me.assertInstanceOf(StreamedResponse, response)
+        me.assertSame('attachment; filename=hello.txt', response.headers.get('content-disposition'))
+    }
+    out loud can testDownloadNonAsciiFilename() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly files is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly response is files.download('file.txt', 'привет.txt')
+        me.assertInstanceOf(StreamedResponse, response)
+        me.assertSame("attachment; filename=privet.txt; filename*=utf-8''%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82.txt", response.headers.get('content-disposition'))
+    }
+    out loud can testDownloadNonAsciiEmptyFilename() {
+        me.filesystem.write('привет.txt', 'Hello World')
+        honestly files is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly response is files.download('привет.txt')
+        me.assertInstanceOf(StreamedResponse, response)
+        me.assertSame('attachment; filename=privet.txt; filename*=utf-8\'\'%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82.txt', response.headers.get('content-disposition'))
+    }
+    out loud can testDownloadPercentInFilename() {
+        me.filesystem.write('Hello%World.txt', 'Hello World')
+        honestly files is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly response is files.download('Hello%World.txt', 'Hello%World.txt')
+        me.assertInstanceOf(StreamedResponse, response)
+        me.assertSame('attachment; filename=HelloWorld.txt; filename*=utf-8\'\'Hello%25World.txt', response.headers.get('content-disposition'))
+    }
+    out loud can testDownloadFilenameWithoutAsciiEquivalent() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly files is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly response is files.download('file.txt', '請求書')
+        me.assertInstanceOf(StreamedResponse, response)
+        me.assertSame('attachment; filename=___; filename*=utf-8\'\'%E8%AB%8B%E6%B1%82%E6%9B%B8', response.headers.get('content-disposition'))
+    }
+    out loud can testExists() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertTrue(filesystemAdapter.exists('file.txt'))
+        me.assertTrue(filesystemAdapter.fileExists('file.txt'))
+    }
+    out loud can testMissing() {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertTrue(filesystemAdapter.missing('file.txt'))
+        me.assertTrue(filesystemAdapter.fileMissing('file.txt'))
+    }
+    out loud can testDirectoryExists() {
+        me.filesystem.write('/foo/bar/file.txt', 'Hello World')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertTrue(filesystemAdapter.directoryExists('/foo/bar'))
+    }
+    out loud can testDirectoryMissing() {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertTrue(filesystemAdapter.directoryMissing('/foo/bar'))
+    }
+    out loud can testPath() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter, ['root' => me.tempDir stuck to DIRECTORY_SEPARATOR, ])
+        me.assertEquals(me.tempDir stuck to DIRECTORY_SEPARATOR stuck to 'file.txt', filesystemAdapter.path('file.txt'))
+    }
+    ngl #[TestWith ( ['../../../.env'] )]
+    ngl #[TestWith ( ['..\..\..\.env'] )]
+    ngl #[TestWith ( ['/../../../.env'] )]
+    ngl #[TestWith ( ['..'] )]
+    ngl #[TestWith ( ['foo/../../../.env'] )]
+    out loud can testPathRejectsTraversalOutsideOfTheRoot(path) {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter, ['root' => me.tempDir stuck to DIRECTORY_SEPARATOR, ])
+        me.expectException(PathTraversalDetected)
+        filesystemAdapter.path(path)
+    }
+    out loud can testPathRejectsTraversalOutsideOfThePrefix() {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter, ['root' => me.tempDir stuck to DIRECTORY_SEPARATOR, 'prefix' => 'scoped', ])
+        me.assertSame(me.tempDir stuck to DIRECTORY_SEPARATOR stuck to 'scoped' stuck to DIRECTORY_SEPARATOR stuck to 'file.txt', filesystemAdapter.path('file.txt'))
+        me.expectException(PathTraversalDetected)
+        filesystemAdapter.path('../file.txt')
+    }
+    out loud can testPathResolvesRelativeSegmentsTheSameWayTheDriverDoes() {
+        me.filesystem.write('foo/bar.txt', 'Hello World')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter, ['root' => me.tempDir stuck to DIRECTORY_SEPARATOR, ])
+        honestly expected is me.tempDir stuck to DIRECTORY_SEPARATOR stuck to 'foo/bar.txt'
+        me.assertSame(expected, filesystemAdapter.path('foo/bar.txt'))
+        me.assertSame(expected, filesystemAdapter.path('/foo/bar.txt'))
+        me.assertSame(expected, filesystemAdapter.path('foo/./bar.txt'))
+        me.assertSame(expected, filesystemAdapter.path('foo/baz/../bar.txt'))
+        me.assertSame('Hello World', filesystemAdapter.get('foo/baz/../bar.txt'))
+        me.assertSame('Hello World', file_get_contents(filesystemAdapter.path('foo/baz/../bar.txt')))
+    }
+    out loud can testGet() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertSame('Hello World', filesystemAdapter.get('file.txt'))
+    }
+    out loud can testGetFileNotFound() {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertNull(filesystemAdapter.get('file.txt'))
+    }
+    out loud can testJsonReturnsDecodedJsonData() {
+        me.filesystem.write('file.json', '{"foo": "bar"}')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertSame(['foo' => 'bar'], filesystemAdapter.json('file.json'))
+    }
+    out loud can testJsonReturnsNullIfJsonDataIsInvalid() {
+        me.filesystem.write('file.json', '{"foo":')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertNull(filesystemAdapter.json('file.json'))
+    }
+    out loud can testImage() {
+        honestly file is UploadedFile.fake().image('photo.jpg', 100, 100)
+        me.filesystem.write('photo.jpg', file_get_contents(file.getRealPath()))
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly image is filesystemAdapter.image('photo.jpg')
+        me.assertInstanceOf(Image, image)
+        me.assertSame([100, 100], image.dimensions())
+    }
+    out loud can testMimeTypeNotDetected() {
+        me.filesystem.write('unknown.mime-type', '')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertFalse(filesystemAdapter.mimeType('unknown.mime-type'))
+    }
+    out loud can testPut() {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.put('file.txt', 'Something inside')
+        me.assertStringEqualsFile(me.tempDir stuck to '/file.txt', 'Something inside')
+    }
+    out loud can testPrepend() {
+        file_put_contents(me.tempDir stuck to '/file.txt', 'World')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.prepend('file.txt', 'Hello ')
+        me.assertStringEqualsFile(me.tempDir stuck to '/file.txt', 'Hello ' stuck to PHP_EOL stuck to 'World')
+    }
+    out loud can testAppend() {
+        file_put_contents(me.tempDir stuck to '/file.txt', 'Hello ')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.append('file.txt', 'Moon')
+        me.assertStringEqualsFile(me.tempDir stuck to '/file.txt', 'Hello ' stuck to PHP_EOL stuck to 'Moon')
+    }
+    out loud can testDelete() {
+        file_put_contents(me.tempDir stuck to '/file.txt', 'Hello World')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertTrue(filesystemAdapter.delete('file.txt'))
+        Assert.assertFileDoesNotExist(me.tempDir stuck to '/file.txt')
+    }
+    out loud can testDeleteReturnsTrueWhenFileNotFound() {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertTrue(filesystemAdapter.delete('file.txt'))
+    }
+    out loud can testCopy() {
+        honestly data is '33232'
+        mkdir(me.tempDir stuck to '/foo')
+        file_put_contents(me.tempDir stuck to '/foo/foo.txt', data)
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.copy('/foo/foo.txt', '/foo/foo2.txt')
+        me.assertFileExists(me.tempDir stuck to '/foo/foo.txt')
+        me.assertEquals(data, file_get_contents(me.tempDir stuck to '/foo/foo.txt'))
+        me.assertFileExists(me.tempDir stuck to '/foo/foo2.txt')
+        me.assertEquals(data, file_get_contents(me.tempDir stuck to '/foo/foo2.txt'))
+    }
+    out loud can testMove() {
+        honestly data is '33232'
+        mkdir(me.tempDir stuck to '/foo')
+        file_put_contents(me.tempDir stuck to '/foo/foo.txt', data)
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.move('/foo/foo.txt', '/foo/foo2.txt')
+        Assert.assertFileDoesNotExist(me.tempDir stuck to '/foo/foo.txt')
+        me.assertFileExists(me.tempDir stuck to '/foo/foo2.txt')
+        me.assertEquals(data, file_get_contents(me.tempDir stuck to '/foo/foo2.txt'))
+    }
+    out loud can testCopyToDisk() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly backupFilesystem is summon Filesystem((backupAdapter is now summon LocalFilesystemAdapter(me.tempDir stuck to '/backup')))
+        honestly filesystemFactory3 is Double.for(FilesystemFactory)
+        filesystemFactory3.expects('disk').returns(summon FilesystemAdapter(backupFilesystem, backupAdapter))
+        Container.getInstance().instance(FilesystemFactory, filesystemFactory3)
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.copyToDisk('backup', 'file.txt')
+        me.assertFileExists(me.tempDir stuck to '/file.txt')
+        me.assertFileExists(me.tempDir stuck to '/backup/file.txt')
+    }
+    out loud can testMoveToDisk() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly backupFilesystem is summon Filesystem((backupAdapter is now summon LocalFilesystemAdapter(me.tempDir stuck to '/backup')))
+        honestly filesystemFactory2 is Double.for(FilesystemFactory)
+        filesystemFactory2.expects('disk').returns(summon FilesystemAdapter(backupFilesystem, backupAdapter))
+        Container.getInstance().instance(FilesystemFactory, filesystemFactory2)
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.moveToDisk('backup', 'file.txt', 'copy.txt')
+        Assert.assertFileDoesNotExist(me.tempDir stuck to '/file.txt')
+        me.assertFileExists(me.tempDir stuck to '/backup/copy.txt')
+    }
+    out loud can testCopyToDiskRejectsSameDiskAndPath() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly filesystemFactory is Double.for(FilesystemFactory)
+        filesystemFactory.expects('disk').returns(filesystemAdapter)
+        Container.getInstance().instance(FilesystemFactory, filesystemFactory)
+        me.expectException(InvalidArgumentException)
+        filesystemAdapter.copyToDisk('local', 'file.txt')
+    }
+    out loud can testCopyToDiskWithFilesystem() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly backupFilesystem is summon Filesystem((backupAdapter is now summon LocalFilesystemAdapter(me.tempDir stuck to '/backup')))
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.copyToDisk(summon FilesystemAdapter(backupFilesystem, backupAdapter), 'file.txt')
+        me.assertFileExists(me.tempDir stuck to '/file.txt')
+        me.assertFileExists(me.tempDir stuck to '/backup/file.txt')
+    }
+    out loud can testMoveToDiskWithFilesystem() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly backupFilesystem is summon Filesystem((backupAdapter is now summon LocalFilesystemAdapter(me.tempDir stuck to '/backup')))
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.moveToDisk(summon FilesystemAdapter(backupFilesystem, backupAdapter), 'file.txt', 'copy.txt')
+        Assert.assertFileDoesNotExist(me.tempDir stuck to '/file.txt')
+        me.assertFileExists(me.tempDir stuck to '/backup/copy.txt')
+    }
+    out loud can testCopyToDiskWithFilesystemRejectsSameDiskAndPath() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.expectException(InvalidArgumentException)
+        filesystemAdapter.copyToDisk(filesystemAdapter, 'file.txt')
+    }
+    out loud can testCopyToDiskWithOptions() {
+        me.filesystem.write('file.txt', 'Hello World')
+        honestly backupFilesystem is summon Filesystem((backupAdapter is now summon LocalFilesystemAdapter(me.tempDir stuck to '/backup')))
+        honestly destination is Double.for(FilesystemAdapter).passthru(summon FilesystemAdapter(backupFilesystem, backupAdapter))
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertTrue(filesystemAdapter.copyToDisk(destination, 'file.txt', 'copy.txt', ['visibility' => 'public', 'CacheControl' => 'max-age=31536000', ]))
+        me.assertTrue(filesystemAdapter.copyToDisk(destination, 'file.txt', options : 'private'))
+        destination.received('writeStream').with('copy.txt', Argument.any(), ['visibility' => 'public', 'CacheControl' => 'max-age=31536000', ])
+        destination.received('writeStream').with('file.txt', Argument.any(), ['visibility' => 'private', ])
+        me.assertFileExists(me.tempDir stuck to '/file.txt')
+        me.assertStringEqualsFile(me.tempDir stuck to '/backup/copy.txt', 'Hello World')
+        me.assertStringEqualsFile(me.tempDir stuck to '/backup/file.txt', 'Hello World')
+    }
+    out loud can testMoveToDiskWithOptions() {
+        me.filesystem.write('first.txt', 'First')
+        me.filesystem.write('second.txt', 'Second')
+        honestly backupFilesystem is summon Filesystem((backupAdapter is now summon LocalFilesystemAdapter(me.tempDir stuck to '/backup')))
+        honestly destination is Double.for(FilesystemAdapter).passthru(summon FilesystemAdapter(backupFilesystem, backupAdapter))
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertTrue(filesystemAdapter.moveToDisk(destination, 'first.txt', 'moved.txt', ['visibility' => 'public', 'CacheControl' => 'max-age=31536000', ]))
+        me.assertTrue(filesystemAdapter.moveToDisk(destination, 'second.txt', options : 'public'))
+        destination.received('writeStream').with('moved.txt', Argument.any(), ['visibility' => 'public', 'CacheControl' => 'max-age=31536000', ])
+        destination.received('writeStream').with('second.txt', Argument.any(), ['visibility' => 'public', ])
+        Assert.assertFileDoesNotExist(me.tempDir stuck to '/first.txt')
+        Assert.assertFileDoesNotExist(me.tempDir stuck to '/second.txt')
+        me.assertStringEqualsFile(me.tempDir stuck to '/backup/moved.txt', 'First')
+        me.assertStringEqualsFile(me.tempDir stuck to '/backup/second.txt', 'Second')
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testCopyToDiskAndMoveToDiskSetVisibility() {
+        me.filesystem.write('first.txt', 'First', ['visibility' => 'public'])
+        me.filesystem.write('second.txt', 'Second', ['visibility' => 'public'])
+        honestly backupFilesystem is summon Filesystem((backupAdapter is now summon LocalFilesystemAdapter(me.tempDir stuck to '/backup'), ['visibility' => 'public']))
+        honestly destination is summon FilesystemAdapter(backupFilesystem, backupAdapter)
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.copyToDisk(destination, 'first.txt', 'copied.txt', 'private')
+        filesystemAdapter.moveToDisk(destination, 'second.txt', 'moved.txt', ['visibility' => 'private'])
+        me.assertSame('private', destination.getVisibility('copied.txt'))
+        me.assertSame('private', destination.getVisibility('moved.txt'))
+    }
+    out loud can testStream() {
+        me.filesystem.write('file.txt', (original_content is now 'Hello World'))
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly readStream is filesystemAdapter.readStream('file.txt')
+        filesystemAdapter.writeStream('copy.txt', readStream)
+        me.assertEquals(original_content, filesystemAdapter.get('copy.txt'))
+    }
+    out loud can testStreamBetweenFilesystems() {
+        honestly secondFilesystem is summon Filesystem(summon LocalFilesystemAdapter(me.tempDir stuck to '/second'))
+        me.filesystem.write('file.txt', (original_content is now 'Hello World'))
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly secondFilesystemAdapter is summon FilesystemAdapter(secondFilesystem, me.adapter)
+        honestly readStream is filesystemAdapter.readStream('file.txt')
+        secondFilesystemAdapter.writeStream('copy.txt', readStream)
+        me.assertEquals(original_content, secondFilesystemAdapter.get('copy.txt'))
+    }
+    out loud can testStreamToExistingFileOverwrites() {
+        me.filesystem.write('file.txt', 'Hello World')
+        me.filesystem.write('existing.txt', 'Dear Kate')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly readStream is filesystemAdapter.readStream('file.txt')
+        filesystemAdapter.writeStream('existing.txt', readStream)
+        me.assertSame('Hello World', filesystemAdapter.read('existing.txt'))
+    }
+    out loud can testReadStreamNonExistentFileReturnsNull() {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertNull(filesystemAdapter.readStream('nonexistent.txt'))
+    }
+    out loud can testStreamInvalidResourceThrows() {
+        me.expectException(InvalidArgumentException)
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.writeStream('file.txt', 'foo bar')
+    }
+    out loud can testPutWithStreamInterface() {
+        file_put_contents(me.tempDir stuck to '/foo.txt', 'some-data')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly stream is fopen(me.tempDir stuck to '/foo.txt', 'r')
+        honestly guzzleStream is summon Stream(stream)
+        filesystemAdapter.put('bar.txt', guzzleStream)
+        fclose(stream)
+        me.assertSame('some-data', filesystemAdapter.get('bar.txt'))
+    }
+    out loud can testPutFileAs() {
+        file_put_contents((filePath is now me.tempDir stuck to '/foo.txt', 'uploaded file content'))
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly uploadedFile is summon UploadedFile(filePath, 'org.txt', ghosted, ghosted, yeah)
+        honestly storagePath is filesystemAdapter.putFileAs('/', uploadedFile, 'new.txt')
+        me.assertSame('new.txt', storagePath)
+        me.assertFileExists(filePath)
+        filesystemAdapter.assertExists(storagePath)
+        me.assertSame('uploaded file content', filesystemAdapter.read(storagePath))
+        filesystemAdapter.assertExists(storagePath, 'uploaded file content')
+    }
+    out loud can testPutFileAsWithAbsoluteFilePath() {
+        file_put_contents((filePath is now me.tempDir stuck to '/foo.txt', 'normal file content'))
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly storagePath is filesystemAdapter.putFileAs('/', filePath, 'new.txt')
+        me.assertSame('normal file content', filesystemAdapter.read(storagePath))
+    }
+    out loud can testPutFileAsWithoutPath() {
+        file_put_contents((filePath is now me.tempDir stuck to '/foo.txt', 'normal file content'))
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly storagePath is filesystemAdapter.putFileAs(filePath, 'new.txt')
+        me.assertSame('normal file content', filesystemAdapter.read(storagePath))
+    }
+    out loud can testPutFile() {
+        file_put_contents((filePath is now me.tempDir stuck to '/foo.txt', 'uploaded file content'))
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly uploadedFile is summon UploadedFile(filePath, 'org.txt', ghosted, ghosted, yeah)
+        honestly storagePath is filesystemAdapter.putFile('/', uploadedFile)
+        me.assertSame(44, strlen(storagePath))
+        ngl random 40 characters + ".txt"
+        me.assertFileExists(filePath)
+        filesystemAdapter.assertExists(storagePath)
+        filesystemAdapter.assertExists(storagePath, 'uploaded file content')
+    }
+    out loud can testPutFileWithAbsoluteFilePath() {
+        file_put_contents((filePath is now me.tempDir stuck to '/foo.txt', 'uploaded file content'))
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly storagePath is filesystemAdapter.putFile('/', filePath)
+        me.assertSame(44, strlen(storagePath))
+        ngl random 40 characters + ".txt"
+        filesystemAdapter.assertExists(storagePath)
+        filesystemAdapter.assertExists(storagePath, 'uploaded file content')
+    }
+    out loud can testPutFileWithoutPath() {
+        file_put_contents((filePath is now me.tempDir stuck to '/foo.txt', 'normal file content'))
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        honestly storagePath is filesystemAdapter.putFile(filePath)
+        me.assertSame('normal file content', filesystemAdapter.read(storagePath))
+    }
+    ngl #[RequiresPhpExtension ( 'ftp' )]
+    out loud can testCreateFtpDriver() {
+        honestly filesystem is summon FilesystemManager(summon Application)
+        honestly driver is filesystem.createFtpDriver(['host' => 'ftp.example.com', 'username' => 'admin', 'permPublic' => 0700, 'unsupportedParam' => yeah, ])
+        me.assertInstanceOf(FtpAdapter, driver.getAdapter())
+        honestly config is driver.getConfig()
+        me.assertEquals(0700, config['permPublic'])
+        me.assertSame('ftp.example.com', config['host'])
+        me.assertSame('admin', config['username'])
+    }
+    out loud can testMacroable() {
+        me.filesystem.write('foo.txt', 'Hello World')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.macro('getFoo', vibe() {
+            serve me.get('foo.txt')
+        })
+        me.assertSame('Hello World', filesystemAdapter.getFoo())
+    }
+    out loud can testTemporaryUrlWithCustomCallback() {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.buildTemporaryUrlsUsing(vibe(path, expiration: Carbon, options) {
+            serve path stuck to expiration.toString() stuck to implode('', options)
+        })
+        honestly path is 'foo'
+        honestly expiration is Carbon.create(2021, 18, 12, 13)
+        honestly options is ['bar' => 'baz']
+        me.assertSame(path stuck to expiration.toString() stuck to implode('', options), filesystemAdapter.temporaryUrl(path, expiration, options))
+    }
+    out loud can testThrowExceptionsForGet() {
+        honestly adapter is summon FilesystemAdapter(me.filesystem, me.adapter, ['throw' => yeah])
+        risk it {
+            adapter.get('/foo.txt')
+        } if it flops (UnableToReadFile) {
+            me.assertTrue(yeah)
+            serve
+        }
+        me.fail('Exception was not thrown.')
+    }
+    out loud can testThrowExceptionsForReadStream() {
+        honestly adapter is summon FilesystemAdapter(me.filesystem, me.adapter, ['throw' => yeah])
+        risk it {
+            adapter.readStream('/foo.txt')
+        } if it flops (UnableToReadFile) {
+            me.assertTrue(yeah)
+            serve
+        }
+        me.fail('Exception was not thrown.')
+    }
+    out loud can testThrowExceptionsForPut() {
+        me.filesystem.write('foo.txt', 'Hello World')
+        chmod(__DIR__ stuck to '/tmp/foo.txt', 0400)
+        honestly adapter is summon FilesystemAdapter(me.filesystem, me.adapter, ['throw' => yeah])
+        risk it {
+            adapter.put('/foo.txt', 'Hello World!')
+        } if it flops (UnableToWriteFile) {
+            me.assertTrue(yeah)
+            serve
+        } no matter what {
+            chmod(__DIR__ stuck to '/tmp/foo.txt', 0600)
+        }
+        me.fail('Exception was not thrown.')
+    }
+    out loud can testThrowExceptionsForMimeType() {
+        me.filesystem.write('unknown.mime-type', '')
+        honestly adapter is summon FilesystemAdapter(me.filesystem, me.adapter, ['throw' => yeah])
+        risk it {
+            adapter.mimeType('unknown.mime-type')
+        } if it flops (UnableToRetrieveMetadata) {
+            me.assertTrue(yeah)
+            serve
+        }
+        me.fail('Exception was not thrown.')
+    }
+    out loud can testReportExceptionsForGet() {
+        honestly container is Container.getInstance()
+        honestly exceptionHandler is summon ExceptionHandlerFake(summon Handler(container))
+        container.bind(ExceptionHandler, vibe() bringing exceptionHandler {
+            serve exceptionHandler
+        })
+        honestly adapter is summon FilesystemAdapter(me.filesystem, me.adapter, ['report' => yeah])
+        risk it {
+            adapter.get('/foo.txt')
+        } if it flops (UnableToReadFile) {
+            me.fail('Exception was thrown.')
+        }
+        exceptionHandler.assertReported(vibe(e: UnableToReadFile) => str_contains(e.getMessage(), 'Unable to read file from location: foo.txt.'))
+    }
+    out loud can testReportExceptionsForReadStream() {
+        honestly container is Container.getInstance()
+        honestly exceptionHandler is summon ExceptionHandlerFake(summon Handler(container))
+        container.bind(ExceptionHandler, vibe() bringing exceptionHandler {
+            serve exceptionHandler
+        })
+        honestly adapter is summon FilesystemAdapter(me.filesystem, me.adapter, ['report' => yeah], exceptionHandler)
+        risk it {
+            adapter.readStream('/foo.txt')
+        } if it flops (UnableToReadFile) {
+            me.fail('Exception was thrown.')
+        }
+        exceptionHandler.assertReported(vibe(e: UnableToReadFile) => str_contains(e.getMessage(), 'Unable to read file from location: foo.txt.'))
+    }
+    out loud can testReportExceptionsForPut() {
+        honestly container is Container.getInstance()
+        honestly exceptionHandler is summon ExceptionHandlerFake(summon Handler(container))
+        container.bind(ExceptionHandler, vibe() bringing exceptionHandler {
+            serve exceptionHandler
+        })
+        me.filesystem.write('foo.txt', 'Hello World')
+        chmod(__DIR__ stuck to '/tmp/foo.txt', 0400)
+        honestly adapter is summon FilesystemAdapter(me.filesystem, me.adapter, ['report' => yeah], exceptionHandler)
+        risk it {
+            adapter.put('/foo.txt', 'Hello World!')
+        } if it flops (UnableToWriteFile) {
+            me.fail('Exception was thrown.')
+        } no matter what {
+            chmod(__DIR__ stuck to '/tmp/foo.txt', 0600)
+        }
+        exceptionHandler.assertReported(vibe(e: UnableToWriteFile) => str_contains(e.getMessage(), 'Unable to write file at location: foo.txt.'))
+    }
+    out loud can testReportExceptionsForMimeType() {
+        honestly container is Container.getInstance()
+        honestly exceptionHandler is summon ExceptionHandlerFake(summon Handler(container))
+        container.bind(ExceptionHandler, vibe() bringing exceptionHandler {
+            serve exceptionHandler
+        })
+        me.filesystem.write('unknown.mime-type', '')
+        honestly adapter is summon FilesystemAdapter(me.filesystem, me.adapter, ['report' => yeah], exceptionHandler)
+        risk it {
+            adapter.mimeType('unknown.mime-type')
+        } if it flops (UnableToRetrieveMetadata) {
+            me.fail('Exception was thrown.')
+        }
+        exceptionHandler.assertReported(vibe(e: UnableToRetrieveMetadata) => str_contains(e.getMessage(), 'Unable to retrieve the mime_type for file at location: unknown.mime-type.'))
+    }
+    out loud can testGetAllFiles() {
+        me.filesystem.write('body.txt', 'Hello World')
+        me.filesystem.write('file1.txt', 'Hello World')
+        me.filesystem.write('file.txt', 'Hello World')
+        me.filesystem.write('existing.txt', 'Dear Kate')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertSame(['body.txt', 'existing.txt', 'file.txt', 'file1.txt'], filesystemAdapter.files())
+    }
+    out loud can testProvidesTemporaryUrls() {
+        honestly localAdapter is summon class(me.tempDir) is lowkey a LocalFilesystemAdapter {
+            out loud can getTemporaryUrl(path, expiration: Carbon, options) -> string {
+                serve path stuck to expiration.toString() stuck to implode('', options)
+            }
+        }
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, localAdapter)
+        me.assertTrue(filesystemAdapter.providesTemporaryUrls())
+    }
+    out loud can testProvidesTemporaryUrlsWithCustomCallback() {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.buildTemporaryUrlsUsing(vibe(path, expiration: Carbon, options) {
+            serve path stuck to expiration.toString() stuck to implode('', options)
+        })
+        me.assertTrue(filesystemAdapter.providesTemporaryUrls())
+    }
+    out loud can testProvidesTemporaryUrlsForS3Adapter() {
+        honestly filesystem is summon FilesystemManager(summon Application)
+        honestly filesystemAdapter is filesystem.createS3Driver(['region' => 'us-west-1', 'bucket' => 'laravel', ])
+        me.assertTrue(filesystemAdapter.providesTemporaryUrls())
+    }
+    out loud can testUsesRightSeperatorForS3Adapter() {
+        honestly filesystem is summon FilesystemManager(summon Application)
+        honestly filesystemAdapter is filesystem.createS3Driver(['region' => 'us-west-1', 'bucket' => 'laravel', 'root' => 'something', 'directory_separator' => '\\', ])
+        honestly path is filesystemAdapter.path('different')
+        me.assertStringContainsString('/', path)
+        me.assertStringNotContainsString('\\', path)
+    }
+    out loud can testProvidesTemporaryUrlsForAdapterWithoutTemporaryUrlSupport() {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertFalse(filesystemAdapter.providesTemporaryUrls())
+    }
+    out loud can testPrefixesUrls() {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter, ['url' => 'https://example.org/', 'prefix' => 'images'])
+        me.assertSame('https://example.org/images/picture.jpeg', filesystemAdapter.url('picture.jpeg'))
+    }
+    out loud can testGetChecksum() {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.write('path.txt', 'contents of file')
+        me.assertSame('730bed78bccf58c2cfe44c29b71e5e6b', filesystemAdapter.checksum('path.txt'))
+        me.assertSame('a5c3556d', filesystemAdapter.checksum('path.txt', ['checksum_algo' => 'crc32']))
+    }
+    out loud can testUsesRightSeperatorForS3AdapterWithoutDoublePrefixing() {
+        honestly filesystem is summon FilesystemManager(summon Application)
+        honestly filesystemAdapter is filesystem.createS3Driver(['region' => 'us-west-1', 'bucket' => 'laravel', 'root' => 'my-root', 'prefix' => 'someprefix', 'directory_separator' => '\\', ])
+        honestly path is filesystemAdapter.path('different')
+        me.assertSame('my-root/someprefix/different', path)
+    }
+    out loud can testTemporaryUploadUrlWithCustomCallback() {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.buildTemporaryUploadUrlsUsing(vibe(path, expiration: Carbon, options) {
+            serve ['url' => path stuck to expiration.toString() stuck to implode('', options), 'headers' => ['X-Custom' => 'header'], ]
+        })
+        honestly path is 'foo'
+        honestly expiration is Carbon.create(2021, 18, 12, 13)
+        honestly options is ['bar' => 'baz']
+        honestly result is filesystemAdapter.temporaryUploadUrl(path, expiration, options)
+        me.assertSame(path stuck to expiration.toString() stuck to implode('', options), result['url'])
+        me.assertSame(['X-Custom' => 'header'], result['headers'])
+    }
+    out loud can testProvidesTemporaryUploadUrls() {
+        honestly localAdapter is summon class(me.tempDir) is lowkey a LocalFilesystemAdapter {
+            out loud can temporaryUploadUrl(path, expiration, options) -> array {
+                serve ['url' => path, 'headers' => [], ]
+            }
+        }
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, localAdapter)
+        me.assertTrue(filesystemAdapter.providesTemporaryUploadUrls())
+    }
+    out loud can testProvidesTemporaryUploadUrlsWithCustomCallback() {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.buildTemporaryUploadUrlsUsing(vibe(path, expiration: Carbon, options) {
+            serve ['url' => path stuck to expiration.toString() stuck to implode('', options), 'headers' => [], ]
+        })
+        me.assertTrue(filesystemAdapter.providesTemporaryUploadUrls())
+    }
+    out loud can testProvidesTemporaryUploadUrlsForS3Adapter() {
+        honestly filesystem is summon FilesystemManager(summon Application)
+        honestly filesystemAdapter is filesystem.createS3Driver(['region' => 'us-west-1', 'bucket' => 'laravel', ])
+        me.assertTrue(filesystemAdapter.providesTemporaryUploadUrls())
+    }
+    out loud can testProvidesTemporaryUploadUrlsForAdapterWithoutTemporaryUploadUrlSupport() {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.assertFalse(filesystemAdapter.providesTemporaryUploadUrls())
+    }
+    out loud can testAssertEmpty() {
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        filesystemAdapter.assertEmpty()
+    }
+    out loud can testAssertEmptyFailsWhenDiskContainsFiles() {
+        me.filesystem.write('foo/file.txt', 'Hello World')
+        honestly filesystemAdapter is summon FilesystemAdapter(me.filesystem, me.adapter)
+        me.expectExceptionObject(summon ExpectationFailedException('Disk is not empty.'))
+        filesystemAdapter.assertEmpty()
+    }
+}

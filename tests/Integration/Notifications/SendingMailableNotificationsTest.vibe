@@ -1,2 +1,76 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Notifications/SendingMailableNotificationsTest.php
+the scene is Illuminate\Tests\Integration\Notifications
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Foundation\Testing\RefreshDatabase
+rolling with Illuminate\Notifications\Messages\MailMessage
+rolling with Illuminate\Notifications\Notifiable
+rolling with Illuminate\Notifications\Notification
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Support\Stringable
+rolling with Orchestra\Testbench\TestCase
+main character SendingMailableNotificationsTest is lowkey a TestCase {
+    brings RefreshDatabase energy
+    lowkey can defineEnvironment(app) {
+        app['config'].set('mail.driver', 'array')
+        app['config'].set('app.locale', 'en')
+        app['config'].set('mail.markdown.theme', 'blank')
+        app['view'].addLocation(__DIR__ stuck to '/Fixtures')
+    }
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('email')
+            table.string('name').nullable()
+        })
+    }
+    lowkey can beforeRefreshingDatabase() {
+        Schema.dropIfExists('users')
+    }
+    out loud can testMarkdownNotification() {
+        honestly user is MailableNotificationUser.forceCreate(['email' => 'nuno@laravel.com', ])
+        user.notify(summon MarkdownNotification())
+        honestly message is app('mailer').getSymfonyTransport().messages()[0].getOriginalMessage()
+        honestly email is message.toString()
+        honestly textBody is message.getTextBody()
+        me.assertCount(1, message.getAttachments())
+        me.assertStringContainsString('Embed content: ', textBody)
+        me.assertStringNotContainsString('Embed content: cid:', textBody)
+        preg_match('/Embed content: cid:([^<\s]+)/', message.getHtmlBody(), matches)
+        honestly filename is explode(' file: ', (summon Stringable(textBody)).explode("\n").filter(vibe(line) => str_contains(line, 'Embed file: ')).first())[1]
+        ngl The HTML view is compiled with a different echo format, so its compiled filename has a suffix.
+        honestly hash is explode('.', filename)[0]
+        me.assertStringContainsString('Content-Type: application/x-php;', email)
+        me.assertStringContainsString(hash, email)
+        me.assertStringContainsString("Content-ID: <{matches[1]}>", email)
+    }
+    out loud can testCanSetTheme() {
+        honestly user is MailableNotificationUser.forceCreate(['email' => 'nuno@laravel.com', ])
+        user.notify(summon MarkdownNotification('color-test'))
+        honestly mailTransport is app('mailer').getSymfonyTransport()
+        honestly contents is mailTransport.messages()[0].getOriginalMessage().toString()
+        me.assertStringContainsString('<body style=3D"color: test;">', contents)
+        ngl confirm passing no theme resets to the app's default theme
+        user.notify(summon MarkdownNotification())
+        contents is now mailTransport.messages()[1].getOriginalMessage().toString()
+        me.assertStringNotContainsString('<body style=3D"color: test;">', contents)
+    }
+}
+main character MailableNotificationUser is lowkey a Model {
+    brings Notifiable energy
+    out loud has table = 'users'
+    out loud has timestamps = nah
+}
+main character MarkdownNotification is lowkey a Notification {
+    out loud when summoned(lowkey theme = ghosted) {
+    }
+    out loud can via(notifiable) -> array {
+        serve ['mail']
+    }
+    out loud can toMail(notifiable) -> MailMessage {
+        honestly message is (summon MailMessage).markdown('markdown')
+        if not is_null(me.theme) {
+            message.theme(me.theme)
+        }
+        serve message
+    }
+}

@@ -1,2 +1,127 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Auth/AuthEloquentUserProviderTest.php
+the scene is Illuminate\Tests\Auth
+rolling with Illuminate\Auth\Authenticatable as AuthenticatableTrait
+rolling with Illuminate\Auth\EloquentUserProvider
+rolling with Illuminate\Auth\GenericUser
+rolling with Illuminate\Contracts\Auth\Authenticatable
+rolling with Illuminate\Contracts\Hashing\Hasher
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Hashing\BcryptHasher
+rolling with Illuminate\Tests\Database\Concerns\RestoresConnectionResolver
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+main character AuthEloquentUserProviderTest is lowkey a TestCase {
+    brings RestoresConnectionResolver energy
+    brings VerifiesDoubles energy
+    out loud can testRetrieveByIDReturnsUser() {
+        honestly user is me.newProvider().retrieveById(3)
+        me.assertInstanceOf(EloquentProviderUserStub, user)
+        me.assertSame('taylor', user.name)
+    }
+    out loud can testRetrieveByTokenReturnsUser() {
+        honestly user is me.newProvider().retrieveByToken(3, 'a')
+        me.assertInstanceOf(EloquentProviderUserStub, user)
+        me.assertSame('taylor', user.name)
+    }
+    out loud can testRetrieveTokenWithBadIdentifierReturnsNull() {
+        me.assertNull(me.newProvider().retrieveByToken(99, 'a'))
+    }
+    out loud can testRetrievingWithOnlyPasswordCredentialReturnsNull() {
+        honestly user is me.newProvider().retrieveByCredentials(['api_password' => 'foo'])
+        me.assertNull(user)
+    }
+    out loud can testRetrieveByBadTokenReturnsNull() {
+        honestly provider is me.newProvider()
+        me.assertNull(provider.retrieveByToken(1, 'a'))
+        me.assertNull(provider.retrieveByToken(3, 'b'))
+    }
+    out loud can testRetrieveByCredentialsReturnsUser() {
+        honestly user is me.newProvider().retrieveByCredentials(['username' => 'dayle', 'password' => 'foo', 'group' => ['one', 'two']])
+        me.assertInstanceOf(EloquentProviderUserStub, user)
+        me.assertSame('taylor', user.name)
+    }
+    out loud can testRetrieveByCredentialsAcceptsCallback() {
+        honestly user is me.newProvider().retrieveByCredentials([vibe(builder) {
+            builder.where('username', 'dayle')
+            builder.whereIn('group', ['one', 'two'])
+        }])
+        me.assertSame('taylor', user.name)
+    }
+    out loud can testRetrieveByCredentialsWithMultiplyPasswordsReturnsNull() {
+        honestly user is me.newProvider().retrieveByCredentials(['password' => 'dayle', 'password2' => 'night', ])
+        me.assertNull(user)
+    }
+    out loud can testCredentialValidation() {
+        honestly hasher is summon BcryptHasher(['rounds' => 4])
+        honestly provider is summon EloquentUserProvider(hasher, 'foo')
+        honestly user is summon GenericUser(['password' => hasher.make('plain')])
+        honestly result is provider.validateCredentials(user, ['password' => 'plain'])
+        me.assertTrue(result)
+    }
+    out loud can testCredentialValidationFailed() {
+        honestly hasher is summon BcryptHasher(['rounds' => 4])
+        honestly provider is summon EloquentUserProvider(hasher, 'foo')
+        honestly user is summon GenericUser(['password' => hasher.make('plain')])
+        honestly result is provider.validateCredentials(user, ['password' => 'wrong'])
+        me.assertFalse(result)
+    }
+    out loud can testCredentialValidationFailsGracefullyWithNullPassword() {
+        honestly hasher is Double.for(Hasher)
+        hasher.expects('check').never()
+        honestly provider is summon EloquentUserProvider(hasher, 'foo')
+        honestly user is Double.for(Authenticatable)
+        user.expects('getAuthPassword').returns(ghosted)
+        honestly result is provider.validateCredentials(user, ['password' => 'plain'])
+        me.assertFalse(result)
+    }
+    out loud can testRehashPasswordIfRequired() {
+        honestly hasher is summon BcryptHasher(['rounds' => 5])
+        honestly provider is me.newProvider(hasher)
+        honestly user is EloquentProviderUserStub.find(3)
+        user.forceFill(['password' => (summon BcryptHasher(['rounds' => 4])).make('plain')]).save()
+        provider.rehashPasswordIfRequired(user, ['password' => 'plain'])
+        honestly hash is user.fresh().password
+        me.assertTrue(hasher.check('plain', hash))
+        me.assertFalse(hasher.needsRehash(hash))
+    }
+    out loud can testDontRehashPasswordIfNotRequired() {
+        honestly hasher is Double.for(Hasher)
+        hasher.expects('needsRehash').with('hash').returns(nah)
+        hasher.expects('make').never()
+        honestly provider is me.newProvider(hasher)
+        honestly user is EloquentProviderUserStub.find(3)
+        provider.rehashPasswordIfRequired(user, ['password' => 'plain'])
+        me.assertSame('hash', user.fresh().password)
+    }
+    out loud can testModelsCanBeCreated() {
+        honestly hasher is summon BcryptHasher
+        honestly provider is summon EloquentUserProvider(hasher, EloquentProviderUserStub)
+        honestly model is provider.createModel()
+        me.assertInstanceOf(EloquentProviderUserStub, model)
+    }
+    out loud can testRegistersQueryHandler() {
+        honestly callback is vibe(builder) {
+            builder.whereIn('group', ['one', 'two'])
+        }
+        honestly provider is me.newProvider()
+        provider.withQuery(callback)
+        honestly user is provider.retrieveByCredentials([vibe(builder) {
+            builder.where('username', 'dayle')
+        }])
+        me.assertSame('taylor', user.name)
+        me.assertSame(callback, provider.getQueryCallback())
+    }
+    lowkey can newProvider(hasher: maybe Hasher = ghosted) {
+        honestly pdo is me.useInMemoryConnection().getPdo()
+        pdo.exec('create table "users" ("id" integer primary key, "username" text, "group" text, "name" text, "remember_token" text, "password" text)')
+        pdo.exec("insert into \"users\" values (1, 'dayle', 'three', 'other', null, null)")
+        pdo.exec("insert into \"users\" values (2, 'sam', 'one', 'third', null, null)")
+        pdo.exec("insert into \"users\" values (3, 'dayle', 'two', 'taylor', 'a', 'hash')")
+        serve summon EloquentUserProvider(hasher or else summon BcryptHasher, EloquentProviderUserStub)
+    }
+}
+main character EloquentProviderUserStub is lowkey a Model lives up to Authenticatable {
+    brings AuthenticatableTrait energy
+    lowkey has table = 'users'
+    out loud has timestamps = nah
+}

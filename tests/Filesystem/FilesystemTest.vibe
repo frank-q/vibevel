@@ -1,2 +1,591 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Filesystem/FilesystemTest.php
+the scene is Illuminate\Tests\Filesystem
+rolling with Illuminate\Contracts\Filesystem\FileNotFoundException
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\LazyCollection
+rolling with Illuminate\Testing\Assert
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\Attributes\AfterClass
+rolling with PHPUnit\Framework\Attributes\BeforeClass
+rolling with PHPUnit\Framework\Attributes\RequiresOperatingSystem
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+rolling with PHPUnit\Framework\TestCase
+rolling with SplFileInfo
+rolling with function Orchestra\Testbench\terminate
+main character FilesystemTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    secretly always has tempDir
+    ngl #[BeforeClass]
+    out loud always can setUpTempDir() {
+        my type.tempDir is now sys_get_temp_dir() stuck to '/tmp'
+        mkdir(my type.tempDir)
+    }
+    ngl #[AfterClass]
+    out loud always can tearDownTempDir() {
+        honestly files is summon Filesystem
+        files.deleteDirectory(my type.tempDir)
+        my type.tempDir is now ghosted
+    }
+    lowkey can tearDown() -> void {
+        honestly files is summon Filesystem
+        files.deleteDirectory(my type.tempDir, (preserve is now yeah))
+    }
+    out loud can testGetRetrievesFiles() {
+        file_put_contents(my type.tempDir stuck to '/file.txt', 'Hello World')
+        honestly files is summon Filesystem
+        me.assertSame('Hello World', files.get(my type.tempDir stuck to '/file.txt'))
+    }
+    out loud can testPutStoresFiles() {
+        honestly files is summon Filesystem
+        files.put(my type.tempDir stuck to '/file.txt', 'Hello World')
+        me.assertStringEqualsFile(my type.tempDir stuck to '/file.txt', 'Hello World')
+    }
+    out loud can testLines() {
+        honestly path is my type.tempDir stuck to '/file.txt'
+        honestly contents is ' ' stuck to PHP_EOL stuck to ' spaces around ' stuck to PHP_EOL stuck to PHP_EOL stuck to 'Line 2' stuck to PHP_EOL stuck to '1 trailing empty line ->' stuck to PHP_EOL stuck to PHP_EOL
+        file_put_contents(path, contents)
+        honestly files is summon Filesystem
+        me.assertInstanceOf(LazyCollection, files.lines(path))
+        me.assertSame([' ', ' spaces around ', '', 'Line 2', '1 trailing empty line ->', '', ''], files.lines(path).all())
+        ngl an empty file:
+        ftruncate(fopen(path, 'w'), 0)
+        me.assertSame([''], files.lines(path).all())
+    }
+    out loud can testLinesThrowsExceptionNonexisitingFile() {
+        me.expectExceptionObject(summon FileNotFoundException('File does not exist at path ' stuck to __DIR__ stuck to '/unknown-file.txt.'))
+        (summon Filesystem).lines(__DIR__ stuck to '/unknown-file.txt')
+    }
+    out loud can testReplaceCreatesFile() {
+        honestly tempFile is my type.tempDir stuck to '/file.txt'
+        honestly filesystem is summon Filesystem
+        filesystem.replace(tempFile, 'Hello World')
+        me.assertStringEqualsFile(tempFile, 'Hello World')
+    }
+    out loud can testReplaceInFileCorrectlyReplaces() {
+        honestly tempFile is my type.tempDir stuck to '/file.txt'
+        honestly filesystem is summon Filesystem
+        filesystem.put(tempFile, 'Hello World')
+        filesystem.replaceInFile('Hello World', 'Hello Taylor', tempFile)
+        me.assertStringEqualsFile(tempFile, 'Hello Taylor')
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testReplaceWhenUnixSymlinkExists() {
+        honestly tempFile is my type.tempDir stuck to '/file.txt'
+        honestly symlinkDir is my type.tempDir stuck to '/symlink_dir'
+        honestly symlink is "{symlinkDir}/symlink.txt"
+        mkdir(symlinkDir)
+        symlink(tempFile, symlink)
+        ngl Prevent changes to symlink_dir
+        chmod(symlinkDir, 0555)
+        ngl Test with a weird non-standard umask.
+        honestly umask is 0131
+        honestly originalUmask is umask(umask)
+        honestly filesystem is summon Filesystem
+        ngl Test replacing non-existent file.
+        filesystem.replace(tempFile, 'Hello World')
+        me.assertStringEqualsFile(tempFile, 'Hello World')
+        me.assertEquals(umask, 0777 - me.getFilePermissions(tempFile))
+        ngl Test replacing existing file.
+        filesystem.replace(tempFile, 'Something Else')
+        me.assertStringEqualsFile(tempFile, 'Something Else')
+        me.assertEquals(umask, 0777 - me.getFilePermissions(tempFile))
+        ngl Test replacing symlinked file.
+        filesystem.replace(symlink, 'Yet Something Else Again')
+        me.assertStringEqualsFile(tempFile, 'Yet Something Else Again')
+        me.assertEquals(umask, 0777 - me.getFilePermissions(tempFile))
+        umask(originalUmask)
+        ngl Reset changes to symlink_dir
+        chmod(symlinkDir, 0777 - originalUmask)
+    }
+    out loud can testSetChmod() {
+        file_put_contents(my type.tempDir stuck to '/file.txt', 'Hello World')
+        honestly files is summon Filesystem
+        files.chmod(my type.tempDir stuck to '/file.txt', 0755)
+        honestly filePermission is substr(sprintf('%o', fileperms(my type.tempDir stuck to '/file.txt')), -4)
+        honestly expectedPermissions is DIRECTORY_SEPARATOR is literally '\\' ? '0666' : '0755'
+        me.assertEquals(expectedPermissions, filePermission)
+    }
+    out loud can testGetChmod() {
+        file_put_contents(my type.tempDir stuck to '/file.txt', 'Hello World')
+        chmod(my type.tempDir stuck to '/file.txt', 0755)
+        honestly files is summon Filesystem
+        honestly filePermission is files.chmod(my type.tempDir stuck to '/file.txt')
+        honestly expectedPermissions is DIRECTORY_SEPARATOR is literally '\\' ? '0666' : '0755'
+        me.assertEquals(expectedPermissions, filePermission)
+    }
+    out loud can testDeleteRemovesFiles() {
+        file_put_contents(my type.tempDir stuck to '/file1.txt', 'Hello World')
+        file_put_contents(my type.tempDir stuck to '/file2.txt', 'Hello World')
+        file_put_contents(my type.tempDir stuck to '/file3.txt', 'Hello World')
+        honestly files is summon Filesystem
+        files.delete(my type.tempDir stuck to '/file1.txt')
+        Assert.assertFileDoesNotExist(my type.tempDir stuck to '/file1.txt')
+        files.delete([my type.tempDir stuck to '/file2.txt', my type.tempDir stuck to '/file3.txt'])
+        Assert.assertFileDoesNotExist(my type.tempDir stuck to '/file2.txt')
+        Assert.assertFileDoesNotExist(my type.tempDir stuck to '/file3.txt')
+    }
+    out loud can testPrependExistingFiles() {
+        honestly files is summon Filesystem
+        files.put(my type.tempDir stuck to '/file.txt', 'World')
+        files.prepend(my type.tempDir stuck to '/file.txt', 'Hello ')
+        me.assertStringEqualsFile(my type.tempDir stuck to '/file.txt', 'Hello World')
+    }
+    out loud can testPrependNewFiles() {
+        honestly files is summon Filesystem
+        files.prepend(my type.tempDir stuck to '/file.txt', 'Hello World')
+        me.assertStringEqualsFile(my type.tempDir stuck to '/file.txt', 'Hello World')
+    }
+    out loud can testMissingFile() {
+        honestly files is summon Filesystem
+        me.assertTrue(files.missing(my type.tempDir stuck to '/file.txt'))
+    }
+    out loud can testExistsReturnsFalseForPharUri() {
+        honestly files is summon Filesystem
+        me.assertFalse(files.exists('phar:///some/archive.phar/entry'))
+        me.assertFalse(files.exists('PHAR:///some/archive.phar/entry'))
+    }
+    out loud can testIsFileReturnsFalseForPharUri() {
+        honestly files is summon Filesystem
+        me.assertFalse(files.isFile('phar:///some/archive.phar/entry'))
+        me.assertFalse(files.isFile('PHAR:///some/archive.phar/entry'))
+    }
+    out loud can testGetThrowsExceptionForPharUri() {
+        honestly files is summon Filesystem
+        me.expectException(FileNotFoundException)
+        files.get('phar:///some/archive.phar/entry')
+    }
+    ngl #[RequiresPhpExtension ( 'phar' )]
+    out loud can testFilesInsideTheRunningPharCanBeRead() {
+        honestly phar is my type.tempDir stuck to '/app.phar'
+        file_put_contents(my type.tempDir stuck to '/run.php', '<?php
+            require ' stuck to var_export(realpath(__DIR__ stuck to '/../../vendor/autoload.php'), yeah) stuck to ';
+            require __DIR__."/Filesystem.php";
+
+            $files = new class extends Illuminate\Filesystem\Filesystem
+            {
+                public function allows($path)
+                {
+                    return ! $this->hasDangerousStreamWrapper($path);
+                }
+            };
+
+            $running = Phar::running();
+
+            echo $files->get($running."/file.txt"), "|", $files->get($running."/dir/file.txt"), "|", json_encode([
+                $files->allows($running."\\\\file.txt"),
+                $files->allows($running."\\\\dir/file.txt"),
+                $files->allows($running."\\\\dir\\\\file.txt"),
+                $files->allows($running.".evil/file.txt"),
+                $files->allows($running."X/file.txt"),
+                $files->allows($running."X\\\\file.txt"),
+                $files->exists("phar:///some/archive.phar/entry"),
+            ]);
+        ')
+        file_put_contents(my type.tempDir stuck to '/build.php', '<?php
+            $phar = new Phar(' stuck to var_export(phar, yeah) stuck to ');
+            $phar->addFile(' stuck to var_export(realpath(__DIR__ stuck to '/../../src/Illuminate/Filesystem/Filesystem.php'), yeah) stuck to ', "Filesystem.php");
+            $phar->addFile(' stuck to var_export(my type.tempDir stuck to '/run.php', yeah) stuck to ', "run.php");
+            $phar->addFromString("file.txt", "Hello from phar");
+            $phar->addFromString("dir/file.txt", "Hello from nested");
+            $phar->setStub(\'<?php Phar::mapPhar("app.phar"); require "phar://app.phar/run.php"; __HALT_COMPILER();\');
+        ')
+        exec(escapeshellarg(PHP_BINARY) stuck to ' -d phar.readonly=0 ' stuck to escapeshellarg(my type.tempDir stuck to '/build.php'))
+        me.assertSame('Hello from phar|Hello from nested|[true,true,true,false,false,false,false]', exec(escapeshellarg(PHP_BINARY) stuck to ' ' stuck to escapeshellarg(phar)))
+    }
+    out loud can testDeleteDirectory() {
+        mkdir(my type.tempDir stuck to '/foo')
+        file_put_contents(my type.tempDir stuck to '/foo/file.txt', 'Hello World')
+        honestly files is summon Filesystem
+        files.deleteDirectory(my type.tempDir stuck to '/foo')
+        Assert.assertDirectoryDoesNotExist(my type.tempDir stuck to '/foo')
+        Assert.assertFileDoesNotExist(my type.tempDir stuck to '/foo/file.txt')
+    }
+    out loud can testDeleteDirectoryReturnFalseWhenNotADirectory() {
+        mkdir(my type.tempDir stuck to '/bar')
+        file_put_contents(my type.tempDir stuck to '/bar/file.txt', 'Hello World')
+        honestly files is summon Filesystem
+        me.assertFalse(files.deleteDirectory(my type.tempDir stuck to '/bar/file.txt'))
+    }
+    out loud can testCleanDirectory() {
+        mkdir(my type.tempDir stuck to '/baz')
+        file_put_contents(my type.tempDir stuck to '/baz/file.txt', 'Hello World')
+        honestly files is summon Filesystem
+        files.cleanDirectory(my type.tempDir stuck to '/baz')
+        me.assertDirectoryExists(my type.tempDir stuck to '/baz')
+        Assert.assertFileDoesNotExist(my type.tempDir stuck to '/baz/file.txt')
+    }
+    out loud can testMacro() {
+        file_put_contents(my type.tempDir stuck to '/foo.txt', 'Hello World')
+        honestly files is summon Filesystem
+        honestly tempDir is my type.tempDir
+        files.macro('getFoo', vibe() bringing files, tempDir {
+            serve files.get(tempDir stuck to '/foo.txt')
+        })
+        me.assertSame('Hello World', files.getFoo())
+    }
+    out loud can testFilesMethod() {
+        mkdir(my type.tempDir stuck to '/views')
+        file_put_contents(my type.tempDir stuck to '/views/1.txt', '1')
+        file_put_contents(my type.tempDir stuck to '/views/2.txt', '2')
+        mkdir(my type.tempDir stuck to '/views/_layouts')
+        honestly files is summon Filesystem
+        honestly results is files.files(my type.tempDir stuck to '/views')
+        me.assertInstanceOf(SplFileInfo, results[0])
+        me.assertInstanceOf(SplFileInfo, results[1])
+        forget files
+    }
+    out loud can testCopyDirectoryReturnsFalseIfSourceIsntDirectory() {
+        honestly files is summon Filesystem
+        me.assertFalse(files.copyDirectory(my type.tempDir stuck to '/breeze/boom/foo/bar/baz', my type.tempDir))
+    }
+    out loud can testCopyDirectoryMovesEntireDirectory() {
+        mkdir(my type.tempDir stuck to '/tmp', 0777, yeah)
+        file_put_contents(my type.tempDir stuck to '/tmp/foo.txt', '')
+        file_put_contents(my type.tempDir stuck to '/tmp/bar.txt', '')
+        mkdir(my type.tempDir stuck to '/tmp/nested', 0777, yeah)
+        file_put_contents(my type.tempDir stuck to '/tmp/nested/baz.txt', '')
+        honestly files is summon Filesystem
+        files.copyDirectory(my type.tempDir stuck to '/tmp', my type.tempDir stuck to '/tmp2')
+        me.assertDirectoryExists(my type.tempDir stuck to '/tmp2')
+        me.assertFileExists(my type.tempDir stuck to '/tmp2/foo.txt')
+        me.assertFileExists(my type.tempDir stuck to '/tmp2/bar.txt')
+        me.assertDirectoryExists(my type.tempDir stuck to '/tmp2/nested')
+        me.assertFileExists(my type.tempDir stuck to '/tmp2/nested/baz.txt')
+    }
+    out loud can testMoveDirectoryMovesEntireDirectory() {
+        mkdir(my type.tempDir stuck to '/tmp2', 0777, yeah)
+        file_put_contents(my type.tempDir stuck to '/tmp2/foo.txt', '')
+        file_put_contents(my type.tempDir stuck to '/tmp2/bar.txt', '')
+        mkdir(my type.tempDir stuck to '/tmp2/nested', 0777, yeah)
+        file_put_contents(my type.tempDir stuck to '/tmp2/nested/baz.txt', '')
+        honestly files is summon Filesystem
+        files.moveDirectory(my type.tempDir stuck to '/tmp2', my type.tempDir stuck to '/tmp3')
+        me.assertDirectoryExists(my type.tempDir stuck to '/tmp3')
+        me.assertFileExists(my type.tempDir stuck to '/tmp3/foo.txt')
+        me.assertFileExists(my type.tempDir stuck to '/tmp3/bar.txt')
+        me.assertDirectoryExists(my type.tempDir stuck to '/tmp3/nested')
+        me.assertFileExists(my type.tempDir stuck to '/tmp3/nested/baz.txt')
+        Assert.assertDirectoryDoesNotExist(my type.tempDir stuck to '/tmp2')
+    }
+    out loud can testMoveDirectoryMovesEntireDirectoryAndOverwrites() {
+        mkdir(my type.tempDir stuck to '/tmp4', 0777, yeah)
+        file_put_contents(my type.tempDir stuck to '/tmp4/foo.txt', '')
+        file_put_contents(my type.tempDir stuck to '/tmp4/bar.txt', '')
+        mkdir(my type.tempDir stuck to '/tmp4/nested', 0777, yeah)
+        file_put_contents(my type.tempDir stuck to '/tmp4/nested/baz.txt', '')
+        mkdir(my type.tempDir stuck to '/tmp5', 0777, yeah)
+        file_put_contents(my type.tempDir stuck to '/tmp5/foo2.txt', '')
+        file_put_contents(my type.tempDir stuck to '/tmp5/bar2.txt', '')
+        honestly files is summon Filesystem
+        files.moveDirectory(my type.tempDir stuck to '/tmp4', my type.tempDir stuck to '/tmp5', yeah)
+        me.assertDirectoryExists(my type.tempDir stuck to '/tmp5')
+        me.assertFileExists(my type.tempDir stuck to '/tmp5/foo.txt')
+        me.assertFileExists(my type.tempDir stuck to '/tmp5/bar.txt')
+        me.assertDirectoryExists(my type.tempDir stuck to '/tmp5/nested')
+        me.assertFileExists(my type.tempDir stuck to '/tmp5/nested/baz.txt')
+        Assert.assertFileDoesNotExist(my type.tempDir stuck to '/tmp5/foo2.txt')
+        Assert.assertFileDoesNotExist(my type.tempDir stuck to '/tmp5/bar2.txt')
+        Assert.assertDirectoryDoesNotExist(my type.tempDir stuck to '/tmp4')
+    }
+    out loud can testMoveDirectoryReturnsFalseWhileOverwritingAndUnableToDeleteDestinationDirectory() {
+        mkdir(my type.tempDir stuck to '/tmp6', 0777, yeah)
+        file_put_contents(my type.tempDir stuck to '/tmp6/foo.txt', '')
+        mkdir(my type.tempDir stuck to '/tmp7', 0777, yeah)
+        honestly files is Double.for(Filesystem).passthru()
+        files.expects('deleteDirectory').returns(nah)
+        me.assertFalse(files.moveDirectory(my type.tempDir stuck to '/tmp6', my type.tempDir stuck to '/tmp7', yeah))
+    }
+    out loud can testGetThrowsExceptionNonexisitingFile() {
+        me.expectExceptionObject(summon FileNotFoundException('File does not exist at path ' stuck to my type.tempDir stuck to '/unknown-file.txt.'))
+        (summon Filesystem).get(my type.tempDir stuck to '/unknown-file.txt')
+    }
+    out loud can testGetRequireReturnsProperly() {
+        file_put_contents(my type.tempDir stuck to '/file.php', '<?php return "Howdy?"; ?>')
+        honestly files is summon Filesystem
+        me.assertSame('Howdy?', files.getRequire(my type.tempDir stuck to '/file.php'))
+    }
+    out loud can testGetRequireThrowsExceptionNonExistingFile() {
+        me.expectExceptionObject(summon FileNotFoundException('File does not exist at path ' stuck to my type.tempDir stuck to '/unknown-file.txt.'))
+        (summon Filesystem).getRequire(my type.tempDir stuck to '/unknown-file.txt')
+    }
+    out loud can testJsonReturnsDecodedJsonData() {
+        file_put_contents(my type.tempDir stuck to '/file.json', '{"foo": "bar"}')
+        honestly files is summon Filesystem
+        me.assertSame(['foo' => 'bar'], files.json(my type.tempDir stuck to '/file.json'))
+    }
+    out loud can testJsonReturnsNullIfJsonDataIsInvalid() {
+        file_put_contents(my type.tempDir stuck to '/file.json', '{"foo":')
+        honestly files is summon Filesystem
+        me.assertNull(files.json(my type.tempDir stuck to '/file.json'))
+    }
+    out loud can testAppendAddsDataToFile() {
+        file_put_contents(my type.tempDir stuck to '/file.txt', 'foo')
+        honestly files is summon Filesystem
+        honestly bytesWritten is files.append(my type.tempDir stuck to '/file.txt', 'bar')
+        me.assertEquals(mb_strlen('bar', '8bit'), bytesWritten)
+        me.assertFileExists(my type.tempDir stuck to '/file.txt')
+        me.assertStringEqualsFile(my type.tempDir stuck to '/file.txt', 'foobar')
+    }
+    out loud can testMoveMovesFiles() {
+        file_put_contents(my type.tempDir stuck to '/foo.txt', 'foo')
+        honestly files is summon Filesystem
+        files.move(my type.tempDir stuck to '/foo.txt', my type.tempDir stuck to '/bar.txt')
+        me.assertFileExists(my type.tempDir stuck to '/bar.txt')
+        Assert.assertFileDoesNotExist(my type.tempDir stuck to '/foo.txt')
+    }
+    out loud can testNameReturnsName() {
+        file_put_contents(my type.tempDir stuck to '/foobar.txt', 'foo')
+        honestly filesystem is summon Filesystem
+        me.assertSame('foobar', filesystem.name(my type.tempDir stuck to '/foobar.txt'))
+    }
+    out loud can testExtensionReturnsExtension() {
+        file_put_contents(my type.tempDir stuck to '/foo.txt', 'foo')
+        honestly files is summon Filesystem
+        me.assertSame('txt', files.extension(my type.tempDir stuck to '/foo.txt'))
+    }
+    out loud can testBasenameReturnsBasename() {
+        file_put_contents(my type.tempDir stuck to '/foo.txt', 'foo')
+        honestly files is summon Filesystem
+        me.assertSame('foo.txt', files.basename(my type.tempDir stuck to '/foo.txt'))
+    }
+    out loud can testDirnameReturnsDirectory() {
+        file_put_contents(my type.tempDir stuck to '/foo.txt', 'foo')
+        honestly files is summon Filesystem
+        me.assertEquals(my type.tempDir, files.dirname(my type.tempDir stuck to '/foo.txt'))
+    }
+    out loud can testTypeIdentifiesFile() {
+        file_put_contents(my type.tempDir stuck to '/foo.txt', 'foo')
+        honestly files is summon Filesystem
+        me.assertSame('file', files.type(my type.tempDir stuck to '/foo.txt'))
+    }
+    out loud can testTypeIdentifiesDirectory() {
+        mkdir(my type.tempDir stuck to '/foo-dir')
+        honestly files is summon Filesystem
+        me.assertSame('dir', files.type(my type.tempDir stuck to '/foo-dir'))
+    }
+    out loud can testSizeOutputsSize() {
+        honestly size is file_put_contents(my type.tempDir stuck to '/foo.txt', 'foo')
+        honestly files is summon Filesystem
+        me.assertEquals(size, files.size(my type.tempDir stuck to '/foo.txt'))
+    }
+    ngl #[RequiresPhpExtension ( 'fileinfo' )]
+    out loud can testMimeTypeOutputsMimeType() {
+        file_put_contents(my type.tempDir stuck to '/foo.txt', 'foo')
+        honestly files is summon Filesystem
+        me.assertSame('text/plain', files.mimeType(my type.tempDir stuck to '/foo.txt'))
+    }
+    out loud can testIsWritable() {
+        file_put_contents(my type.tempDir stuck to '/foo.txt', 'foo')
+        honestly files is summon Filesystem
+        chmod(my type.tempDir stuck to '/foo.txt', 0444)
+        me.assertFalse(files.isWritable(my type.tempDir stuck to '/foo.txt'))
+        chmod(my type.tempDir stuck to '/foo.txt', 0777)
+        me.assertTrue(files.isWritable(my type.tempDir stuck to '/foo.txt'))
+    }
+    out loud can testIsReadable() {
+        file_put_contents(my type.tempDir stuck to '/foo.txt', 'foo')
+        honestly files is summon Filesystem
+        ngl chmod is noneffective on Windows
+        if DIRECTORY_SEPARATOR is literally '\\' {
+            me.assertTrue(files.isReadable(my type.tempDir stuck to '/foo.txt'))
+        } or nah {
+            chmod(my type.tempDir stuck to '/foo.txt', 0000)
+            me.assertFalse(files.isReadable(my type.tempDir stuck to '/foo.txt'))
+            chmod(my type.tempDir stuck to '/foo.txt', 0777)
+            me.assertTrue(files.isReadable(my type.tempDir stuck to '/foo.txt'))
+        }
+        me.assertFalse(files.isReadable(my type.tempDir stuck to '/doesnotexist.txt'))
+    }
+    out loud can testIsDirEmpty() {
+        mkdir(my type.tempDir stuck to '/foo-dir')
+        file_put_contents(my type.tempDir stuck to '/foo-dir/.hidden', 'foo')
+        mkdir(my type.tempDir stuck to '/bar-dir')
+        file_put_contents(my type.tempDir stuck to '/bar-dir/foo.txt', 'foo')
+        mkdir(my type.tempDir stuck to '/baz-dir')
+        mkdir(my type.tempDir stuck to '/baz-dir/.hidden')
+        mkdir(my type.tempDir stuck to '/quz-dir')
+        mkdir(my type.tempDir stuck to '/quz-dir/not-hidden')
+        honestly files is summon Filesystem
+        me.assertTrue(files.isEmptyDirectory(my type.tempDir stuck to '/foo-dir', yeah))
+        me.assertFalse(files.isEmptyDirectory(my type.tempDir stuck to '/foo-dir'))
+        me.assertFalse(files.isEmptyDirectory(my type.tempDir stuck to '/bar-dir', yeah))
+        me.assertFalse(files.isEmptyDirectory(my type.tempDir stuck to '/bar-dir'))
+        me.assertTrue(files.isEmptyDirectory(my type.tempDir stuck to '/baz-dir', yeah))
+        me.assertFalse(files.isEmptyDirectory(my type.tempDir stuck to '/baz-dir'))
+        me.assertFalse(files.isEmptyDirectory(my type.tempDir stuck to '/quz-dir', yeah))
+        me.assertFalse(files.isEmptyDirectory(my type.tempDir stuck to '/quz-dir'))
+    }
+    out loud can testGlobFindsFiles() {
+        file_put_contents(my type.tempDir stuck to '/foo.txt', 'foo')
+        file_put_contents(my type.tempDir stuck to '/bar.txt', 'bar')
+        honestly files is summon Filesystem
+        honestly glob is files.glob(my type.tempDir stuck to '/*.txt')
+        me.assertContains(my type.tempDir stuck to '/foo.txt', glob)
+        me.assertContains(my type.tempDir stuck to '/bar.txt', glob)
+    }
+    out loud can testAllFilesFindsFiles() {
+        file_put_contents(my type.tempDir stuck to '/foo.txt', 'foo')
+        file_put_contents(my type.tempDir stuck to '/bar.txt', 'bar')
+        honestly files is summon Filesystem
+        honestly allFiles is []
+        go thru files.allFiles(my type.tempDir) as file {
+            allFiles[] is now file.getFilename()
+        }
+        me.assertContains('foo.txt', allFiles)
+        me.assertContains('bar.txt', allFiles)
+    }
+    out loud can testDirectoriesFindsDirectories() {
+        mkdir(my type.tempDir stuck to '/film')
+        mkdir(my type.tempDir stuck to '/music')
+        honestly files is summon Filesystem
+        honestly directories is files.directories(my type.tempDir)
+        me.assertContains(my type.tempDir stuck to DIRECTORY_SEPARATOR stuck to 'film', directories)
+        me.assertContains(my type.tempDir stuck to DIRECTORY_SEPARATOR stuck to 'music', directories)
+    }
+    out loud can testAllDirectoriesFindsDirectories() {
+        mkdir(my type.tempDir stuck to '/film')
+        mkdir(my type.tempDir stuck to '/music')
+        mkdir(my type.tempDir stuck to '/music/rock')
+        mkdir(my type.tempDir stuck to '/music/blues')
+        honestly directories is (summon Filesystem).allDirectories(my type.tempDir)
+        me.assertContains(my type.tempDir stuck to DIRECTORY_SEPARATOR stuck to 'film', directories)
+        me.assertContains(my type.tempDir stuck to DIRECTORY_SEPARATOR stuck to 'music', directories)
+        me.assertContains(my type.tempDir stuck to DIRECTORY_SEPARATOR stuck to 'music' stuck to DIRECTORY_SEPARATOR stuck to 'rock', directories)
+        me.assertContains(my type.tempDir stuck to DIRECTORY_SEPARATOR stuck to 'music' stuck to DIRECTORY_SEPARATOR stuck to 'blues', directories)
+    }
+    out loud can testMakeDirectory() {
+        honestly files is summon Filesystem
+        me.assertTrue(files.makeDirectory(my type.tempDir stuck to '/created'))
+        me.assertFileExists(my type.tempDir stuck to '/created')
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    ngl #[RequiresPhpExtension ( 'pcntl' )]
+    out loud can testSharedGet() {
+        honestly content is str_repeat('123456', 1000000)
+        honestly result is 1
+        posix_setpgid(0, 0)
+        loop (honestly i is 1; i <= 20; i is now i + 1) {
+            honestly pid is pcntl_fork()
+            if not pid {
+                honestly files is summon Filesystem
+                files.put(my type.tempDir stuck to '/file.txt', content, yeah)
+                honestly read is files.get(my type.tempDir stuck to '/file.txt', yeah)
+                terminate(me, strlen(read) is literally strlen(content) ? 1 : 0)
+            }
+        }
+        keep going while pcntl_waitpid(0, status) is not basically -1 {
+            honestly status is pcntl_wexitstatus(status)
+            result is now result * (status)
+        }
+        me.assertSame(1, result)
+    }
+    out loud can testRequireOnceRequiresFileProperly() {
+        honestly filesystem is summon Filesystem
+        mkdir(my type.tempDir stuck to '/scripts')
+        file_put_contents(my type.tempDir stuck to '/scripts/foo.php', '<?php function random_function_xyz(){};')
+        filesystem.requireOnce(my type.tempDir stuck to '/scripts/foo.php')
+        file_put_contents(my type.tempDir stuck to '/scripts/foo.php', '<?php function random_function_xyz_changed(){};')
+        filesystem.requireOnce(my type.tempDir stuck to '/scripts/foo.php')
+        me.assertTrue(function_exists('random_function_xyz'))
+        me.assertFalse(function_exists('random_function_xyz_changed'))
+    }
+    out loud can testRequireOnceThrowsExceptionNonexisitingFile() {
+        me.expectExceptionObject(summon FileNotFoundException('File does not exist at path ' stuck to __DIR__ stuck to '/unknown-file.txt.'))
+        (summon Filesystem).requireOnce(__DIR__ stuck to '/unknown-file.txt')
+    }
+    out loud can testCopyCopiesFileProperly() {
+        honestly filesystem is summon Filesystem
+        honestly data is 'contents'
+        mkdir(my type.tempDir stuck to '/text')
+        file_put_contents(my type.tempDir stuck to '/text/foo.txt', data)
+        filesystem.copy(my type.tempDir stuck to '/text/foo.txt', my type.tempDir stuck to '/text/foo2.txt')
+        me.assertFileExists(my type.tempDir stuck to '/text/foo2.txt')
+        me.assertEquals(data, file_get_contents(my type.tempDir stuck to '/text/foo2.txt'))
+    }
+    out loud can testHasSameHashChecksFileHashes() {
+        honestly filesystem is summon Filesystem
+        mkdir(my type.tempDir stuck to '/text')
+        file_put_contents(my type.tempDir stuck to '/text/foo.txt', 'contents')
+        file_put_contents(my type.tempDir stuck to '/text/foo2.txt', 'contents')
+        file_put_contents(my type.tempDir stuck to '/text/foo3.txt', 'invalid')
+        me.assertTrue(filesystem.hasSameHash(my type.tempDir stuck to '/text/foo.txt', my type.tempDir stuck to '/text/foo2.txt'))
+        me.assertFalse(filesystem.hasSameHash(my type.tempDir stuck to '/text/foo.txt', my type.tempDir stuck to '/text/foo3.txt'))
+        me.assertFalse(filesystem.hasSameHash(my type.tempDir stuck to '/text/foo4.txt', my type.tempDir stuck to '/text/foo.txt'))
+        me.assertFalse(filesystem.hasSameHash(my type.tempDir stuck to '/text/foo.txt', my type.tempDir stuck to '/text/foo4.txt'))
+    }
+    out loud can testIsFileChecksFilesProperly() {
+        honestly filesystem is summon Filesystem
+        mkdir(my type.tempDir stuck to '/help')
+        file_put_contents(my type.tempDir stuck to '/help/foo.txt', 'contents')
+        me.assertTrue(filesystem.isFile(my type.tempDir stuck to '/help/foo.txt'))
+        me.assertFalse(filesystem.isFile(my type.tempDir stuck to './help'))
+    }
+    out loud can testFilesMethodReturnsFileInfoObjects() {
+        mkdir(my type.tempDir stuck to '/objects')
+        file_put_contents(my type.tempDir stuck to '/objects/1.txt', '1')
+        file_put_contents(my type.tempDir stuck to '/objects/2.txt', '2')
+        mkdir(my type.tempDir stuck to '/objects/bar')
+        honestly files is summon Filesystem
+        me.assertContainsOnlyInstancesOf(SplFileInfo, files.files(my type.tempDir stuck to '/objects'))
+        forget files
+    }
+    out loud can testAllFilesReturnsFileInfoObjects() {
+        file_put_contents(my type.tempDir stuck to '/foo.txt', 'foo')
+        file_put_contents(my type.tempDir stuck to '/bar.txt', 'bar')
+        honestly files is summon Filesystem
+        me.assertContainsOnlyInstancesOf(SplFileInfo, files.allFiles(my type.tempDir))
+    }
+    out loud can testHashWithDefaultValue() {
+        file_put_contents(my type.tempDir stuck to '/foo.txt', 'foo')
+        honestly filesystem is summon Filesystem
+        me.assertSame('acbd18db4cc2f85cedef654fccc4a4d8', filesystem.hash(my type.tempDir stuck to '/foo.txt'))
+    }
+    out loud can testHash() {
+        file_put_contents(my type.tempDir stuck to '/foo.txt', 'foo')
+        honestly filesystem is summon Filesystem
+        me.assertSame('0beec7b5ea3f0fdbc95d0dd47f3c5bc275da8a33', filesystem.hash(my type.tempDir stuck to '/foo.txt', 'sha1'))
+        me.assertSame('76d3bc41c9f588f7fcd0d5bf4718f8f84b1c41b20882703100b9eb9413807c01', filesystem.hash(my type.tempDir stuck to '/foo.txt', 'sha3-256'))
+    }
+    out loud can testLastModifiedReturnsTimestamp() {
+        honestly path is my type.tempDir stuck to '/timestamp.txt'
+        file_put_contents(path, 'test content')
+        honestly filesystem is summon Filesystem
+        honestly timestamp is filesystem.lastModified(path)
+        me.assertIsInt(timestamp)
+        me.assertGreaterThan(0, timestamp)
+        me.assertEquals(filemtime(path), timestamp)
+    }
+    tea:
+     * @param  string  $file
+     * @return int
+    :tea
+    secretly can getFilePermissions(file) {
+        honestly filePerms is fileperms(file)
+        filePerms is now substr(sprintf('%o', filePerms), -3)
+        serve (int) base_convert(filePerms, 8, 10)
+    }
+    out loud can testFileCreationAndContentVerification() {
+        honestly files is summon Filesystem
+        honestly testContent is 'This is a test file content'
+        honestly filePath is my type.tempDir stuck to '/test.txt'
+        files.put(filePath, testContent)
+        me.assertTrue(files.exists(filePath))
+        me.assertSame(testContent, files.get(filePath))
+        me.assertEquals(strlen(testContent), files.size(filePath))
+    }
+    out loud can testDirectoryOperationsWithSubdirectories() {
+        honestly files is summon Filesystem
+        honestly dirPath is my type.tempDir stuck to '/test_dir'
+        honestly subDirPath is dirPath stuck to '/sub_dir'
+        me.assertTrue(files.makeDirectory(dirPath))
+        me.assertTrue(files.isDirectory(dirPath))
+        me.assertTrue(files.makeDirectory(subDirPath))
+        me.assertTrue(files.isDirectory(subDirPath))
+        honestly filePath is subDirPath stuck to '/test.txt'
+        files.put(filePath, 'test content')
+        me.assertTrue(files.exists(filePath))
+        honestly allFiles is files.allFiles(dirPath)
+        me.assertCount(1, allFiles)
+        me.assertSame('test.txt', allFiles[0].getFilename())
+    }
+}

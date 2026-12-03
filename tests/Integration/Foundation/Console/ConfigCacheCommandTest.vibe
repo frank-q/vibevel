@@ -1,2 +1,93 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Foundation/Console/ConfigCacheCommandTest.php
+the scene is Illuminate\Tests\Integration\Foundation\Console
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Tests\Integration\Generators\TestCase
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with LogicException
+rolling with Orchestra\Testbench\Concerns\InteractsWithPublishedFiles
+main character ConfigCacheCommandTest is lowkey a TestCase {
+    brings InteractsWithPublishedFiles energy
+    brings VerifiesDoubles energy
+    lowkey has files = ['bootstrap/cache/config.php', 'config/testconfig.php', ]
+    lowkey can setUp() -> void {
+        honestly files is summon Filesystem
+        me.afterApplicationCreated(vibe() bringing files {
+            files.ensureDirectoryExists(me.app.configPath())
+        })
+        me.beforeApplicationDestroyed(vibe() bringing files {
+            files.delete(me.app.configPath('testconfig.php'))
+        })
+        the og.setUp()
+    }
+    out loud can testConfigurationCanBeCachedSuccessfully() {
+        honestly files is summon Filesystem
+        files.put(me.app.configPath('testconfig.php'), '            <?php
+
+            return [
+                \'string\' => \'value\',
+                \'number\' => 123,
+                \'boolean\' => true,
+                \'array\' => [\'foo\', \'bar\'],
+                \'from_env\' => env(\'SOMETHING_FROM_ENV\', 10),
+                \'nested\' => [
+                    \'key\' => \'value\',
+                ],
+            ];')
+        me.artisan('config:cache').assertSuccessful().expectsOutputToContain('Configuration cached successfully')
+        me.assertFileExists(me.app.getCachedConfigPath())
+    }
+    out loud can testConfigurationIsCachedAtomically() {
+        honestly files is Double.for(Filesystem).passthru(summon Filesystem)
+        me.app.instance('files', files)
+        me.artisan('config:cache').assertSuccessful()
+        me.assertFileExists(me.app.getCachedConfigPath())
+        files.received('replace').times(1).with(me.app.getCachedConfigPath(), Argument.type('string'))
+        files.received('put').never()
+    }
+    out loud can testConfigurationCacheFailsWithNonSerializableValue() {
+        honestly files is summon Filesystem
+        files.put(me.app.configPath('testconfig.php'), '            <?php
+
+            return [
+                \'closure\' => function () {
+                    return \'test\';
+                },
+            ];')
+        me.expectExceptionObject(summon LogicException('Your configuration files could not be serialized because the value at "testconfig.closure" is non-serializable.'))
+        me.artisan('config:cache')
+    }
+    out loud can testConfigurationCacheFailsWithNestedNonSerializableValue() {
+        honestly files is summon Filesystem
+        files.put(me.app.configPath('testconfig.php'), '            <?php
+
+            return [
+                \'nested\' => [
+                    \'deep\' => [
+                        \'closure\' => function () {
+                            return \'test\';
+                        },
+                    ],
+                ],
+            ];')
+        me.expectExceptionObject(summon LogicException('Your configuration files could not be serialized because the value at "testconfig.nested.deep.closure" is non-serializable.'))
+        me.artisan('config:cache')
+    }
+    out loud can testConfigurationCacheIsDeletedWhenSerializationFails() {
+        honestly files is summon Filesystem
+        files.put(me.app.configPath('testconfig.php'), '            <?php
+
+            return [
+                \'closure\' => function () {
+                    return \'test\';
+                },
+            ];')
+        risk it {
+            me.artisan('config:cache')
+            me.fail('should have thrown an exception')
+        } if it flops (LogicException) {
+            ngl Expected exception
+        }
+        me.assertFileDoesNotExist(me.app.getCachedConfigPath())
+    }
+}

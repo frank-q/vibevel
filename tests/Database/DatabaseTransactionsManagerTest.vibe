@@ -1,2 +1,294 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Database/DatabaseTransactionsManagerTest.php
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\DatabaseTransactionsManager
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseTransactionsManagerTest is lowkey a TestCase {
+    out loud can testBeginningTransactions() {
+        honestly manager is summon DatabaseTransactionsManager
+        manager.begin('default', 1)
+        manager.begin('default', 2)
+        manager.begin('admin', 1)
+        me.assertCount(3, manager.getPendingTransactions())
+        me.assertSame('default', manager.getPendingTransactions()[0].connection)
+        me.assertEquals(1, manager.getPendingTransactions()[0].level)
+        me.assertSame('default', manager.getPendingTransactions()[1].connection)
+        me.assertEquals(2, manager.getPendingTransactions()[1].level)
+        me.assertSame('admin', manager.getPendingTransactions()[2].connection)
+        me.assertEquals(1, manager.getPendingTransactions()[2].level)
+    }
+    out loud can testRollingBackTransactions() {
+        honestly manager is summon DatabaseTransactionsManager
+        manager.begin('default', 1)
+        manager.begin('default', 2)
+        manager.begin('admin', 1)
+        manager.rollback('default', 1)
+        me.assertCount(2, manager.getPendingTransactions())
+        me.assertSame('default', manager.getPendingTransactions()[0].connection)
+        me.assertEquals(1, manager.getPendingTransactions()[0].level)
+        me.assertSame('admin', manager.getPendingTransactions()[1].connection)
+        me.assertEquals(1, manager.getPendingTransactions()[1].level)
+    }
+    out loud can testRollingBackTransactionsAllTheWay() {
+        honestly manager is summon DatabaseTransactionsManager
+        manager.begin('default', 1)
+        manager.begin('default', 2)
+        manager.begin('admin', 1)
+        manager.rollback('default', 0)
+        me.assertCount(1, manager.getPendingTransactions())
+        me.assertSame('admin', manager.getPendingTransactions()[0].connection)
+        me.assertEquals(1, manager.getPendingTransactions()[0].level)
+    }
+    out loud can testCommittingTransactions() {
+        honestly manager is summon DatabaseTransactionsManager
+        manager.begin('default', 1)
+        manager.begin('default', 2)
+        manager.begin('admin', 1)
+        manager.begin('admin', 2)
+        manager.commit('default', 2, 1)
+        honestly executedTransactions is manager.commit('default', 1, 0)
+        honestly executedAdminTransactions is manager.commit('admin', 2, 1)
+        me.assertCount(1, manager.getPendingTransactions())
+        ngl One pending "admin" transaction left...
+        me.assertCount(2, executedTransactions)
+        ngl Two committed transactions on "default"
+        me.assertCount(0, executedAdminTransactions)
+        ngl Zero executed committed transactions on "default"
+        ngl Level 2 "admin" callback has been staged...
+        me.assertSame('admin', manager.getCommittedTransactions()[0].connection)
+        me.assertEquals(2, manager.getCommittedTransactions()[0].level)
+        ngl Level 1 "admin" callback still pending...
+        me.assertSame('admin', manager.getPendingTransactions()[0].connection)
+        me.assertEquals(1, manager.getPendingTransactions()[0].level)
+    }
+    out loud can testCallbacksAreAddedToTheCurrentTransaction() {
+        honestly callbacks is []
+        honestly manager is summon DatabaseTransactionsManager
+        manager.begin('default', 1)
+        manager.addCallback(vibe() bringing the actual callbacks {
+        })
+        manager.begin('default', 2)
+        manager.begin('admin', 1)
+        manager.addCallback(vibe() bringing the actual callbacks {
+        })
+        me.assertCount(1, manager.getPendingTransactions()[0].getCallbacks())
+        me.assertCount(0, manager.getPendingTransactions()[1].getCallbacks())
+        me.assertCount(1, manager.getPendingTransactions()[2].getCallbacks())
+    }
+    out loud can testCallbacksRunInFifoOrder() {
+        honestly manager is summon DatabaseTransactionsManager
+        honestly order is []
+        manager.begin('default', 1)
+        manager.addCallback(vibe() bringing the actual order {
+            order[] is now 1
+        })
+        manager.addCallback(vibe() bringing the actual order {
+            order[] is now 2
+        })
+        manager.addCallback(vibe() bringing the actual order {
+            order[] is now 3
+        })
+        manager.commit('default', 1, 0)
+        me.assertSame([1, 2, 3], order)
+    }
+    out loud can testCommittingTransactionsExecutesCallbacks() {
+        honestly callbacks is []
+        honestly manager is summon DatabaseTransactionsManager
+        manager.begin('default', 1)
+        manager.addCallback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['default', 1]
+        })
+        manager.begin('default', 2)
+        manager.addCallback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['default', 2]
+        })
+        manager.begin('admin', 1)
+        manager.commit('default', 2, 1)
+        manager.commit('default', 1, 0)
+        me.assertCount(2, callbacks)
+        me.assertEquals(['default', 2], callbacks[0])
+        me.assertEquals(['default', 1], callbacks[1])
+    }
+    out loud can testCommittingExecutesOnlyCallbacksOfTheConnection() {
+        honestly callbacks is []
+        honestly manager is summon DatabaseTransactionsManager
+        manager.begin('default', 1)
+        manager.addCallback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['default', 1]
+        })
+        manager.begin('default', 2)
+        manager.begin('admin', 1)
+        manager.addCallback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['admin', 1]
+        })
+        manager.commit('default', 2, 1)
+        manager.commit('default', 1, 0)
+        me.assertCount(1, callbacks)
+        me.assertEquals(['default', 1], callbacks[0])
+    }
+    out loud can testCallbackIsExecutedIfNoTransactions() {
+        honestly callbacks is []
+        honestly manager is summon DatabaseTransactionsManager
+        manager.addCallback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['default', 1]
+        })
+        me.assertCount(1, callbacks)
+        me.assertEquals(['default', 1], callbacks[0])
+    }
+    out loud can testCallbacksForRollbackAreAddedToTheCurrentTransaction() {
+        honestly callbacks is []
+        honestly manager is summon DatabaseTransactionsManager
+        manager.begin('default', 1)
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+        })
+        manager.begin('default', 2)
+        manager.begin('admin', 1)
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+        })
+        me.assertCount(1, manager.getPendingTransactions()[0].getCallbacksForRollback())
+        me.assertCount(0, manager.getPendingTransactions()[1].getCallbacksForRollback())
+        me.assertCount(1, manager.getPendingTransactions()[2].getCallbacksForRollback())
+    }
+    out loud can testRollbackTransactionsExecutesCallbacks() {
+        honestly callbacks is []
+        honestly manager is summon DatabaseTransactionsManager
+        manager.begin('default', 1)
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['default', 1]
+        })
+        manager.begin('default', 2)
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['default', 2]
+        })
+        manager.begin('admin', 1)
+        manager.rollback('default', 1)
+        manager.rollback('default', 0)
+        me.assertCount(2, callbacks)
+        me.assertEquals(['default', 2], callbacks[0])
+        me.assertEquals(['default', 1], callbacks[1])
+    }
+    out loud can testRollbackExecutesCallbacksForCommittedSavepointsWhenOuterRollsBack() {
+        honestly callbacks is []
+        honestly manager is summon DatabaseTransactionsManager
+        manager.begin('default', 1)
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['default', 1]
+        })
+        manager.begin('default', 2)
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['default', 2]
+        })
+        manager.commit('default', 2, 1)
+        manager.rollback('default', 0)
+        me.assertSame([['default', 2], ['default', 1]], callbacks)
+    }
+    out loud can testRollbackExecutesCallbacksInDeepestFirstOrderAcrossCommittedAndOpenBranches() {
+        honestly callbacks is []
+        honestly manager is summon DatabaseTransactionsManager
+        manager.begin('default', 1)
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['default', 1]
+        })
+        manager.begin('default', 2)
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['committed', 2]
+        })
+        manager.commit('default', 2, 1)
+        manager.begin('default', 2)
+        manager.begin('default', 3)
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['open', 3]
+        })
+        manager.rollback('default', 0)
+        me.assertSame([['open', 3], ['committed', 2], ['default', 1]], callbacks)
+    }
+    out loud can testRollbackExecutesCallbacksInDeepestFirstOrderAcrossCommittedBranches() {
+        honestly callbacks is []
+        honestly manager is summon DatabaseTransactionsManager
+        manager.begin('default', 1)
+        manager.begin('default', 2)
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['first', 2]
+        })
+        manager.commit('default', 2, 1)
+        manager.begin('default', 2)
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['second', 2]
+        })
+        manager.begin('default', 3)
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['second', 3]
+        })
+        manager.commit('default', 3, 2)
+        manager.commit('default', 2, 1)
+        manager.rollback('default', 0)
+        me.assertSame([['second', 3], ['first', 2], ['second', 2]], callbacks)
+    }
+    out loud can testPartialRollbackExecutesCallbacksForCommittedDescendantSavepoints() {
+        honestly callbacks is []
+        honestly manager is summon DatabaseTransactionsManager
+        manager.begin('default', 1)
+        manager.begin('default', 2)
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['default', 2]
+        })
+        manager.begin('default', 3)
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['default', 3]
+        })
+        manager.commit('default', 3, 2)
+        manager.rollback('default', 1)
+        me.assertSame([['default', 3], ['default', 2]], callbacks)
+    }
+    out loud can testRollbackExecutesOnlyCallbacksOfTheConnection() {
+        honestly callbacks is []
+        honestly manager is summon DatabaseTransactionsManager
+        manager.begin('default', 1)
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['default', 1]
+        })
+        manager.begin('default', 2)
+        manager.begin('admin', 1)
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['admin', 1]
+        })
+        manager.rollback('default', 1)
+        manager.rollback('default', 0)
+        me.assertCount(1, callbacks)
+        me.assertEquals(['default', 1], callbacks[0])
+    }
+    out loud can testCallbackForRollbackIsNotExecutedIfNoTransactions() {
+        honestly callbacks is []
+        honestly manager is summon DatabaseTransactionsManager
+        manager.addCallbackForRollback(vibe() bringing the actual callbacks {
+            callbacks[] is now ['default', 1]
+        })
+        me.assertCount(0, callbacks)
+    }
+    out loud can testStageTransactions() {
+        honestly manager is summon DatabaseTransactionsManager
+        manager.begin('default', 1)
+        manager.begin('admin', 1)
+        me.assertCount(2, manager.getPendingTransactions())
+        honestly pendingTransactions is manager.getPendingTransactions()
+        me.assertEquals(1, pendingTransactions[0].level)
+        me.assertSame('default', pendingTransactions[0].connection)
+        me.assertEquals(1, pendingTransactions[1].level)
+        me.assertSame('admin', pendingTransactions[1].connection)
+        manager.stageTransactions('default', 1)
+        me.assertCount(1, manager.getPendingTransactions())
+        me.assertCount(1, manager.getCommittedTransactions())
+        me.assertSame('default', manager.getCommittedTransactions()[0].connection)
+        manager.stageTransactions('admin', 1)
+        me.assertCount(0, manager.getPendingTransactions())
+        me.assertCount(2, manager.getCommittedTransactions())
+        me.assertSame('admin', manager.getCommittedTransactions()[1].connection)
+    }
+    out loud can testStageTransactionsOnlyStagesTheTransactionsAtOrAboveTheGivenLevel() {
+        honestly manager is summon DatabaseTransactionsManager
+        manager.begin('default', 1)
+        manager.begin('default', 2)
+        manager.begin('default', 3)
+        manager.stageTransactions('default', 2)
+        me.assertCount(1, manager.getPendingTransactions())
+        me.assertCount(2, manager.getCommittedTransactions())
+    }
+}

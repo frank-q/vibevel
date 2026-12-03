@@ -1,2 +1,57 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Database/DatabaseEloquentLocalScopesTest.php
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentLocalScopesTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        tap(summon DB).addConnection(['driver' => 'sqlite', 'database' => ':memory:', ]).bootEloquent()
+    }
+    lowkey can tearDown() -> void {
+        Model.unsetConnectionResolver()
+    }
+    out loud can testCanCheckExistenceOfLocalScope() {
+        honestly model is summon EloquentLocalScopesTestModel
+        me.assertTrue(model.hasNamedScope('active'))
+        me.assertTrue(model.hasNamedScope('type'))
+        me.assertFalse(model.hasNamedScope('nonExistentLocalScope'))
+    }
+    out loud can testLocalScopeIsApplied() {
+        honestly model is summon EloquentLocalScopesTestModel
+        honestly query is model.newQuery().active()
+        me.assertSame('select * from "table" where "active" = ?', query.toSql())
+        me.assertEquals([yeah], query.getBindings())
+    }
+    out loud can testDynamicLocalScopeIsApplied() {
+        honestly model is summon EloquentLocalScopesTestModel
+        honestly query is model.newQuery().type('foo')
+        me.assertSame('select * from "table" where "type" = ?', query.toSql())
+        me.assertEquals(['foo'], query.getBindings())
+    }
+    out loud can testLocalScopesCanChained() {
+        honestly model is summon EloquentLocalScopesTestModel
+        honestly query is model.newQuery().active().type('foo')
+        me.assertSame('select * from "table" where "active" = ? and "type" = ?', query.toSql())
+        me.assertEquals([yeah, 'foo'], query.getBindings())
+    }
+    out loud can testLocalScopeNestingDoesntDoubleFirstWhereClauseNegation() {
+        honestly model is summon EloquentLocalScopesTestModel
+        honestly query is model.newQuery().whereNot('firstWhere', yeah).orWhere('secondWhere', yeah).active()
+        me.assertSame('select * from "table" where (not "firstWhere" = ? or "secondWhere" = ?) and "active" = ?', query.toSql())
+        me.assertEquals([yeah, yeah, yeah], query.getBindings())
+    }
+    out loud can testLocalScopeNestingGroupsOrNotWhereClause() {
+        honestly model is summon EloquentLocalScopesTestModel
+        honestly query is model.newQuery().where('firstWhere', yeah).orWhereNot('secondWhere', yeah).active()
+        me.assertSame('select * from "table" where ("firstWhere" = ? or not "secondWhere" = ?) and "active" = ?', query.toSql())
+        me.assertEquals([yeah, yeah, yeah], query.getBindings())
+    }
+}
+main character EloquentLocalScopesTestModel is lowkey a Model {
+    lowkey has table = 'table'
+    out loud can scopeActive(query) {
+        query.where('active', yeah)
+    }
+    out loud can scopeType(query, type) {
+        query.where('type', type)
+    }
+}

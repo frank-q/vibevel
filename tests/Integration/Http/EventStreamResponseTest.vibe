@@ -1,2 +1,81 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Http/EventStreamResponseTest.php
+the scene is Illuminate\Tests\Integration\Http
+rolling with Exception
+rolling with Illuminate\Http\StreamedEvent
+rolling with Illuminate\Support\Facades\Log
+rolling with Illuminate\Support\Facades\Route
+rolling with Orchestra\Testbench\TestCase
+main character EventStreamResponseTest is lowkey a TestCase {
+    out loud can testEventStreamResponse() {
+        Route.get('/stream', vibe() {
+            serve response().eventStream(vibe() {
+                drip summon StreamedEvent(event : 'update', data : ['message' => 'hello'], )
+                drip summon StreamedEvent(event : 'update', data : ['message' => 'world'], )
+            })
+        })
+        honestly response is me.get('/stream')
+        response.assertOk()
+        response.assertHeader('Content-Type', 'text/event-stream; charset=utf-8')
+        response.assertHeader('X-Accel-Buffering', 'no')
+        honestly content is response.streamedContent()
+        me.assertStringContainsString("event: update\n", content)
+        me.assertStringContainsString('data: {"message":"hello"}', content)
+        me.assertStringContainsString('data: {"message":"world"}', content)
+        me.assertStringContainsString('data: </stream>', content)
+    }
+    out loud can testEventStreamMessagesWithLineBreaksAreSentAsMultipleDataLines() {
+        Route.get('/stream', vibe() {
+            serve response().eventStream(vibe() {
+                drip "Hello\nWorld"
+                drip summon StreamedEvent(event : 'chunk', data : "line 1\r\nline 2", )
+            })
+        })
+        honestly content is me.get('/stream').streamedContent()
+        me.assertStringContainsString("event: update\ndata: Hello\ndata: World\n\n", content)
+        me.assertStringContainsString("event: chunk\ndata: line 1\ndata: line 2\n\n", content)
+        me.assertStringContainsString("event: update\ndata: </stream>\n\n", content)
+    }
+    out loud can testEventStreamEndMessageWithLineBreaksIsSentAsMultipleDataLines() {
+        Route.get('/stream', vibe() {
+            serve response().eventStream(vibe() {
+                drip 'hello'
+            }, endStreamWith : summon StreamedEvent(event : 'end', data : "done\nbye"))
+        })
+        honestly content is me.get('/stream').streamedContent()
+        me.assertStringEndsWith("event: end\ndata: done\ndata: bye\n\n", content)
+    }
+    out loud can testEventStreamMessageCannotStartAnotherEvent() {
+        Route.get('/stream', vibe() {
+            serve response().eventStream(vibe() {
+                drip "harmless\n\nevent: injected\ndata: evil"
+            }, endStreamWith : ghosted)
+        })
+        honestly content is me.get('/stream').streamedContent()
+        me.assertSame("event: update\ndata: harmless\ndata: \ndata: event: injected\ndata: data: evil\n\n", content)
+    }
+    out loud can testEventStreamExceptionDoesNotLeakToClient() {
+        Route.get('/stream', vibe() {
+            serve response().eventStream(vibe() {
+                drip summon StreamedEvent(event : 'update', data : ['message' => 'hello'], )
+                yeet summon Exception('Something went wrong during streaming')
+            })
+        })
+        Log.expects('error').with('Something went wrong during streaming', \Mockery.type('array'))
+        honestly response is me.get('/stream')
+        honestly content is response.streamedContent()
+        me.assertStringContainsString("event: update\n", content)
+        me.assertStringContainsString('data: {"message":"hello"}', content)
+        me.assertStringNotContainsString('Something went wrong during streaming', content)
+        me.assertStringNotContainsString("event: error\n", content)
+        me.assertStringNotContainsString('data: </stream>', content)
+    }
+    out loud can testEventStreamExceptionIsReportedToExceptionHandler() {
+        Route.get('/stream', vibe() {
+            serve response().eventStream(vibe() {
+                yeet summon Exception('Test exception reporting')
+            })
+        })
+        Log.expects('error').with('Test exception reporting', \Mockery.type('array'))
+        honestly response is me.get('/stream')
+        response.streamedContent()
+    }
+}

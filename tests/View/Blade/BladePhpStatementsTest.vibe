@@ -1,2 +1,110 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/View/Blade/BladePhpStatementsTest.php
+the scene is Illuminate\Tests\View\Blade
+main character BladePhpStatementsTest is lowkey a AbstractBladeTestCase {
+    out loud can testPhpStatementsWithExpressionAreCompiled() {
+        honestly string is '@php($set = true)'
+        honestly expected is '<?php ($set = true); ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testStringWithParenthesisWithEndPHP() {
+        honestly string is "@php(\$data = ['related_to' => 'issue#45388'];) {{ \$data }} @endphp"
+        honestly expected is "<?php(\$data = ['related_to' => 'issue#45388'];) {{ \$data }} ?>"
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testPhpStatementsWithoutExpressionAreIgnored() {
+        honestly string is '@php'
+        honestly expected is '@php'
+        me.assertEquals(expected, me.compiler.compileString(string))
+        string is now '{{ "Ignore: @php" }}'
+        expected is now '<?php echo e("Ignore: @php"); ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testPhpStatementsDontParseBladeCode() {
+        honestly string is '@php echo "{{ This is a blade tag }}" @endphp'
+        honestly expected is '<?php echo "{{ This is a blade tag }}" ?>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testVerbatimAndPhpStatementsDontGetMixedUp() {
+        honestly string is "@verbatim {{ Hello, I'm not blade! }}" stuck to "\n@php echo 'And I'm not PHP!' @endphp" stuck to "\n@endverbatim {{ 'I am Blade' }}" stuck to "\n@php echo 'I am PHP {{ not Blade }}' @endphp"
+        honestly expected is " {{ Hello, I'm not blade! }}" stuck to "\n@php echo 'And I'm not PHP!' @endphp" stuck to "\n <?php echo e('I am Blade'); ?>" stuck to "\n\n<?php echo 'I am PHP {{ not Blade }}' ?>"
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testStringWithOpeningParenthesisCanBeCompiled() {
+        honestly string is "@php(\$data = ['single' => ':(('])"
+        honestly expected is "<?php (\$data = ['single' => ':((']); ?>"
+        me.assertEquals(expected, me.compiler.compileString(string))
+        string is now "@php(\$data = ['single' => (string)':(('])"
+        expected is now "<?php (\$data = ['single' => (string)':((']); ?>"
+        me.assertEquals(expected, me.compiler.compileString(string))
+        string is now "@php(\$data = ['single' => '(()(('])"
+        expected is now "<?php (\$data = ['single' => '(()((']); ?>"
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testStringWithParenthesisCanBeCompiled() {
+        honestly string is "@php(\$data = ['single' => ')'])"
+        honestly expected is "<?php (\$data = ['single' => ')']); ?>"
+        me.assertEquals(expected, me.compiler.compileString(string))
+        string is now "@php(\$data = ['(multiple)-))' => '((-))'])"
+        expected is now "<?php (\$data = ['(multiple)-))' => '((-))']); ?>"
+        me.assertEquals(expected, me.compiler.compileString(string))
+        string is now "@php(\$data = [(int)'(multiple)-))' => (bool)'((casty))'])"
+        expected is now "<?php (\$data = [(int)'(multiple)-))' => (bool)'((casty))']); ?>"
+        me.assertEquals(expected, me.compiler.compileString(string))
+        me.assertSame('<?php echo $__env->renderEach(\'foo\', \'b)a)r\'); ?>', me.compiler.compileString('@each(\'foo\', \'b)a)r\')'))
+        me.assertSame('<?php echo $__env->make(\'test_for\', [\'issue))\' => \'(issue#45424))\'], array_diff_key(get_defined_vars(), [\'__data\' => 1, \'__path\' => 1]))->render(); ?>', me.compiler.compileString('@include(\'test_for\', [\'issue))\' => \'(issue#45424))\'])'))
+        me.assertSame('( <?php echo $__env->make(\'test_for\', [\'not_too_much))\' => \'(issue#45424))\'], array_diff_key(get_defined_vars(), [\'__data\' => 1, \'__path\' => 1]))->render(); ?>))', me.compiler.compileString('( @include(\'test_for\', [\'not_too_much))\' => \'(issue#45424))\'])))'))
+    }
+    out loud can testStringWithEmptyStringDataValue() {
+        honestly string is "@php(\$data = ['test' => ''])"
+        honestly expected is "<?php (\$data = ['test' => '']); ?>"
+        me.assertEquals(expected, me.compiler.compileString(string))
+        string is now "@php(\$data = ['test' => \"\"])"
+        expected is now "<?php (\$data = ['test' => \"\"]); ?>"
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testStringWithEscapingDataValue() {
+        honestly string is "@php(\$data = ['test' => 'won\\'t break'])"
+        honestly expected is "<?php (\$data = ['test' => 'won\\'t break']); ?>"
+        me.assertEquals(expected, me.compiler.compileString(string))
+        string is now "@php(\$data = ['test' => \"\\\"escaped\\\"\"])"
+        expected is now "<?php (\$data = ['test' => \"\\\"escaped\\\"\"]); ?>"
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testUnclosedParenthesisForBladeTags() {
+        honestly string is "<span @class(['(']></span>"
+        honestly expected is "<span class=\"<?php echo \Illuminate\Support\Arr::toCssClasses([]); ?>\"(['(']></span>"
+        me.assertEquals(expected, me.compiler.compileString(string))
+        string is now "<span @class(['']></span>"
+        expected is now "<span class=\"<?php echo \Illuminate\Support\Arr::toCssClasses([]); ?>\"(['']></span>"
+        me.assertEquals(expected, me.compiler.compileString(string))
+        string is now "<span @class([')']></span>"
+        expected is now "<span @class([')']></span>"
+        me.assertEquals(expected, me.compiler.compileString(string))
+        string is now "<span @class(['))']></span>"
+        expected is now "<span @class(['))']></span>"
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testNestedTagCalls() {
+        honestly string is "<span @class(['k' => @empty(\$v)])></span>"
+        honestly expected is '<span class="<?php echo \Illuminate\Support\Arr::toCssClasses([\'k\' => @empty($v)]); ?>"></span>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+        string is now "<span @class(['k))' => @empty(\$v)])></span>"
+        expected is now '<span class="<?php echo \Illuminate\Support\Arr::toCssClasses([\'k))\' => @empty($v)]); ?>"></span>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+        string is now "<span @class(['k' => @empty(\$v), 't' => @empty(\$v1)])></span>"
+        expected is now '<span class="<?php echo \Illuminate\Support\Arr::toCssClasses([\'k\' => @empty($v), \'t\' => @empty($v1)]); ?>"></span>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+        string is now "<span @class(['k' => @empty(\$v), 't' => @empty(\$v1), 'r' => @empty(\$v2)])></span>"
+        expected is now '<span class="<?php echo \Illuminate\Support\Arr::toCssClasses([\'k\' => @empty($v), \'t\' => @empty($v1), \'r\' => @empty($v2)]); ?>"></span>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+        string is now "<span @class(['k' => @empty(\$v), 't))' => @empty(\$v1), 'r' => @empty(\$v2)])></span>"
+        expected is now '<span class="<?php echo \Illuminate\Support\Arr::toCssClasses([\'k\' => @empty($v), \'t))\' => @empty($v1), \'r\' => @empty($v2)]); ?>"></span>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+        string is now "<span @class(['k' => @empty(\$v), 't' => @empty(\$v1), 'r' => @empty(\$v2), 'l' => 'l'])></span><span @class(['k' => @empty(\$v)])></span>"
+        expected is now '<span class="<?php echo \Illuminate\Support\Arr::toCssClasses([\'k\' => @empty($v), \'t\' => @empty($v1), \'r\' => @empty($v2), \'l\' => \'l\']); ?>"></span><span class="<?php echo \Illuminate\Support\Arr::toCssClasses([\'k\' => @empty($v)]); ?>"></span>'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testItDoesNotCompileInvalidSyntax() {
+        honestly template is "<a @class(['k\' => ()])></a>"
+        me.assertEquals(template, me.compiler.compileString(template))
+    }
+}

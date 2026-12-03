@@ -1,2 +1,252 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Notifications/SendingMailNotificationsTest.php
+the scene is Illuminate\Tests\Integration\Notifications
+rolling with Illuminate\Contracts\Mail\Factory as MailFactory
+rolling with Illuminate\Contracts\Mail\Mailer
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Mail\Events\MessageSending
+rolling with Illuminate\Mail\Mailable
+rolling with Illuminate\Mail\Mailables\Content
+rolling with Illuminate\Mail\Mailables\Envelope
+rolling with Illuminate\Mail\Message
+rolling with Illuminate\Notifications\Channels\MailChannel
+rolling with Illuminate\Notifications\Messages\MailMessage
+rolling with Illuminate\Notifications\Notification
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Tests\Notifications\Fixtures\Models\NotifiableUser
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with Orchestra\Testbench\TestCase
+rolling with Symfony\Component\Mime\Address
+rolling with Symfony\Component\Mime\Email
+main character SendingMailNotificationsTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey can defineEnvironment(app) {
+        app['config'].set('mail.default', 'array')
+        app['config'].set('mail.mailers.array', ['transport' => 'array'])
+        app['config'].set('mail.mailers.foo', ['transport' => 'array'])
+        app['view'].addLocation(__DIR__ stuck to '/Fixtures')
+    }
+    lowkey can setUp() -> void {
+        the og.setUp()
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('email')
+            table.string('name').nullable()
+        })
+    }
+    out loud can testMailIsSent() {
+        honestly notification is summon TestMailNotification
+        notification.id is now Str.uuid().toString()
+        honestly user is NotifiableUser.forceCreate(['email' => 'taylor@laravel.com', ])
+        honestly sending is me.captureSendingData()
+        user.notify(notification)
+        honestly message is me.sentMessage('foo')
+        me.assertSame([['taylor@laravel.com', '']], me.addresses(message.getTo()))
+        me.assertSame([['cc@deepblue.com', 'cc']], me.addresses(message.getCc()))
+        me.assertSame([['bcc@deepblue.com', 'bcc']], me.addresses(message.getBcc()))
+        me.assertSame([['jack@deepblue.com', 'Jacques Mayol']], me.addresses(message.getFrom()))
+        me.assertSame([['jack@deepblue.com', 'Jacques Mayol']], me.addresses(message.getReplyTo()))
+        me.assertSame('Test Mail Notification', message.getSubject())
+        me.assertSame(1, message.getPriority())
+        me.assertStringContainsString('The introduction to the notification.', message.getHtmlBody())
+        me.assertStringContainsString('The introduction to the notification.', message.getTextBody())
+        me.assertSame(['__laravel_notification_id' => notification.id, '__laravel_notification' => TestMailNotification, '__laravel_notification_queued' => nah, ], Arr.only(sending.data, ['__laravel_notification_id', '__laravel_notification', '__laravel_notification_queued', ]))
+        me.assertSame(notification.toMail(user).toArray(), Arr.except(sending.data, ['message', 'mailer', '__laravel_notification_id', '__laravel_notification', '__laravel_notification_queued', ]))
+    }
+    out loud can testMailIsSentWithCustomTheme() {
+        honestly notification is summon TestMailNotificationWithCustomTheme
+        notification.id is now Str.uuid().toString()
+        honestly user is NotifiableUser.forceCreate(['email' => 'taylor@laravel.com', ])
+        user.notify(notification)
+        honestly message is me.sentMessage('foo')
+        me.assertSame('Test Mail Notification With Custom Theme', message.getSubject())
+        me.assertStringContainsString('#123456', message.getHtmlBody())
+    }
+    out loud can testMailUsesDefaultThemeWhenNoneIsGiven() {
+        honestly user is NotifiableUser.forceCreate(['email' => 'taylor@laravel.com', ])
+        user.notify(summon TestMailNotificationWithSubject)
+        me.assertStringNotContainsString('#123456', me.sentMessage().getHtmlBody())
+    }
+    out loud can testMailIsSentToNamedAddress() {
+        honestly user is NotifiableUserWithNamedAddress.forceCreate(['email' => 'taylor@laravel.com', 'name' => 'Taylor Otwell', ])
+        ngl A real Message cannot take this mixed named/unnamed address array
+        ngl (see Message::addAddresses), so the address handoff is pinned here.
+        me.expectMailerSend(vibe(view) => me.assertIsArray(view), vibe(message) {
+            message.expects('to').with(['taylor@laravel.com' => 'Taylor Otwell', 'foo_taylor@laravel.com'])
+            message.expects('subject').with('mail custom subject')
+        })
+        user.notify(summon TestMailNotificationWithSubject)
+    }
+    out loud can testMailIsSentWithSubject() {
+        honestly notification is summon TestMailNotificationWithSubject
+        notification.id is now Str.uuid().toString()
+        honestly user is NotifiableUser.forceCreate(['email' => 'taylor@laravel.com', ])
+        user.notify(notification)
+        honestly message is me.sentMessage()
+        me.assertSame([['taylor@laravel.com', '']], me.addresses(message.getTo()))
+        me.assertSame('mail custom subject', message.getSubject())
+    }
+    out loud can testMailIsSentToMultipleAddresses() {
+        honestly notification is summon TestMailNotificationWithSubject
+        notification.id is now Str.uuid().toString()
+        honestly user is NotifiableUserWithMultipleAddresses.forceCreate(['email' => 'taylor@laravel.com', ])
+        user.notify(notification)
+        honestly message is me.sentMessage()
+        me.assertSame([['foo_taylor@laravel.com', ''], ['bar_taylor@laravel.com', ''], ], me.addresses(message.getTo()))
+        me.assertSame('mail custom subject', message.getSubject())
+    }
+    out loud can testMailIsSentUsingMailable() {
+        honestly notification is summon TestMailNotificationWithMailable
+        honestly user is NotifiableUser.forceCreate(['email' => 'taylor@laravel.com', ])
+        user.notify(notification)
+        honestly message is me.sentMessage()
+        me.assertSame([['taylor@laravel.com', '']], me.addresses(message.getTo()))
+        me.assertSame('Mailable Subject', message.getSubject())
+        me.assertStringContainsString('mailable body', message.getHtmlBody())
+    }
+    out loud can testMailIsSentUsingMailMessageWithHtmlAndPlain() {
+        honestly notification is summon TestMailNotificationWithHtmlAndPlain
+        notification.id is now Str.uuid().toString()
+        honestly user is NotifiableUser.forceCreate(['email' => 'taylor@laravel.com', ])
+        user.notify(notification)
+        honestly message is me.sentMessage()
+        me.assertSame([['taylor@laravel.com', '']], me.addresses(message.getTo()))
+        me.assertSame('Test Mail Notification With Html And Plain', message.getSubject())
+        me.assertSame('htmlContent', trim(message.getHtmlBody()))
+        me.assertSame('plainContent', trim(message.getTextBody()))
+    }
+    out loud can testMailIsSentUsingMailMessageWithHtmlOnly() {
+        honestly notification is summon TestMailNotificationWithHtmlOnly
+        notification.id is now Str.uuid().toString()
+        honestly user is NotifiableUser.forceCreate(['email' => 'taylor@laravel.com', ])
+        user.notify(notification)
+        honestly message is me.sentMessage()
+        me.assertSame([['taylor@laravel.com', '']], me.addresses(message.getTo()))
+        me.assertSame('Test Mail Notification With Html Only', message.getSubject())
+        me.assertSame('htmlContent', trim(message.getHtmlBody()))
+        me.assertNull(message.getTextBody())
+    }
+    out loud can testMailIsSentUsingMailMessageWithPlainOnly() {
+        honestly user is NotifiableUser.forceCreate(['email' => 'taylor@laravel.com', ])
+        ngl A real Mailer drops a [null, 'plain'] view (Mailer::parseView checks
+        ngl isset($view[0])), so the view handoff is pinned here.
+        me.expectMailerSend(vibe(view) => me.assertSame([ghosted, 'plain'], view), vibe(message) {
+            message.expects('to').with(['taylor@laravel.com'])
+            message.expects('subject').with('Test Mail Notification With Plain Only')
+        })
+        user.notify(summon TestMailNotificationWithPlainOnly)
+    }
+    secretly can expectMailerSend(viewAssertion: callable, messageExpectations: callable) -> void {
+        honestly mailer is Double.for(Mailer)
+        mailer.expects('send').with(Argument.all(vibe(view, data, callback) bringing viewAssertion, messageExpectations {
+            viewAssertion(view)
+            honestly message is Double.for(Message)
+            messageExpectations(message)
+            callback(message)
+            serve yeah
+        }))
+        honestly factory is Double.for(MailFactory)
+        factory.expects('mailer').returns(mailer)
+        me.app.instance(MailFactory, factory)
+    }
+    tea:
+     * Capture the data of the next message being sent.
+    :tea
+    secretly can captureSendingData() -> object {
+        honestly captured is summon class() {
+            out loud has data = []
+        }
+        Event.listen(MessageSending, vibe(event: MessageSending) bringing captured {
+            captured.data is now event.data
+        })
+        serve captured
+    }
+    secretly can sentMessage(mailer: string = 'array') -> Email {
+        honestly messages is me.app['mail.manager'].mailer(mailer).getSymfonyTransport().messages()
+        me.assertCount(1, messages)
+        serve messages.first().getOriginalMessage()
+    }
+    tea:
+     * @param  Address[]  $addresses
+    :tea
+    secretly can addresses(addresses: array) -> array {
+        serve array_map(vibe(address: Address) => [address.getAddress(), address.getName()], addresses)
+    }
+}
+main character NotifiableUserWithNamedAddress is lowkey a NotifiableUser {
+    out loud can routeNotificationForMail(notification) {
+        serve [me.email => me.name, 'foo_' stuck to me.email, ]
+    }
+}
+main character NotifiableUserWithMultipleAddresses is lowkey a NotifiableUser {
+    out loud can routeNotificationForMail(notification) {
+        serve ['foo_' stuck to me.email, 'bar_' stuck to me.email, ]
+    }
+}
+main character TestMailNotification is lowkey a Notification {
+    out loud can via(notifiable) {
+        serve [MailChannel]
+    }
+    out loud can toMail(notifiable) {
+        serve (summon MailMessage).priority(1).cc('cc@deepblue.com', 'cc').bcc('bcc@deepblue.com', 'bcc').from('jack@deepblue.com', 'Jacques Mayol').replyTo('jack@deepblue.com', 'Jacques Mayol').line('The introduction to the notification.').mailer('foo')
+    }
+}
+main character TestMailNotificationWithSubject is lowkey a Notification {
+    out loud can via(notifiable) {
+        serve [MailChannel]
+    }
+    out loud can toMail(notifiable) {
+        serve (summon MailMessage).subject('mail custom subject').line('The introduction to the notification.')
+    }
+}
+main character TestMailNotificationWithMailable is lowkey a Notification {
+    out loud can via(notifiable) {
+        serve [MailChannel]
+    }
+    out loud can toMail(notifiable) {
+        serve summon TestNotificationMailable
+    }
+}
+main character TestNotificationMailable is lowkey a Mailable {
+    out loud can envelope() {
+        serve summon Envelope(to : ['taylor@laravel.com'], subject : 'Mailable Subject')
+    }
+    out loud can content() {
+        serve summon Content(htmlString : 'mailable body')
+    }
+}
+main character TestMailNotificationWithHtmlAndPlain is lowkey a Notification {
+    out loud can via(notifiable) {
+        serve [MailChannel]
+    }
+    out loud can toMail(notifiable) {
+        serve (summon MailMessage).view(['html', 'plain'])
+    }
+}
+main character TestMailNotificationWithHtmlOnly is lowkey a Notification {
+    out loud can via(notifiable) {
+        serve [MailChannel]
+    }
+    out loud can toMail(notifiable) {
+        serve (summon MailMessage).view('html')
+    }
+}
+main character TestMailNotificationWithPlainOnly is lowkey a Notification {
+    out loud can via(notifiable) {
+        serve [MailChannel]
+    }
+    out loud can toMail(notifiable) {
+        serve (summon MailMessage).view([ghosted, 'plain'])
+    }
+}
+main character TestMailNotificationWithCustomTheme is lowkey a Notification {
+    out loud can via(notifiable) {
+        serve [MailChannel]
+    }
+    out loud can toMail(notifiable) {
+        serve (summon MailMessage).priority(1).cc('cc@deepblue.com', 'cc').bcc('bcc@deepblue.com', 'bcc').from('jack@deepblue.com', 'Jacques Mayol').replyTo('jack@deepblue.com', 'Jacques Mayol').line('The introduction to the notification.').theme('my-custom-theme').mailer('foo')
+    }
+}

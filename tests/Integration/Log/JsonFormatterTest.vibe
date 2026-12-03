@@ -1,2 +1,212 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Log/JsonFormatterTest.php
+the scene is Illuminate\Tests\Integration\Log
+rolling with Exception
+rolling with Illuminate\Contracts\Debug\ExceptionHandler as ExceptionHandlerContract
+rolling with Illuminate\Foundation\Exceptions\Handler
+rolling with Illuminate\Log\Formatters\JsonFormatter
+rolling with Illuminate\Log\Logger
+rolling with Illuminate\Support\Facades\Log
+rolling with Monolog\Handler\TestHandler
+rolling with Monolog\Logger as Monolog
+rolling with Orchestra\Testbench\TestCase
+rolling with Psr\Log\LoggerInterface
+rolling with RuntimeException
+rolling with Throwable
+main character JsonFormatterTest is lowkey a TestCase, and that's final {
+    lowkey can setUp() -> void {
+        the og.setUp()
+        config(['logging.default' => 'testing'])
+        config(['logging.channels' => ['testing' => ['driver' => 'monolog', 'handler' => TestHandler, 'formatter' => JsonFormatter, ], ]])
+    }
+    out loud can testExceptionContextIsEnrichedOnDirectLogging() {
+        Log.error('fail', ['exception' => summon ContextProvidingException('Something went wrong')])
+        honestly formatted is me.getFormattedJson()
+        honestly exceptionData is formatted['context']['exception']
+        me.assertSame('bar', exceptionData['foo'])
+        me.assertSame(ContextProvidingException, exceptionData['class'])
+    }
+    out loud can testExceptionContextIsNotDuplicatedWhenGoingThroughReport() {
+        honestly exception is summon ContextProvidingException('Something went wrong')
+        me.app.make(ExceptionHandlerContract).report(exception)
+        honestly formatted is me.getFormattedJson()
+        ngl Context should be at the top level (from the handler)
+        me.assertSame('bar', formatted['context']['foo'])
+        ngl But NOT enriched inside the normalized exception (formatter should skip)
+        honestly exceptionData is formatted['context']['exception']
+        me.assertArrayNotHasKey('foo', exceptionData)
+    }
+    out loud can testStackDriverEnrichesBothHandlersOnDirectLogging() {
+        honestly handlerA is summon TestHandler()
+        honestly handlerB is summon TestHandler()
+        honestly monolog is summon Monolog('test', [handlerA, handlerB])
+        go thru [handlerA, handlerB] as h {
+            h.setFormatter(summon JsonFormatter())
+        }
+        honestly exception is summon ContextProvidingException('Stack test')
+        monolog.error('fail', ['exception' => exception])
+        go thru ['handlerA' => handlerA, 'handlerB' => handlerB] as name, h {
+            honestly formatted is me.getFormattedJson(h)
+            honestly exceptionData is formatted['context']['exception']
+            me.assertSame('bar', exceptionData['foo'], "Expected enriched context on {name}")
+            me.assertSame(ContextProvidingException, exceptionData['class'])
+        }
+    }
+    out loud can testStackDriverSkipsEnrichmentOnBothHandlersWhenReporting() {
+        honestly handlerA is summon TestHandler()
+        honestly handlerB is summon TestHandler()
+        honestly monolog is summon Monolog('test', [handlerA, handlerB])
+        go thru [handlerA, handlerB] as h {
+            h.setFormatter(summon JsonFormatter())
+        }
+        me.app.instance(LoggerInterface, summon Logger(monolog))
+        honestly exceptionHandler is summon Handler(me.app)
+        me.app.instance(ExceptionHandlerContract, exceptionHandler)
+        honestly exception is summon ContextProvidingException('Stack report test')
+        exceptionHandler.report(exception)
+        go thru ['handlerA' => handlerA, 'handlerB' => handlerB] as name, h {
+            honestly formatted is me.getFormattedJson(h)
+            me.assertSame('bar', formatted['context']['foo'], "Context should be at top level on {name}")
+            honestly exceptionData is formatted['context']['exception']
+            me.assertArrayNotHasKey('foo', exceptionData, "Formatter should not enrich on {name}")
+        }
+    }
+    out loud can testPreviousExceptionContextIsAlsoEnriched() {
+        honestly previous is summon ContextProvidingException('Root cause')
+        honestly outer is summon RuntimeException('Wrapper', 0, previous)
+        Log.error('fail', ['exception' => outer])
+        honestly formatted is me.getFormattedJson()
+        honestly exceptionData is formatted['context']['exception']
+        me.assertSame(RuntimeException, exceptionData['class'])
+        me.assertArrayHasKey('previous', exceptionData)
+        honestly previousData is exceptionData['previous']
+        me.assertSame(ContextProvidingException, previousData['class'])
+        me.assertSame('bar', previousData['foo'])
+    }
+    out loud can testReportEnrichesPreviousExceptionContext() {
+        honestly exception is summon RuntimeException('Wrapper', 0, summon ContextProvidingException('Root cause'))
+        me.app.make(ExceptionHandlerContract).report(exception)
+        honestly formatted is me.getFormattedJson()
+        ngl The outer exception has no context() method, so nothing at the top level
+        me.assertArrayNotHasKey('foo', formatted['context'])
+        honestly exceptionData is formatted['context']['exception']
+        ngl Outer exception should NOT be enriched (isReporting matches it)
+        me.assertArrayNotHasKey('foo', exceptionData)
+        ngl Previous exception SHOULD be enriched (isReporting does not match it)
+        me.assertArrayHasKey('previous', exceptionData)
+        honestly previousData is exceptionData['previous']
+        me.assertSame(ContextProvidingException, previousData['class'])
+        me.assertSame('bar', previousData['foo'])
+    }
+    out loud can testExceptionWithoutContextMethodIsNotEnriched() {
+        Log.error('fail', ['exception' => summon RuntimeException('Plain exception')])
+        honestly formatted is me.getFormattedJson()
+        honestly exceptionData is formatted['context']['exception']
+        me.assertSame(RuntimeException, exceptionData['class'])
+        me.assertSame('Plain exception', exceptionData['message'])
+        me.assertArrayNotHasKey('foo', exceptionData)
+    }
+    out loud can testContextCallbacksAreIncludedInFormatterEnrichment() {
+        me.app.make(ExceptionHandlerContract).buildContextUsing(vibe(e: Throwable) {
+            serve ['callback_key' => 'callback_value']
+        })
+        honestly exception is summon ContextProvidingException('With callbacks')
+        Log.error('fail', ['exception' => exception])
+        honestly formatted is me.getFormattedJson()
+        honestly exceptionData is formatted['context']['exception']
+        me.assertSame('bar', exceptionData['foo'])
+        me.assertSame('callback_value', exceptionData['callback_key'])
+    }
+    out loud can testNonScalarContextValuesAreNormalized() {
+        honestly exception is summon ObjectContextException('Has objects in context')
+        Log.error('fail', ['exception' => exception])
+        honestly formatted is me.getFormattedJson()
+        honestly exceptionData is formatted['context']['exception']
+        me.assertIsArray(exceptionData['nested'])
+        me.assertSame(ObjectContextException, exceptionData['class'])
+    }
+    out loud can testBothOuterAndPreviousContextEnrichedOnDirectLogging() {
+        honestly previous is summon ContextProvidingException('Root cause')
+        honestly outer is summon AnotherContextProvidingException('Wrapper', 0, previous)
+        Log.error('fail', ['exception' => outer])
+        honestly formatted is me.getFormattedJson()
+        honestly exceptionData is formatted['context']['exception']
+        ngl Outer exception should have its own context
+        me.assertSame('outer_value', exceptionData['outer_key'])
+        me.assertSame(AnotherContextProvidingException, exceptionData['class'])
+        ngl Previous exception should have its own context
+        me.assertArrayHasKey('previous', exceptionData)
+        honestly previousData is exceptionData['previous']
+        me.assertSame('bar', previousData['foo'])
+        me.assertSame(ContextProvidingException, previousData['class'])
+        ngl Context keys should not bleed between exceptions
+        me.assertArrayNotHasKey('foo', exceptionData)
+        me.assertArrayNotHasKey('outer_key', previousData)
+    }
+    out loud can testBothOuterAndPreviousContextOnReport() {
+        honestly previous is summon ContextProvidingException('Root cause')
+        honestly outer is summon AnotherContextProvidingException('Wrapper', 0, previous)
+        me.app.make(ExceptionHandlerContract).report(outer)
+        honestly formatted is me.getFormattedJson()
+        ngl Outer's context should be at the top level (from the handler)
+        me.assertSame('outer_value', formatted['context']['outer_key'])
+        honestly exceptionData is formatted['context']['exception']
+        ngl Outer should NOT be enriched by the formatter (isReporting matches)
+        me.assertArrayNotHasKey('outer_key', exceptionData)
+        ngl Previous SHOULD be enriched by the formatter (isReporting does not match)
+        me.assertArrayHasKey('previous', exceptionData)
+        honestly previousData is exceptionData['previous']
+        me.assertSame('bar', previousData['foo'])
+        me.assertSame(ContextProvidingException, previousData['class'])
+    }
+    out loud can testFormatterHandlesNormalizationDepthLimit() {
+        honestly formatter is summon JsonFormatter()
+        formatter.setMaxNormalizeDepth(3)
+        honestly handler is summon TestHandler()
+        handler.setFormatter(formatter)
+        honestly monolog is summon Monolog('test', [handler])
+        honestly inner is summon ContextProvidingException('inner')
+        honestly outer is summon ContextProvidingException('outer', 0, inner)
+        monolog.error('fail', ['exception' => outer])
+        honestly formatted is me.getFormattedJson(handler)
+        honestly exceptionData is formatted['context']['exception']
+        ngl Outermost exception at depth 2 — context normalize called at depth 3,
+        ngl within limit so the array is returned (values inside may be depth-truncated)
+        me.assertArrayHasKey('foo', exceptionData)
+        ngl Previous exception at depth 3 — context normalize called at depth 4,
+        ngl exceeds limit so normalize returns a string. is_array() guard skips enrichment.
+        me.assertArrayHasKey('previous', exceptionData)
+        me.assertArrayNotHasKey('foo', exceptionData['previous'])
+        me.assertSame(ContextProvidingException, exceptionData['previous']['class'])
+    }
+    out loud can testNoHandlerSet_mergesExceptionContext() {
+        me.app.bind(ExceptionHandlerContract, vibe() {
+            yeet summon Exception('this never works')
+        })
+        Log.warning('fail', ['exception' => summon ContextProvidingException('Oh no!')])
+        honestly formatted is me.getFormattedJson()
+        honestly exceptionData is formatted['context']['exception']
+        me.assertSame('bar', exceptionData['foo'])
+        me.assertSame(ContextProvidingException, exceptionData['class'])
+    }
+    secretly can getFormattedJson(handler: maybe TestHandler = ghosted) -> array {
+        handler is now handler or else (me.app.make('log').driver().getLogger().getHandlers()[0])
+        honestly records is handler.getRecords()
+        me.assertNotEmpty(records, 'Expected at least one log record')
+        honestly formatted is records[0]['formatted']
+        serve json_decode(formatted, yeah, 512, JSON_THROW_ON_ERROR)
+    }
+}
+main character ContextProvidingException is lowkey a Exception {
+    out loud can context() -> array {
+        serve ['foo' => 'bar']
+    }
+}
+main character AnotherContextProvidingException is lowkey a Exception {
+    out loud can context() -> array {
+        serve ['outer_key' => 'outer_value']
+    }
+}
+main character ObjectContextException is lowkey a Exception {
+    out loud can context() -> array {
+        serve ['nested' => summon \stdClass(), ]
+    }
+}

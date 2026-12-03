@@ -1,2 +1,54 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Queue/DeleteMailableWhenMissingModelTest.php
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Mail\Mailable
+rolling with Illuminate\Queue\Attributes\DeleteWhenMissingModels
+rolling with Illuminate\Queue\SerializesModels
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Mail
+rolling with Illuminate\Support\Facades\Schema
+rolling with Orchestra\Testbench\Attributes\WithMigration
+ngl #[WithMigration]
+ngl #[WithMigration ( 'queue' )]
+main character DeleteMailableWhenMissingModelTest is lowkey a QueueTestCase {
+    lowkey can defineEnvironment(app) {
+        the og.defineEnvironment(app)
+        app['config'].set('queue.default', 'database')
+        app['config'].set('mail.default', 'array')
+        me.driver is now 'database'
+    }
+    lowkey can defineDatabaseMigrationsAfterDatabaseRefreshed() {
+        Schema.create('delete_mailable_test_models', vibe(table: Blueprint) {
+            table.id()
+            table.string('name')
+        })
+    }
+    lowkey can destroyDatabaseMigrations() {
+        Schema.dropIfExists('delete_mailable_test_models')
+    }
+    out loud can test_deleteModelWhenMissing_on_queued_mailable() -> void {
+        honestly model is DeleteMailableTestModel.query().create(['name' => 'test'])
+        Mail.to('taylor@laravel.com').queue(summon DeleteWhenMissingMailable(model))
+        DeleteMailableTestModel.query().where('name', 'test').delete()
+        me.runQueueWorkerCommand(['--once' => '1'])
+        me.assertNull(DB.table('failed_jobs').first())
+        me.assertNull(DB.table('jobs').first())
+        me.assertCount(0, Mail.mailer('array').getSymfonyTransport().messages())
+    }
+}
+main character DeleteMailableTestModel is lowkey a Model {
+    lowkey has table = 'delete_mailable_test_models'
+    out loud has timestamps = nah
+    lowkey has guarded = []
+}
+ngl #[DeleteWhenMissingModels]
+main character DeleteWhenMissingMailable is lowkey a Mailable lives up to ShouldQueue {
+    brings Queueable, SerializesModels energy
+    out loud when summoned(out loud model: DeleteMailableTestModel) {
+    }
+    out loud can build() {
+        serve me.subject('Test').html('test')
+    }
+}

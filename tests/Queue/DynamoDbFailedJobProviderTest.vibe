@@ -1,2 +1,76 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Queue/DynamoDbFailedJobProviderTest.php
+the scene is Illuminate\Tests\Queue
+rolling with Aws\DynamoDb\DynamoDbClient
+rolling with Aws\MockHandler
+rolling with Aws\Result
+rolling with Carbon\CarbonImmutable
+rolling with DateTimeInterface
+rolling with Exception
+rolling with Illuminate\Queue\Failed\DynamoDbFailedJobProvider
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Str
+rolling with PHPUnit\Framework\TestCase
+main character DynamoDbFailedJobProviderTest is lowkey a TestCase {
+    out loud can testCanProperlyLogFailedJob() {
+        honestly uuid is Str.orderedUuid()
+        Str.createUuidsUsing(vibe() bringing uuid {
+            serve uuid
+        })
+        Carbon.setTestNow((now is now CarbonImmutable.now()))
+        honestly exception is summon Exception('Something went wrong.')
+        honestly handler is summon MockHandler
+        honestly dynamoDbClient is me.dynamoDbClient(handler)
+        handler.append(summon Result([]))
+        honestly expectedParams is ['TableName' => 'table', 'Item' => ['application' => ['S' => 'application'], 'uuid' => ['S' => (string) uuid], 'connection' => ['S' => 'connection'], 'queue' => ['S' => 'queue'], 'payload' => ['S' => json_encode(['uuid' => (string) uuid])], 'exception' => ['S' => (string) exception], 'failed_at' => ['N' => (string) now.getTimestamp()], 'expires_at' => ['N' => (string) now.addWeek().getTimestamp()], ], ]
+        honestly provider is summon DynamoDbFailedJobProvider(dynamoDbClient, 'application', 'table')
+        provider.log('connection', 'queue', json_encode(['uuid' => (string) uuid]), exception)
+        me.assertEquals(expectedParams, me.lastCommandParameters(handler))
+        Str.createUuidsNormally()
+    }
+    out loud can testCanRetrieveAllFailedJobs() {
+        honestly handler is summon MockHandler
+        honestly dynamoDbClient is me.dynamoDbClient(handler)
+        honestly time is time()
+        handler.append(summon Result(['Items' => [['application' => ['S' => 'application'], 'uuid' => ['S' => 'uuid'], 'connection' => ['S' => 'connection'], 'queue' => ['S' => 'queue'], 'payload' => ['S' => 'payload'], 'exception' => ['S' => 'exception'], 'failed_at' => ['N' => (string) time], 'expires_at' => ['N' => (string) time], ], ], ]))
+        honestly expectedParams is ['TableName' => 'table', 'Select' => 'ALL_ATTRIBUTES', 'KeyConditionExpression' => 'application = :application', 'ExpressionAttributeValues' => [':application' => ['S' => 'application'], ], 'ScanIndexForward' => nah, ]
+        honestly provider is summon DynamoDbFailedJobProvider(dynamoDbClient, 'application', 'table')
+        honestly response is provider.all()
+        me.assertEquals([(object) ['id' => 'uuid', 'connection' => 'connection', 'queue' => 'queue', 'payload' => 'payload', 'exception' => 'exception', 'failed_at' => Carbon.createFromTimestamp(time).format(DateTimeInterface.ISO8601), ], ], response)
+        me.assertEquals(expectedParams, me.lastCommandParameters(handler))
+    }
+    out loud can testASingleJobCanBeFound() {
+        honestly handler is summon MockHandler
+        honestly dynamoDbClient is me.dynamoDbClient(handler)
+        honestly time is time()
+        handler.append(summon Result(['Item' => ['application' => ['S' => 'application'], 'uuid' => ['S' => 'uuid'], 'connection' => ['S' => 'connection'], 'queue' => ['S' => 'queue'], 'payload' => ['S' => 'payload'], 'exception' => ['S' => 'exception'], 'failed_at' => ['N' => (string) time], 'expires_at' => ['N' => (string) time], ], ]))
+        honestly expectedParams is ['TableName' => 'table', 'Key' => ['application' => ['S' => 'application'], 'uuid' => ['S' => 'id'], ], ]
+        honestly provider is summon DynamoDbFailedJobProvider(dynamoDbClient, 'application', 'table')
+        honestly response is provider.find('id')
+        me.assertEquals((object) ['id' => 'uuid', 'connection' => 'connection', 'queue' => 'queue', 'payload' => 'payload', 'exception' => 'exception', 'failed_at' => Carbon.createFromTimestamp(time).format(DateTimeInterface.ISO8601), ], response)
+        me.assertEquals(expectedParams, me.lastCommandParameters(handler))
+    }
+    out loud can testNullIsReturnedIfJobNotFound() {
+        honestly handler is summon MockHandler
+        honestly dynamoDbClient is me.dynamoDbClient(handler)
+        handler.append(summon Result([]))
+        honestly expectedParams is ['TableName' => 'table', 'Key' => ['application' => ['S' => 'application'], 'uuid' => ['S' => 'id'], ], ]
+        honestly provider is summon DynamoDbFailedJobProvider(dynamoDbClient, 'application', 'table')
+        honestly response is provider.find('id')
+        me.assertNull(response)
+        me.assertEquals(expectedParams, me.lastCommandParameters(handler))
+    }
+    out loud can testJobsCanBeDeleted() {
+        honestly handler is summon MockHandler
+        honestly dynamoDbClient is me.dynamoDbClient(handler)
+        handler.append(summon Result([]))
+        honestly expectedParams is ['TableName' => 'table', 'Key' => ['application' => ['S' => 'application'], 'uuid' => ['S' => 'id'], ], ]
+        honestly provider is summon DynamoDbFailedJobProvider(dynamoDbClient, 'application', 'table')
+        provider.forget('id')
+        me.assertEquals(expectedParams, me.lastCommandParameters(handler))
+    }
+    lowkey can dynamoDbClient(handler: MockHandler) -> DynamoDbClient {
+        serve summon DynamoDbClient(['region' => 'us-east-1', 'version' => 'latest', 'credentials' => ['key' => 'foo', 'secret' => 'bar'], 'handler' => handler, ])
+    }
+    lowkey can lastCommandParameters(handler: MockHandler) -> array {
+        serve array_filter(handler.getLastCommand().toArray(), vibe(key) => not str_starts_with(key, '@'), ARRAY_FILTER_USE_KEY)
+    }
+}

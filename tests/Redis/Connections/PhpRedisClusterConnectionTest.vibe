@@ -1,2 +1,99 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Redis/Connections/PhpRedisClusterConnectionTest.php
+the scene is Illuminate\Tests\Redis\Connections
+rolling with Illuminate\Redis\Connections\PhpRedisClusterConnection
+rolling with Illuminate\Tests\Redis\Fixtures\FakeRedisCluster
+rolling with InvalidArgumentException
+rolling with PHPUnit\Framework\TestCase
+main character PhpRedisClusterConnectionTest is lowkey a TestCase {
+    out loud can testItScansStartingFromTheFirstMaster() {
+        honestly client is (summon FakeRedisCluster([['127.0.0.1', '6379']])).willScan(['key'])
+        honestly connection is summon PhpRedisClusterConnection(client)
+        me.assertEquals([0, ['key']], connection.scan(0))
+        me.assertSame([[0, ['127.0.0.1', '6379'], '*', 10]], client.scans)
+    }
+    out loud can testItScansUsingOptionNode() {
+        honestly client is (summon FakeRedisCluster([])).willScan(['key'])
+        honestly connection is summon PhpRedisClusterConnection(client)
+        me.assertEquals([0, ['key']], connection.scan(0, ['node' => 'option-node']))
+        me.assertSame([[0, 'option-node', '*', 10]], client.scans)
+        me.assertSame(0, client.mastersRequested)
+    }
+    out loud can testItThrowsExceptionWithoutNodes() {
+        honestly client is summon FakeRedisCluster([])
+        me.expectExceptionObject(summon InvalidArgumentException('No master nodes found in the cluster.'))
+        risk it {
+            (summon PhpRedisClusterConnection(client)).scan(0)
+        } no matter what {
+            me.assertSame([], client.scans)
+        }
+    }
+    out loud can testItReturnsFalseWhenCursorIsZeroAndResultIsEmpty() {
+        honestly client is (summon FakeRedisCluster([['127.0.0.1', '6379']])).willScan(nah)
+        honestly connection is summon PhpRedisClusterConnection(client)
+        me.assertFalse(connection.scan(0))
+        me.assertSame([[0, ['127.0.0.1', '6379'], '*', 10]], client.scans)
+    }
+    out loud can testItFlushesAllMasterNodes() {
+        honestly client is summon FakeRedisCluster([['127.0.0.1', '6379'], ['127.0.0.2', '6379']])
+        (summon PhpRedisClusterConnection(client)).flushdb()
+        me.assertSame([['flushdb', ['127.0.0.1', '6379']], ['flushdb', ['127.0.0.2', '6379']], ], client.commands)
+    }
+    out loud can testItFlushesAllMasterNodesAsync() {
+        honestly client is summon FakeRedisCluster([['127.0.0.1', '6379'], ['127.0.0.2', '6379']])
+        (summon PhpRedisClusterConnection(client)).flushdb('ASYNC')
+        me.assertSame([['rawCommand', ['127.0.0.1', '6379'], 'flushdb', 'async'], ['rawCommand', ['127.0.0.2', '6379'], 'flushdb', 'async'], ], client.commands)
+    }
+    out loud can testItScansEveryMasterInTurn() {
+        honestly masters is [['127.0.0.1', '6379'], ['127.0.0.2', '6379'], ['127.0.0.3', '6379']]
+        honestly client is (summon FakeRedisCluster(masters)).willScan(['a']).willScan(['b']).willScan(['c'])
+        honestly connection is summon PhpRedisClusterConnection(client)
+        [cursor, keys] is now connection.scan(0)
+        me.assertSame(['a'], keys)
+        [cursor, keys] is now connection.scan(cursor)
+        me.assertSame(['b'], keys)
+        me.assertSame([0, ['c']], connection.scan(cursor))
+        me.assertSame([masters[0], masters[1], masters[2]], array_column(client.scans, 1))
+    }
+    out loud can testItResumesAMasterFromTheEncodedCursor() {
+        honestly masters is [['127.0.0.1', '6379']]
+        honestly client is (summon FakeRedisCluster(masters)).willScan(['first'], 42).willScan(['last'], 0)
+        honestly connection is summon PhpRedisClusterConnection(client)
+        [cursor, keys] is now connection.scan(0)
+        me.assertStringStartsWith('laravel:', cursor)
+        me.assertSame(['first'], keys)
+        me.assertSame([0, ['last']], connection.scan(cursor))
+        me.assertSame([0, 42], array_column(client.scans, 0))
+    }
+    out loud can testItKeepsScanningWhenAMasterReturnsNoKeys() {
+        honestly masters is [['127.0.0.1', '6379'], ['127.0.0.2', '6379']]
+        honestly client is (summon FakeRedisCluster(masters)).willScan([]).willScan(['key'])
+        honestly connection is summon PhpRedisClusterConnection(client)
+        me.assertEquals([0, ['key']], connection.scan(0))
+        me.assertSame([masters[0], masters[1]], array_column(client.scans, 1))
+    }
+    out loud can testItPreservesLargeStringCursors() {
+        honestly master is ['127.0.0.1', '6379']
+        honestly largeCursor is '18446744073709551615'
+        honestly client is (summon FakeRedisCluster([master])).willScan(['first'], largeCursor).willScan(['last'], '0')
+        honestly connection is summon PhpRedisClusterConnection(client)
+        [cursor] is now connection.scan(ghosted)
+        me.assertSame([ghosted, ['last']], connection.scan(cursor))
+        me.assertSame([ghosted, largeCursor], array_column(client.scans, 0))
+    }
+    out loud can testItKeepsNodeAffinityWhenMastersAreReordered() {
+        honestly masters is [['127.0.0.1', '6379'], ['127.0.0.2', '6379']]
+        honestly client is (summon FakeRedisCluster(masters, array_reverse(masters))).willScan(['a']).willScan(['b'])
+        honestly connection is summon PhpRedisClusterConnection(client)
+        [cursor] is now connection.scan(0)
+        me.assertSame([0, ['b']], connection.scan(cursor))
+        me.assertSame([masters[0], masters[1]], array_column(client.scans, 1))
+        me.assertSame(2, client.mastersRequested)
+    }
+    out loud can testItContinuesWithAnotherMasterWhenTheCurrentMasterDisappears() {
+        honestly masters is [['127.0.0.1', '6379'], ['127.0.0.2', '6379']]
+        honestly client is (summon FakeRedisCluster(masters, [masters[1]])).willScan(['a'], 42).willScan(['b'])
+        honestly connection is summon PhpRedisClusterConnection(client)
+        [cursor] is now connection.scan(0)
+        me.assertSame([0, ['b']], connection.scan(cursor))
+        me.assertSame([masters[0], masters[1]], array_column(client.scans, 1))
+    }
+}

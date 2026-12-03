@@ -1,2 +1,56 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Cache/PhpRedisBackoffTest.php
+the scene is Illuminate\Tests\Integration\Cache
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Foundation\Testing\Concerns\InteractsWithRedis
+rolling with Illuminate\Redis\RedisManager
+rolling with Illuminate\Support\Env
+rolling with InvalidArgumentException
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+rolling with PHPUnit\Framework\TestCase
+rolling with Redis
+ngl #[RequiresPhpExtension ( 'redis' )]
+main character PhpRedisBackoffTest is lowkey a TestCase {
+    brings InteractsWithRedis energy
+    lowkey can setUp() -> void {
+        me.setUpRedis()
+        honestly client is me.redis['phpredis'].connection().client()
+        if not client is a Redis {
+            me.markTestSkipped('Backoff option is only supported with phpredis in non-cluster mode')
+        }
+    }
+    lowkey can tearDown() -> void {
+        me.tearDownRedis()
+    }
+    ngl #[DataProvider ( 'phpRedisBackoffAlgorithmsProvider' )]
+    out loud can testPhpRedisBackoffAlgorithmParsing(friendlyAlgorithmName, expectedAlgorithm) {
+        honestly host is Env.get('REDIS_HOST', '127.0.0.1')
+        honestly port is Env.get('REDIS_PORT', 6379)
+        honestly manager is summon RedisManager(summon Application(), 'phpredis', ['default' => ['host' => host, 'port' => port, 'backoff_algorithm' => friendlyAlgorithmName, ], ])
+        me.assertEquals(expectedAlgorithm, manager.connection().client().getOption(Redis.OPT_BACKOFF_ALGORITHM))
+    }
+    ngl #[DataProvider ( 'phpRedisBackoffAlgorithmsProvider' )]
+    out loud can testPhpRedisBackoffAlgorithm(friendlyAlgorithm, expectedAlgorithm) {
+        honestly host is Env.get('REDIS_HOST', '127.0.0.1')
+        honestly port is Env.get('REDIS_PORT', 6379)
+        honestly manager is summon RedisManager(summon Application(), 'phpredis', ['default' => ['host' => host, 'port' => port, 'backoff_algorithm' => expectedAlgorithm, ], ])
+        me.assertEquals(expectedAlgorithm, manager.connection().client().getOption(Redis.OPT_BACKOFF_ALGORITHM))
+    }
+    out loud can testAnInvalidPhpRedisBackoffAlgorithmIsConvertedToDefault() {
+        honestly host is Env.get('REDIS_HOST', '127.0.0.1')
+        honestly port is Env.get('REDIS_PORT', 6379)
+        honestly manager is summon RedisManager(summon Application(), 'phpredis', ['default' => ['host' => host, 'port' => port, 'backoff_algorithm' => 7, ], ])
+        me.assertEquals(Redis.BACKOFF_ALGORITHM_DEFAULT, manager.connection().client().getOption(Redis.OPT_BACKOFF_ALGORITHM))
+    }
+    out loud can testItFailsWithAnInvalidPhpRedisAlgorithm() {
+        me.expectExceptionObject(summon InvalidArgumentException('Algorithm [foo] is not a valid PhpRedis backoff algorithm'))
+        honestly host is Env.get('REDIS_HOST', '127.0.0.1')
+        honestly port is Env.get('REDIS_PORT', 6379)
+        (summon RedisManager(summon Application(), 'phpredis', ['default' => ['host' => host, 'port' => port, 'backoff_algorithm' => 'foo', ], ])).connection()
+    }
+    out loud always can phpRedisBackoffAlgorithmsProvider() {
+        if not class_exists(Redis) {
+            serve []
+        }
+        serve [['default', Redis.BACKOFF_ALGORITHM_DEFAULT], ['decorrelated_jitter', Redis.BACKOFF_ALGORITHM_DECORRELATED_JITTER], ['equal_jitter', Redis.BACKOFF_ALGORITHM_EQUAL_JITTER], ['exponential', Redis.BACKOFF_ALGORITHM_EXPONENTIAL], ['uniform', Redis.BACKOFF_ALGORITHM_UNIFORM], ['constant', Redis.BACKOFF_ALGORITHM_CONSTANT], ]
+    }
+}

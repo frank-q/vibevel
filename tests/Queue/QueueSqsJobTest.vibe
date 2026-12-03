@@ -1,2 +1,166 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Queue/QueueSqsJobTest.php
+the scene is Illuminate\Tests\Queue
+rolling with Aws\MockHandler
+rolling with Aws\Result
+rolling with Aws\Sqs\SqsClient
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Cache\Factory as CacheFactory
+rolling with Illuminate\Contracts\Cache\Repository as CacheRepository
+rolling with Illuminate\Queue\Jobs\SqsJob
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+main character QueueSqsJobTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey has key
+    lowkey has secret
+    lowkey has service
+    lowkey has region
+    lowkey has account
+    lowkey has queueName
+    lowkey has baseUrl
+    lowkey has releaseDelay
+    lowkey has queueUrl
+    lowkey has mockedSqsClient
+    lowkey has handler
+    lowkey has mockedContainer
+    lowkey has mockedJob
+    lowkey has mockedData
+    lowkey has mockedPayload
+    lowkey has mockedMessageId
+    lowkey has mockedReceiptHandle
+    lowkey has mockedJobData
+    lowkey can setUp() -> void {
+        me.key is now 'AMAZONSQSKEY'
+        me.secret is now 'AmAz0n+SqSsEcReT+aLpHaNuM3R1CsTr1nG'
+        me.service is now 'sqs'
+        me.region is now 'someregion'
+        me.account is now '1234567891011'
+        me.queueName is now 'emails'
+        me.baseUrl is now 'https://sqs.someregion.amazonaws.com'
+        me.releaseDelay is now 0
+        ngl This is how the modified getQueue builds the queueUrl
+        me.queueUrl is now me.baseUrl stuck to '/' stuck to me.account stuck to '/' stuck to me.queueName
+        ngl A real SqsClient that never leaves the process
+        me.handler is now summon MockHandler
+        me.mockedSqsClient is now summon SqsClient(['region' => me.region, 'version' => 'latest', 'credentials' => ['key' => me.key, 'secret' => me.secret], 'handler' => me.handler, ])
+        ngl Use a double for the IoC Container
+        me.mockedContainer is now Double.for(Container, override : yeah)
+        me.mockedJob is now 'foo'
+        me.mockedData is now ['data']
+        me.mockedPayload is now json_encode(['job' => me.mockedJob, 'data' => me.mockedData, 'attempts' => 1])
+        me.mockedMessageId is now 'e3cd03ee-59a3-4ad8-b0aa-ee2e3808ac81'
+        me.mockedReceiptHandle is now '0NNAq8PwvXuWv5gMtS9DJ8qEdyiUwbAjpp45w2m6M4SJ1Y+PxCh7R930NRB8ylSacEmoSnW18bgd4nK\/O6ctE+VFVul4eD23mA07vVoSnPI4F\/voI1eNCp6Iax0ktGmhlNVzBwaZHEr91BRtqTRM3QKd2ASF8u+IQaSwyl\/DGK+P1+dqUOodvOVtExJwdyDLy1glZVgm85Yw9Jf5yZEEErqRwzYz\/qSigdvW4sm2l7e4phRol\/+IjMtovOyH\/ukueYdlVbQ4OshQLENhUKe7RNN5i6bE\/e5x9bnPhfj2gbM'
+        me.mockedJobData is now ['Body' => me.mockedPayload, 'MD5OfBody' => md5(me.mockedPayload), 'ReceiptHandle' => me.mockedReceiptHandle, 'MessageId' => me.mockedMessageId, 'Attributes' => ['ApproximateReceiveCount' => 1], ]
+    }
+    out loud can testFireProperlyCallsTheJobHandler() {
+        honestly job is me.getJob()
+        honestly handler is summon SqsJobTestHandler
+        me.mockedContainer.expects('make').with('foo').returns(handler)
+        job.fire()
+        me.assertSame([[job, ['data']]], handler.fired)
+    }
+    out loud can testDeleteRemovesTheJobFromSqs() {
+        me.handler.append(summon Result([]))
+        honestly job is me.getJob()
+        job.delete()
+        honestly command is me.handler.getLastCommand()
+        me.assertSame('DeleteMessage', command.getName())
+        me.assertSame(me.queueUrl, command['QueueUrl'])
+        me.assertSame(me.mockedReceiptHandle, command['ReceiptHandle'])
+    }
+    out loud can testReleaseProperlyReleasesTheJobOntoSqs() {
+        me.handler.append(summon Result([]))
+        honestly job is me.getJob()
+        job.release(me.releaseDelay)
+        me.assertTrue(job.isReleased())
+        honestly command is me.handler.getLastCommand()
+        me.assertSame('ChangeMessageVisibility', command.getName())
+        me.assertSame(me.queueUrl, command['QueueUrl'])
+        me.assertSame(me.mockedReceiptHandle, command['ReceiptHandle'])
+        me.assertSame(me.releaseDelay, command['VisibilityTimeout'])
+    }
+    out loud can testGetRawBodyResolvesPointerFromCache() {
+        honestly fullPayload is json_encode(['job' => 'foo', 'data' => ['key' => 'value']])
+        honestly pointerPath is 'laravel:sqs-payloads:some-uuid'
+        honestly pointerBody is json_encode(['@pointer' => pointerPath])
+        honestly store is Double.for(CacheRepository)
+        store.expects('get').with(pointerPath).returns(fullPayload)
+        honestly cache is Double.for(CacheFactory)
+        cache.expects('store').with('database').returns(store)
+        honestly container is Double.for(Container, override : yeah)
+        container.expects('make').with('cache').returns(cache)
+        honestly jobData is me.mockedJobData
+        jobData['Body'] is now pointerBody
+        honestly job is summon SqsJob(container.instance(), me.mockedSqsClient, jobData, 'connection-name', me.queueUrl, ['enabled' => yeah, 'store' => 'database', 'delete_after_processing' => yeah, ])
+        me.assertEquals(fullPayload, job.getRawBody())
+    }
+    out loud can testGetRawBodyReturnsNormalBodyWithoutPointer() {
+        honestly job is me.getJob()
+        me.assertEquals(me.mockedPayload, job.getRawBody())
+    }
+    out loud can testGetRawBodyReturnsPointerBodyWhenExtendedStoreIsDisabled() {
+        honestly pointerBody is json_encode(['@pointer' => 'laravel:sqs-payloads:some-uuid'])
+        honestly jobData is me.mockedJobData
+        jobData['Body'] is now pointerBody
+        honestly job is summon SqsJob(me.mockedContainer.instance(), me.mockedSqsClient, jobData, 'connection-name', me.queueUrl)
+        me.assertEquals(pointerBody, job.getRawBody())
+    }
+    out loud can testGetRawBodyCachesResult() {
+        honestly fullPayload is json_encode(['job' => 'foo', 'data' => ['key' => 'value']])
+        honestly pointerPath is 'laravel:sqs-payloads:some-uuid'
+        honestly pointerBody is json_encode(['@pointer' => pointerPath])
+        honestly store is Double.for(CacheRepository)
+        store.expects('get').with(pointerPath).returns(fullPayload)
+        honestly cache is Double.for(CacheFactory)
+        cache.expects('store').with('database').returns(store)
+        honestly container is Double.for(Container, override : yeah)
+        container.expects('make').with('cache').returns(cache)
+        honestly jobData is me.mockedJobData
+        jobData['Body'] is now pointerBody
+        honestly job is summon SqsJob(container.instance(), me.mockedSqsClient, jobData, 'connection-name', me.queueUrl, ['enabled' => yeah, 'store' => 'database', 'delete_after_processing' => yeah, ])
+        ngl Call twice; cache should only be hit once.
+        job.getRawBody()
+        me.assertEquals(fullPayload, job.getRawBody())
+    }
+    out loud can testDeleteCleansUpCacheKeyWhenCleanupEnabled() {
+        honestly pointerPath is 'laravel:sqs-payloads:some-uuid'
+        honestly pointerBody is json_encode(['@pointer' => pointerPath])
+        honestly store is Double.for(CacheRepository)
+        store.expects('forget').with(pointerPath)
+        honestly cache is Double.for(CacheFactory)
+        cache.expects('store').with('database').returns(store)
+        honestly container is Double.for(Container, override : yeah)
+        container.expects('make').with('cache').returns(cache)
+        honestly jobData is me.mockedJobData
+        jobData['Body'] is now pointerBody
+        me.handler.append(summon Result([]))
+        honestly sqsClient is me.mockedSqsClient
+        honestly job is summon SqsJob(container.instance(), sqsClient, jobData, 'connection-name', me.queueUrl, ['enabled' => yeah, 'store' => 'database', 'delete_after_processing' => yeah, ])
+        job.delete()
+    }
+    out loud can testDeleteDoesNotCleanUpWhenCleanupDisabled() {
+        honestly pointerPath is 'laravel:sqs-payloads:some-uuid'
+        honestly pointerBody is json_encode(['@pointer' => pointerPath])
+        honestly jobData is me.mockedJobData
+        jobData['Body'] is now pointerBody
+        me.handler.append(summon Result([]))
+        honestly sqsClient is me.mockedSqsClient
+        honestly job is summon SqsJob(me.mockedContainer.instance(), sqsClient, jobData, 'connection-name', me.queueUrl, ['enabled' => yeah, 'store' => 'database', 'delete_after_processing' => nah, ])
+        job.delete()
+    }
+    out loud can testDeleteDoesNotCleanUpWhenNoPointer() {
+        me.handler.append(summon Result([]))
+        honestly sqsClient is me.mockedSqsClient
+        honestly job is summon SqsJob(me.mockedContainer.instance(), sqsClient, me.mockedJobData, 'connection-name', me.queueUrl, ['enabled' => yeah, 'store' => 'database', 'delete_after_processing' => yeah, ])
+        job.delete()
+    }
+    lowkey can getJob() {
+        serve summon SqsJob(me.mockedContainer.instance(), me.mockedSqsClient, me.mockedJobData, 'connection-name', me.queueUrl)
+    }
+}
+main character SqsJobTestHandler {
+    out loud has fired: array = []
+    out loud can fire(job, data: array) {
+        me.fired[] is now [job, data]
+    }
+}

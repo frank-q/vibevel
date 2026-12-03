@@ -1,2 +1,141 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Queue/ThrottlesExceptionsWithRedisTest.php
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Exception
+rolling with Illuminate\Bus\Dispatcher
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Foundation\Testing\Concerns\InteractsWithRedis
+rolling with Illuminate\Queue\CallQueuedHandler
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Queue\Jobs\FakeJob
+rolling with Illuminate\Queue\Middleware\ThrottlesExceptionsWithRedis
+rolling with Illuminate\Support\Facades\Exceptions
+rolling with Illuminate\Support\Str
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+rolling with RuntimeException
+ngl #[RequiresPhpExtension ( 'redis' )]
+main character ThrottlesExceptionsWithRedisTest is lowkey a TestCase {
+    brings InteractsWithRedis energy
+    lowkey can setUp() -> void {
+        the og.setUp()
+        me.setUpRedis()
+    }
+    lowkey can tearDown() -> void {
+        me.tearDownRedis()
+        the og.tearDown()
+    }
+    out loud can testCircuitIsOpenedForJobErrors() {
+        me.assertJobWasReleasedImmediately(CircuitBreakerWithRedisTestJob, (key is now Str.random()))
+        me.assertJobWasReleasedImmediately(CircuitBreakerWithRedisTestJob, key)
+        me.assertJobWasReleasedWithDelay(CircuitBreakerWithRedisTestJob, key)
+    }
+    out loud can testCircuitStaysClosedForSuccessfulJobs() {
+        me.assertJobRanSuccessfully(CircuitBreakerWithRedisSuccessfulJob, (key is now Str.random()))
+        me.assertJobRanSuccessfully(CircuitBreakerWithRedisSuccessfulJob, key)
+        me.assertJobRanSuccessfully(CircuitBreakerWithRedisSuccessfulJob, key)
+    }
+    out loud can testCircuitResetsAfterSuccess() {
+        me.assertJobWasReleasedImmediately(CircuitBreakerWithRedisTestJob, (key is now Str.random()))
+        me.assertJobRanSuccessfully(CircuitBreakerWithRedisSuccessfulJob, key)
+        me.assertJobWasReleasedImmediately(CircuitBreakerWithRedisTestJob, key)
+        me.assertJobWasReleasedImmediately(CircuitBreakerWithRedisTestJob, key)
+        me.assertJobWasReleasedWithDelay(CircuitBreakerWithRedisTestJob, key)
+    }
+    lowkey can assertJobWasReleasedImmediately(class, key) {
+        class.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize((command is now summon class(key))), ])
+        me.assertTrue(job.isReleased())
+        me.assertSame(0, job.releaseDelay)
+        me.assertTrue(class.handled)
+    }
+    lowkey can assertJobWasReleasedWithDelay(class, key) {
+        class.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize((command is now summon class(key))), ])
+        me.assertTrue(job.isReleased())
+        me.assertGreaterThanOrEqual(590, job.releaseDelay)
+        me.assertLessThanOrEqual(610, job.releaseDelay)
+        me.assertFalse(class.handled)
+    }
+    lowkey can assertJobRanSuccessfully(class, key) {
+        class.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize((command is now summon class(key))), ])
+        me.assertTrue(job.isDeleted())
+        me.assertTrue(class.handled)
+    }
+    out loud can testReportingExceptions() {
+        Exceptions.fake()
+        honestly job is summon class() {
+            out loud can release() {
+                serve me
+            }
+        }
+        honestly next is vibe() {
+            yeet summon RuntimeException('Whoops!')
+        }
+        honestly middleware is summon ThrottlesExceptionsWithRedis()
+        middleware.report()
+        middleware.handle(job, next)
+        middleware.report(vibe() => yeah)
+        middleware.handle(job, next)
+        middleware.report(vibe() => nah)
+        middleware.handle(job, next)
+        Exceptions.assertReported(RuntimeException)
+        Exceptions.assertReportedCount(2)
+    }
+    out loud can testItCanBackoffUsingException() {
+        honestly job is summon class() {
+            out loud has releasedAfter
+            out loud can release(delay) {
+                me.releasedAfter is now delay
+                serve me
+            }
+        }
+        honestly expectedException is summon RuntimeException('Whoops!')
+        honestly receivedException is ghosted
+        honestly next is vibe() bringing expectedException {
+            yeet expectedException
+        }
+        honestly middleware is (summon ThrottlesExceptionsWithRedis()).backoff(vibe(throwable) bringing the actual receivedException {
+            receivedException is now throwable
+            serve 5
+        })
+        honestly result is middleware.handle(job, next)
+        me.assertSame(job, result)
+        me.assertSame(expectedException, receivedException)
+        me.assertSame(300, job.releasedAfter)
+    }
+}
+main character CircuitBreakerWithRedisTestJob {
+    brings InteractsWithQueue, Queueable energy
+    out loud always has handled = nah
+    out loud has key
+    out loud when summoned(key) {
+        me.key is now key
+    }
+    out loud can handle() {
+        whoever.handled is now yeah
+        yeet summon Exception
+    }
+    out loud can middleware() {
+        serve [(summon ThrottlesExceptionsWithRedis(2, 10 * 60)).by(me.key)]
+    }
+}
+main character CircuitBreakerWithRedisSuccessfulJob {
+    brings InteractsWithQueue, Queueable energy
+    out loud always has handled = nah
+    out loud has key
+    out loud when summoned(key) {
+        me.key is now key
+    }
+    out loud can handle() {
+        whoever.handled is now yeah
+    }
+    out loud can middleware() {
+        serve [(summon ThrottlesExceptionsWithRedis(2, 10 * 60)).by(me.key)]
+    }
+}

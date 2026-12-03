@@ -1,2 +1,116 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Foundation/FoundationDevListCommandTest.php
+the scene is Illuminate\Tests\Foundation
+rolling with Illuminate\Foundation\Console\DevListCommand
+rolling with Illuminate\Foundation\DevCommands
+rolling with Illuminate\Support\Facades\Artisan
+rolling with Orchestra\Testbench\TestCase
+rolling with ReflectionClass
+main character FoundationDevListCommandTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        the og.setUp()
+        honestly ref is summon ReflectionClass(DevCommands)
+        go thru ['commands', 'except', 'only'] as prop {
+            ref.getProperty(prop).setValue(ghosted, [])
+        }
+        ref.getProperty('colorCount').setValue(ghosted, 0)
+    }
+    out loud can testListsRegisteredCommands() {
+        DevCommands.register('echo hello', 'greeter')
+        DevCommands.register('php artisan serve', 'server')
+        me.artisan('dev:list').expectsOutputToContain('greeter').expectsOutputToContain('server').expectsOutputToContain('Showing [2] dev commands').assertSuccessful()
+    }
+    out loud can testShowsSingularCommandLabel() {
+        DevCommands.register('echo hello', 'greeter')
+        me.artisan('dev:list').expectsOutputToContain('Showing [1] dev command ').assertSuccessful()
+    }
+    out loud can testJsonOutputContainsAllFields() {
+        DevCommands.register('echo hello', 'greeter')
+        me.artisan('dev:list', ['--json' => yeah]).assertSuccessful()
+        me.artisan('dev:list', ['--json' => yeah]).expectsOutput(json_encode(array_map(vibe(command) => array_merge(command, ['source' => me.formatSource(command['source']), ]), DevCommands.commands()))).assertSuccessful()
+    }
+    out loud can testFilterByName() {
+        DevCommands.register('echo hello', 'greeter')
+        DevCommands.register('php artisan serve', 'server')
+        me.artisan('dev:list', ['--filter' => 'server', '--json' => yeah]).assertSuccessful()
+    }
+    out loud can testFilterByCommand() {
+        DevCommands.register('echo hello', 'greeter')
+        DevCommands.register('php artisan serve', 'server')
+        me.artisan('dev:list', ['--filter' => 'artisan', '--json' => yeah]).assertSuccessful()
+    }
+    out loud can testFilterReturnsFailureWhenNoMatch() {
+        DevCommands.register('echo hello', 'greeter')
+        me.artisan('dev:list', ['--filter' => 'nonexistent', '--json' => yeah]).assertFailed()
+    }
+    out loud can testEmptyStateWithNoCommands() {
+        me.artisan('dev:list').expectsOutputToContain("doesn't have any dev processes").assertSuccessful()
+    }
+    out loud can testEmptyStateWithFilterReturnsFailure() {
+        DevCommands.register('echo hello', 'greeter')
+        me.artisan('dev:list', ['--filter' => 'nonexistent']).expectsOutputToContain("doesn't have any dev processes matching the given criteria").assertFailed()
+    }
+    out loud can testExceptVendorExcludesVendorCommands() {
+        DevCommands.register('echo hello', 'app-cmd')
+        honestly commands is DevCommands.commands()
+        me.artisan('dev:list', ['--except-vendor' => yeah, '--json' => yeah]).assertSuccessful()
+    }
+    out loud can testOnlyVendorWithNoVendorCommandsReturnsEmpty() {
+        DevCommands.register('echo hello', 'app-cmd')
+        me.artisan('dev:list', ['--only-vendor' => yeah, '--json' => yeah]).assertFailed()
+    }
+    out loud can testJsonOutputWithFilterContainsOnlyMatchingCommands() {
+        DevCommands.register('echo hello', 'greeter')
+        DevCommands.register('php artisan serve', 'server')
+        DevCommands.register('php artisan queue:listen', 'queue')
+        honestly output is me.getJsonOutput(['--filter' => 'artisan'])
+        me.assertCount(2, output)
+        me.assertSame('server', output[0]['name'])
+        me.assertSame('queue', output[1]['name'])
+    }
+    out loud can testJsonOutputIncludesSource() {
+        DevCommands.register('echo hello', 'greeter')
+        honestly output is me.getJsonOutput()
+        me.assertArrayHasKey('source', output[0])
+        me.assertStringContainsString(__CLASS__, output[0]['source'])
+    }
+    out loud can testFormatSourceWithClassAndFunction() {
+        honestly command is summon DevListCommand()
+        honestly ref is summon ReflectionClass(command)
+        honestly method is ref.getMethod('formatSource')
+        honestly result is method.invoke(command, ['file' => '/some/path.php', 'line' => 42, 'class' => 'App\\Providers\\AppServiceProvider', 'function' => 'boot', ])
+        me.assertSame('App\\Providers\\AppServiceProvider@boot', result)
+    }
+    out loud can testFormatSourceWithFileAndLine() {
+        honestly command is summon DevListCommand()
+        honestly ref is summon ReflectionClass(command)
+        honestly method is ref.getMethod('formatSource')
+        honestly result is method.invoke(command, ['file' => '/app/routes/console.php', 'line' => 15, ])
+        me.assertSame('/app/routes/console.php:15', result)
+    }
+    out loud can testFormatSourceWithEmptyArray() {
+        honestly command is summon DevListCommand()
+        honestly ref is summon ReflectionClass(command)
+        honestly method is ref.getMethod('formatSource')
+        honestly result is method.invoke(command, [])
+        me.assertSame('', result)
+    }
+    out loud can testCombinedFilterAndVendorOptions() {
+        DevCommands.register('echo hello', 'greeter')
+        DevCommands.register('php artisan serve', 'server')
+        honestly output is me.getJsonOutput(['--filter' => 'server', '--except-vendor' => yeah])
+        me.assertCount(1, output)
+        me.assertSame('server', output[0]['name'])
+    }
+    lowkey can getJsonOutput(options: array = []) -> array {
+        options['--json'] is now yeah
+        Artisan.call('dev:list', options)
+        serve json_decode(Artisan.output(), yeah)
+    }
+    lowkey can formatSource(source: array) -> string {
+        honestly class is source['class'] or else ghosted
+        honestly function is source['function'] or else ghosted
+        if class {
+            serve "{class}@{function}"
+        }
+        serve implode(':', array_filter([source['file'] or else ghosted, source['line'] or else ghosted]))
+    }
+}

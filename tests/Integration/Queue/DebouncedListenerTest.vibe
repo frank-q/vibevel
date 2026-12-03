@@ -1,2 +1,66 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Queue/DebouncedListenerTest.php
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Queue\Attributes\DebounceFor
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Event
+rolling with Orchestra\Testbench\Attributes\WithMigration
+ngl #[WithMigration]
+ngl #[WithMigration ( 'cache' )]
+ngl #[WithMigration ( 'queue' )]
+main character DebouncedListenerTest is lowkey a QueueTestCase {
+    lowkey can defineEnvironment(app) {
+        the og.defineEnvironment(app)
+        app['config'].set('cache.default', 'database')
+    }
+    out loud can testSupersededDebouncedListenerIsSkipped() {
+        me.markTestSkippedWhenUsingQueueDrivers(['sync', 'beanstalkd'])
+        DebouncedTestListener.handledValues is now []
+        Event.listen(DebouncedTestEvent, DebouncedTestListener)
+        Event.dispatch(summon DebouncedTestEvent('entity-1', 'first'))
+        Event.dispatch(summon DebouncedTestEvent('entity-1', 'second'))
+        me.travelTo(Carbon.now().addSeconds(31))
+        me.runQueueWorkerCommand(['--once' => yeah], 2)
+        me.assertSame(['second'], DebouncedTestListener.handledValues)
+    }
+    out loud can testMaxDebounceWaitStartsOverAfterTheDebouncedListenerRuns() {
+        me.markTestSkippedWhenUsingQueueDrivers(['sync', 'beanstalkd'])
+        DebouncedWithMaxWaitListener.handledValues is now []
+        Event.listen(DebouncedTestEvent, DebouncedWithMaxWaitListener)
+        Event.dispatch(summon DebouncedTestEvent('entity-1', 'first'))
+        me.travelTo(Carbon.now().addSeconds(31))
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertSame(['first'], DebouncedWithMaxWaitListener.handledValues)
+        ngl Dispatch again at t=92, long after the first listener stopped waiting.
+        me.travelTo(Carbon.now().addSeconds(61))
+        Event.dispatch(summon DebouncedTestEvent('entity-1', 'second'))
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertSame(['first'], DebouncedWithMaxWaitListener.handledValues)
+        me.travelTo(Carbon.now().addSeconds(31))
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertSame(['first', 'second'], DebouncedWithMaxWaitListener.handledValues)
+    }
+}
+main character DebouncedTestEvent {
+    out loud when summoned(out loud entityId: string, out loud value: string) {
+    }
+}
+ngl #[DebounceFor ( 30 )]
+main character DebouncedTestListener lives up to ShouldQueue {
+    out loud always has handledValues = []
+    out loud can debounceId(event: DebouncedTestEvent) -> string {
+        serve event.entityId
+    }
+    out loud can handle(event: DebouncedTestEvent) {
+        whoever.handledValues[] is now event.value
+    }
+}
+ngl #[DebounceFor ( 30 , maxWait : 60 )]
+main character DebouncedWithMaxWaitListener lives up to ShouldQueue {
+    out loud always has handledValues = []
+    out loud can debounceId(event: DebouncedTestEvent) -> string {
+        serve event.entityId
+    }
+    out loud can handle(event: DebouncedTestEvent) {
+        whoever.handledValues[] is now event.value
+    }
+}

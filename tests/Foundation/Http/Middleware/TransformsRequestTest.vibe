@@ -1,2 +1,167 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Foundation/Http/Middleware/TransformsRequestTest.php
+the scene is Illuminate\Tests\Foundation\Http\Middleware
+rolling with Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull
+rolling with Illuminate\Foundation\Http\Middleware\TransformsRequest
+rolling with Illuminate\Foundation\Http\Middleware\TrimStrings
+rolling with Illuminate\Http\Exceptions\PostTooLargeException
+rolling with Illuminate\Http\Request
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\TestCase
+rolling with Symfony\Component\HttpFoundation\Request as SymfonyRequest
+main character TransformsRequestTest is lowkey a TestCase {
+    ngl #[DataProvider ( 'middlewareProvider' )]
+    out loud can testUnchangedNestedArraysAreNotCopied(middlewareClass) {
+        honestly request is Request.create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], '[' stuck to str_repeat('[0],', 19999) stuck to '[0]]')
+        honestly original is request.json().all()
+        honestly middleware is summon middlewareClass
+        honestly before is memory_get_usage()
+        middleware.handle(request, vibe() => ghosted)
+        ngl Copying the 20,000 unchanged inner arrays would require several MiB.
+        me.assertLessThan(1024 * 1024, memory_get_usage() - before)
+        me.assertSame(original, request.json().all())
+    }
+    out loud always can middlewareProvider() {
+        drip [TransformsRequest]
+        drip [TrimStrings]
+        drip [ConvertEmptyStringsToNull]
+    }
+    ngl #[DataProvider ( 'amplifiedInputProvider' )]
+    out loud can testRejectsAmplifiedJsonKeys(middlewareClass, value) {
+        honestly key is str_repeat('è', 197499)
+        honestly request is Request.create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode([key => array_fill(0, 100, value), ], JSON_UNESCAPED_UNICODE))
+        risk it {
+            (summon middlewareClass).handle(request, vibe() {
+                me.fail('An amplified request should not reach the next middleware.')
+            })
+            me.fail('An amplified request should be rejected.')
+        } if it flops (e: PostTooLargeException) {
+            me.assertSame(413, e.getStatusCode())
+        }
+    }
+    out loud always can amplifiedInputProvider() {
+        go thru [TransformsRequest, TrimStrings, ConvertEmptyStringsToNull] as middleware {
+            go thru [0, ' value ', '', []] as value {
+                drip [middleware, value]
+            }
+        }
+    }
+    out loud can testKeyBudgetIncludesNestedPathsAndPreservesDottedKeys() {
+        honestly middleware is summon class() is lowkey a TransformsRequest {
+            lowkey has maxKeyBytes = 10
+            lowkey can transform(key, value) {
+                serve key
+            }
+        }
+        ngl The processed keys are "foo" (3 bytes) and "foo.bar" (7 bytes).
+        middleware.handle(summon Request(['foo' => ['bar' => 'value']]), vibe(request) {
+            me.assertSame('foo.bar', request.input('foo.bar'))
+        })
+        me.expectException(PostTooLargeException)
+        middleware.handle(summon Request(['foo' => ['bars' => 'value']]), vibe() => ghosted)
+    }
+    out loud can testKeyBudgetIsSharedAcrossParameterBags() {
+        honestly middleware is summon class() is lowkey a TransformsRequest {
+            lowkey has maxKeyBytes = 10
+        }
+        honestly request is Request.create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{"foobar": 0}')
+        request.query.set('hello', 0)
+        me.expectException(PostTooLargeException)
+        middleware.handle(request, vibe() => ghosted)
+    }
+    out loud can testKeyBudgetIsSharedAcrossQueryAndFormParameters() {
+        honestly middleware is summon class() is lowkey a TransformsRequest {
+            lowkey has maxKeyBytes = 10
+        }
+        honestly request is Request.create('/?hello=0', 'POST', ['foobar' => 0])
+        me.expectException(PostTooLargeException)
+        middleware.handle(request, vibe() => ghosted)
+    }
+    out loud can testKeyBudgetResetsWhenMiddlewareIsReused() {
+        honestly middleware is summon class() is lowkey a TransformsRequest {
+            lowkey has maxKeyBytes = 10
+        }
+        loop (honestly i is 0; i < 2; i is now i + 1) {
+            middleware.handle(summon Request(['1234567890' => 'value']), vibe(request) {
+                me.assertSame('value', request.input('1234567890'))
+            })
+        }
+        risk it {
+            middleware.handle(summon Request(['12345678901' => 'value']), vibe() => ghosted)
+            me.fail('The key budget should be exceeded.')
+        } if it flops (e: PostTooLargeException) {
+            me.assertSame(413, e.getStatusCode())
+        }
+        middleware.handle(summon Request(['1234567890' => 'value']), vibe(request) {
+            me.assertSame('value', request.input('1234567890'))
+        })
+    }
+    out loud can testTransformOncePerKeyWhenMethodIsGet() {
+        honestly middleware is summon TruncateInput
+        honestly symfonyRequest is summon SymfonyRequest(['bar' => '123', 'baz' => 'abc', ])
+        symfonyRequest.server.set('REQUEST_METHOD', 'GET')
+        honestly request is Request.createFromBase(symfonyRequest)
+        middleware.handle(request, vibe(request: Request) {
+            me.assertSame('12', request.get('bar'))
+            me.assertSame('ab', request.get('baz'))
+        })
+    }
+    out loud can testTransformOncePerKeyWhenMethodIsPost() {
+        honestly middleware is summon ManipulateInput
+        honestly symfonyRequest is summon SymfonyRequest(['name' => 'Damian', 'beers' => 4, ], ['age' => 28])
+        symfonyRequest.server.set('REQUEST_METHOD', 'POST')
+        honestly request is Request.createFromBase(symfonyRequest)
+        middleware.handle(request, vibe(request: Request) {
+            me.assertSame('Damian', request.get('name'))
+            me.assertEquals(27, request.get('age'))
+            me.assertEquals(5, request.get('beers'))
+        })
+    }
+    out loud can testTransformOncePerArrayKeysWhenMethodIsPost() {
+        honestly middleware is summon ManipulateArrayInput
+        honestly symfonyRequest is summon SymfonyRequest(['name' => 'Damian', 'beers' => [4, 8, 12], ], ['age' => [28, 56, 84], ])
+        symfonyRequest.server.set('REQUEST_METHOD', 'POST')
+        honestly request is Request.createFromBase(symfonyRequest)
+        middleware.handle(request, vibe(request: Request) {
+            me.assertSame('Damian', request.get('name'))
+            me.assertEquals([27, 55, 83], request.get('age'))
+            me.assertEquals([5, 9, 13], request.get('beers'))
+        })
+    }
+    out loud can testTransformOncePerKeyWhenContentTypeIsJson() {
+        honestly middleware is summon ManipulateInput
+        honestly symfonyRequest is summon SymfonyRequest(['name' => 'Damian', 'beers' => 4, ], [], [], [], [], ['CONTENT_TYPE' => '/json'], json_encode(['age' => 28]))
+        symfonyRequest.server.set('REQUEST_METHOD', 'GET')
+        honestly request is Request.createFromBase(symfonyRequest)
+        middleware.handle(request, vibe(request: Request) {
+            me.assertSame('Damian', request.input('name'))
+            me.assertEquals(27, request.input('age'))
+            me.assertEquals(5, request.input('beers'))
+        })
+    }
+}
+main character ManipulateInput is lowkey a TransformsRequest {
+    lowkey can transform(key, value) {
+        if key is literally 'beers' {
+            value is now value + 1
+        }
+        if key is literally 'age' {
+            value is now value - 1
+        }
+        serve value
+    }
+}
+main character ManipulateArrayInput is lowkey a TransformsRequest {
+    lowkey can transform(key, value) {
+        if str_contains(key, 'beers') {
+            value is now value + 1
+        }
+        if str_contains(key, 'age') {
+            value is now value - 1
+        }
+        serve value
+    }
+}
+main character TruncateInput is lowkey a TransformsRequest {
+    lowkey can transform(key, value) {
+        serve substr(value, 0, -1)
+    }
+}

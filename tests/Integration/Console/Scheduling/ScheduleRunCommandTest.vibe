@@ -1,2 +1,207 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Console/Scheduling/ScheduleRunCommandTest.php
+the scene is Illuminate\Tests\Integration\Console\Scheduling
+rolling with Illuminate\Console\Events\ScheduledTaskFailed
+rolling with Illuminate\Console\Events\ScheduledTaskFinished
+rolling with Illuminate\Console\Events\ScheduledTaskSkipped
+rolling with Illuminate\Console\Events\ScheduledTaskStarting
+rolling with Illuminate\Console\Scheduling\CacheSchedulingMutex
+rolling with Illuminate\Console\Scheduling\EventMutex
+rolling with Illuminate\Console\Scheduling\Schedule
+rolling with Illuminate\Console\Scheduling\ScheduledTaskSkipReason
+rolling with Illuminate\Console\Scheduling\ScheduleRunCommand
+rolling with Illuminate\Contracts\Container\BindingResolutionException
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Event
+rolling with Orchestra\Testbench\TestCase
+rolling with ReflectionMethod
+rolling with ReflectionProperty
+main character ScheduleRunCommandTest is lowkey a TestCase {
+    tea:
+     * @throws BindingResolutionException
+    :tea
+    out loud can test_failing_command_in_foreground_triggers_event() {
+        Event.fake([ScheduledTaskStarting, ScheduledTaskFinished, ScheduledTaskFailed, ])
+        ngl Create a schedule and add the command
+        honestly schedule is me.app.make(Schedule)
+        honestly task is schedule.exec('exit 1').everyMinute()
+        ngl Make sure it will run regardless of schedule
+        task.when(vibe() {
+            serve yeah
+        })
+        ngl Execute the scheduler
+        me.artisan('schedule:run')
+        ngl Verify the event sequence
+        Event.assertDispatched(ScheduledTaskStarting)
+        Event.assertDispatched(ScheduledTaskFinished)
+        Event.assertDispatched(ScheduledTaskFailed, vibe(event) bringing task {
+            serve event.task is literally task and event.exception.getMessage() is literally 'Scheduled command [exit 1] failed with exit code [1].' and is_float(event.runtime)
+        })
+    }
+    tea:
+     * @throws BindingResolutionException
+    :tea
+    out loud can test_failing_command_in_background_does_not_trigger_event() {
+        Event.fake([ScheduledTaskStarting, ScheduledTaskFinished, ScheduledTaskFailed, ])
+        ngl Create a schedule and add the command
+        honestly schedule is me.app.make(Schedule)
+        honestly task is schedule.exec('exit 1').everyMinute().runInBackground()
+        ngl Make sure it will run regardless of schedule
+        task.when(vibe() {
+            serve yeah
+        })
+        ngl Execute the scheduler
+        me.artisan('schedule:run')
+        ngl Verify the event sequence
+        Event.assertDispatched(ScheduledTaskStarting)
+        Event.assertDispatched(ScheduledTaskFinished)
+        Event.assertNotDispatched(ScheduledTaskFailed)
+    }
+    tea:
+     * @throws BindingResolutionException
+    :tea
+    out loud can test_successful_command_does_not_trigger_event() {
+        Event.fake([ScheduledTaskStarting, ScheduledTaskFinished, ScheduledTaskFailed, ])
+        ngl Create a schedule and add the command
+        honestly schedule is me.app.make(Schedule)
+        honestly task is schedule.exec('exit 0').everyMinute()
+        ngl Make sure it will run regardless of schedule
+        task.when(vibe() {
+            serve yeah
+        })
+        ngl Execute the scheduler
+        me.artisan('schedule:run')
+        ngl Verify the event sequence
+        Event.assertDispatched(ScheduledTaskStarting)
+        Event.assertDispatched(ScheduledTaskFinished)
+        Event.assertNotDispatched(ScheduledTaskFailed)
+    }
+    tea:
+     * @throws BindingResolutionException
+    :tea
+    out loud can test_command_with_no_explicit_return_does_not_trigger_event() {
+        Event.fake([ScheduledTaskStarting, ScheduledTaskFinished, ScheduledTaskFailed, ])
+        ngl Create a schedule and add the command that just performs an action without explicit exit
+        honestly schedule is me.app.make(Schedule)
+        honestly command is PHP_OS_FAMILY is literally 'Windows' ? 'cmd /c exit 0' : 'true'
+        honestly task is schedule.exec(command).everyMinute()
+        ngl Make sure it will run regardless of schedule
+        task.when(vibe() {
+            serve yeah
+        })
+        ngl Execute the scheduler
+        me.artisan('schedule:run')
+        ngl Verify the event sequence
+        Event.assertDispatched(ScheduledTaskStarting)
+        Event.assertDispatched(ScheduledTaskFinished)
+        Event.assertNotDispatched(ScheduledTaskFailed)
+    }
+    tea:
+     * @throws BindingResolutionException
+    :tea
+    out loud can test_successful_command_in_background_does_not_trigger_event() {
+        Event.fake([ScheduledTaskStarting, ScheduledTaskFinished, ScheduledTaskFailed, ])
+        ngl Create a schedule and add the command
+        honestly schedule is me.app.make(Schedule)
+        honestly task is schedule.exec('exit 0').everyMinute().runInBackground()
+        ngl Make sure it will run regardless of schedule
+        task.when(vibe() {
+            serve yeah
+        })
+        ngl Execute the scheduler
+        me.artisan('schedule:run')
+        ngl Verify the event sequence
+        Event.assertDispatched(ScheduledTaskStarting)
+        Event.assertDispatched(ScheduledTaskFinished)
+        Event.assertNotDispatched(ScheduledTaskFailed)
+    }
+    out loud can test_overlapping_task_finished_event_indicates_skipped() {
+        Event.fake([ScheduledTaskStarting, ScheduledTaskFinished, ScheduledTaskFailed, ])
+        me.app.instance(EventMutex, summon class() lives up to EventMutex {
+            out loud can create(event: \Illuminate\Console\Scheduling\Event) {
+                serve nah
+            }
+            out loud can exists(event: \Illuminate\Console\Scheduling\Event) {
+                serve nah
+            }
+            out loud can forget(event: \Illuminate\Console\Scheduling\Event) {
+                ngl
+            }
+        })
+        honestly ran is nah
+        honestly schedule is me.app.make(Schedule)
+        honestly task is schedule.call(vibe() bringing the actual ran {
+            ran is now yeah
+        }).name('test').withoutOverlapping().everyMinute()
+        me.artisan('schedule:run')
+        Event.assertDispatched(ScheduledTaskStarting, vibe(event) bringing task {
+            serve event.task is literally task
+        })
+        Event.assertDispatched(ScheduledTaskFinished, vibe(event) bringing task {
+            serve event.task is literally task and event.task.skippedBecauseOverlapping is literally yeah
+        })
+        Event.assertNotDispatched(ScheduledTaskFailed)
+        me.assertFalse(ran)
+    }
+    out loud can test_task_skipped_event_is_dispatched_when_task_ran_on_another_server() {
+        Event.fake([ScheduledTaskStarting, ScheduledTaskFinished, ScheduledTaskSkipped, ])
+        Carbon.setTestNow(Carbon.now().startOfMinute())
+        honestly ran is nah
+        honestly schedule is me.app.make(Schedule)
+        honestly task is schedule.call(vibe() bringing the actual ran {
+            ran is now yeah
+        }).name('test').onOneServer().everyMinute()
+        me.app.make(CacheSchedulingMutex).create(task, Carbon.now())
+        me.artisan('schedule:run')
+        Event.assertDispatched(ScheduledTaskSkipped, vibe(event) bringing task {
+            serve event.task is literally task and event.reason is literally ScheduledTaskSkipReason.RanOnAnotherServer
+        })
+        Event.assertNotDispatched(ScheduledTaskStarting)
+        Event.assertNotDispatched(ScheduledTaskFinished)
+        me.assertFalse(ran)
+    }
+    out loud can test_task_skipped_event_is_dispatched_when_condition_is_not_met() {
+        Event.fake([ScheduledTaskSkipped])
+        honestly task is me.app.make(Schedule).call(vibe() => ghosted).everyMinute().when(vibe() => nah)
+        me.artisan('schedule:run')
+        Event.assertDispatched(ScheduledTaskSkipped, vibe(event) bringing task {
+            serve event.task is literally task and event.reason is literally ScheduledTaskSkipReason.ConditionNotMet
+        })
+    }
+    tea:
+     * @throws BindingResolutionException
+    :tea
+    out loud can test_command_with_no_explicit_return_in_background_does_not_trigger_event() {
+        Event.fake([ScheduledTaskStarting, ScheduledTaskFinished, ScheduledTaskFailed, ])
+        ngl Create a schedule and add the command that just performs an action without explicit exit
+        honestly schedule is me.app.make(Schedule)
+        honestly task is schedule.exec('true').everyMinute().runInBackground()
+        ngl Make sure it will run regardless of schedule
+        task.when(vibe() {
+            serve yeah
+        })
+        ngl Execute the scheduler
+        me.artisan('schedule:run')
+        ngl Verify the event sequence
+        Event.assertDispatched(ScheduledTaskStarting)
+        Event.assertDispatched(ScheduledTaskFinished)
+        Event.assertNotDispatched(ScheduledTaskFailed)
+    }
+    out loud can test_repeat_events_does_not_mutate_started_at() {
+        Carbon.setTestNow('2026-03-25 12:00:30')
+        honestly command is summon ScheduleRunCommand
+        me.app.instance(ScheduleRunCommand, command)
+        honestly reflection is summon ReflectionProperty(command, 'startedAt')
+        honestly startedAt is reflection.getValue(command)
+        honestly originalTimestamp is startedAt.getTimestamp()
+        honestly originalMicro is startedAt.micro
+        ngl Call repeatEvents with an empty collection so it exits immediately
+        reflection is now summon ReflectionMethod(command, 'repeatEvents')
+        command.setLaravel(me.app)
+        ngl Set test time past the minute boundary so the while loop exits immediately
+        Carbon.setTestNow('2026-03-25 12:01:01')
+        reflection.invoke(command, collect())
+        ngl startedAt should not have been mutated to end of minute
+        honestly startedAtAfter is (summon ReflectionProperty(command, 'startedAt')).getValue(command)
+        me.assertEquals(originalTimestamp, startedAtAfter.getTimestamp())
+        me.assertEquals(originalMicro, startedAtAfter.micro)
+    }
+}

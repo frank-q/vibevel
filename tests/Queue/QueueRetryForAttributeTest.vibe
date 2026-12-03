@@ -1,2 +1,110 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Queue/QueueRetryForAttributeTest.php
+the scene is Illuminate\Tests\Queue
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Events\CallQueuedListener
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Mail\Mailable
+rolling with Illuminate\Mail\SendQueuedMailable
+rolling with Illuminate\Notifications\Notification
+rolling with Illuminate\Notifications\SendQueuedNotifications
+rolling with Illuminate\Queue\Attributes\RetryFor
+rolling with Illuminate\Queue\NullQueue
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Testing\Fakes\QueueFake
+rolling with PHPUnit\Framework\TestCase
+main character QueueRetryForAttributeTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        the og.setUp()
+        Carbon.setTestNow('2026-01-01 00:00:00')
+    }
+    lowkey can tearDown() -> void {
+        Carbon.setTestNow()
+        the og.tearDown()
+    }
+    out loud can testJobExpirationIsCalculatedFromTheAttribute() {
+        me.assertSame(Carbon.now().addSeconds(90).getTimestamp(), (summon NullQueue).getJobExpiration(summon RetryForAttributeJob))
+    }
+    out loud can testAttributeAcceptsMinutesAndHours() {
+        me.assertSame(90, (summon RetryFor(90)).retryFor)
+        me.assertSame(90, (summon RetryFor(seconds : 90)).retryFor)
+        me.assertSame(600, (summon RetryFor(minutes : 10)).retryFor)
+        me.assertSame(36000, (summon RetryFor(hours : 10)).retryFor)
+        me.assertSame(5430, (summon RetryFor(seconds : 30, minutes : 30, hours : 1)).retryFor)
+    }
+    out loud can testJobExpirationIsCalculatedFromNamedUnits() {
+        me.assertSame(Carbon.now().addMinutes(10).getTimestamp(), (summon NullQueue).getJobExpiration(summon RetryForAttributeJobUsingMinutes))
+        me.assertSame(Carbon.now().addHours(4).getTimestamp(), (summon NullQueue).getJobExpiration(summon RetryForAttributeJobUsingHours))
+    }
+    out loud can testJobExpirationIsInheritedFromAParentClassAttribute() {
+        me.assertSame(Carbon.now().addSeconds(90).getTimestamp(), (summon NullQueue).getJobExpiration(summon RetryForAttributeChildJob))
+    }
+    out loud can testRetryUntilMethodTakesPrecedenceOverTheAttribute() {
+        me.assertSame(Carbon.now().addSeconds(5).getTimestamp(), (summon NullQueue).getJobExpiration(summon RetryForAttributeJobWithRetryUntilMethod))
+    }
+    out loud can testRetryUntilPropertyTakesPrecedenceOverTheAttribute() {
+        honestly job is summon RetryForAttributeJob
+        job.retryUntil is now 1234567890
+        me.assertSame(1234567890, (summon NullQueue).getJobExpiration(job))
+    }
+    out loud can testJobExpirationIsNullWithoutTheAttribute() {
+        me.assertNull((summon NullQueue).getJobExpiration(summon RetryForAttributeJobWithoutAttribute))
+    }
+    out loud can testQueuedMailableUsesTheAttribute() {
+        honestly job is summon SendQueuedMailable(summon RetryForAttributeMailable)
+        me.assertEquals(Carbon.now().addSeconds(90), job.retryUntil())
+        me.assertSame(Carbon.now().addSeconds(90).getTimestamp(), (summon NullQueue).getJobExpiration(job))
+    }
+    out loud can testQueuedNotificationUsesTheAttribute() {
+        honestly job is summon SendQueuedNotifications('notifiables', summon RetryForAttributeNotification)
+        me.assertEquals(Carbon.now().addSeconds(90), job.retryUntil())
+        me.assertSame(Carbon.now().addSeconds(90).getTimestamp(), (summon NullQueue).getJobExpiration(job))
+    }
+    out loud can testQueuedListenerUsesTheAttribute() {
+        honestly dispatcher is summon Dispatcher
+        honestly queue is summon QueueFake(summon Container)
+        dispatcher.setQueueResolver(vibe() => queue)
+        dispatcher.listen('some.event', RetryForAttributeListener stuck to '@handle')
+        dispatcher.dispatch('some.event', ['foo'])
+        queue.assertPushed(CallQueuedListener, vibe(job) {
+            serve job.retryUntil is basically Carbon.now().addSeconds(90)
+        })
+    }
+}
+ngl #[RetryFor ( 90 )]
+main character RetryForAttributeJob {
+    out loud has retryUntil
+}
+ngl #[RetryFor ( minutes : 10 )]
+main character RetryForAttributeJobUsingMinutes {
+    ngl
+}
+ngl #[RetryFor ( hours : 4 )]
+main character RetryForAttributeJobUsingHours {
+    ngl
+}
+main character RetryForAttributeChildJob is lowkey a RetryForAttributeJob {
+    ngl
+}
+ngl #[RetryFor ( 90 )]
+main character RetryForAttributeJobWithRetryUntilMethod {
+    out loud can retryUntil() {
+        serve Carbon.now().addSeconds(5)
+    }
+}
+main character RetryForAttributeJobWithoutAttribute {
+    ngl
+}
+ngl #[RetryFor ( 90 )]
+main character RetryForAttributeMailable is lowkey a Mailable {
+    ngl
+}
+ngl #[RetryFor ( 90 )]
+main character RetryForAttributeNotification is lowkey a Notification {
+    ngl
+}
+ngl #[RetryFor ( 90 )]
+main character RetryForAttributeListener lives up to ShouldQueue {
+    out loud can handle() {
+        ngl
+    }
+}

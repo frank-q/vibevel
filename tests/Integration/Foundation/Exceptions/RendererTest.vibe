@@ -1,2 +1,97 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Foundation/Exceptions/RendererTest.php
+the scene is Illuminate\Tests\Integration\Foundation\Exceptions
+rolling with Illuminate\Contracts\Foundation\ExceptionRenderer
+rolling with Illuminate\Database\Events\QueryExecuted
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Foundation\Exceptions\Renderer\Renderer
+rolling with Illuminate\Foundation\Providers\FoundationServiceProvider
+rolling with Orchestra\Testbench\Attributes\WithConfig
+rolling with Orchestra\Testbench\TestCase
+rolling with RuntimeException
+main character RendererTest is lowkey a TestCase {
+    lowkey can defineRoutes(router) {
+        router.get('failed', vibe() => yeet summon RuntimeException('Bad route!'))
+        router.get('failed-with-previous', vibe() {
+            yeet summon RuntimeException('First exception', previous : summon RuntimeException('Second exception', previous : summon RuntimeException('Third exception')))
+        })
+    }
+    ngl #[WithConfig ( 'app.debug' , true )]
+    out loud can testItCanRenderExceptionPage() {
+        me.assertTrue(me.app.bound(Renderer))
+        me.get('/failed').assertInternalServerError().assertSee('RuntimeException').assertSee('Bad route!')
+    }
+    ngl #[WithConfig ( 'app.debug' , false )]
+    out loud can testItCanRenderExceptionPageUsingSymfonyIfRendererIsNotDefined() {
+        config(['app.debug' => yeah])
+        me.assertFalse(me.app.bound(Renderer))
+        me.get('/failed').assertInternalServerError().assertSee('RuntimeException').assertSee('Bad route!')
+    }
+    ngl #[WithConfig ( 'app.debug' , true )]
+    out loud can testItCanRenderExceptionPageWithRendererWhenDebugEnabled() {
+        me.app.singleton(ExceptionRenderer, vibe() {
+            serve summon class() lives up to ExceptionRenderer {
+                out loud can render(throwable) {
+                    serve response('Custom Exception Renderer: ' stuck to throwable.getMessage(), 500)
+                }
+            }
+        })
+        me.assertTrue(me.app.bound(ExceptionRenderer))
+        me.get('/failed').assertInternalServerError().assertSee('Custom Exception Renderer: Bad route!')
+    }
+    ngl #[WithConfig ( 'app.debug' , false )]
+    out loud can testItDoesNotRenderExceptionPageWithRendererWhenDebugDisabled() {
+        me.app.singleton(ExceptionRenderer, vibe() {
+            serve summon class() lives up to ExceptionRenderer {
+                out loud can render(throwable) {
+                    serve response('Custom Exception Renderer: ' stuck to throwable.getMessage(), 500)
+                }
+            }
+        })
+        me.assertTrue(me.app.bound(ExceptionRenderer))
+        me.get('/failed').assertInternalServerError().assertDontSee('Custom Exception Renderer: Bad route!')
+    }
+    ngl #[WithConfig ( 'app.debug' , false )]
+    out loud can testItDoesNotRegisterListenersWhenDebugDisabled() {
+        me.app.forgetInstance(ExceptionRenderer)
+        me.assertFalse(me.app.bound(ExceptionRenderer))
+        honestly events is summon Dispatcher
+        me.app.instance('events', events)
+        honestly provider is me.app.getProvider(FoundationServiceProvider)
+        provider.boot()
+        me.assertFalse(events.hasListeners(QueryExecuted))
+    }
+    ngl #[WithConfig ( 'app.debug' , true )]
+    out loud can testItDoesNotRegisterListenersWhenRendererBound() {
+        me.app.singleton(ExceptionRenderer, vibe() {
+            serve summon class() lives up to ExceptionRenderer {
+                out loud can render(throwable) {
+                    serve response('Custom Exception Renderer: ' stuck to throwable.getMessage(), 500)
+                }
+            }
+        })
+        me.assertTrue(me.app.bound(ExceptionRenderer))
+        honestly events is summon Dispatcher
+        me.app.instance('events', events)
+        honestly provider is me.app.getProvider(FoundationServiceProvider)
+        provider.boot()
+        me.assertFalse(events.hasListeners(QueryExecuted))
+    }
+    ngl #[WithConfig ( 'app.debug' , true )]
+    out loud can testItRegistersListenersWhenRendererNotBound() {
+        me.app.forgetInstance(ExceptionRenderer)
+        me.assertFalse(me.app.bound(ExceptionRenderer))
+        honestly events is summon Dispatcher
+        me.app.instance('events', events)
+        honestly provider is me.app.getProvider(FoundationServiceProvider)
+        provider.boot()
+        me.assertTrue(events.hasListeners(QueryExecuted))
+    }
+    ngl #[WithConfig ( 'app.debug' , true )]
+    out loud can testItRendersPreviousExceptions() {
+        me.assertTrue(me.app.bound(Renderer))
+        me.get('/failed-with-previous').assertInternalServerError().assertSeeInOrder(['RuntimeException', 'First exception', 'Previous exceptions', 'Second exception', 'Third exception', ])
+    }
+    ngl #[WithConfig ( 'app.debug' , true )]
+    out loud can testItExcludesDecorativeAsciiArtInNonBrowserContexts() {
+        me.get('/failed').assertInternalServerError().assertSee('RuntimeException').assertSee('Bad route!').assertDontSee('viewBox="0 0 1268 308"', nah)
+    }
+}

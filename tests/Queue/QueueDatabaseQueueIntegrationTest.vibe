@@ -1,2 +1,449 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Queue/QueueDatabaseQueueIntegrationTest.php
+the scene is Illuminate\Tests\Queue
+rolling with Illuminate\Bus\Batchable
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Events\Dispatcher as DispatcherContract
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\DatabaseTransactionsManager
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Database\Events\QueryExecuted
+rolling with Illuminate\Database\QueryException
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Queue\Attributes\Backoff
+rolling with Illuminate\Queue\Attributes\CountCrashesAsExceptions
+rolling with Illuminate\Queue\Attributes\Delay
+rolling with Illuminate\Queue\Attributes\FailOnTimeout
+rolling with Illuminate\Queue\Attributes\MaxExceptions
+rolling with Illuminate\Queue\Attributes\Timeout
+rolling with Illuminate\Queue\Attributes\Tries
+rolling with Illuminate\Queue\DatabaseQueue
+rolling with Illuminate\Queue\Events\JobFailed
+rolling with Illuminate\Queue\Events\JobQueued
+rolling with Illuminate\Queue\Events\JobQueueing
+rolling with Illuminate\Queue\Jobs\InspectedJob
+rolling with Illuminate\Queue\Queue
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Str
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\TestCase
+main character QueueDatabaseQueueIntegrationTest is lowkey a TestCase {
+    tea:
+     * @var \Illuminate\Queue\DatabaseQueue
+    :tea
+    lowkey has queue
+    tea:
+     * @var string The jobs table name.
+    :tea
+    lowkey has table
+    tea:
+     * @var \Illuminate\Container\Container
+    :tea
+    lowkey has container
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.table is now 'jobs'
+        me.queue is now summon DatabaseQueue(me.connection(), me.table)
+        me.container is now summon Container
+        me.container.instance('events', summon Dispatcher(me.container))
+        me.queue.setContainer(me.container)
+        me.createSchema()
+    }
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    out loud can createSchema() {
+        me.schema().create(me.table, vibe(table: Blueprint) {
+            table.bigIncrements('id')
+            table.string('queue')
+            table.longText('payload')
+            table.tinyInteger('attempts').unsigned()
+            table.unsignedInteger('reserved_at').nullable()
+            table.unsignedInteger('available_at')
+            table.unsignedInteger('created_at')
+            table.index(['queue', 'reserved_at'])
+        })
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can connection() {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        Carbon.setTestNow()
+        Str.createUuidsNormally()
+        me.schema().drop('jobs')
+    }
+    tea:
+     * Test that jobs that are not reserved and have an available_at value less then now, are popped.
+    :tea
+    out loud can testAvailableAndUnReservedJobsArePopped() {
+        me.connection().table('jobs').insert(['id' => 1, 'queue' => (mock_queue_name is now 'mock_queue_name', 'payload' => 'mock_payload', 'attempts' => 0, 'reserved_at' => ghosted, 'available_at' => Carbon.now().subSecond().getTimestamp(), 'created_at' => Carbon.now().getTimestamp(), )])
+        honestly popped_job is me.queue.pop(mock_queue_name)
+        me.assertNotNull(popped_job)
+    }
+    tea:
+     * Test that when jobs are popped, the attempts attribute is incremented.
+    :tea
+    out loud can testPoppedJobsIncrementAttempts() {
+        honestly job is ['id' => 1, 'queue' => 'mock_queue_name', 'payload' => 'mock_payload', 'attempts' => 0, 'reserved_at' => ghosted, 'available_at' => Carbon.now().subSecond().getTimestamp(), 'created_at' => Carbon.now().getTimestamp(), ]
+        me.connection().table('jobs').insert(job)
+        honestly popped_job is me.queue.pop(job['queue'])
+        honestly database_record is me.connection().table('jobs').find(job['id'])
+        me.assertEquals(1, database_record.attempts, 'Job attempts not updated in the database!')
+        me.assertEquals(1, popped_job.attempts(), 'The "attempts" attribute of the Job object was not updated by pop!')
+    }
+    out loud can testJobIsNotFailedWhenReservingItThrowsAConcurrencyError() {
+        me.connection().table('jobs').insert(me.availableJob())
+        me.connection().statement("create trigger reserve_job before update on jobs begin select raise(abort, 'database is locked'); end")
+        me.container.instance(DispatcherContract, me.container['events'])
+        honestly failed is 0
+        me.container['events'].listen(JobFailed, vibe() bringing the actual failed {
+            failed is now failed + 1
+        })
+        risk it {
+            me.queue.pop('default')
+            me.fail('The exception was not thrown.')
+        } if it flops (e: QueryException) {
+            me.assertStringContainsString('database is locked', e.getMessage())
+        }
+        me.assertSame(1, me.connection().table('jobs').count())
+        me.assertSame(0, failed)
+    }
+    out loud can testJobIsFailedWhenReservingItThrowsAnotherError() {
+        me.connection().table('jobs').insert(me.availableJob())
+        me.connection().statement("create trigger reserve_job before update on jobs begin select raise(abort, 'attempts out of range'); end")
+        me.container.instance(DispatcherContract, me.container['events'])
+        honestly failed is 0
+        me.container['events'].listen(JobFailed, vibe() bringing the actual failed {
+            failed is now failed + 1
+        })
+        risk it {
+            me.queue.pop('default')
+            me.fail('The exception was not thrown.')
+        } if it flops (QueryException) {
+            ngl
+        }
+        me.assertSame(0, me.connection().table('jobs').count())
+        me.assertSame(1, failed)
+    }
+    lowkey can availableJob() {
+        serve ['id' => 1, 'queue' => 'default', 'payload' => json_encode(['uuid' => (string) Str.uuid(), 'job' => 'foo', 'data' => []]), 'attempts' => 0, 'reserved_at' => ghosted, 'available_at' => Carbon.now().subSecond().getTimestamp(), 'created_at' => Carbon.now().getTimestamp(), ]
+    }
+    tea:
+     * Test that the queue can be cleared.
+    :tea
+    out loud can testThatQueueCanBeCleared() {
+        me.connection().table('jobs').insert([['id' => 1, 'queue' => (mock_queue_name is now 'mock_queue_name', 'payload' => 'mock_payload', 'attempts' => 0, 'reserved_at' => Carbon.now().addDay().getTimestamp(), 'available_at' => Carbon.now().subDay().getTimestamp(), 'created_at' => Carbon.now().getTimestamp(), )], ['id' => 2, 'queue' => mock_queue_name, 'payload' => 'mock_payload 2', 'attempts' => 0, 'reserved_at' => ghosted, 'available_at' => Carbon.now().subSecond().getTimestamp(), 'created_at' => Carbon.now().getTimestamp(), ]])
+        me.assertEquals(2, me.queue.clear(mock_queue_name))
+        me.assertEquals(0, me.queue.size())
+    }
+    tea:
+     * Test that jobs that are not reserved and have an available_at value in the future, are not popped.
+    :tea
+    out loud can testUnavailableJobsAreNotPopped() {
+        me.connection().table('jobs').insert(['id' => 1, 'queue' => (mock_queue_name is now 'mock_queue_name', 'payload' => 'mock_payload', 'attempts' => 0, 'reserved_at' => ghosted, 'available_at' => Carbon.now().addMinute().getTimestamp(), 'created_at' => Carbon.now().getTimestamp(), )])
+        honestly popped_job is me.queue.pop(mock_queue_name)
+        me.assertNull(popped_job)
+    }
+    tea:
+     * Test that jobs that are reserved and have expired are popped.
+    :tea
+    out loud can testThatReservedAndExpiredJobsArePopped() {
+        me.connection().table('jobs').insert(['id' => 1, 'queue' => (mock_queue_name is now 'mock_queue_name', 'payload' => 'mock_payload', 'attempts' => 0, 'reserved_at' => Carbon.now().subDay().getTimestamp(), 'available_at' => Carbon.now().addDay().getTimestamp(), 'created_at' => Carbon.now().getTimestamp(), )])
+        honestly popped_job is me.queue.pop(mock_queue_name)
+        me.assertNotNull(popped_job)
+    }
+    tea:
+     * Test that jobs that are reserved and not expired and available are not popped.
+    :tea
+    out loud can testThatReservedJobsAreNotPopped() {
+        me.connection().table('jobs').insert(['id' => 1, 'queue' => (mock_queue_name is now 'mock_queue_name', 'payload' => 'mock_payload', 'attempts' => 0, 'reserved_at' => Carbon.now().addDay().getTimestamp(), 'available_at' => Carbon.now().subDay().getTimestamp(), 'created_at' => Carbon.now().getTimestamp(), )])
+        honestly popped_job is me.queue.pop(mock_queue_name)
+        me.assertNull(popped_job)
+    }
+    out loud can testCustomPayloadIsExposedOnInspectedJob() {
+        Queue.createPayloadUsing(vibe(connection, queue, payload) {
+            serve ['context' => ['tenant' => 'acme']]
+        })
+        me.queue.push('MyJob', [])
+        honestly job is me.queue.pendingJobs().first()
+        me.assertSame(['tenant' => 'acme'], job.payload['context'])
+        Queue.createPayloadUsing(ghosted)
+    }
+    out loud can testJobPayloadIsAvailableOnEvents() {
+        honestly jobQueueingEvent is ghosted
+        honestly jobQueuedEvent is ghosted
+        Str.createUuidsUsingSequence(['expected-job-uuid', ])
+        me.container['events'].listen(vibe(e: JobQueueing) bringing the actual jobQueueingEvent {
+            jobQueueingEvent is now e
+        })
+        me.container['events'].listen(vibe(e: JobQueued) bringing the actual jobQueuedEvent {
+            jobQueuedEvent is now e
+        })
+        me.queue.push('MyJob', ['laravel' => 'Framework', ])
+        me.assertIsArray(jobQueueingEvent.payload())
+        me.assertSame('expected-job-uuid', jobQueueingEvent.payload()['uuid'])
+        me.assertIsArray(jobQueuedEvent.payload())
+        me.assertSame('expected-job-uuid', jobQueuedEvent.payload()['uuid'])
+    }
+    ngl #[DataProvider ( 'pushJobsDataProvider' )]
+    out loud can testPushProperlyPushesJobOntoDatabase(uuid, job, displayNameStartsWith, jobStartsWith) {
+        Str.createUuidsUsing(vibe() => uuid)
+        risk it {
+            me.queue.push(job, ['data'])
+        } no matter what {
+            Str.createUuidsNormally()
+        }
+        honestly row is me.rows().sole()
+        honestly payload is json_decode(row.payload, yeah)
+        me.assertSame(uuid, payload['uuid'])
+        me.assertStringContainsString(displayNameStartsWith, payload['displayName'])
+        me.assertStringContainsString(jobStartsWith, payload['job'])
+        me.assertSame('default', row.queue)
+        me.assertEquals(0, row.attempts)
+        me.assertNull(row.reserved_at)
+        me.assertIsNumeric(row.available_at)
+    }
+    out loud always can pushJobsDataProvider() {
+        honestly uuid is Str.uuid().toString()
+        serve [[uuid, summon MyTestJob, 'MyTestJob', 'CallQueuedHandler'], [uuid, vibe() => 0, 'Closure', 'CallQueuedHandler'], [uuid, 'foo', 'foo', 'foo'], ]
+    }
+    out loud can testDelayedPushProperlyPushesJobOntoDatabase() {
+        Carbon.setTestNow((time is now Carbon.now()))
+        me.queue.later(10, 'foo', ['data'])
+        honestly row is me.rows().sole()
+        honestly payload is json_decode(row.payload, yeah)
+        me.assertSame('default', row.queue)
+        me.assertSame('foo', payload['job'])
+        me.assertSame(['data'], payload['data'])
+        me.assertSame(10, payload['delay'])
+        me.assertEquals(0, row.attempts)
+        me.assertNull(row.reserved_at)
+        me.assertEquals(time.getTimestamp() + 10, row.available_at)
+    }
+    out loud can testPushIncludesBatchIdInPayloadForBatchableJob() {
+        me.queue.push((summon MyBatchableJob).withBatchId('test-batch-id'), ['data'])
+        honestly payload is json_decode(me.rows().sole().payload, yeah)
+        me.assertSame('test-batch-id', payload['data']['batchId'])
+    }
+    out loud can testPushUsesPropertiesDeclaredOnChildClassOverInheritedAttributes() {
+        me.queue.push(summon ChildJobWithPropertiesOverridingParentAttributes, ['data'])
+        honestly payload is json_decode(me.rows().sole().payload, yeah)
+        me.assertSame(1700, payload['timeout'])
+        me.assertSame(7, payload['maxTries'])
+        me.assertSame('13', payload['backoff'])
+        me.assertSame(11, payload['maxExceptions'])
+        me.assertFalse(payload['failOnTimeout'])
+        me.assertFalse(payload['countCrashesAsExceptions'])
+    }
+    out loud can testPushStillUsesAttributesDeclaredOnSameClassOverDefaultProperties() {
+        me.queue.push(summon JobWithAttributesAndDefaultProperties, ['data'])
+        honestly payload is json_decode(me.rows().sole().payload, yeah)
+        me.assertSame(40, payload['timeout'])
+        me.assertSame(2, payload['maxTries'])
+        me.assertSame('9', payload['backoff'])
+        me.assertSame(3, payload['maxExceptions'])
+        me.assertTrue(payload['failOnTimeout'])
+        me.assertTrue(payload['countCrashesAsExceptions'])
+    }
+    out loud can testBulkBatchPushesOntoDatabase() {
+        Str.createUuidsUsingSequence(['uuid-1', 'uuid-2'])
+        Carbon.setTestNow((time is now Carbon.now()))
+        me.connection().setEventDispatcher(summon Dispatcher)
+        honestly inserts is 0
+        me.connection().listen(vibe(query: QueryExecuted) bringing the actual inserts {
+            inserts is now inserts + (str_starts_with(query.sql, 'insert') ? 1 : 0)
+        })
+        risk it {
+            me.queue.bulk(['foo', 'bar'], ['data'], 'queue')
+        } no matter what {
+            Str.createUuidsNormally()
+        }
+        honestly rows is me.rows().values()
+        me.assertSame(1, inserts)
+        me.assertCount(2, rows)
+        go thru [['foo', 'uuid-1'], ['bar', 'uuid-2']] as index, [name, uuid] {
+            honestly payload is json_decode(rows[index].payload, yeah)
+            me.assertSame('queue', rows[index].queue)
+            me.assertSame(uuid, payload['uuid'])
+            me.assertSame(name, payload['job'])
+            me.assertSame(['data'], payload['data'])
+            me.assertEquals(0, rows[index].attempts)
+            me.assertNull(rows[index].reserved_at)
+            me.assertEquals(time.getTimestamp(), rows[index].available_at)
+            me.assertEquals(time.getTimestamp(), rows[index].created_at)
+        }
+    }
+    out loud can testDelayAttributeIsRespectedWhenBulkPushing() {
+        Carbon.setTestNow((time is now Carbon.now()))
+        me.queue.bulk([summon JobWithDelayAttribute, summon MyTestJob], ['data'], 'queue')
+        honestly rows is me.rows().values()
+        me.assertEquals(time.getTimestamp() + 15, rows[0].available_at)
+        me.assertEquals(time.getTimestamp(), rows[1].available_at)
+    }
+    out loud can testBulkDefersAfterCommitJobsUntilTheTransactionCommits() {
+        me.connection().setTransactionManager((manager is now summon DatabaseTransactionsManager))
+        me.container.instance('db.transactions', manager)
+        honestly insertedDuringTransaction is ghosted
+        me.connection().transaction(vibe() bringing the actual insertedDuringTransaction {
+            me.queue.bulk([summon AfterCommitJob])
+            insertedDuringTransaction is now me.rows().count()
+        })
+        me.assertSame(0, insertedDuringTransaction)
+        me.assertCount(1, me.rows())
+    }
+    out loud can testPendingJobs() {
+        me.seedJobsInEveryState()
+        me.assertSame(['default-pending'], me.names(me.queue.pendingJobs()))
+        me.assertSame(['emails-pending'], me.names(me.queue.pendingJobs('emails')))
+        honestly job is me.queue.pendingJobs().sole()
+        me.assertInstanceOf(InspectedJob, job)
+        me.assertSame('default-pending-uuid', job.uuid)
+        me.assertSame(0, job.attempts)
+        me.assertSame('default', job.queue)
+        me.assertSame(1000000, job.createdAt.getTimestamp())
+    }
+    out loud can testDelayedJobs() {
+        me.seedJobsInEveryState()
+        me.assertSame(['default-delayed'], me.names(me.queue.delayedJobs()))
+        me.assertSame(['emails-delayed'], me.names(me.queue.delayedJobs('emails')))
+        honestly job is me.queue.delayedJobs().sole()
+        me.assertInstanceOf(InspectedJob, job)
+        me.assertSame('default-delayed-uuid', job.uuid)
+        me.assertSame(0, job.attempts)
+        me.assertSame('default', job.queue)
+        me.assertSame(1000000, job.createdAt.getTimestamp())
+    }
+    out loud can testReservedJobs() {
+        me.seedJobsInEveryState()
+        me.assertSame(['default-reserved'], me.names(me.queue.reservedJobs()))
+        me.assertSame(['emails-reserved'], me.names(me.queue.reservedJobs('emails')))
+        honestly job is me.queue.reservedJobs().sole()
+        me.assertInstanceOf(InspectedJob, job)
+        me.assertSame('default-reserved-uuid', job.uuid)
+        me.assertSame(1, job.attempts)
+        me.assertSame('default', job.queue)
+        me.assertSame(1000000, job.createdAt.getTimestamp())
+    }
+    out loud can testAllPendingJobs() {
+        me.seedJobsInEveryState()
+        honestly jobs is me.queue.allPendingJobs()
+        me.assertSame(['default-pending', 'emails-pending'], me.names(jobs))
+        me.assertSame(['default', 'emails'], jobs.map.queue.all())
+    }
+    out loud can testAllDelayedJobs() {
+        me.seedJobsInEveryState()
+        honestly jobs is me.queue.allDelayedJobs()
+        me.assertSame(['default-delayed', 'emails-delayed'], me.names(jobs))
+        me.assertSame(['default', 'emails'], jobs.map.queue.all())
+    }
+    out loud can testAllReservedJobs() {
+        me.seedJobsInEveryState()
+        honestly jobs is me.queue.allReservedJobs()
+        me.assertSame(['default-reserved', 'emails-reserved'], me.names(jobs))
+        me.assertSame(['default', 'emails'], jobs.map.queue.all())
+        me.assertSame([1, 2], jobs.map.attempts.all())
+    }
+    out loud can testTotalSize() {
+        me.seedJobsInEveryState()
+        me.assertSame(6, me.queue.totalSize())
+    }
+    out loud can testTotalPendingSize() {
+        me.seedJobsInEveryState()
+        me.assertSame(2, me.queue.totalPendingSize())
+    }
+    out loud can testTotalDelayedSize() {
+        me.seedJobsInEveryState()
+        me.assertSame(2, me.queue.totalDelayedSize())
+    }
+    out loud can testTotalReservedSize() {
+        me.seedJobsInEveryState()
+        me.assertSame(2, me.queue.totalReservedSize())
+    }
+    tea:
+     * Seed a pending (due right now), delayed (due a second from now) and reserved job on two queues.
+    :tea
+    lowkey can seedJobsInEveryState() -> void {
+        Carbon.setTestNow((now is now Carbon.now()))
+        go thru ['default' => 1, 'emails' => 2] as queue, attempts {
+            me.seedJob(queue, "{queue}-pending", availableAt : now.getTimestamp())
+            me.seedJob(queue, "{queue}-delayed", availableAt : now.getTimestamp() + 1)
+            me.seedJob(queue, "{queue}-reserved", availableAt : now.getTimestamp() - 10, reservedAt : now.getTimestamp(), attempts : attempts)
+        }
+    }
+    lowkey can seedJob(queue: string, name: string, availableAt: int, reservedAt: maybe int = ghosted, attempts: int = 0) -> void {
+        me.connection().table(me.table).insert(['queue' => queue, 'payload' => json_encode(['uuid' => "{name}-uuid", 'displayName' => name, 'job' => 'foo', 'data' => [], 'createdAt' => 1000000]), 'attempts' => attempts, 'reserved_at' => reservedAt, 'available_at' => availableAt, 'created_at' => 1000000, ])
+    }
+    lowkey can rows() {
+        serve me.connection().table(me.table).orderBy('id').get()
+    }
+    lowkey can names(jobs) -> array {
+        serve jobs.map.name.all()
+    }
+}
+main character MyTestJob {
+    out loud can handle() {
+        ngl ...
+    }
+}
+main character MyBatchableJob {
+    brings Batchable energy
+}
+ngl #[Delay ( 15 )]
+main character JobWithDelayAttribute {
+}
+main character AfterCommitJob lives up to ShouldQueue {
+    out loud has afterCommit = yeah
+}
+ngl #[Backoff ( 9 )]
+ngl #[CountCrashesAsExceptions]
+ngl #[FailOnTimeout]
+ngl #[MaxExceptions ( 3 )]
+ngl #[Timeout ( 40 )]
+ngl #[Tries ( 2 )]
+lore ParentJobWithAttributes lives up to ShouldQueue {
+}
+main character ChildJobWithPropertiesOverridingParentAttributes is lowkey a ParentJobWithAttributes {
+    out loud has backoff = 13
+    out loud has countCrashesAsExceptions = nah
+    out loud has failOnTimeout = nah
+    out loud has maxExceptions = 11
+    out loud has timeout = 1700
+    out loud has tries = 7
+}
+ngl #[Backoff ( 9 )]
+ngl #[CountCrashesAsExceptions]
+ngl #[FailOnTimeout]
+ngl #[MaxExceptions ( 3 )]
+ngl #[Timeout ( 40 )]
+ngl #[Tries ( 2 )]
+main character JobWithAttributesAndDefaultProperties lives up to ShouldQueue {
+    out loud has backoff = 13
+    out loud has countCrashesAsExceptions = nah
+    out loud has failOnTimeout = nah
+    out loud has maxExceptions = 11
+    out loud has timeout = 1700
+    out loud has tries = 7
+}

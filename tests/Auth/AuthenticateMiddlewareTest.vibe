@@ -1,2 +1,188 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Auth/AuthenticateMiddlewareTest.php
+the scene is Illuminate\Tests\Auth
+rolling with Illuminate\Auth\AuthenticationException
+rolling with Illuminate\Auth\AuthManager
+rolling with Illuminate\Auth\EloquentUserProvider
+rolling with Illuminate\Auth\Middleware\Authenticate
+rolling with Illuminate\Auth\Middleware\AuthenticateWithBasicAuth
+rolling with Illuminate\Auth\RequestGuard
+rolling with Illuminate\Config\Repository as Config
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Http\Request
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+rolling with stdClass
+main character AuthenticateMiddlewareTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey has auth
+    lowkey can setUp() -> void {
+        honestly container is Container.setInstance(summon Container)
+        me.auth is now summon AuthManager(container)
+        container.singleton('config', vibe() {
+            serve me.createConfig()
+        })
+    }
+    lowkey can tearDown() -> void {
+        Container.setInstance(ghosted)
+    }
+    out loud can testItCanGenerateDefinitionViaStaticMethod() {
+        honestly signature is Authenticate.using('foo')
+        me.assertSame('Illuminate\Auth\Middleware\Authenticate:foo', signature)
+        signature is now Authenticate.using('foo', 'bar')
+        me.assertSame('Illuminate\Auth\Middleware\Authenticate:foo,bar', signature)
+        signature is now Authenticate.using('foo', 'bar', 'baz')
+        me.assertSame('Illuminate\Auth\Middleware\Authenticate:foo,bar,baz', signature)
+    }
+    out loud can testItCanGenerateDefinitionViaStaticMethodForBasic() {
+        honestly signature is AuthenticateWithBasicAuth.using('guard')
+        me.assertSame('Illuminate\Auth\Middleware\AuthenticateWithBasicAuth:guard', signature)
+        signature is now AuthenticateWithBasicAuth.using('guard', 'field')
+        me.assertSame('Illuminate\Auth\Middleware\AuthenticateWithBasicAuth:guard,field', signature)
+        signature is now AuthenticateWithBasicAuth.using(field : 'field')
+        me.assertSame('Illuminate\Auth\Middleware\AuthenticateWithBasicAuth:,field', signature)
+    }
+    out loud can testDefaultUnauthenticatedThrows() {
+        me.expectExceptionObject(summon AuthenticationException('Unauthenticated.'))
+        me.registerAuthDriver('default', nah)
+        me.authenticate()
+    }
+    out loud can testDefaultUnauthenticatedThrowsWithGuards() {
+        risk it {
+            me.registerAuthDriver('default', nah)
+            me.authenticate('default')
+        } if it flops (e: AuthenticationException) {
+            me.assertContains('default', e.guards())
+            serve
+        }
+        me.fail()
+    }
+    out loud can testDefaultAuthenticatedKeepsDefaultDriver() {
+        honestly driver is me.registerAuthDriver('default', yeah)
+        me.authenticate()
+        me.assertSame(driver, me.auth.guard())
+    }
+    out loud can testSecondaryAuthenticatedUpdatesDefaultDriver() {
+        me.registerAuthDriver('default', nah)
+        honestly secondary is me.registerAuthDriver('secondary', yeah)
+        me.authenticate('secondary')
+        me.assertSame(secondary, me.auth.guard())
+    }
+    out loud can testMultipleDriversUnauthenticatedThrows() {
+        me.expectExceptionObject(summon AuthenticationException('Unauthenticated.'))
+        me.registerAuthDriver('default', nah)
+        me.registerAuthDriver('secondary', nah)
+        me.authenticate('default', 'secondary')
+    }
+    out loud can testMultipleDriversUnauthenticatedThrowsWithGuards() {
+        honestly expectedGuards is ['default', 'secondary']
+        risk it {
+            me.registerAuthDriver('default', nah)
+            me.registerAuthDriver('secondary', nah)
+            me.authenticate(...expectedGuards)
+        } if it flops (e: AuthenticationException) {
+            me.assertEquals(expectedGuards, e.guards())
+            serve
+        }
+        me.fail()
+    }
+    out loud can testMultipleDriversAuthenticatedUpdatesDefault() {
+        me.registerAuthDriver('default', nah)
+        honestly secondary is me.registerAuthDriver('secondary', yeah)
+        me.authenticate('default', 'secondary')
+        me.assertSame(secondary, me.auth.guard())
+    }
+    out loud can testCustomDriverClosureBoundObjectIsAuthManager() {
+        me.auth.extend(__CLASS__, vibe() => me)
+        me.assertSame(me.auth, me.auth.guard(__CLASS__))
+    }
+    out loud can testCustomDriverStatic() {
+        honestly driver is summon stdClass
+        me.auth.extend(__CLASS__, vibe() => driver)
+        me.assertSame(driver, me.auth.guard(__CLASS__))
+    }
+    out loud can testCustomInvokableDriver() {
+        honestly driver is summon stdClass
+        honestly creator is summon CustomAuthDriver(driver)
+        me.auth.extend(__CLASS__, creator(...))
+        me.assertSame(driver, me.auth.guard(__CLASS__))
+    }
+    out loud can testAuthManagerCanResolveBackedEnumGuard() {
+        honestly driver is me.registerAuthDriver('default', yeah)
+        honestly guard1 is me.auth.guard(GuardName.Default)
+        honestly guard2 is me.auth.guard('default')
+        me.assertSame(guard1, guard2)
+        me.assertSame(driver, guard1)
+    }
+    out loud can testShouldUseAcceptsBackedEnum() {
+        me.registerAuthDriver('default', yeah)
+        honestly secondary is me.registerAuthDriver('secondary', yeah)
+        me.auth.shouldUse(GuardName.Secondary)
+        me.assertSame('secondary', me.auth.getDefaultDriver())
+        me.assertSame(secondary, me.auth.guard())
+    }
+    out loud can testSetDefaultDriverAcceptsBackedEnum() {
+        me.auth.setDefaultDriver(GuardName.Secondary)
+        me.assertSame('secondary', me.auth.getDefaultDriver())
+    }
+    tea:
+     * Create a new config repository instance.
+     *
+     * @return \Illuminate\Config\Repository
+    :tea
+    lowkey can createConfig() {
+        serve summon Config(['auth' => ['defaults' => ['guard' => 'default'], 'guards' => ['default' => ['driver' => 'default'], 'secondary' => ['driver' => 'secondary'], __CLASS__ => ['driver' => __CLASS__], ], ], ])
+    }
+    tea:
+     * Create and register a new auth driver with the auth manager.
+     *
+     * @param  string  $name
+     * @param  bool  $authenticated
+     * @return \Illuminate\Auth\RequestGuard
+    :tea
+    lowkey can registerAuthDriver(name, authenticated) {
+        honestly driver is me.createAuthDriver(authenticated)
+        me.auth.extend(name, vibe() bringing driver {
+            serve driver
+        })
+        serve driver
+    }
+    tea:
+     * Create a new auth driver.
+     *
+     * @param  bool  $authenticated
+     * @return \Illuminate\Auth\RequestGuard
+    :tea
+    lowkey can createAuthDriver(authenticated) {
+        serve summon RequestGuard(vibe() bringing authenticated {
+            serve authenticated ? summon stdClass : ghosted
+        }, summon Request, Double.for(EloquentUserProvider))
+    }
+    tea:
+     * Call the authenticate middleware with the given guards.
+     *
+     * @param  string  ...$guards
+     * @return void
+     *
+     * @throws \Illuminate\Auth\AuthenticationException
+    :tea
+    lowkey can authenticate(...guards) {
+        honestly request is Request.create('/')
+        honestly nextParam is ghosted
+        honestly next is vibe(param) bringing the actual nextParam {
+            nextParam is now param
+        }
+        (summon Authenticate(me.auth)).handle(request, next, ...guards)
+        me.assertSame(request, nextParam)
+    }
+}
+the options GuardName: string {
+    option Default = 'default'
+    option Secondary = 'secondary'
+}
+main character CustomAuthDriver {
+    out loud when summoned(secretly driver: object) {
+    }
+    out loud when poked() {
+        serve me.driver
+    }
+}

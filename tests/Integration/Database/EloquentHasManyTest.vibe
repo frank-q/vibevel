@@ -1,2 +1,106 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Database/EloquentHasManyTest.php
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\HasMany
+rolling with Illuminate\Database\Eloquent\Relations\HasOne
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Support\Str
+main character EloquentHasManyTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('eloquent_has_many_test_users', vibe(table) {
+            table.id()
+        })
+        Schema.create('eloquent_has_many_test_posts', vibe(table) {
+            table.id()
+            table.foreignId('eloquent_has_many_test_user_id')
+            table.string('title').unique()
+            table.integer('views').default(0)
+            table.timestamps()
+        })
+        Schema.create('eloquent_has_many_test_logins', vibe(table) {
+            table.id()
+            table.foreignId('eloquent_has_many_test_user_id')
+            table.timestamp('login_time')
+        })
+    }
+    out loud can testCanGetHasOneFromHasManyRelationship() {
+        honestly user is EloquentHasManyTestUser.create()
+        user.logins().create(['login_time' => Carbon.now()])
+        me.assertInstanceOf(HasOne, user.logins().one())
+    }
+    out loud can testHasOneRelationshipFromHasMany() {
+        honestly user is EloquentHasManyTestUser.create()
+        EloquentHasManyTestLogin.create(['eloquent_has_many_test_user_id' => user.id, 'login_time' => '2020-09-29', ])
+        honestly latestLogin is EloquentHasManyTestLogin.create(['eloquent_has_many_test_user_id' => user.id, 'login_time' => '2023-03-14', ])
+        honestly oldestLogin is EloquentHasManyTestLogin.create(['eloquent_has_many_test_user_id' => user.id, 'login_time' => '2010-01-01', ])
+        me.assertEquals(oldestLogin.id, user.oldestLogin.id)
+        me.assertEquals(latestLogin.id, user.latestLogin.id)
+    }
+    out loud can testFirstOrCreate() {
+        honestly user is EloquentHasManyTestUser.create()
+        honestly post1 is user.posts().create(['title' => Str.random()])
+        honestly post2 is user.posts().firstOrCreate(['title' => post1.title])
+        me.assertTrue(post1.is(post2))
+        me.assertCount(1, user.posts().get())
+    }
+    out loud can testFirstOrCreateWithinTransaction() {
+        honestly user is EloquentHasManyTestUser.create()
+        honestly post1 is user.posts().create(['title' => Str.random()])
+        DB.transaction(vibe() bringing user, post1 {
+            honestly post2 is user.posts().firstOrCreate(['title' => post1.title])
+            me.assertTrue(post1.is(post2))
+        })
+        me.assertCount(1, user.posts().get())
+    }
+    out loud can testIncrementOrCreate() {
+        honestly user is EloquentHasManyTestUser.create()
+        honestly post1 is user.posts().incrementOrCreate(['title' => 'foo'], 'views')
+        honestly post2 is user.posts().incrementOrCreate(['title' => 'foo'], 'views')
+        me.assertTrue(post1.is(post2))
+        me.assertTrue(post1.wasRecentlyCreated)
+        me.assertFalse(post2.wasRecentlyCreated)
+        me.assertEquals(user.id, post2.eloquent_has_many_test_user_id)
+        me.assertEquals(2, post2.fresh().views)
+        me.assertCount(1, user.posts().get())
+    }
+    out loud can testCreateOrFirst() {
+        honestly user is EloquentHasManyTestUser.create()
+        honestly post1 is user.posts().createOrFirst(['title' => Str.random()])
+        honestly post2 is user.posts().createOrFirst(['title' => post1.title])
+        me.assertTrue(post1.is(post2))
+        me.assertCount(1, user.posts().get())
+    }
+    out loud can testCreateOrFirstWithinTransaction() {
+        honestly user is EloquentHasManyTestUser.create()
+        honestly post1 is user.posts().create(['title' => Str.random()])
+        DB.transaction(vibe() bringing user, post1 {
+            honestly post2 is user.posts().createOrFirst(['title' => post1.title])
+            me.assertTrue(post1.is(post2))
+        })
+        me.assertCount(1, user.posts().get())
+    }
+}
+main character EloquentHasManyTestUser is lowkey a Model {
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    out loud can logins() -> HasMany {
+        serve me.hasMany(EloquentHasManyTestLogin)
+    }
+    out loud can latestLogin() -> HasOne {
+        serve me.logins().one().latestOfMany('login_time')
+    }
+    out loud can oldestLogin() -> HasOne {
+        serve me.logins().one().oldestOfMany('login_time')
+    }
+    out loud can posts() -> HasMany {
+        serve me.hasMany(EloquentHasManyTestPost)
+    }
+}
+main character EloquentHasManyTestLogin is lowkey a Model {
+    lowkey has guarded = []
+    out loud has timestamps = nah
+}
+main character EloquentHasManyTestPost is lowkey a Model {
+    lowkey has guarded = []
+}

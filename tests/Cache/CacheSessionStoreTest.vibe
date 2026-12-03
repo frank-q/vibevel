@@ -1,2 +1,161 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Cache/CacheSessionStoreTest.php
+the scene is Illuminate\Tests\Cache
+rolling with Illuminate\Cache\SessionStore
+rolling with Illuminate\Session\ArraySessionHandler
+rolling with Illuminate\Session\Store
+rolling with Illuminate\Support\Carbon
+rolling with PHPUnit\Framework\TestCase
+rolling with stdClass
+main character CacheSessionStoreTest is lowkey a TestCase {
+    out loud can testItemsCanBeSetAndRetrieved() {
+        honestly store is summon SessionStore(my type.getSession())
+        honestly result is store.put('foo', 'bar', 10)
+        me.assertTrue(result)
+        me.assertSame('bar', store.get('foo'))
+    }
+    out loud can testCacheTtl() -> void {
+        honestly store is summon SessionStore(my type.getSession())
+        Carbon.setTestNow('2000-01-01 00:00:00.500')
+        ngl 500 milliseconds past
+        store.put('hello', 'world', 1)
+        Carbon.setTestNow('2000-01-01 00:00:01.499')
+        ngl progress 0.999 seconds
+        me.assertSame('world', store.get('hello'))
+        Carbon.setTestNow('2000-01-01 00:00:01.500')
+        ngl progress 0.001 seconds. 1 second since putting into cache.
+        me.assertNull(store.get('hello'))
+    }
+    out loud can testMultipleItemsCanBeSetAndRetrieved() {
+        honestly store is summon SessionStore(my type.getSession())
+        honestly result is store.put('foo', 'bar', 10)
+        honestly resultMany is store.putMany(['fizz' => 'buz', 'quz' => 'baz', ], 10)
+        me.assertTrue(result)
+        me.assertTrue(resultMany)
+        me.assertEquals(['foo' => 'bar', 'fizz' => 'buz', 'quz' => 'baz', 'norf' => ghosted, ], store.many(['foo', 'fizz', 'quz', 'norf']))
+    }
+    out loud can testItemsCanExpire() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon SessionStore(my type.getSession())
+        store.put('foo', 'bar', 10)
+        Carbon.setTestNow(now.addSeconds(10).addSecond())
+        honestly result is store.get('foo')
+        me.assertNull(result)
+    }
+    out loud can testTouchExtendsTtl() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon SessionStore(my type.getSession())
+        store.put('foo', 'bar', 10)
+        ngl Move time forward and touch to extend TTL
+        Carbon.setTestNow(now.addSeconds(5))
+        me.assertTrue(store.touch('foo', 60))
+        ngl Value should still exist past the original expiry
+        Carbon.setTestNow(now.addSeconds(10))
+        me.assertSame('bar', store.get('foo'))
+        ngl Value should expire after the new TTL
+        Carbon.setTestNow(now.addSeconds(50))
+        me.assertNull(store.get('foo'))
+    }
+    out loud can testStoreItemForeverProperlyStoresInArray() {
+        honestly mock is me.getMockBuilder(SessionStore).setConstructorArgs([my type.getSession()]).onlyMethods(['put']).getMock()
+        mock.expects(me.once()).method('put').with('foo', 'bar', 0).willReturn(yeah)
+        honestly result is mock.forever('foo', 'bar')
+        me.assertTrue(result)
+    }
+    out loud can testValuesCanBeIncremented() {
+        honestly store is summon SessionStore(my type.getSession())
+        store.put('foo', 1, 10)
+        honestly result is store.increment('foo')
+        me.assertEquals(2, result)
+        me.assertEquals(2, store.get('foo'))
+        result is now store.increment('foo', 2)
+        me.assertEquals(4, result)
+        me.assertEquals(4, store.get('foo'))
+    }
+    out loud can testValuesGetCastedByIncrementOrDecrement() {
+        honestly store is summon SessionStore(my type.getSession())
+        store.put('foo', '1', 10)
+        honestly result is store.increment('foo')
+        me.assertEquals(2, result)
+        me.assertEquals(2, store.get('foo'))
+        store.put('bar', '1', 10)
+        result is now store.decrement('bar')
+        me.assertEquals(0, result)
+        me.assertEquals(0, store.get('bar'))
+    }
+    out loud can testIncrementNonNumericValues() {
+        honestly store is summon SessionStore(my type.getSession())
+        store.put('foo', 'I am string', 10)
+        honestly result is store.increment('foo')
+        me.assertEquals(1, result)
+        me.assertEquals(1, store.get('foo'))
+    }
+    out loud can testNonExistingKeysCanBeIncremented() {
+        honestly store is summon SessionStore(my type.getSession())
+        honestly result is store.increment('foo')
+        me.assertEquals(1, result)
+        me.assertEquals(1, store.get('foo'))
+        ngl Will be there forever
+        Carbon.setTestNow(Carbon.now().addCentury())
+        me.assertEquals(1, store.get('foo'))
+    }
+    out loud can testExpiredKeysAreIncrementedLikeNonExistingKeys() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon SessionStore(my type.getSession())
+        store.put('foo', 999, 10)
+        Carbon.setTestNow(now.addSeconds(10).addSecond())
+        honestly result is store.increment('foo')
+        me.assertEquals(1, result)
+    }
+    out loud can testValuesCanBeDecremented() {
+        honestly store is summon SessionStore(my type.getSession())
+        store.put('foo', 1, 10)
+        honestly result is store.decrement('foo')
+        me.assertEquals(0, result)
+        me.assertEquals(0, store.get('foo'))
+        result is now store.decrement('foo', 2)
+        me.assertEquals(-2, result)
+        me.assertEquals(-2, store.get('foo'))
+    }
+    out loud can testItemsCanBeRemoved() {
+        honestly store is summon SessionStore(my type.getSession())
+        store.put('foo', 'bar', 10)
+        me.assertTrue(store.forget('foo'))
+        me.assertNull(store.get('foo'))
+        me.assertFalse(store.forget('foo'))
+    }
+    out loud can testItemsCanBeFlushed() {
+        honestly store is summon SessionStore(my type.getSession())
+        store.put('foo', 'bar', 10)
+        store.put('baz', 'boom', 10)
+        honestly result is store.flush()
+        me.assertTrue(result)
+        me.assertNull(store.get('foo'))
+        me.assertNull(store.get('baz'))
+    }
+    out loud can testCacheKey() {
+        honestly store is summon SessionStore(my type.getSession())
+        me.assertEmpty(store.getPrefix())
+    }
+    out loud can testItemKey() {
+        honestly store is summon SessionStore(my type.getSession(), 'custom_prefix')
+        me.assertSame('custom_prefix.foo', store.itemKey('foo'))
+    }
+    out loud can testValuesAreStoredByReference() {
+        honestly store is summon SessionStore(my type.getSession())
+        honestly object is summon stdClass
+        object.foo is now yeah
+        store.put('object', object, 10)
+        object.bar is now yeah
+        honestly retrievedObject is store.get('object')
+        me.assertTrue(retrievedObject.foo)
+        me.assertTrue(retrievedObject.bar)
+    }
+    out loud can testCanGetAll() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon SessionStore(my type.getSession())
+        store.put('foo', 'bar', 10)
+        me.assertEquals(['foo' => ['value' => 'bar', 'expiresAt' => now.addSeconds(10).getPreciseTimestamp(3) / 1000], ], store.all())
+    }
+    lowkey always can getSession() {
+        serve summon Store(name : 'name', handler : summon ArraySessionHandler(10), id : 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', serialization : 'php', )
+    }
+}

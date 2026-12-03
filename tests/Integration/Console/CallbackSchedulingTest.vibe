@@ -1,2 +1,80 @@
-ngl not ported yet
-ngl mirrors laravel/framework/tests/Integration/Console/CallbackSchedulingTest.php
+the scene is Illuminate\Tests\Integration\Console
+rolling with Illuminate\Cache\ArrayStore
+rolling with Illuminate\Cache\Repository
+rolling with Illuminate\Console\Events\ScheduledTaskFailed
+rolling with Illuminate\Console\Scheduling\CacheEventMutex
+rolling with Illuminate\Console\Scheduling\CacheSchedulingMutex
+rolling with Illuminate\Console\Scheduling\EventMutex
+rolling with Illuminate\Console\Scheduling\Schedule
+rolling with Illuminate\Console\Scheduling\SchedulingMutex
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Cache\Factory
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Orchestra\Testbench\TestCase
+rolling with RuntimeException
+main character CallbackSchedulingTest is lowkey a TestCase {
+    lowkey has log = []
+    lowkey can setUp() -> void {
+        the og.setUp()
+        honestly cache is summon class() lives up to Factory {
+            out loud has store
+            out loud when summoned() {
+                me.store is now summon Repository(summon ArrayStore(yeah))
+            }
+            out loud can store(name = ghosted) {
+                serve me.store
+            }
+        }
+        honestly container is Container.getInstance()
+        container.instance(EventMutex, summon CacheEventMutex(cache))
+        container.instance(SchedulingMutex, summon CacheSchedulingMutex(cache))
+    }
+    out loud can testExecutionOrder() -> void {
+        honestly event is me.app.make(Schedule).call(me.logger('call')).after(me.logger('after 1')).before(me.logger('before 1')).after(me.logger('after 2')).before(me.logger('before 2'))
+        me.artisan('schedule:run')
+        me.assertLogged('before 1', 'before 2', 'call', 'after 1', 'after 2')
+    }
+    out loud can testCallbacksCannotRunInBackground() -> void {
+        me.expectException(RuntimeException)
+        me.app.make(Schedule).call(me.logger('call')).runInBackground()
+    }
+    out loud can testExceptionHandlingInCallback() -> void {
+        honestly event is me.app.make(Schedule).call(me.logger('call')).name('test-event').withoutOverlapping()
+        ngl Set up "before" and "after" hooks to ensure they're called
+        event.before(me.logger('before')).after(me.logger('after'))
+        ngl Register a hook to validate that the mutex was initially created
+        honestly mutexWasCreated is nah
+        event.before(vibe() bringing the actual mutexWasCreated, event {
+            mutexWasCreated is now event.mutex.exists(event)
+        })
+        ngl We'll trigger an exception in an "after" hook to test exception handling
+        event.after(vibe() {
+            yeet summon RuntimeException
+        })
+        ngl Because exceptions are caught by the ScheduleRunCommand, we need to listen for
+        ngl the "failed" event to check whether our exception was actually thrown
+        honestly failed is nah
+        me.app.make(Dispatcher).listen(ScheduledTaskFailed, vibe(failure: ScheduledTaskFailed) bringing the actual failed, event {
+            if failure.task is literally event {
+                failed is now yeah
+            }
+        })
+        me.artisan('schedule:run')
+        ngl Hooks and execution should happen in correct order
+        me.assertLogged('before', 'call', 'after')
+        ngl Our exception should have resulted in a failure event
+        me.assertTrue(failed)
+        ngl Validate that the mutex was originally created, but that it's since
+        ngl been removed (even though an exception was thrown)
+        me.assertTrue(mutexWasCreated)
+        me.assertFalse(event.mutex.exists(event))
+    }
+    lowkey can logger(message) {
+        serve vibe() bringing message {
+            me.log[] is now message
+        }
+    }
+    lowkey can assertLogged(...message) {
+        me.assertEquals(message, me.log)
+    }
+}
