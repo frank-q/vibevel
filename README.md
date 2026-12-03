@@ -10,7 +10,7 @@ This repository holds:
 - the converter that produced it, in [`tools/`](tools/);
 - the reports from the last conversion run, in [`reports/`](reports/).
 
-The language itself is specified in its own repository: **[frank-q/vibe-spec](https://github.com/frank-q/vibe-spec)**.
+The language itself is specified in its own repository: **[frank-q/vibe](https://github.com/frank-q/vibe)**.
 
 > **Status: a draft port of source text.** Nothing here has been compiled or run. There is no compiler yet, so Laravel's own test suite has not been run against this code. Read [Status](#status) before relying on any of it.
 
@@ -141,4 +141,4 @@ Issues and pull requests are welcome, especially:
 - decisions on the open questions in the spec;
 - ways to get the Laravel suite running against VIBES output.
 
-Please keep changes to the spec in [vibe-spec](https://github.com/frank-q/vibe-spec), and changes to the converter or the port here.
+Please keep changes to the spec in [vibe](https://github.com/frank-q/vibe), and changes to the converter or the port here.
