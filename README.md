@@ -80,13 +80,22 @@ What is not decided yet, and where it is written down: operator precedence for t
 
 ## Repository layout
 
+The top level mirrors [`laravel/framework`](https://github.com/laravel/framework). Every file in that repo, except files and directories whose names start with a dot, has a counterpart here at the same path:
+
+- **A PHP file** `Foo.php` becomes `Foo.vibe`. The ported ones are real VIBES code; the rest are placeholders.
+- **Any other file** `foo.json` becomes `foo.json.vibe`, so the extension stays visible.
+
+A placeholder is two comment lines saying it is not ported and where the original is. Nothing else is in it. Files that were already here (our README, `tools/`, `reports/`) were not overwritten.
+
 ```
-src/Illuminate/   the ported framework, same paths as laravel/framework's src/Illuminate
-tools/port.php    PHP -> VIBES converter (token based; a draft tool, not a parser)
-tools/port-all.php  runs the converter over a whole source tree and reports failures
+src/Illuminate/   ported framework (VIBES), same paths as laravel/framework's src/Illuminate
+tools/            the converter (port.php), the batch driver (port-all.php), and mirror.py
 reports/          output of the last full conversion run
+tests/, types/, config/, ...   placeholders mirroring laravel/framework
 reference/        (not committed) a shallow clone of laravel/framework
 ```
+
+To regenerate the placeholders after the reference clone changes, run `python3 tools/mirror.py`. It never overwrites an existing file.
 
 ## Reproducing the port
 
