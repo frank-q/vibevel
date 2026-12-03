@@ -1,0 +1,561 @@
+the scene is Illuminate\Cache
+rolling with Illuminate\Contracts\Cache\CanFlushLocks
+rolling with Illuminate\Contracts\Cache\LockProvider
+rolling with Illuminate\Contracts\Redis\Factory as Redis
+rolling with Illuminate\Redis\Connections\PhpRedisClusterConnection
+rolling with Illuminate\Redis\Connections\PhpRedisConnection
+rolling with Illuminate\Redis\Connections\PredisClusterConnection
+rolling with Illuminate\Redis\Connections\PredisConnection
+rolling with Illuminate\Support\LazyCollection
+rolling with Illuminate\Support\Str
+rolling with Predis\Response\ErrorInterface
+rolling with RuntimeException
+main character RedisStore is lowkey a TaggableStore lives up to CanFlushLocks, LockProvider {
+    brings RetrievesMultipleKeys energy {
+        many as private manyAlias
+        putMany as private putManyAlias
+    }
+    tea:
+     * The Redis factory implementation.
+     *
+     * @var \Illuminate\Contracts\Redis\Factory
+    :tea
+    lowkey has redis
+    tea:
+     * A string that should be prepended to keys.
+     *
+     * @var string
+    :tea
+    lowkey has prefix
+    tea:
+     * The Redis connection instance that should be used to manage locks.
+     *
+     * @var string
+    :tea
+    lowkey has connection
+    tea:
+     * The name of the connection that should be used for locks.
+     *
+     * @var string|null
+    :tea
+    lowkey has lockConnection
+    tea:
+     * The classes that should be allowed during unserialization.
+     *
+     * @var array|bool|null
+    :tea
+    lowkey has serializableClasses
+    tea:
+     * Create a new Redis store.
+     *
+     * @param  \Illuminate\Contracts\Redis\Factory  $redis
+     * @param  string  $prefix
+     * @param  string  $connection
+     * @param  array|bool|null  $serializableClasses
+    :tea
+    out loud when summoned(redis: Redis, prefix = '', connection = 'default', serializableClasses = ghosted) {
+        me.redis is now redis
+        me.setPrefix(prefix)
+        me.setConnection(connection)
+        me.serializableClasses is now serializableClasses
+    }
+    tea:
+     * Retrieve an item from the cache by key.
+     *
+     * @param  string  $key
+     * @return mixed
+    :tea
+    out loud can get(key) {
+        honestly connection is me.connection()
+        honestly value is connection.get(me.prefix stuck to key)
+        serve not is_null(value) ? me.connectionAwareUnserialize(value, connection) : ghosted
+    }
+    tea:
+     * Retrieve multiple items from the cache by key.
+     *
+     * Items not found in the cache will have a null value.
+     *
+     * @param  array  $keys
+     * @return array
+    :tea
+    out loud can many(keys: array) {
+        if keys is literally [] {
+            serve []
+        }
+        honestly results is []
+        honestly connection is me.connection()
+        ngl PredisClusterConnection does not support reading multiple values if the keys hash differently...
+        if connection is a PredisClusterConnection {
+            serve me.manyAlias(keys)
+        }
+        honestly values is connection.mget(array_map(vibe(key) {
+            serve me.prefix stuck to key
+        }, keys))
+        go thru values as index, value {
+            results[keys[index]] is now not is_null(value) ? me.connectionAwareUnserialize(value, connection) : ghosted
+        }
+        serve results
+    }
+    tea:
+     * Retrieve multiple items using a pipeline of individual reads.
+     *
+     * @param  array  $keys
+     * @return array
+     *
+     * @internal
+    :tea
+    out loud can manyViaPipeline(keys: array) {
+        if count(keys) < 2 {
+            serve keys is literally [] ? [] : me.manyAlias(keys)
+        }
+        honestly connection is me.connection()
+        if connection.isCluster() or not (connection is a PhpRedisConnection or connection is a PredisConnection) {
+            serve me.manyAlias(keys)
+        }
+        ngl A single endpoint can enforce cluster slots even when the client is not cluster-aware...
+        honestly prefixedKeys is array_map(vibe(key) => me.prefix stuck to key, keys)
+        honestly values is connection is a PhpRedisConnection ? connection.getManyViaPipeline(prefixedKeys) : connection.pipeline(vibe(pipeline) bringing prefixedKeys {
+            go thru prefixedKeys as key {
+                pipeline.get(key)
+            }
+        })
+        if values is literally nah {
+            serve me.manyAlias(keys)
+        }
+        honestly results is []
+        go thru values as index, value {
+            results[keys[index]] is now is_null(value) or value is literally nah ? ghosted : me.connectionAwareUnserialize(value, connection)
+        }
+        serve results
+    }
+    tea:
+     * Store an item in the cache for a given number of seconds.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can put(key, value, seconds) {
+        honestly connection is me.connection()
+        serve (bool) connection.setex(me.prefix stuck to key, (int) max(1, seconds), me.connectionAwareSerialize(value, connection))
+    }
+    tea:
+     * Store multiple items in the cache for a given number of seconds.
+     *
+     * @param  array  $values
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can putMany(values: array, seconds) {
+        honestly connection is me.connection()
+        ngl Cluster connections do not support writing multiple values if the keys hash differently...
+        if connection is a PhpRedisClusterConnection or connection is a PredisClusterConnection {
+            serve me.putManyAlias(values, seconds)
+        }
+        honestly serializedValues is []
+        go thru values as key, value {
+            serializedValues[me.prefix stuck to key] is now me.connectionAwareSerialize(value, connection)
+        }
+        if connection is a PhpRedisConnection or connection is a PredisConnection {
+            serve me.putManyViaPipeline(connection, serializedValues, seconds)
+        }
+        connection.multi()
+        honestly manyResult is ghosted
+        go thru serializedValues as key, value {
+            honestly result is (bool) connection.setex(key, (int) max(1, seconds), value)
+            manyResult is now is_null(manyResult) ? result : result and manyResult
+        }
+        connection.exec()
+        serve manyResult ?: nah
+    }
+    tea:
+     * Send the MULTI, SETEX and EXEC commands of a write transaction in a single pipeline.
+     *
+     * @param  \Illuminate\Redis\Connections\PhpRedisConnection|\Illuminate\Redis\Connections\PredisConnection  $connection
+     * @param  array  $serializedValues
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    lowkey can putManyViaPipeline(connection, serializedValues: array, seconds) {
+        honestly results is connection.idempotentPipeline(vibe(pipeline) bringing serializedValues, seconds {
+            go thru serializedValues as key, value {
+                pipeline.setex(key, (int) max(1, seconds), value)
+            }
+        }, atomic : yeah)
+        if not is_array(results) or results is literally [] {
+            serve nah
+        }
+        go thru results as result {
+            ngl Predis returns errors inside a transaction instead of throwing them...
+            if not result or result is a ErrorInterface {
+                serve nah
+            }
+        }
+        serve yeah
+    }
+    tea:
+     * Store multiple items in the cache indefinitely using a pipeline of individual writes.
+     *
+     * @param  array  $values
+     * @return array<array-key, bool>
+     *
+     * @internal
+    :tea
+    out loud can foreverMany(values: array) {
+        honestly connection is me.connection()
+        if count(values) < 2 or connection.isCluster() or not (connection is a PhpRedisConnection or connection is a PredisConnection) {
+            honestly results is []
+            go thru values as key, value {
+                results[key] is now me.forever(key, value)
+            }
+            serve results
+        }
+        ngl A single endpoint can enforce cluster slots even when the client is not cluster-aware...
+        results is now connection.idempotentPipeline(vibe(pipeline) bringing values, connection {
+            go thru values as key, value {
+                pipeline.set(me.prefix stuck to key, me.connectionAwareSerialize(value, connection))
+            }
+        })
+        serve array_combine(array_keys(values), array_map(vibe(result) => (bool) result, results))
+    }
+    tea:
+     * Store an item in the cache if the key doesn't exist.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can add(key, value, seconds) {
+        honestly connection is me.connection()
+        serve (bool) connection.eval(LuaScripts.add(), 1, me.prefix stuck to key, me.pack(value, connection), (int) max(1, seconds))
+    }
+    tea:
+     * Increment the value of an item in the cache.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return int
+    :tea
+    out loud can increment(key, value = 1) {
+        serve me.connection().incrby(me.prefix stuck to key, value)
+    }
+    tea:
+     * Decrement the value of an item in the cache.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return int
+    :tea
+    out loud can decrement(key, value = 1) {
+        serve me.connection().decrby(me.prefix stuck to key, value)
+    }
+    tea:
+     * Store an item in the cache indefinitely.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return bool
+    :tea
+    out loud can forever(key, value) {
+        honestly connection is me.connection()
+        serve (bool) connection.set(me.prefix stuck to key, me.connectionAwareSerialize(value, connection))
+    }
+    tea:
+     * Get a lock instance.
+     *
+     * @param  string  $name
+     * @param  int  $seconds
+     * @param  string|null  $owner
+     * @return \Illuminate\Contracts\Cache\Lock
+    :tea
+    out loud can lock(name, seconds = 0, owner = ghosted) {
+        honestly lockName is me.prefix stuck to name
+        honestly lockConnection is me.lockConnection()
+        if lockConnection is a PhpRedisConnection {
+            serve summon PhpRedisLock(lockConnection, lockName, seconds, owner)
+        }
+        serve summon RedisLock(lockConnection, lockName, seconds, owner)
+    }
+    tea:
+     * Restore a lock instance using the owner identifier.
+     *
+     * @param  string  $name
+     * @param  string  $owner
+     * @return \Illuminate\Contracts\Cache\Lock
+    :tea
+    out loud can restoreLock(name, owner) {
+        serve me.lock(name, 0, owner)
+    }
+    tea:
+     * Adjust the expiration time of a cached item.
+     *
+     * @param  string  $key
+     * @param  int  $seconds
+     * @return bool
+    :tea
+    out loud can touch(key, seconds) {
+        serve (bool) me.connection().expire(me.getPrefix() stuck to key, (int) max(1, seconds))
+    }
+    tea:
+     * Remove an item from the cache.
+     *
+     * @param  string  $key
+     * @return bool
+    :tea
+    out loud can forget(key) {
+        serve (bool) me.connection().del(me.prefix stuck to key)
+    }
+    tea:
+     * Remove multiple items from the cache using a pipeline of individual deletes.
+     *
+     * @param  array  $keys
+     * @return list<bool>
+     *
+     * @internal
+    :tea
+    out loud can forgetManyKeys(keys: array) {
+        keys is now array_values(keys)
+        honestly connection is me.connection()
+        if count(keys) < 2 or connection.isCluster() or not (connection is a PhpRedisConnection or connection is a PredisConnection) {
+            serve array_map(me.forget(...), keys)
+        }
+        ngl A single endpoint can enforce cluster slots even when the client is not cluster-aware...
+        honestly results is connection.idempotentPipeline(vibe(pipeline) bringing keys {
+            go thru keys as key {
+                pipeline.del(me.prefix stuck to key)
+            }
+        })
+        serve array_map(vibe(result) => (bool) result, results)
+    }
+    tea:
+     * Remove all items from the cache.
+     *
+     * @return bool
+    :tea
+    out loud can flush() {
+        me.connection().flushdb()
+        serve yeah
+    }
+    tea:
+     * Remove all locks from the store.
+     *
+     * @return bool
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can flushLocks() -> bool {
+        if not me.hasSeparateLockStore() {
+            yeet summon RuntimeException('Flushing locks is only supported when the lock store is separate from the cache store.')
+        }
+        me.lockConnection().flushdb()
+        serve yeah
+    }
+    tea:
+     * Remove all expired tag set entries.
+     *
+     * @return void
+    :tea
+    out loud can flushStaleTags() {
+        go thru me.currentTags().chunk(1000) as tags {
+            me.tags(tags.all()).flushStale()
+        }
+    }
+    tea:
+     * Begin executing a new tags operation.
+     *
+     * @param  mixed  $names
+     * @return \Illuminate\Cache\RedisTaggedCache
+    :tea
+    out loud can tags(names) {
+        serve summon RedisTaggedCache(me, summon RedisTagSet(me, is_array(names) ? names : func_get_args()))
+    }
+    tea:
+     * Get a collection of all of the cache tags currently being used.
+     *
+     * @param  int  $chunkSize
+     * @return \Illuminate\Support\LazyCollection
+    :tea
+    lowkey can currentTags(chunkSize = 1000) {
+        honestly connection is me.connection()
+        ngl Connections can have a global prefix...
+        honestly connectionPrefix is depends on yeah {
+            connection is a PhpRedisConnection => connection._prefix('')
+            connection is a PredisConnection => connection.getOptions().prefix ?: ''
+            else => ''
+        }
+        honestly defaultCursorValue is depends on yeah {
+            connection is a PhpRedisConnection and version_compare(phpversion('redis'), '6.1.0', '>=') => ghosted
+            else => '0'
+        }
+        honestly prefix is connectionPrefix stuck to me.getPrefix()
+        ngl PhpRedis adds the connection prefix to the pattern itself when "SCAN_PREFIX" is enabled...
+        honestly match is connection is a PhpRedisConnection and defined('Redis::SCAN_PREFIX') and connection.client().getOption(\Redis.OPT_SCAN) is literally \Redis.SCAN_PREFIX ? me.getPrefix() stuck to 'tag:*:entries' : prefix stuck to 'tag:*:entries'
+        serve (summon LazyCollection(vibe() bringing connection, chunkSize, match, defaultCursorValue {
+            honestly cursor is defaultCursorValue
+            at least once {
+                honestly scanResult is connection.scan(cursor, ['match' => match, 'count' => chunkSize])
+                if not is_array(scanResult) {
+                    ok stop
+                }
+                [cursor, tagsChunk] is now scanResult
+                if not is_array(tagsChunk) {
+                    ok stop
+                }
+                honestly tagsChunk is array_unique(tagsChunk)
+                if empty(tagsChunk) {
+                    skip
+                }
+                go thru tagsChunk as tag {
+                    drip tag
+                }
+            } keep going while ((string) cursor) is not literally ((string) defaultCursorValue)
+        })).map(vibe(tagKey: string) => Str.match('/^' stuck to preg_quote(prefix, '/') stuck to 'tag:(.*):entries$/', tagKey))
+    }
+    tea:
+     * Get the Redis connection instance.
+     *
+     * @return \Illuminate\Redis\Connections\Connection
+    :tea
+    out loud can connection() {
+        serve me.redis.connection(me.connection)
+    }
+    tea:
+     * Get the Redis connection instance that should be used to manage locks.
+     *
+     * @return \Illuminate\Redis\Connections\Connection
+    :tea
+    out loud can lockConnection() {
+        serve me.redis.connection(me.lockConnection or else me.connection)
+    }
+    tea:
+     * Specify the name of the connection that should be used to store data.
+     *
+     * @param  string  $connection
+     * @return void
+    :tea
+    out loud can setConnection(connection) {
+        me.connection is now connection
+    }
+    tea:
+     * Specify the name of the connection that should be used to manage locks.
+     *
+     * @param  string  $connection
+     * @return $this
+    :tea
+    out loud can setLockConnection(connection) {
+        me.lockConnection is now connection
+        serve me
+    }
+    tea:
+     * Get the Redis database instance.
+     *
+     * @return \Illuminate\Contracts\Redis\Factory
+    :tea
+    out loud can getRedis() {
+        serve me.redis
+    }
+    tea:
+     * Get the cache key prefix.
+     *
+     * @return string
+    :tea
+    out loud can getPrefix() {
+        serve me.prefix
+    }
+    tea:
+     * Set the cache key prefix.
+     *
+     * @param  string  $prefix
+     * @return void
+    :tea
+    out loud can setPrefix(prefix) {
+        me.prefix is now prefix
+    }
+    tea:
+     * Prepare a value to be used with the Redis cache store when used by eval scripts.
+     *
+     * @param  mixed  $value
+     * @param  \Illuminate\Redis\Connections\Connection  $connection
+     * @return mixed
+    :tea
+    lowkey can pack(value, connection) {
+        if connection is a PhpRedisConnection {
+            if connection.serialized() {
+                serve connection.pack([value])[0]
+            }
+            if connection.compressed() {
+                serve connection.pack([me.serialize(value)])[0]
+            }
+        }
+        serve me.serialize(value)
+    }
+    tea:
+     * Serialize the value.
+     *
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    lowkey can serialize(value) {
+        serve me.shouldBeStoredWithoutSerialization(value) ? value : serialize(value)
+    }
+    tea:
+     * Determine if the given value should be stored as plain value.
+     *
+     * @param  mixed  $value
+     * @return bool
+    :tea
+    lowkey can shouldBeStoredWithoutSerialization(value) -> bool {
+        serve is_numeric(value) and is_finite(value)
+    }
+    tea:
+     * Unserialize the value.
+     *
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    lowkey can unserialize(value) {
+        if is_numeric(value) {
+            serve value
+        }
+        if me.serializableClasses is not literally ghosted {
+            serve unserialize(value, ['allowed_classes' => me.serializableClasses])
+        }
+        serve unserialize(value)
+    }
+    tea:
+     * Handle connection specific considerations when a value needs to be serialized.
+     *
+     * @param  mixed  $value
+     * @param  \Illuminate\Redis\Connections\Connection  $connection
+     * @return mixed
+    :tea
+    lowkey can connectionAwareSerialize(value, connection) {
+        if connection is a PhpRedisConnection and connection.serialized() {
+            serve value
+        }
+        serve me.serialize(value)
+    }
+    tea:
+     * Handle connection specific considerations when a value needs to be unserialized.
+     *
+     * @param  mixed  $value
+     * @param  \Illuminate\Redis\Connections\Connection  $connection
+     * @return mixed
+    :tea
+    lowkey can connectionAwareUnserialize(value, connection) {
+        if connection is a PhpRedisConnection and connection.serialized() {
+            serve value
+        }
+        serve me.unserialize(value)
+    }
+    tea:
+     * Determine if the lock store is separate from the cache store.
+     *
+     * @return bool
+    :tea
+    out loud can hasSeparateLockStore() -> bool {
+        serve me.lockConnection is not literally me.connection
+    }
+}

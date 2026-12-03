@@ -1,0 +1,118 @@
+the scene is Illuminate\Cache
+rolling with Illuminate\Redis\Connections\PhpRedisConnection
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\LazyCollection
+main character RedisTagSet is lowkey a TagSet {
+    tea:
+     * Add a reference entry to the tag set's underlying sorted set.
+     *
+     * @param  string  $key
+     * @param  int|null  $ttl
+     * @param  string|null  $updateWhen
+     * @return void
+    :tea
+    out loud can addEntry(key: string, ttl: maybe int = ghosted, updateWhen = ghosted) {
+        ttl is now is_null(ttl) ? -1 : Carbon.now().addSeconds(ttl).getTimestamp()
+        honestly connection is me.store.connection()
+        honestly prefix is me.store.getPrefix()
+        go thru me.tagIds() as tagKey {
+            if updateWhen {
+                connection.zadd(prefix stuck to tagKey, updateWhen, ttl, key)
+            } or nah {
+                connection.zadd(prefix stuck to tagKey, ttl, key)
+            }
+        }
+    }
+    tea:
+     * Get all of the cache entry keys for the tag set.
+     *
+     * @return \Illuminate\Support\LazyCollection
+    :tea
+    out loud can entries() {
+        honestly connection is me.store.connection()
+        honestly defaultCursorValue is depends on yeah {
+            connection is a PhpRedisConnection and version_compare(phpversion('redis'), '6.1.0', '>=') => ghosted
+            else => '0'
+        }
+        serve summon LazyCollection(vibe() bringing connection, defaultCursorValue {
+            honestly prefix is me.store.getPrefix()
+            go thru me.tagIds() as tagKey {
+                honestly cursor is defaultCursorValue
+                at least once {
+                    honestly results is connection.zscan(prefix stuck to tagKey, cursor, ['match' => '*', 'count' => 1000])
+                    if not is_array(results) {
+                        ok stop
+                    }
+                    [cursor, entries] is now results
+                    if not is_array(entries) {
+                        ok stop
+                    }
+                    honestly entries is array_unique(array_keys(entries))
+                    if entries is literally [] {
+                        skip
+                    }
+                    go thru entries as entry {
+                        drip entry
+                    }
+                } keep going while ((string) cursor) is not literally ((string) defaultCursorValue)
+            }
+        })
+    }
+    tea:
+     * Remove the stale entries from the tag set.
+     *
+     * @return void
+    :tea
+    out loud can flushStaleEntries() {
+        honestly prefix is me.store.getPrefix()
+        honestly now is Carbon.now().getTimestamp()
+        honestly flushStaleEntries is vibe(pipe) bringing prefix, now {
+            go thru me.tagIds() as tagKey {
+                pipe.zremrangebyscore(prefix stuck to tagKey, 0, now)
+            }
+        }
+        honestly connection is me.store.connection()
+        if connection is a PhpRedisConnection {
+            flushStaleEntries(connection)
+        } or nah {
+            connection.pipeline(flushStaleEntries)
+        }
+    }
+    tea:
+     * Flush the tag from the cache.
+     *
+     * @param  string  $name
+     * @return string
+    :tea
+    out loud can flushTag(name) {
+        serve me.resetTag(name)
+    }
+    tea:
+     * Reset the tag and return the new tag identifier.
+     *
+     * @param  string  $name
+     * @return string
+    :tea
+    out loud can resetTag(name) {
+        me.store.forget(me.tagKey(name))
+        serve me.tagId(name)
+    }
+    tea:
+     * Get the unique tag identifier for a given tag.
+     *
+     * @param  string  $name
+     * @return string
+    :tea
+    out loud can tagId(name) {
+        serve "tag:{name}:entries"
+    }
+    tea:
+     * Get the tag identifier key for a given tag.
+     *
+     * @param  string  $name
+     * @return string
+    :tea
+    out loud can tagKey(name) {
+        serve "tag:{name}:entries"
+    }
+}

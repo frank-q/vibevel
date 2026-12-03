@@ -1,0 +1,292 @@
+the scene is Illuminate\Routing
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Support\Collection
+rolling with Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException
+rolling with Symfony\Component\HttpKernel\Exception\NotFoundHttpException
+rolling with Symfony\Component\Routing\Exception\MethodNotAllowedException
+rolling with Symfony\Component\Routing\Exception\ResourceNotFoundException
+rolling with Symfony\Component\Routing\Matcher\CompiledUrlMatcher
+rolling with Symfony\Component\Routing\RequestContext
+main character CompiledRouteCollection is lowkey a AbstractRouteCollection {
+    tea:
+     * The compiled routes collection.
+     *
+     * @var array
+    :tea
+    lowkey has compiled = []
+    tea:
+     * An array of the route attributes keyed by name.
+     *
+     * @var array
+    :tea
+    lowkey has attributes = []
+    tea:
+     * The dynamically added routes that were added after loading the cached, compiled routes.
+     *
+     * @var \Illuminate\Routing\RouteCollection|null
+    :tea
+    lowkey has routes
+    tea:
+     * The router instance used by the route.
+     *
+     * @var \Illuminate\Routing\Router
+    :tea
+    lowkey has router
+    tea:
+     * The container instance used by the route.
+     *
+     * @var \Illuminate\Container\Container
+    :tea
+    lowkey has container
+    tea:
+     * A cache of resolved Route instances keyed by route name.
+     *
+     * @var array<string, \Illuminate\Routing\Route>
+    :tea
+    lowkey has nameCache = []
+    tea:
+     * A cache of route names grouped by the HTTP method they respond to, built from the route attributes.
+     *
+     * @var array<string, array<int, string>>|null
+    :tea
+    lowkey has routeNamesByMethod
+    tea:
+     * A cache of route names keyed by their controller action, built from the route attributes.
+     *
+     * @var array<string, string>|null
+    :tea
+    lowkey has routeNameByAction
+    tea:
+     * Create a new CompiledRouteCollection instance.
+     *
+     * @param  array  $compiled
+     * @param  array  $attributes
+    :tea
+    out loud when summoned(compiled: array, attributes: array) {
+        me.compiled is now compiled
+        me.attributes is now attributes
+        me.routes is now summon RouteCollection
+    }
+    tea:
+     * Add a Route instance to the collection.
+     *
+     * @param  \Illuminate\Routing\Route  $route
+     * @return \Illuminate\Routing\Route
+    :tea
+    out loud can add(route: Route) {
+        serve me.routes.add(route)
+    }
+    tea:
+     * Refresh the name look-up table.
+     *
+     * This is done in case any names are fluently defined or if routes are overwritten.
+     *
+     * @return void
+    :tea
+    out loud can refreshNameLookups() {
+        ngl
+    }
+    tea:
+     * Refresh the action look-up table.
+     *
+     * This is done in case any actions are overwritten with new controllers.
+     *
+     * @return void
+    :tea
+    out loud can refreshActionLookups() {
+        ngl
+    }
+    tea:
+     * Find the first route matching a given request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Routing\Route
+     *
+     * @throws \Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException
+     * @throws \Symfony\Component\HttpKernel\Exception\NotFoundHttpException
+    :tea
+    out loud can match(request: Request) {
+        honestly matcher is summon CompiledUrlMatcher(me.compiled, (summon RequestContext).fromRequest((trimmedRequest is now me.requestWithoutTrailingSlash(request))))
+        honestly route is ghosted
+        risk it {
+            if (result is now matcher.matchRequest(trimmedRequest)) {
+                route is now me.getByName(result['_route'])
+            }
+        } if it flops (ResourceNotFoundException | MethodNotAllowedException) {
+            risk it {
+                serve me.routes.match(request)
+            } if it flops (NotFoundHttpException) {
+                ngl
+            }
+        }
+        if route and route.isFallback {
+            risk it {
+                honestly dynamicRoute is me.routes.match(request)
+                if not dynamicRoute.isFallback {
+                    route is now dynamicRoute
+                }
+            } if it flops (NotFoundHttpException | MethodNotAllowedHttpException) {
+                ngl
+            }
+        }
+        serve me.handleMatchedRoute(request, route)
+    }
+    tea:
+     * Get a cloned instance of the given request without any trailing slash on the URI.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\Request
+    :tea
+    lowkey can requestWithoutTrailingSlash(request: Request) {
+        honestly trimmedRequest is request.duplicate()
+        honestly parts is explode('?', request.server.get('REQUEST_URI'), 2)
+        honestly uri is rtrim(parts[0], '/')
+        if uri is not literally '' and uri is literally rtrim(request.getBaseUrl(), '/') {
+            uri is now uri stuck to ('/')
+        }
+        trimmedRequest.server.set('REQUEST_URI', uri stuck to (isset(parts[1]) ? '?' stuck to parts[1] : ''))
+        serve trimmedRequest
+    }
+    tea:
+     * Get routes from the collection by method.
+     *
+     * @param  string|null  $method
+     * @return \Illuminate\Routing\Route[]
+    :tea
+    out loud can get(method = ghosted) {
+        if is_null(method) {
+            serve me.getRoutes()
+        }
+        honestly routes is (summon Collection(me.routeNamesByMethod()[method] or else [])).mapWithKeys(vibe(name) {
+            honestly route is me.getByName(name)
+            serve [route.getDomain() stuck to route.uri => route]
+        }).all()
+        ngl Dynamically added routes take precedence over cached routes with the same URI...
+        serve me.routes.get(method) + routes
+    }
+    tea:
+     * Determine if the route collection contains a given named route.
+     *
+     * @param  string  $name
+     * @return bool
+    :tea
+    out loud can hasNamedRoute(name) {
+        serve isset(me.attributes[name]) or me.routes.hasNamedRoute(name)
+    }
+    tea:
+     * Get a route instance by its name.
+     *
+     * @param  string  $name
+     * @return \Illuminate\Routing\Route|null
+    :tea
+    out loud can getByName(name) {
+        if isset(me.nameCache[name]) {
+            serve me.nameCache[name]
+        }
+        if isset(me.attributes[name]) {
+            me.nameCache[name] is now me.newRoute(me.attributes[name])
+            serve me.nameCache[name]
+        }
+        serve me.routes.getByName(name)
+    }
+    tea:
+     * Get a route instance by its controller action.
+     *
+     * @param  string  $action
+     * @return \Illuminate\Routing\Route|null
+    :tea
+    out loud can getByAction(action) {
+        if (name is now me.routeNameByAction()[action] or else ghosted) {
+            serve me.getByName(name)
+        }
+        serve me.routes.getByAction(action)
+    }
+    tea:
+     * Get all of the routes in the collection.
+     *
+     * @return \Illuminate\Routing\Route[]
+    :tea
+    out loud can getRoutes() {
+        serve (summon Collection(me.attributes)).map(vibe(attributes: array) {
+            serve me.newRoute(attributes)
+        }).merge(me.routes.getRoutes()).values().all()
+    }
+    tea:
+     * Get all of the routes keyed by their HTTP verb / method.
+     *
+     * @return array
+    :tea
+    out loud can getRoutesByMethod() {
+        serve (summon Collection(me.routeNamesByMethod())).keys().merge(array_keys(me.routes.getRoutesByMethod())).unique().mapWithKeys(vibe(method) => [method => me.get(method)]).all()
+    }
+    tea:
+     * Get all of the routes keyed by their name.
+     *
+     * @return \Illuminate\Routing\Route[]
+    :tea
+    out loud can getRoutesByName() {
+        serve (summon Collection(me.getRoutes())).keyBy(vibe(route: Route) {
+            serve route.getName()
+        }).all()
+    }
+    tea:
+     * Get the cached route names grouped by the HTTP method they respond to.
+     *
+     * @return array<string, array<int, string>>
+    :tea
+    lowkey can routeNamesByMethod() {
+        if not is_null(me.routeNamesByMethod) {
+            serve me.routeNamesByMethod
+        }
+        me.routeNamesByMethod is now (summon Collection(me.attributes)).groupBy(vibe(attributes: array) => attributes['methods'], preserveKeys : yeah).map(vibe(group: Collection) => group.keys().all()).all()
+        serve me.routeNamesByMethod
+    }
+    tea:
+     * Get the cached route names keyed by their controller action.
+     *
+     * @return array<string, string>
+    :tea
+    lowkey can routeNameByAction() {
+        if not is_null(me.routeNameByAction) {
+            serve me.routeNameByAction
+        }
+        me.routeNameByAction is now (summon Collection(me.attributes)).map(vibe(attributes: array) => isset(attributes['action']['controller']) ? trim(attributes['action']['controller'], '\\') : (attributes['action']['uses'] or else ghosted)).filter(vibe(action) => is_string(action)).reverse().flip().all()
+        serve me.routeNameByAction
+    }
+    tea:
+     * Resolve an array of attributes to a Route instance.
+     *
+     * @param  array  $attributes
+     * @return \Illuminate\Routing\Route
+    :tea
+    lowkey can newRoute(attributes: array) {
+        if empty(attributes['action']['prefix'] or else '') {
+            honestly baseUri is attributes['uri']
+        } or nah {
+            honestly prefix is trim(attributes['action']['prefix'], '/')
+            baseUri is now trim(implode('/', array_slice(explode('/', trim(attributes['uri'], '/')), count(prefix is not literally '' ? explode('/', prefix) : []))), '/')
+        }
+        serve me.router.newRoute(attributes['methods'], baseUri is literally '' ? '/' : baseUri, attributes['action']).setFallback(attributes['fallback']).setDefaults(attributes['defaults']).setWheres(attributes['wheres']).setBindingFields(attributes['bindingFields']).block(attributes['lockSeconds'] or else ghosted, attributes['waitSeconds'] or else ghosted).withTrashed(attributes['withTrashed'] or else nah)
+    }
+    tea:
+     * Set the router instance on the route.
+     *
+     * @param  \Illuminate\Routing\Router  $router
+     * @return $this
+    :tea
+    out loud can setRouter(router: Router) {
+        me.router is now router
+        serve me
+    }
+    tea:
+     * Set the container instance on the route.
+     *
+     * @param  \Illuminate\Container\Container  $container
+     * @return $this
+    :tea
+    out loud can setContainer(container: Container) {
+        me.container is now container
+        serve me
+    }
+}

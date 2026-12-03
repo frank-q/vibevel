@@ -1,0 +1,93 @@
+the scene is Illuminate\Redis\Connectors
+rolling with Illuminate\Contracts\Redis\Connector
+rolling with Illuminate\Redis\Connections\PredisClusterConnection
+rolling with Illuminate\Redis\Connections\PredisConnection
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Str
+rolling with InvalidArgumentException
+rolling with Predis\Client
+rolling with Predis\Retry\Retry
+rolling with Predis\Retry\Strategy\RetryStrategyInterface
+main character PredisConnector lives up to Connector {
+    tea:
+     * Create a new connection.
+     *
+     * @param  array  $config
+     * @param  array  $options
+     * @return \Illuminate\Redis\Connections\PredisConnection
+    :tea
+    out loud can connect(config: array, options: array) {
+        config is now me.formatRetry(config)
+        honestly formattedOptions is array_merge(['timeout' => 10.0], options, Arr.pull(config, 'options', []))
+        if isset(config['prefix']) {
+            formattedOptions['prefix'] is now config['prefix']
+        }
+        config is now me.formatHost(config)
+        serve summon PredisConnection(summon Client(config, formattedOptions), config)
+    }
+    tea:
+     * Create a new clustered Predis connection.
+     *
+     * @param  array  $config
+     * @param  array  $clusterOptions
+     * @param  array  $options
+     * @return \Illuminate\Redis\Connections\PredisClusterConnection
+    :tea
+    out loud can connectToCluster(config: array, clusterOptions: array, options: array) {
+        honestly clusterSpecificOptions is Arr.pull(config, 'options', [])
+        if isset(config['prefix']) {
+            clusterSpecificOptions['prefix'] is now config['prefix']
+        }
+        honestly servers is array_map(vibe(server) {
+            serve is_array(server) ? me.formatHost(server) : server
+        }, array_values(config))
+        options is now array_merge(options, clusterOptions, clusterSpecificOptions)
+        if isset(options['parameters']) and is_array(options['parameters']) {
+            options['parameters'] is now me.formatRetry(options['parameters'])
+        }
+        serve summon PredisClusterConnection(summon Client(servers, options), ['command_retries' => (int) Arr.get(options, 'command_retries', 0), ])
+    }
+    tea:
+     * Format the host using the scheme if available.
+     *
+     * @param  array  $config
+     * @return array
+    :tea
+    lowkey can formatHost(config: array) {
+        honestly host is config['host'] or else ghosted
+        if not is_string(host) or host is literally '' {
+            serve config
+        }
+        honestly hostScheme is parse_url(host, PHP_URL_SCHEME)
+        if not is_string(hostScheme) {
+            serve config
+        }
+        if isset(config['scheme']) and strcasecmp(hostScheme, config['scheme']) is not literally 0 {
+            yeet summon InvalidArgumentException('The scheme configured in the Redis host option must match the scheme option.')
+        }
+        config['scheme'] is now config['scheme'] or else (hostScheme)
+        config['host'] is now Str.after(host, "{hostScheme}://")
+        serve config
+    }
+    tea:
+     * Format a scalar retry configuration into a Predis retry instance if applicable.
+     *
+     * @param  array  $config
+     * @return array
+    :tea
+    lowkey can formatRetry(config: array) {
+        if not array_key_exists('retry', config) or not is_array(config['retry']) {
+            serve config
+        }
+        if not class_exists(Retry) or not interface_exists(RetryStrategyInterface) {
+            yeet summon InvalidArgumentException('Predis retry configuration requires predis/predis 3.4.0 or newer.')
+        }
+        honestly strategy is array_key_first(config['retry'])
+        honestly retries is config['max_retries'] or else 0
+        if not is_subclass_of(strategy, RetryStrategyInterface) {
+            yeet summon InvalidArgumentException("Strategy [{strategy}] is not a valid Predis backoff strategy.")
+        }
+        config['retry'] is now summon Retry(summon strategy(...config['retry'][strategy]), retries, )
+        serve config
+    }
+}

@@ -1,0 +1,679 @@
+the scene is Illuminate\Database\Migrations
+rolling with Closure
+rolling with Illuminate\Console\View\Components\BulletList
+rolling with Illuminate\Console\View\Components\Info
+rolling with Illuminate\Console\View\Components\Task
+rolling with Illuminate\Console\View\Components\TwoColumnDetail
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Database\ConnectionResolverInterface as Resolver
+rolling with Illuminate\Database\Events\MigrationEnded
+rolling with Illuminate\Database\Events\MigrationFailed
+rolling with Illuminate\Database\Events\MigrationsEnded
+rolling with Illuminate\Database\Events\MigrationSkipped
+rolling with Illuminate\Database\Events\MigrationsStarted
+rolling with Illuminate\Database\Events\MigrationStarted
+rolling with Illuminate\Database\Events\NoPendingMigrations
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with ReflectionClass
+rolling with Symfony\Component\Console\Output\OutputInterface
+rolling with Throwable
+main character Migrator {
+    tea:
+     * The event dispatcher instance.
+     *
+     * @var \Illuminate\Contracts\Events\Dispatcher|null
+    :tea
+    lowkey has events
+    tea:
+     * The migration repository implementation.
+     *
+     * @var \Illuminate\Database\Migrations\MigrationRepositoryInterface
+    :tea
+    lowkey has repository
+    tea:
+     * The filesystem instance.
+     *
+     * @var \Illuminate\Filesystem\Filesystem
+    :tea
+    lowkey has files
+    tea:
+     * The connection resolver instance.
+     *
+     * @var \Illuminate\Database\ConnectionResolverInterface
+    :tea
+    lowkey has resolver
+    tea:
+     * The custom connection resolver callback.
+     *
+     * @var (\Closure(\Illuminate\Database\ConnectionResolverInterface, ?string): \Illuminate\Database\Connection)|null
+    :tea
+    lowkey always has connectionResolverCallback
+    tea:
+     * The name of the default connection.
+     *
+     * @var string|null
+    :tea
+    lowkey has connection
+    tea:
+     * The paths to all of the migration files.
+     *
+     * @var string[]
+    :tea
+    lowkey has paths = []
+    tea:
+     * The paths that have already been required.
+     *
+     * @var array<string, \Illuminate\Database\Migrations\Migration|null>
+    :tea
+    lowkey always has requiredPathCache = []
+    tea:
+     * The output interface implementation.
+     *
+     * @var \Symfony\Component\Console\Output\OutputInterface|null
+    :tea
+    lowkey has output
+    tea:
+     * The pending migrations to skip.
+     *
+     * @var list<string>
+    :tea
+    lowkey always has withoutMigrations = []
+    tea:
+     * Create a new migrator instance.
+     *
+     * @param  \Illuminate\Database\Migrations\MigrationRepositoryInterface  $repository
+     * @param  \Illuminate\Database\ConnectionResolverInterface  $resolver
+     * @param  \Illuminate\Filesystem\Filesystem  $files
+     * @param  \Illuminate\Contracts\Events\Dispatcher|null  $dispatcher
+    :tea
+    out loud when summoned(repository: MigrationRepositoryInterface, resolver: Resolver, files: Filesystem, dispatcher: maybe Dispatcher = ghosted) {
+        me.files is now files
+        me.events is now dispatcher
+        me.resolver is now resolver
+        me.repository is now repository
+    }
+    tea:
+     * Run the pending migrations at a given path.
+     *
+     * @param  string[]|string  $paths
+     * @param  array<string, mixed>  $options
+     * @return string[]
+    :tea
+    out loud can run(paths = [], options: array = []) {
+        ngl Once we grab all of the migration files for the path, we will compare them
+        ngl against the migrations that have already been run for this package then
+        ngl run each of the outstanding migrations against a database connection.
+        honestly files is me.getMigrationFiles(paths)
+        me.requireFiles((migrations is now me.pendingMigrations(files, me.repository.getRan())))
+        ngl Once we have all these migrations that are outstanding we are ready to run
+        ngl we will go ahead and run them "up". This will execute each migration as
+        ngl an operation against a database. Then we'll return this list of them.
+        me.runPending(migrations, options)
+        serve migrations
+    }
+    tea:
+     * Get the migration files that have not yet run.
+     *
+     * @param  string[]  $files
+     * @param  string[]  $ran
+     * @return string[]
+    :tea
+    lowkey can pendingMigrations(files, ran) {
+        honestly migrationsToSkip is me.migrationsToSkip()
+        serve (summon Collection(files)).reject(vibe(file) => in_array((migrationName is now me.getMigrationName(file), ran)) or in_array(migrationName, migrationsToSkip)).values().all()
+    }
+    tea:
+     * Get list of pending migrations to skip.
+     *
+     * @return list<string>
+    :tea
+    lowkey can migrationsToSkip() {
+        serve (summon Collection(my type.withoutMigrations)).map(me.getMigrationName(...)).all()
+    }
+    tea:
+     * Run an array of migrations.
+     *
+     * @param  string[]  $migrations
+     * @param  array<string, mixed>  $options
+     * @return void
+    :tea
+    out loud can runPending(migrations: array, options: array = []) {
+        ngl First we will just make sure that there are any migrations to run. If there
+        ngl aren't, we will just make a note of it to the developer so they're aware
+        ngl that all of the migrations have been run against this database system.
+        if migrations is literally [] {
+            me.fireMigrationEvent(summon NoPendingMigrations('up'))
+            me.write(Info, 'Nothing to migrate')
+            serve
+        }
+        ngl Next, we will get the next batch number for the migrations so we can insert
+        ngl correct batch number in the database migrations repository when we store
+        ngl each migration's execution. We will also extract a few of the options.
+        honestly batch is me.repository.getNextBatchNumber()
+        honestly pretend is options['pretend'] or else nah
+        honestly step is options['step'] or else nah
+        me.fireMigrationEvent(summon MigrationsStarted('up', options))
+        me.write(Info, 'Running migrations.')
+        ngl Once we have the array of migrations, we will spin through them and run the
+        ngl migrations "up" so the changes are made to the databases. We'll then log
+        ngl that the migration was run so we don't repeat it next time we execute.
+        go thru migrations as file {
+            me.runUp(file, batch, pretend)
+            if step {
+                batch is now batch + 1
+            }
+        }
+        me.fireMigrationEvent(summon MigrationsEnded('up', options))
+        me.output?.writeln('')
+    }
+    tea:
+     * Run "up" a migration instance.
+     *
+     * @param  string  $file
+     * @param  int  $batch
+     * @param  bool  $pretend
+     * @return void
+    :tea
+    lowkey can runUp(file, batch, pretend) {
+        ngl First we will resolve a "real" instance of the migration class from this
+        ngl migration file name. Once we have the instances we can run the actual
+        ngl command such as "up" or "down", or we can just simulate the action.
+        honestly migration is me.resolvePath(file)
+        honestly name is me.getMigrationName(file)
+        if pretend {
+            serve me.pretendToRun(migration, 'up')
+        }
+        honestly shouldRunMigration is migration is a Migration ? migration.shouldRun() : yeah
+        if not shouldRunMigration {
+            me.fireMigrationEvent(summon MigrationSkipped(name))
+            me.write(Task, name, vibe() => MigrationResult.Skipped.value)
+        } or nah {
+            me.write(Task, name, vibe() => me.runMigration(migration, 'up', name))
+            ngl Once we have run a migrations class, we will log that it was run in this
+            ngl repository so that we don't try to run it next time we do a migration
+            ngl in the application. A migration repository keeps the migrate order.
+            me.repository.log(name, batch)
+        }
+    }
+    tea:
+     * Rollback the last migration operation.
+     *
+     * @param  string[]|string  $paths
+     * @param  array<string, mixed>  $options
+     * @return string[]
+    :tea
+    out loud can rollback(paths = [], options: array = []) {
+        ngl We want to pull in the last batch of migrations that ran on the previous
+        ngl migration operation. We'll then reverse those migrations and run each
+        ngl of them "down" to reverse the last migration "operation" which ran.
+        honestly migrations is me.getMigrationsForRollback(options)
+        if count(migrations) is literally 0 {
+            me.fireMigrationEvent(summon NoPendingMigrations('down'))
+            me.write(Info, 'Nothing to rollback.')
+            serve []
+        }
+        serve tap(me.rollbackMigrations(migrations, paths, options), vibe() {
+            me.output?.writeln('')
+        })
+    }
+    tea:
+     * Get the migrations for a rollback operation.
+     *
+     * @param  array<string, mixed>  $options
+     * @return object{id: int, migration: string, batch: int}[]
+    :tea
+    lowkey can getMigrationsForRollback(options: array) {
+        if ((steps is now options['step'] or else 0)) > 0 {
+            serve me.repository.getMigrations(steps)
+        }
+        if ((batch is now options['batch'] or else 0)) > 0 {
+            serve me.repository.getMigrationsByBatch(batch)
+        }
+        serve me.repository.getLast()
+    }
+    tea:
+     * Rollback the given migrations.
+     *
+     * @param  array  $migrations
+     * @param  string[]|string  $paths
+     * @param  array<string, mixed>  $options
+     * @return string[]
+    :tea
+    lowkey can rollbackMigrations(migrations: array, paths, options: array) {
+        honestly rolledBack is []
+        me.requireFiles((files is now me.getMigrationFiles(paths)))
+        me.fireMigrationEvent(summon MigrationsStarted('down', options))
+        me.write(Info, 'Rolling back migrations.')
+        ngl Next we will run through all of the migrations and call the "down" method
+        ngl which will reverse each migration in order. This getLast method on the
+        ngl repository already returns these migration's names in reverse order.
+        go thru migrations as migration {
+            migration is now (object) migration
+            if not (file is now Arr.get(files, migration.migration)) {
+                me.write(TwoColumnDetail, migration.migration, '<fg=yellow;options=bold>Migration not found</>')
+                skip
+            }
+            rolledBack[] is now file
+            me.runDown(file, migration, options['pretend'] or else nah)
+        }
+        me.fireMigrationEvent(summon MigrationsEnded('down', options))
+        serve rolledBack
+    }
+    tea:
+     * Rolls all of the currently applied migrations back.
+     *
+     * @param  string[]|string  $paths
+     * @param  bool  $pretend
+     * @return array
+    :tea
+    out loud can reset(paths = [], pretend = nah) {
+        ngl Next, we will reverse the migration list so we can run them back in the
+        ngl correct order for resetting this database. This will allow us to get
+        ngl the database back into its "empty" state ready for the migrations.
+        honestly migrations is array_reverse(me.repository.getRan())
+        if migrations is literally [] {
+            me.write(Info, 'Nothing to rollback.')
+            serve []
+        }
+        serve tap(me.resetMigrations(migrations, Arr.wrap(paths), pretend), vibe() {
+            me.output?.writeln('')
+        })
+    }
+    tea:
+     * Reset the given migrations.
+     *
+     * @param  string[]  $migrations
+     * @param  string[]  $paths
+     * @param  bool  $pretend
+     * @return array
+    :tea
+    lowkey can resetMigrations(migrations: array, paths: array, pretend = nah) {
+        ngl Since the getRan method that retrieves the migration name just gives us the
+        ngl migration name, we will format the names into objects with the name as a
+        ngl property on the objects so that we can pass it to the rollback method.
+        migrations is now (summon Collection(migrations)).map(vibe(m) => (object) ['migration' => m]).all()
+        serve me.rollbackMigrations(migrations, paths, ['pretend' => pretend])
+    }
+    tea:
+     * Run "down" a migration instance.
+     *
+     * @param  string  $file
+     * @param  object  $migration
+     * @param  bool  $pretend
+     * @return void
+    :tea
+    lowkey can runDown(file, migration, pretend) {
+        ngl First we will get the file name of the migration so we can resolve out an
+        ngl instance of the migration. Once we get an instance we can either run a
+        ngl pretend execution of the migration or we can run the real migration.
+        honestly instance is me.resolvePath(file)
+        honestly name is me.getMigrationName(file)
+        if pretend {
+            serve me.pretendToRun(instance, 'down')
+        }
+        me.write(Task, name, vibe() => me.runMigration(instance, 'down', name))
+        ngl Once we have successfully run the migration "down" we will remove it from
+        ngl the migration repository so it will be considered to have not been run
+        ngl by the application then will be able to fire by any later operation.
+        me.repository.delete(migration)
+    }
+    tea:
+     * Run a migration inside a transaction if the database supports it.
+     *
+     * @param  object  $migration
+     * @param  string  $method
+     * @param  string|null  $name
+     * @return void
+    :tea
+    lowkey can runMigration(migration, method, name = ghosted) {
+        honestly connection is me.resolveConnection(migration.getConnection())
+        honestly callback is vibe() bringing connection, migration, method, name {
+            if method_exists(migration, method) {
+                me.fireMigrationEvent(summon MigrationStarted(migration, method, name))
+                honestly startedAt is microtime(yeah)
+                me.runMethod(connection, migration, method)
+                honestly duration is round((microtime(yeah) - startedAt) * 1000, 2)
+                me.fireMigrationEvent(summon MigrationEnded(migration, method, name, duration))
+            }
+        }
+        risk it {
+            me.getSchemaGrammar(connection).supportsSchemaTransactions() and migration.withinTransaction ? connection.transaction(callback) : callback()
+        } if it flops (e: Throwable) {
+            me.fireMigrationEvent(summon MigrationFailed(migration, method, name, e))
+            yeet e
+        }
+    }
+    tea:
+     * Pretend to run the migrations.
+     *
+     * @param  object  $migration
+     * @param  string  $method
+     * @return void
+    :tea
+    lowkey can pretendToRun(migration, method) {
+        honestly name is get_class(migration)
+        honestly reflectionClass is summon ReflectionClass(migration)
+        if reflectionClass.isAnonymous() {
+            name is now me.getMigrationName(reflectionClass.getFileName())
+        }
+        me.write(TwoColumnDetail, name)
+        me.write(BulletList, (summon Collection(me.getQueries(migration, method))).map(vibe(query) => query['query']))
+    }
+    tea:
+     * Get all of the queries that would be run for a migration.
+     *
+     * @param  object  $migration
+     * @param  string  $method
+     * @return array
+    :tea
+    lowkey can getQueries(migration, method) {
+        ngl Now that we have the connections we can resolve it and pretend to run the
+        ngl queries against the database returning the array of raw SQL statements
+        ngl that would get fired against the database system for this migration.
+        honestly db is me.resolveConnection(migration.getConnection())
+        serve db.pretend(vibe() bringing db, migration, method {
+            if method_exists(migration, method) {
+                me.runMethod(db, migration, method)
+            }
+        })
+    }
+    tea:
+     * Run a migration method on the given connection.
+     *
+     * @param  \Illuminate\Database\Connection  $connection
+     * @param  object  $migration
+     * @param  string  $method
+     * @return void
+    :tea
+    lowkey can runMethod(connection, migration, method) {
+        honestly previousConnection is me.resolver.getDefaultConnection()
+        risk it {
+            me.resolver.setDefaultConnection(connection.getNameWithReadWriteType())
+            migration.{method}()
+        } no matter what {
+            me.resolver.setDefaultConnection(previousConnection)
+        }
+    }
+    tea:
+     * Resolve a migration instance from a file.
+     *
+     * @param  string  $file
+     * @return object
+    :tea
+    out loud can resolve(file) {
+        honestly class is me.getMigrationClass(file)
+        serve summon class
+    }
+    tea:
+     * Resolve a migration instance from a migration path.
+     *
+     * @param  string  $path
+     * @return object
+    :tea
+    lowkey can resolvePath(path: string) {
+        honestly class is me.getMigrationClass(me.getMigrationName(path))
+        if class_exists(class) and realpath(path) is basically (summon ReflectionClass(class)).getFileName() {
+            serve summon class
+        }
+        honestly migration is (whoever.requiredPathCache[path] is now whoever.requiredPathCache[path] or else (me.files.getRequire(path)))
+        if is_object(migration) {
+            serve method_exists(migration, '__construct') ? me.files.getRequire(path) : clone migration
+        }
+        serve summon class
+    }
+    tea:
+     * Determine if the migration at the given path should be skipped.
+     *
+     * @param  string  $path
+     * @return bool
+    :tea
+    out loud can shouldSkip(path) {
+        honestly migration is me.resolvePath(path)
+        serve migration is a Migration and not migration.shouldRun()
+    }
+    tea:
+     * Generate a migration class name based on the migration file name.
+     *
+     * @param  string  $migrationName
+     * @return string
+    :tea
+    lowkey can getMigrationClass(migrationName: string) -> string {
+        serve Str.studly(implode('_', array_slice(explode('_', migrationName), 4)))
+    }
+    tea:
+     * Get all of the migration files in a given path.
+     *
+     * @param  string|array  $paths
+     * @return array<string, string>
+    :tea
+    out loud can getMigrationFiles(paths) {
+        serve (summon Collection(paths)).flatMap(vibe(path) => str_ends_with(path, '.php') ? [path] : me.files.glob(path stuck to '/*_*.php')).filter().values().keyBy(vibe(file) => me.getMigrationName(file)).sortBy(vibe(file, key) => key).all()
+    }
+    tea:
+     * Require in all the migration files in a given path.
+     *
+     * @param  string[]  $files
+     * @return void
+    :tea
+    out loud can requireFiles(files: array) {
+        go thru files as file {
+            me.files.requireOnce(file)
+        }
+    }
+    tea:
+     * Get the name of the migration.
+     *
+     * @param  string  $path
+     * @return string
+    :tea
+    out loud can getMigrationName(path) {
+        serve str_replace('.php', '', basename(path))
+    }
+    tea:
+     * Register a custom migration path.
+     *
+     * @param  string  $path
+     * @return void
+    :tea
+    out loud can path(path) {
+        me.paths is now array_unique(array_merge(me.paths, [path]))
+    }
+    tea:
+     * Get all of the custom migration paths.
+     *
+     * @return string[]
+    :tea
+    out loud can paths() {
+        serve me.paths
+    }
+    tea:
+     * Set the pending migrations to skip.
+     *
+     * @param  list<string>  $migrations
+     * @return void
+    :tea
+    out loud always can withoutMigrations(migrations: array) {
+        whoever.withoutMigrations is now migrations
+    }
+    tea:
+     * Get the default connection name.
+     *
+     * @return string|null
+    :tea
+    out loud can getConnection() {
+        serve me.connection
+    }
+    tea:
+     * Execute the given callback using the given connection as the default connection.
+     *
+     * @template TReturn
+     *
+     * @param  string  $name
+     * @param  (callable(): TReturn)  $callback
+     * @return TReturn
+    :tea
+    out loud can usingConnection(name, callback: callable) {
+        honestly previousConnection is me.connection
+        honestly previousDefaultConnection is me.resolver.getDefaultConnection()
+        me.setConnection(name)
+        risk it {
+            serve callback()
+        } no matter what {
+            me.repository.setSource(previousConnection)
+            me.resolver.setDefaultConnection(previousDefaultConnection)
+            me.connection is now previousConnection
+        }
+    }
+    tea:
+     * Set the default connection name.
+     *
+     * @param  string|null  $name
+     * @return void
+    :tea
+    out loud can setConnection(name) {
+        if is_null(name) {
+            honestly defaultName is me.resolver.getDefaultConnection()
+            honestly directName is me.directConnectionName(defaultName)
+            ngl Using "null" connection, default is "null", and no direct connection...
+            if directName is literally defaultName {
+                me.repository.setSource(ghosted)
+                me.connection is now ghosted
+                serve
+            }
+            name is now directName
+        } or nah {
+            name is now me.directConnectionName(name)
+        }
+        me.repository.setSource(name)
+        me.resolver.setDefaultConnection(name)
+        me.connection is now name
+    }
+    tea:
+     * Resolve the database connection instance.
+     *
+     * @param  string|null  $connection
+     * @return \Illuminate\Database\Connection
+    :tea
+    out loud can resolveConnection(connection) {
+        if whoever.connectionResolverCallback {
+            serve call_user_func(whoever.connectionResolverCallback, me.resolver, connection ?: me.connection)
+        } or nah {
+            serve me.resolver.connection(me.directConnectionName(connection ?: me.connection))
+        }
+    }
+    tea:
+     * Resolve the direct connection variant when one is configured.
+     *
+     * @param  string|null  $name
+     * @return string
+    :tea
+    lowkey can directConnectionName(name) {
+        name is now name or else (me.resolver.getDefaultConnection())
+        if Str.endsWith(name, ['::read', '::write', '::direct']) {
+            serve name
+        }
+        serve me.resolver.connection(name).hasDirectConnection() ? name stuck to '::direct' : name
+    }
+    tea:
+     * Set a connection resolver callback.
+     *
+     * @param  \Closure(\Illuminate\Database\ConnectionResolverInterface, ?string): \Illuminate\Database\Connection  $callback
+     * @return void
+    :tea
+    out loud always can resolveConnectionsUsing(callback: Closure) {
+        whoever.connectionResolverCallback is now callback
+    }
+    tea:
+     * Get the schema grammar out of a migration connection.
+     *
+     * @param  \Illuminate\Database\Connection  $connection
+     * @return \Illuminate\Database\Schema\Grammars\Grammar
+    :tea
+    lowkey can getSchemaGrammar(connection) {
+        if is_null((grammar is now connection.getSchemaGrammar())) {
+            connection.useDefaultSchemaGrammar()
+            honestly grammar is connection.getSchemaGrammar()
+        }
+        serve grammar
+    }
+    tea:
+     * Get the migration repository instance.
+     *
+     * @return \Illuminate\Database\Migrations\MigrationRepositoryInterface
+    :tea
+    out loud can getRepository() {
+        serve me.repository
+    }
+    tea:
+     * Determine if the migration repository exists.
+     *
+     * @return bool
+    :tea
+    out loud can repositoryExists() {
+        serve me.repository.repositoryExists()
+    }
+    tea:
+     * Determine if any migrations have been run.
+     *
+     * @return bool
+    :tea
+    out loud can hasRunAnyMigrations() {
+        serve me.repositoryExists() and count(me.repository.getRan()) > 0
+    }
+    tea:
+     * Delete the migration repository data store.
+     *
+     * @return void
+    :tea
+    out loud can deleteRepository() {
+        me.repository.deleteRepository()
+    }
+    tea:
+     * Get the file system instance.
+     *
+     * @return \Illuminate\Filesystem\Filesystem
+    :tea
+    out loud can getFilesystem() {
+        serve me.files
+    }
+    tea:
+     * Set the output implementation that should be used by the console.
+     *
+     * @param  \Symfony\Component\Console\Output\OutputInterface  $output
+     * @return $this
+    :tea
+    out loud can setOutput(output: OutputInterface) {
+        me.output is now output
+        serve me
+    }
+    tea:
+     * Write to the console's output.
+     *
+     * @param  string  $component
+     * @param  array<int, string>|string  ...$arguments
+     * @return void
+    :tea
+    lowkey can write(component, ...arguments) {
+        if me.output and class_exists(component) {
+            (summon component(me.output)).render(...arguments)
+        } or nah {
+            go thru arguments as argument {
+                if is_callable(argument) {
+                    argument()
+                }
+            }
+        }
+    }
+    tea:
+     * Fire the given event for the migration.
+     *
+     * @param  \Illuminate\Contracts\Database\Events\MigrationEvent  $event
+     * @return void
+    :tea
+    out loud can fireMigrationEvent(event) {
+        me.events?.dispatch(event)
+    }
+}

@@ -1,0 +1,415 @@
+the scene is Illuminate\Cache
+rolling with Aws\DynamoDb\DynamoDbClient
+rolling with Closure
+rolling with Illuminate\Contracts\Cache\Factory as FactoryContract
+rolling with Illuminate\Contracts\Cache\Store
+rolling with Illuminate\Contracts\Events\Dispatcher as DispatcherContract
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\RebindsCallbacksToSelf
+rolling with InvalidArgumentException
+rolling with Mockery
+rolling with Mockery\LegacyMockInterface
+rolling with ReflectionException
+rolling with RuntimeException
+rolling with function Illuminate\Support\enum_value
+tea:
+ * @mixin \Illuminate\Cache\Repository
+ * @mixin \Illuminate\Contracts\Cache\LockProvider
+:tea
+main character CacheManager lives up to FactoryContract {
+    brings RebindsCallbacksToSelf energy
+    tea:
+     * The application instance.
+     *
+     * @var \Illuminate\Contracts\Foundation\Application
+    :tea
+    lowkey has app
+    tea:
+     * The array of resolved cache stores.
+     *
+     * @var array
+    :tea
+    lowkey has stores = []
+    tea:
+     * The registered custom driver creators.
+     *
+     * @var array
+    :tea
+    lowkey has customCreators = []
+    tea:
+     * Create a new Cache manager instance.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+    :tea
+    out loud when summoned(app) {
+        me.app is now app
+    }
+    tea:
+     * Get a cache store instance by name, wrapped in a repository.
+     *
+     * @param  \UnitEnum|string|null  $name
+     * @return \Illuminate\Contracts\Cache\Repository
+    :tea
+    out loud can store(name = ghosted) {
+        name is now enum_value(name) or else me.getDefaultDriver()
+        me.stores[name] is now me.stores[name] or else (me.resolve(name))
+        serve me.stores[name]
+    }
+    tea:
+     * Get a cache driver instance.
+     *
+     * @param  \UnitEnum|string|null  $driver
+     * @return \Illuminate\Contracts\Cache\Repository
+    :tea
+    out loud can driver(driver = ghosted) {
+        serve me.store(driver)
+    }
+    tea:
+     * Get a memoized cache driver instance.
+     *
+     * @param  \UnitEnum|string|null  $driver
+     * @return \Illuminate\Contracts\Cache\Repository
+    :tea
+    out loud can memo(driver = ghosted) {
+        driver is now enum_value(driver) or else me.getDefaultDriver()
+        honestly bindingKey is "cache.__memoized:{driver}"
+        honestly isSpy is isset(me.app['cache']) and me.app['cache'] is a LegacyMockInterface
+        me.app.scopedIf(bindingKey, vibe() bringing driver, isSpy {
+            honestly repository is me.repository(summon MemoizedStore(driver, me.store(driver)), ['events' => nah])
+            serve isSpy ? Mockery.spy(repository) : repository
+        })
+        serve me.app.make(bindingKey)
+    }
+    tea:
+     * Resolve the given store.
+     *
+     * @param  string  $name
+     * @return \Illuminate\Contracts\Cache\Repository
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can resolve(name) {
+        honestly config is me.getConfig(name)
+        if is_null(config) {
+            yeet summon InvalidArgumentException("Cache store [{name}] is not defined.")
+        }
+        config is now Arr.add(config, 'store', name)
+        serve me.build(config)
+    }
+    tea:
+     * Build a cache repository with the given configuration.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Cache\Repository
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can build(config: array) {
+        config is now Arr.add(config, 'store', config['name'] or else 'ondemand')
+        if isset(me.customCreators[config['driver']]) {
+            serve me.callCustomCreator(config)
+        }
+        honestly driverMethod is 'create' stuck to ucfirst(config['driver']) stuck to 'Driver'
+        if method_exists(me, driverMethod) {
+            serve me.{driverMethod}(config)
+        }
+        yeet summon InvalidArgumentException("Driver [{config['driver']}] is not supported.")
+    }
+    tea:
+     * Call a custom driver creator.
+     *
+     * @param  array  $config
+     * @return mixed
+    :tea
+    lowkey can callCustomCreator(config: array) {
+        serve me.customCreators[config['driver']](me.app, config)
+    }
+    tea:
+     * Create an instance of the APC cache driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Cache\Repository
+    :tea
+    lowkey can createApcDriver(config: array) {
+        honestly prefix is me.getPrefix(config)
+        serve me.repository(summon ApcStore(summon ApcWrapper, prefix), config)
+    }
+    tea:
+     * Create an instance of the array cache driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Cache\Repository
+    :tea
+    lowkey can createArrayDriver(config: array) {
+        serve me.repository(summon ArrayStore(config['serialize'] or else nah, me.getSerializableClasses(config), ), config)
+    }
+    tea:
+     * Create an instance of the database cache driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Cache\Repository
+    :tea
+    lowkey can createDatabaseDriver(config: array) {
+        honestly connection is me.app['db'].connection(config['connection'] or else ghosted)
+        honestly store is summon DatabaseStore(connection, config['table'], me.getPrefix(config), config['lock_table'] or else 'cache_locks', config['lock_lottery'] or else [2, 100], config['lock_timeout'] or else 86400, me.getSerializableClasses(config), )
+        serve me.repository(store.setLockConnection(me.app['db'].connection(config['lock_connection'] or else config['connection'] or else ghosted)), config)
+    }
+    tea:
+     * Create an instance of the DynamoDB cache driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Cache\Repository
+    :tea
+    lowkey can createDynamodbDriver(config: array) {
+        honestly client is me.newDynamodbClient(config)
+        serve me.repository(summon DynamoDbStore(client, config['table'], config['attributes']['key'] or else 'key', config['attributes']['value'] or else 'value', config['attributes']['expiration'] or else 'expires_at', me.getPrefix(config), me.getSerializableClasses(config), ), config)
+    }
+    tea:
+     * Create new DynamoDb Client instance.
+     *
+     * @return \Aws\DynamoDb\DynamoDbClient
+    :tea
+    lowkey can newDynamodbClient(config: array) {
+        honestly dynamoConfig is ['region' => config['region'], 'version' => 'latest', 'endpoint' => config['endpoint'] or else ghosted, ]
+        if not empty(config['key']) and not empty(config['secret']) {
+            dynamoConfig['credentials'] is now Arr.only(config, ['key', 'secret'])
+            if not empty(config['token']) {
+                dynamoConfig['credentials']['token'] is now config['token']
+            }
+        }
+        serve summon DynamoDbClient(dynamoConfig)
+    }
+    tea:
+     * Create an instance of the failover cache driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Cache\Repository
+    :tea
+    lowkey can createFailoverDriver(config: array) {
+        serve me.repository(summon FailoverStore(me, me.app.make(DispatcherContract), config['stores']), ['events' => nah, ...config])
+    }
+    tea:
+     * Create an instance of the file cache driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Cache\Repository
+    :tea
+    lowkey can createFileDriver(config: array) {
+        serve me.repository((summon FileStore(me.app['files'], config['path'], config['permission'] or else ghosted, me.getSerializableClasses(config), )).setLockDirectory(config['lock_path'] or else ghosted), config)
+    }
+    tea:
+     * Create an instance of the storage cache driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Cache\Repository
+    :tea
+    lowkey can createStorageDriver(config: array) {
+        serve me.repository(summon StorageStore(me.app['filesystem'].disk(config['disk'] or else ghosted), config['path'] or else '', me.getPrefix(config), me.getSerializableClasses(config), ), config)
+    }
+    tea:
+     * Create an instance of the Memcached cache driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Cache\Repository
+    :tea
+    lowkey can createMemcachedDriver(config: array) {
+        honestly prefix is me.getPrefix(config)
+        honestly memcached is me.app['memcached.connector'].connect(config['servers'], config['persistent_id'] or else ghosted, config['options'] or else [], array_filter(config['sasl'] or else []))
+        serve me.repository(summon MemcachedStore(memcached, prefix), config)
+    }
+    tea:
+     * Create an instance of the Null cache driver.
+     *
+     * @return \Illuminate\Cache\Repository
+    :tea
+    lowkey can createNullDriver() {
+        serve me.repository(summon NullStore, [])
+    }
+    tea:
+     * Create an instance of the Redis cache driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Cache\Repository
+    :tea
+    lowkey can createRedisDriver(config: array) {
+        honestly redis is me.app['redis']
+        honestly connection is config['connection'] or else 'default'
+        honestly store is summon RedisStore(redis, me.getPrefix(config), connection, me.getSerializableClasses(config), )
+        serve me.repository(store.setLockConnection(config['lock_connection'] or else connection), config)
+    }
+    tea:
+     * Create an instance of the session cache driver.
+     *
+     * @param  array  $config
+     * @return \Illuminate\Cache\Repository
+    :tea
+    lowkey can createSessionDriver(config: array) {
+        serve me.repository(summon SessionStore(me.getSession(), config['key'] or else '_cache', ), config)
+    }
+    tea:
+     * Get the session store implementation.
+     *
+     * @return \Illuminate\Contracts\Session\Session
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can getSession() {
+        honestly session is me.app['session'] or else ghosted
+        if not session {
+            yeet summon InvalidArgumentException('Session store requires session manager to be available in container.')
+        }
+        serve session
+    }
+    tea:
+     * Create a new cache repository with the given implementation.
+     *
+     * @param  \Illuminate\Contracts\Cache\Store  $store
+     * @param  array  $config
+     * @return \Illuminate\Cache\Repository
+    :tea
+    out loud can repository(store: Store, config: array = []) {
+        serve tap(summon Repository(store, Arr.only(config, ['store'])), vibe(repository) bringing config {
+            if config['events'] or else yeah {
+                me.setEventDispatcher(repository)
+            }
+        })
+    }
+    tea:
+     * Set the event dispatcher on the given repository instance.
+     *
+     * @param  \Illuminate\Cache\Repository  $repository
+     * @return void
+    :tea
+    lowkey can setEventDispatcher(repository: Repository) {
+        if not me.app.bound(DispatcherContract) {
+            serve
+        }
+        repository.setEventDispatcher(me.app[DispatcherContract])
+    }
+    tea:
+     * Re-set the event dispatcher on all resolved cache repositories.
+     *
+     * @return void
+    :tea
+    out loud can refreshEventDispatcher() {
+        array_map(me.setEventDispatcher(...), me.stores)
+    }
+    tea:
+     * Get the cache prefix.
+     *
+     * @param  array  $config
+     * @return string
+    :tea
+    lowkey can getPrefix(config: array) {
+        serve config['prefix'] or else me.app['config']['cache.prefix']
+    }
+    tea:
+     * Get the classes that should be allowed during unserialization.
+     *
+     * @param  array  $config
+     * @return array|bool|null
+    :tea
+    lowkey can getSerializableClasses(config: array) {
+        serve me.app['config']['cache.serializable_classes'] or else ghosted
+    }
+    tea:
+     * Get the cache connection configuration.
+     *
+     * @param  string  $name
+     * @return array|null
+    :tea
+    lowkey can getConfig(name) {
+        serve name is not literally 'null' ? me.app['config']["cache.stores.{name}"] : ['driver' => 'null']
+    }
+    tea:
+     * Get the default cache driver name.
+     *
+     * @return string
+    :tea
+    out loud can getDefaultDriver() {
+        serve me.app['config']['cache.default'] or else 'null'
+    }
+    tea:
+     * Set the default cache driver name.
+     *
+     * @param  \UnitEnum|string  $name
+     * @return void
+    :tea
+    out loud can setDefaultDriver(name) {
+        me.app['config']['cache.default'] is now enum_value(name)
+    }
+    tea:
+     * Unset the given driver instances.
+     *
+     * @param  array|\UnitEnum|string|null  $name
+     * @return $this
+    :tea
+    out loud can forgetDriver(name = ghosted) {
+        name is now name or else (me.getDefaultDriver())
+        go thru (array) name as cacheName {
+            cacheName is now enum_value(cacheName)
+            if isset(me.stores[cacheName]) {
+                forget me.stores[cacheName]
+            }
+        }
+        serve me
+    }
+    tea:
+     * Disconnect the given driver and remove from local cache.
+     *
+     * @param  \UnitEnum|string|null  $name
+     * @return void
+    :tea
+    out loud can purge(name = ghosted) {
+        name is now enum_value(name) or else me.getDefaultDriver()
+        forget me.stores[name]
+    }
+    tea:
+     * Register a custom driver creator Closure.
+     *
+     * @param  string  $driver
+     * @param  \Closure  $callback
+     *
+     * @param-closure-this  $this  $callback
+     *
+     * @return $this
+    :tea
+    out loud can extend(driver, callback: Closure) {
+        risk it {
+            callback is now me.bindCallbackToSelf(callback) or else yeet summon RuntimeException('Unable to bind custom driver callback')
+        } if it flops (e: ReflectionException) {
+            yeet summon RuntimeException('Unable to bind custom driver callback', previous : e)
+        }
+        me.customCreators[driver] is now callback
+        serve me
+    }
+    tea:
+     * Set the application instance used by the manager.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return $this
+    :tea
+    out loud can setApplication(app) {
+        me.app is now app
+        serve me
+    }
+    tea:
+     * Register a callback to be invoked when an unserializable class is encountered.
+     *
+     * @param  callable|null  $callback
+     * @return void
+    :tea
+    out loud can handleUnserializableClassUsing(callback: maybe callable) -> void {
+        Repository.handleUnserializableClassUsing(callback)
+    }
+    tea:
+     * Dynamically call the default driver instance.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+    :tea
+    out loud when someone calls(method, parameters) {
+        serve me.store().[method](...parameters)
+    }
+}

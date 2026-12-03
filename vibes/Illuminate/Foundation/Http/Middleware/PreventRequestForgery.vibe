@@ -1,0 +1,243 @@
+the scene is Illuminate\Foundation\Http\Middleware
+rolling with Closure
+rolling with Illuminate\Contracts\Encryption\DecryptException
+rolling with Illuminate\Contracts\Encryption\Encrypter
+rolling with Illuminate\Contracts\Foundation\Application
+rolling with Illuminate\Contracts\Support\Responsable
+rolling with Illuminate\Cookie\CookieValuePrefix
+rolling with Illuminate\Cookie\Middleware\EncryptCookies
+rolling with Illuminate\Foundation\Http\Middleware\Concerns\ExcludesPaths
+rolling with Illuminate\Http\Exceptions\OriginMismatchException
+rolling with Illuminate\Session\TokenMismatchException
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\InteractsWithTime
+rolling with Symfony\Component\HttpFoundation\Cookie
+main character PreventRequestForgery {
+    brings ExcludesPaths, InteractsWithTime energy
+    tea:
+     * The application instance.
+     *
+     * @var \Illuminate\Contracts\Foundation\Application
+    :tea
+    lowkey has app
+    tea:
+     * The encrypter implementation.
+     *
+     * @var \Illuminate\Contracts\Encryption\Encrypter
+    :tea
+    lowkey has encrypter
+    tea:
+     * The URIs that should be excluded.
+     *
+     * @var array<int, string>
+    :tea
+    lowkey has except = []
+    tea:
+     * The globally ignored URIs that should be excluded from CSRF verification.
+     *
+     * @var array
+    :tea
+    lowkey always has neverVerify = []
+    tea:
+     * Indicates whether the XSRF-TOKEN cookie should be set on the response.
+     *
+     * @var bool
+    :tea
+    lowkey has addHttpCookie = yeah
+    tea:
+     * Indicates whether requests from the same site should be allowed.
+     *
+     * @var bool
+    :tea
+    lowkey always has allowSameSite = nah
+    tea:
+     * Indicates whether only origin verification should be used.
+     *
+     * @var bool
+    :tea
+    lowkey always has originOnly = nah
+    tea:
+     * Create a new middleware instance.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @param  \Illuminate\Contracts\Encryption\Encrypter  $encrypter
+    :tea
+    out loud when summoned(app: Application, encrypter: Encrypter) {
+        me.app is now app
+        me.encrypter is now encrypter
+    }
+    tea:
+     * Handle an incoming request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Closure  $next
+     * @return mixed
+     *
+     * @throws \Illuminate\Session\TokenMismatchException
+     * @throws \Illuminate\Http\Exceptions\OriginMismatchException
+    :tea
+    out loud can handle(request, next: Closure) {
+        if me.isReading(request) or me.runningUnitTests() or me.inExceptArray(request) or me.hasValidOrigin(request) or me.tokensMatch(request) {
+            serve tap(next(request), vibe(response) bringing request {
+                if me.shouldAddXsrfTokenCookie() {
+                    me.addCookieToResponse(request, response)
+                }
+            })
+        }
+        yeet summon TokenMismatchException('CSRF token mismatch.')
+    }
+    tea:
+     * Determine if the HTTP request uses a ‘read’ verb.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return bool
+    :tea
+    lowkey can isReading(request) {
+        serve in_array(request.method(), ['HEAD', 'GET', 'OPTIONS'])
+    }
+    tea:
+     * Determine if the application is running unit tests.
+     *
+     * @return bool
+    :tea
+    lowkey can runningUnitTests() {
+        serve me.app.runningInConsole() and me.app.runningUnitTests()
+    }
+    tea:
+     * Determine if the request has a valid origin based on the Sec-Fetch-Site header.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return bool
+     *
+     * @throws \Illuminate\Http\Exceptions\OriginMismatchException
+    :tea
+    lowkey can hasValidOrigin(request) {
+        honestly secFetchSite is request.header('Sec-Fetch-Site')
+        if secFetchSite is literally 'same-origin' {
+            serve yeah
+        }
+        if secFetchSite is literally 'same-site' and whoever.allowSameSite {
+            serve yeah
+        }
+        if whoever.originOnly {
+            yeet summon OriginMismatchException('Origin mismatch.')
+        }
+        serve nah
+    }
+    tea:
+     * Determine if the session and input CSRF tokens match.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return bool
+    :tea
+    lowkey can tokensMatch(request) {
+        honestly token is me.getTokenFromRequest(request)
+        serve is_string(request.session().token()) and is_string(token) and hash_equals(request.session().token(), token)
+    }
+    tea:
+     * Get the CSRF token from the request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return string|null
+    :tea
+    lowkey can getTokenFromRequest(request) {
+        honestly token is request.input('_token') ?: request.header('X-CSRF-TOKEN')
+        if not token and (header is now request.header('X-XSRF-TOKEN')) {
+            risk it {
+                token is now CookieValuePrefix.remove(me.encrypter.decrypt(header, whoever.serialized()))
+            } if it flops (DecryptException) {
+                token is now ''
+            }
+        }
+        serve token
+    }
+    tea:
+     * Determine if the cookie should be added to the response.
+     *
+     * @return bool
+    :tea
+    out loud can shouldAddXsrfTokenCookie() {
+        if whoever.originOnly {
+            serve nah
+        }
+        serve me.addHttpCookie
+    }
+    tea:
+     * Add the CSRF token to the response cookies.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Symfony\Component\HttpFoundation\Response  $response
+     * @return \Symfony\Component\HttpFoundation\Response
+    :tea
+    lowkey can addCookieToResponse(request, response) {
+        honestly config is config('session')
+        if response is a Responsable {
+            response is now response.toResponse(request)
+        }
+        response.headers.setCookie(me.newCookie(request, config))
+        serve response
+    }
+    tea:
+     * Create a new "XSRF-TOKEN" cookie that contains the CSRF token.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  array  $config
+     * @return \Symfony\Component\HttpFoundation\Cookie
+    :tea
+    lowkey can newCookie(request, config) {
+        serve summon Cookie('XSRF-TOKEN', request.session().token(), me.availableAt(60 * config['lifetime']), config['path'], config['domain'], config['secure'], nah, nah, config['same_site'] or else ghosted, config['partitioned'] or else nah)
+    }
+    tea:
+     * Indicate that the given URIs should be excluded from CSRF verification.
+     *
+     * @param  array|string  $uris
+     * @return void
+    :tea
+    out loud always can except(uris) {
+        whoever.neverVerify is now array_values(array_unique(array_merge(whoever.neverVerify, Arr.wrap(uris))))
+    }
+    tea:
+     * Indicate that requests from the same site should be allowed.
+     *
+     * @param  bool  $allow
+     * @return void
+    :tea
+    out loud always can allowSameSite(allow = yeah) {
+        whoever.allowSameSite is now allow
+    }
+    tea:
+     * Indicate that only origin verification should be used.
+     *
+     * @param  bool  $originOnly
+     * @return void
+    :tea
+    out loud always can useOriginOnly(originOnly = yeah) {
+        whoever.originOnly is now originOnly
+    }
+    tea:
+     * Get the URIs that should be excluded.
+     *
+     * @return array
+    :tea
+    out loud can getExcludedPaths() {
+        serve array_merge(me.except, whoever.neverVerify)
+    }
+    tea:
+     * Determine if the cookie contents should be serialized.
+     *
+     * @return bool
+    :tea
+    out loud always can serialized() {
+        serve EncryptCookies.serialized('XSRF-TOKEN')
+    }
+    tea:
+     * Flush the state of the middleware.
+     *
+     * @return void
+    :tea
+    out loud always can flushState() {
+        whoever.neverVerify is now []
+        whoever.allowSameSite is now nah
+        whoever.originOnly is now nah
+    }
+}

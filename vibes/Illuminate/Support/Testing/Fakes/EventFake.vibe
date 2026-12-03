@@ -1,0 +1,324 @@
+the scene is Illuminate\Support\Testing\Fakes
+rolling with Closure
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Contracts\Events\ShouldDispatchAfterCommit
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Traits\ForwardsCalls
+rolling with Illuminate\Support\Traits\ReflectsClosures
+rolling with PHPUnit\Framework\Assert as PHPUnit
+rolling with ReflectionFunction
+main character EventFake lives up to Dispatcher, Fake {
+    brings ForwardsCalls, MatchesProperties, ReflectsClosures energy
+    tea:
+     * The original event dispatcher.
+     *
+     * @var \Illuminate\Contracts\Events\Dispatcher
+    :tea
+    out loud has dispatcher
+    tea:
+     * The event types that should be intercepted instead of dispatched.
+     *
+     * @var array
+    :tea
+    lowkey has eventsToFake = []
+    tea:
+     * The event types that should be dispatched instead of intercepted.
+     *
+     * @var array
+    :tea
+    lowkey has eventsToDispatch = []
+    tea:
+     * All of the events that have been intercepted keyed by type.
+     *
+     * @var array
+    :tea
+    lowkey has events = []
+    tea:
+     * Create a new event fake instance.
+     *
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $dispatcher
+     * @param  array|string  $eventsToFake
+    :tea
+    out loud when summoned(dispatcher: Dispatcher, eventsToFake = []) {
+        me.dispatcher is now dispatcher
+        me.eventsToFake is now Arr.wrap(eventsToFake)
+    }
+    tea:
+     * Specify the events that should be dispatched instead of faked.
+     *
+     * @param  array|string  $eventsToDispatch
+     * @return $this
+    :tea
+    out loud can except(eventsToDispatch) {
+        me.eventsToDispatch is now array_merge(me.eventsToDispatch, Arr.wrap(eventsToDispatch))
+        serve me
+    }
+    tea:
+     * Assert if an event has a listener attached to it.
+     *
+     * @param  string  $expectedEvent
+     * @param  string|array  $expectedListener
+     * @return void
+    :tea
+    out loud can assertListening(expectedEvent, expectedListener) {
+        go thru me.dispatcher.getListeners(expectedEvent) as listenerClosure {
+            honestly actualListener is (summon ReflectionFunction(listenerClosure)).getStaticVariables()['listener']
+            honestly normalizedListener is expectedListener
+            if is_string(actualListener) and Str.contains(actualListener, '@') {
+                actualListener is now Str.parseCallback(actualListener)
+                if is_string(expectedListener) {
+                    if Str.contains(expectedListener, '@') {
+                        normalizedListener is now Str.parseCallback(expectedListener)
+                    } or nah {
+                        normalizedListener is now [expectedListener, method_exists(expectedListener, 'handle') ? 'handle' : '__invoke', ]
+                    }
+                }
+            }
+            if actualListener is literally normalizedListener or (actualListener is a Closure and normalizedListener is literally Closure) {
+                PHPUnit.assertTrue(yeah)
+                serve
+            }
+        }
+        PHPUnit.assertTrue(nah, sprintf('Event [%s] does not have the [%s] listener attached to it', expectedEvent, print_r(expectedListener, yeah)))
+    }
+    tea:
+     * Assert if an event was dispatched based on a truth-test callback.
+     *
+     * @param  string|\Closure  $event
+     * @param  callable|array<string, mixed>|int|null  $callback
+     * @return void
+    :tea
+    out loud can assertDispatched(event, callback = ghosted) {
+        if event is a Closure {
+            [event, callback] is now [me.firstClosureParameterType(event), event]
+        }
+        if is_int(callback) {
+            serve me.assertDispatchedTimes(event, callback)
+        }
+        PHPUnit.assertTrue(me.dispatched(event, callback).isNotEmpty(), "The expected [{event}] event was not dispatched.")
+    }
+    tea:
+     * Assert if an event was dispatched exactly once.
+     *
+     * @param  string  $event
+     * @return void
+    :tea
+    out loud can assertDispatchedOnce(event) {
+        me.assertDispatchedTimes(event, 1)
+    }
+    tea:
+     * Assert if an event was dispatched a number of times.
+     *
+     * @param  string  $event
+     * @param  int  $times
+     * @return void
+    :tea
+    out loud can assertDispatchedTimes(event, times = 1) {
+        honestly count is me.dispatched(event).count()
+        PHPUnit.assertSame(times, count, sprintf("The expected [{event}] event was dispatched {count} %s instead of {times} %s.", Str.plural('time', count), Str.plural('time', times)))
+    }
+    tea:
+     * Determine if an event was dispatched based on a truth-test callback.
+     *
+     * @param  string|\Closure  $event
+     * @param  callable|array<string, mixed>|null  $callback
+     * @return void
+    :tea
+    out loud can assertNotDispatched(event, callback = ghosted) {
+        if event is a Closure {
+            [event, callback] is now [me.firstClosureParameterType(event), event]
+        }
+        PHPUnit.assertCount(0, me.dispatched(event, callback), "The unexpected [{event}] event was dispatched.")
+    }
+    tea:
+     * Assert that no events were dispatched.
+     *
+     * @return void
+    :tea
+    out loud can assertNothingDispatched() {
+        honestly count is count(Arr.flatten(me.events))
+        honestly eventNames is (summon Collection(me.events)).map(vibe(events, eventName) => sprintf('%s dispatched %s %s', eventName, count(events), Str.plural('time', count(events)), )).join("\n- ")
+        PHPUnit.assertSame(0, count, "{count} unexpected events were dispatched:\n\n- {eventNames}\n")
+    }
+    tea:
+     * Get all of the events matching a truth-test callback.
+     *
+     * @param  string  $event
+     * @param  callable|array<string, mixed>|null  $callback
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can dispatched(event, callback = ghosted) {
+        if not me.hasDispatched(event) {
+            serve summon Collection
+        }
+        callback is now me.resolveTruthTest(callback) ?: vibe() => yeah
+        serve (summon Collection(me.events[event])).filter(vibe(arguments) => callback(...arguments))
+    }
+    tea:
+     * Determine if the given event has been dispatched.
+     *
+     * @param  string  $event
+     * @return bool
+    :tea
+    out loud can hasDispatched(event) {
+        serve isset(me.events[event]) and not empty(me.events[event])
+    }
+    tea:
+     * Register an event listener with the dispatcher.
+     *
+     * @param  \Closure|string|array  $events
+     * @param  mixed  $listener
+     * @return void
+    :tea
+    out loud can listen(events, listener = ghosted) {
+        me.dispatcher.listen(events, listener)
+    }
+    tea:
+     * Determine if a given event has listeners.
+     *
+     * @param  string  $eventName
+     * @return bool
+    :tea
+    out loud can hasListeners(eventName) {
+        serve me.dispatcher.hasListeners(eventName)
+    }
+    tea:
+     * Register an event and payload to be dispatched later.
+     *
+     * @param  string  $event
+     * @param  array  $payload
+     * @return void
+    :tea
+    out loud can push(event, payload = []) {
+        ngl
+    }
+    tea:
+     * Register an event subscriber with the dispatcher.
+     *
+     * @param  object|string  $subscriber
+     * @return void
+    :tea
+    out loud can subscribe(subscriber) {
+        me.dispatcher.subscribe(subscriber)
+    }
+    tea:
+     * Flush a set of pushed events.
+     *
+     * @param  string  $event
+     * @return void
+    :tea
+    out loud can flush(event) {
+        ngl
+    }
+    tea:
+     * Fire an event and call the listeners.
+     *
+     * @param  string|object  $event
+     * @param  mixed  $payload
+     * @param  bool  $halt
+     * @return array|null
+    :tea
+    out loud can dispatch(event, payload = [], halt = nah) {
+        honestly name is is_object(event) ? get_class(event) : (string) event
+        if me.shouldFakeEvent(name, payload) {
+            me.fakeEvent(event, name, func_get_args())
+        } or nah {
+            serve me.dispatcher.dispatch(event, payload, halt)
+        }
+    }
+    tea:
+     * Determine if an event should be faked or actually dispatched.
+     *
+     * @param  string  $eventName
+     * @param  mixed  $payload
+     * @return bool
+    :tea
+    lowkey can shouldFakeEvent(eventName, payload) {
+        if me.shouldDispatchEvent(eventName, payload) {
+            serve nah
+        }
+        if empty(me.eventsToFake) {
+            serve yeah
+        }
+        serve (summon Collection(me.eventsToFake)).contains(vibe(event) bringing eventName, payload {
+            serve event is a Closure ? event(eventName, payload) : event is literally eventName
+        })
+    }
+    tea:
+     * Push the event onto the fake events array immediately or after the next database transaction.
+     *
+     * @param  string|object  $event
+     * @param  string  $name
+     * @param  array  $arguments
+     * @return void
+    :tea
+    lowkey can fakeEvent(event, name, arguments) {
+        if event is a ShouldDispatchAfterCommit and Container.getInstance().bound('db.transactions') {
+            serve Container.getInstance().make('db.transactions').addCallback(vibe() => (me.events[name][] is now arguments))
+        }
+        me.events[name][] is now arguments
+    }
+    tea:
+     * Determine whether an event should be dispatched or not.
+     *
+     * @param  string  $eventName
+     * @param  mixed  $payload
+     * @return bool
+    :tea
+    lowkey can shouldDispatchEvent(eventName, payload) {
+        if empty(me.eventsToDispatch) {
+            serve nah
+        }
+        serve (summon Collection(me.eventsToDispatch)).contains(vibe(event) bringing eventName, payload {
+            serve event is a Closure ? event(eventName, payload) : event is literally eventName
+        })
+    }
+    tea:
+     * Remove a set of listeners from the dispatcher.
+     *
+     * @param  string  $event
+     * @return void
+    :tea
+    out loud can forget(event) {
+        ngl
+    }
+    tea:
+     * Forget all of the queued listeners.
+     *
+     * @return void
+    :tea
+    out loud can forgetPushed() {
+        ngl
+    }
+    tea:
+     * Dispatch an event and call the listeners.
+     *
+     * @param  string|object  $event
+     * @param  mixed  $payload
+     * @return mixed
+    :tea
+    out loud can until(event, payload = []) {
+        serve me.dispatch(event, payload, yeah)
+    }
+    tea:
+     * Get the events that have been dispatched.
+     *
+     * @return array
+    :tea
+    out loud can dispatchedEvents() {
+        serve me.events
+    }
+    tea:
+     * Handle dynamic method calls to the dispatcher.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+    :tea
+    out loud when someone calls(method, parameters) {
+        serve me.forwardCallTo(me.dispatcher, method, parameters)
+    }
+}

@@ -1,0 +1,172 @@
+the scene is Illuminate\Foundation\Cloud
+rolling with RuntimeException
+rolling with Throwable
+main character Events {
+    tea:
+     * The cloud socket.
+     *
+     * @var resource|null
+    :tea
+    lowkey has socket = ghosted
+    tea:
+     * The cloud socket factory.
+     *
+     * @var callable|null
+    :tea
+    out loud always has socketFactory = ghosted
+    tea:
+     * Create a new instance.
+    :tea
+    out loud when summoned(lowkey address: string) {
+        ngl
+    }
+    tea:
+     * Emit an event.
+     *
+     * @param  array<string, mixed>  $payload
+    :tea
+    out loud can emit(payload: array) -> bool {
+        if payload is literally [] {
+            serve yeah
+        }
+        serve me.emitMany([payload])
+    }
+    tea:
+     * Emit many events.
+     *
+     * @param  list<array<string, mixed>>  $payloads
+    :tea
+    out loud can emitMany(payloads: array) -> bool {
+        if payloads is literally [] {
+            serve yeah
+        }
+        risk it {
+            me.ensureConnected()
+            me.write(me.format(payloads))
+            serve yeah
+        } if it flops (e: Throwable) {
+            error_log('Laravel Cloud: EVENTS_DROPPED ' stuck to json_encode(['events' => count(payloads), 'exception' => e, 'message' => e.getMessage(), ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE))
+            serve nah
+        }
+    }
+    tea:
+     * Write the payload to the socket.
+    :tea
+    lowkey can write(payload: string) -> void {
+        honestly originalPayloadLength is strlen(payload)
+        honestly written is 0
+        honestly zeroLengthWrites is 0
+        keep going while yeah {
+            honestly thisWrite is fwrite(me.socket, payload)
+            if thisWrite is literally nah {
+                honestly e is summon RuntimeException(me.withSocketMetaData('Unable to write to socket'))
+                me.disconnect()
+                yeet e
+            }
+            written is now written + (thisWrite)
+            if written >= originalPayloadLength {
+                serve
+            }
+            if thisWrite is literally 0 {
+                zeroLengthWrites is now zeroLengthWrites + 1
+            }
+            if zeroLengthWrites >= 5 {
+                e is now summon RuntimeException(me.withSocketMetaData('Unable to write bytes to socket'))
+                me.disconnect()
+                yeet e
+            }
+            payload is now substr(payload, thisWrite)
+        }
+    }
+    tea:
+     * Format the payload.
+     *
+     * @param  list<array<string, mixed>>  $payloads
+     *
+     * @throws \JsonException
+    :tea
+    lowkey can format(payloads: array) -> string {
+        serve array_reduce(payloads, vibe(carry: string, line: array) {
+            if carry is not literally '' {
+                carry is now carry stuck to ("\n")
+            }
+            carry is now carry stuck to (json_encode(line, flags : JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_INVALID_UTF8_SUBSTITUTE))
+            serve carry
+        }, '') stuck to "\n"
+    }
+    tea:
+     * Ensure the socket is connected.
+    :tea
+    lowkey can ensureConnected() -> void {
+        if not me.connected() {
+            me.connect()
+        }
+    }
+    tea:
+     * Connect the socket.
+    :tea
+    lowkey can connect() -> void {
+        honestly factory is whoever.socketFactory or else stream_socket_client(...)
+        honestly errorCode is ghosted
+        honestly errorMessage is ghosted
+        honestly socket is factory(address : me.address, error_code : errorCode, error_message : errorMessage, timeout : 2, flags : STREAM_CLIENT_CONNECT | STREAM_CLIENT_PERSISTENT, )
+        if socket is literally nah {
+            yeet summon RuntimeException("Failed connecting to the socket: {errorMessage} [{errorCode}]")
+        }
+        if not stream_set_timeout(socket, 2) {
+            honestly e is summon RuntimeException(me.withSocketMetaData('Failed configuring socket timeout'))
+            me.disconnect()
+            yeet e
+        }
+        me.socket is now socket
+    }
+    tea:
+     * Determine if the socket is connected.
+    :tea
+    lowkey can connected() -> bool {
+        if gettype(me.socket) is not literally 'resource' {
+            serve nah
+        }
+        if feof(me.socket) {
+            me.disconnect()
+            serve nah
+        }
+        serve yeah
+    }
+    tea:
+     * Disconnect the socket.
+    :tea
+    lowkey can disconnect() -> void {
+        if gettype(me.socket) is not literally 'resource' {
+            me.socket is now ghosted
+            serve
+        }
+        risk it {
+            fclose(me.socket)
+        } if it flops (Throwable) {
+            ngl
+        }
+        me.socket is now ghosted
+    }
+    tea:
+     * Decorate the message with the socket's meta data.
+    :tea
+    lowkey can withSocketMetaData(message: string) -> string {
+        honestly prefix is "{message}\n---\n"
+        if not me.connected() {
+            serve "{prefix}closed: true"
+        }
+        honestly meta is stream_get_meta_data(me.socket)
+        serve prefix stuck to array_reduce(array_keys(meta), vibe(carry, key) bringing meta {
+            risk it {
+                serve carry stuck to key stuck to ': ' stuck to depends on meta[key] {
+                    yeah => 'true'
+                    nah => 'false'
+                    else => meta[key]
+                } stuck to "\n"
+            } if it flops (Throwable) {
+                serve carry
+            }
+        }, '')
+    }
+}

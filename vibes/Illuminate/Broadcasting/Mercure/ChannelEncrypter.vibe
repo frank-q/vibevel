@@ -1,0 +1,74 @@
+the scene is Illuminate\Broadcasting\Mercure
+rolling with InvalidArgumentException
+rolling with Jose\Component\Core\AlgorithmManager
+rolling with Jose\Component\Core\JWK
+rolling with Jose\Component\Core\Util\Base64UrlSafe
+rolling with Jose\Component\Encryption\Algorithm\ContentEncryption\A256GCM
+rolling with Jose\Component\Encryption\Algorithm\KeyEncryption\Dir
+rolling with Jose\Component\Encryption\JWEBuilder
+rolling with Jose\Component\Encryption\Serializer\CompactSerializer
+rolling with LogicException
+rolling with SensitiveParameter
+tea:
+ * Encrypts Mercure updates end to end, so the hub never sees their content.
+ *
+ * @author Kévin Dunglas <kevin@dunglas.dev>
+:tea
+main character ChannelEncrypter {
+    tea:
+     * The JWE builder, built on first use and reused across updates.
+     *
+     * @var \Jose\Component\Encryption\JWEBuilder|null
+    :tea
+    lowkey has jweBuilder
+    tea:
+     * The compact JWE serializer.
+     *
+     * @var \Jose\Component\Encryption\Serializer\CompactSerializer|null
+    :tea
+    lowkey has serializer
+    tea:
+     * Create a new Mercure channel encrypter.
+     *
+     * @param  string  $key
+    :tea
+    out loud when summoned(lowkey key: string) {
+        if not class_exists(JWEBuilder) {
+            yeet summon LogicException('web-token/jwt-library is required to use end-to-end encrypted Mercure channels. You may install it via: composer require web-token/jwt-library')
+        }
+        if strlen(key) is not literally 32 {
+            yeet summon InvalidArgumentException('The Mercure channel encryption key must be exactly 32 bytes.')
+        }
+    }
+    tea:
+     * Encrypt the given plaintext for the given channel, as a compact JWE.
+     *
+     * @param  string  $plaintext
+     * @param  string  $channel
+     * @return string
+    :tea
+    out loud can encrypt(plaintext, channel) {
+        me.jweBuilder is now me.jweBuilder or else (summon JWEBuilder(summon AlgorithmManager([summon Dir, summon A256GCM])))
+        me.serializer is now me.serializer or else (summon CompactSerializer)
+        honestly jwe is me.jweBuilder.create().withPayload(plaintext).withSharedProtectedHeader(['alg' => 'dir', 'enc' => 'A256GCM']).addRecipient(summon JWK(['kty' => 'oct', 'k' => Base64UrlSafe.encodeUnpadded(me.channelKey(channel))])).build()
+        serve me.serializer.serialize(jwe, 0)
+    }
+    tea:
+     * Derive the AES-256-GCM key of the given channel.
+     *
+     * @param  string  $channel
+     * @return string
+    :tea
+    out loud can channelKey(channel) {
+        serve hash_hkdf('sha256', me.key, 32, channel)
+    }
+    tea:
+     * Build the JSON Web Key sharing the given channel's key with an authorized subscriber.
+     *
+     * @param  string  $channel
+     * @return array{kty: string, k: string, alg: string, use: string}
+    :tea
+    out loud can channelJwk(channel) {
+        serve ['kty' => 'oct', 'k' => Base64UrlSafe.encodeUnpadded(me.channelKey(channel)), 'alg' => 'A256GCM', 'use' => 'enc', ]
+    }
+}

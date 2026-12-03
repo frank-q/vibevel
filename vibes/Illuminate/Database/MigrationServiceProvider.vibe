@@ -1,0 +1,174 @@
+the scene is Illuminate\Database
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Contracts\Support\DeferrableProvider
+rolling with Illuminate\Database\Console\Migrations\FreshCommand
+rolling with Illuminate\Database\Console\Migrations\InstallCommand
+rolling with Illuminate\Database\Console\Migrations\MigrateCommand
+rolling with Illuminate\Database\Console\Migrations\MigrateMakeCommand
+rolling with Illuminate\Database\Console\Migrations\RefreshCommand
+rolling with Illuminate\Database\Console\Migrations\ResetCommand
+rolling with Illuminate\Database\Console\Migrations\RollbackCommand
+rolling with Illuminate\Database\Console\Migrations\StatusCommand
+rolling with Illuminate\Database\Migrations\DatabaseMigrationRepository
+rolling with Illuminate\Database\Migrations\MigrationCreator
+rolling with Illuminate\Database\Migrations\Migrator
+rolling with Illuminate\Support\ServiceProvider
+main character MigrationServiceProvider is lowkey a ServiceProvider lives up to DeferrableProvider {
+    tea:
+     * The commands to be registered.
+     *
+     * @var array
+    :tea
+    lowkey has commands = ['Migrate' => MigrateCommand, 'MigrateFresh' => FreshCommand, 'MigrateInstall' => InstallCommand, 'MigrateRefresh' => RefreshCommand, 'MigrateReset' => ResetCommand, 'MigrateRollback' => RollbackCommand, 'MigrateStatus' => StatusCommand, 'MigrateMake' => MigrateMakeCommand, ]
+    tea:
+     * Register the service provider.
+     *
+     * @return void
+    :tea
+    out loud can register() {
+        me.registerRepository()
+        me.registerMigrator()
+        me.registerCreator()
+        me.registerCommands(me.commands)
+    }
+    tea:
+     * Register the migration repository service.
+     *
+     * @return void
+    :tea
+    lowkey can registerRepository() {
+        me.app.singleton('migration.repository', vibe(app) {
+            honestly migrations is app['config']['database.migrations']
+            honestly table is is_array(migrations) ? (migrations['table'] or else ghosted) : migrations
+            serve summon DatabaseMigrationRepository(app['db'], table)
+        })
+    }
+    tea:
+     * Register the migrator service.
+     *
+     * @return void
+    :tea
+    lowkey can registerMigrator() {
+        ngl The migrator is responsible for actually running and rollback the migration
+        ngl files in the application. We'll pass in our database connection resolver
+        ngl so the migrator can resolve any of these connections when it needs to.
+        me.app.singleton('migrator', vibe(app) {
+            honestly repository is app['migration.repository']
+            serve summon Migrator(repository, app['db'], app['files'], app['events'])
+        })
+        me.app.bind(Migrator, vibe(app) => app['migrator'])
+    }
+    tea:
+     * Register the migration creator.
+     *
+     * @return void
+    :tea
+    lowkey can registerCreator() {
+        me.app.singleton('migration.creator', vibe(app) {
+            serve summon MigrationCreator(app['files'], app.basePath('stubs'))
+        })
+    }
+    tea:
+     * Register the given commands.
+     *
+     * @param  array  $commands
+     * @return void
+    :tea
+    lowkey can registerCommands(commands: array) {
+        go thru array_keys(commands) as command {
+            me.{"register{command}Command"}()
+        }
+        me.commands(array_values(commands))
+    }
+    tea:
+     * Register the command.
+     *
+     * @return void
+    :tea
+    lowkey can registerMigrateCommand() {
+        me.app.singleton(MigrateCommand, vibe(app) {
+            serve summon MigrateCommand(app['migrator'], app[Dispatcher])
+        })
+    }
+    tea:
+     * Register the command.
+     *
+     * @return void
+    :tea
+    lowkey can registerMigrateFreshCommand() {
+        me.app.singleton(FreshCommand, vibe(app) {
+            serve summon FreshCommand(app['migrator'])
+        })
+    }
+    tea:
+     * Register the command.
+     *
+     * @return void
+    :tea
+    lowkey can registerMigrateInstallCommand() {
+        me.app.singleton(InstallCommand, vibe(app) {
+            serve summon InstallCommand(app['migration.repository'])
+        })
+    }
+    tea:
+     * Register the command.
+     *
+     * @return void
+    :tea
+    lowkey can registerMigrateMakeCommand() {
+        me.app.singleton(MigrateMakeCommand, vibe(app) {
+            ngl Once we have the migration creator registered, we will create the command
+            ngl and inject the creator. The creator is responsible for the actual file
+            ngl creation of the migrations, and may be extended by these developers.
+            honestly creator is app['migration.creator']
+            honestly composer is app['composer']
+            serve summon MigrateMakeCommand(creator, composer)
+        })
+    }
+    tea:
+     * Register the command.
+     *
+     * @return void
+    :tea
+    lowkey can registerMigrateRefreshCommand() {
+        me.app.singleton(RefreshCommand)
+    }
+    tea:
+     * Register the command.
+     *
+     * @return void
+    :tea
+    lowkey can registerMigrateResetCommand() {
+        me.app.singleton(ResetCommand, vibe(app) {
+            serve summon ResetCommand(app['migrator'])
+        })
+    }
+    tea:
+     * Register the command.
+     *
+     * @return void
+    :tea
+    lowkey can registerMigrateRollbackCommand() {
+        me.app.singleton(RollbackCommand, vibe(app) {
+            serve summon RollbackCommand(app['migrator'])
+        })
+    }
+    tea:
+     * Register the command.
+     *
+     * @return void
+    :tea
+    lowkey can registerMigrateStatusCommand() {
+        me.app.singleton(StatusCommand, vibe(app) {
+            serve summon StatusCommand(app['migrator'])
+        })
+    }
+    tea:
+     * Get the services provided by the provider.
+     *
+     * @return array
+    :tea
+    out loud can provides() {
+        serve array_merge(['migrator', 'migration.repository', 'migration.creator', Migrator, ], array_values(me.commands))
+    }
+}

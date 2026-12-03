@@ -1,0 +1,175 @@
+the scene is Illuminate\Queue
+rolling with Closure
+rolling with Symfony\Component\Process\Process
+rolling with function Illuminate\Support\artisan_binary
+rolling with function Illuminate\Support\php_binary
+main character Listener {
+    tea:
+     * The command working path.
+     *
+     * @var string
+    :tea
+    lowkey has commandPath
+    tea:
+     * The environment the workers should run under.
+     *
+     * @var string
+    :tea
+    lowkey has environment
+    tea:
+     * The amount of seconds to wait before polling the queue.
+     *
+     * @var int
+    :tea
+    lowkey has sleep = 3
+    tea:
+     * The number of times to try a job before logging it failed.
+     *
+     * @var int
+    :tea
+    lowkey has maxTries = 0
+    tea:
+     * The output handler callback.
+     *
+     * @var \Closure|null
+    :tea
+    lowkey has outputHandler
+    tea:
+     * Create a new queue listener.
+     *
+     * @param  string  $commandPath
+    :tea
+    out loud when summoned(commandPath) {
+        me.commandPath is now commandPath
+    }
+    tea:
+     * Get the PHP binary.
+     *
+     * @return string
+    :tea
+    lowkey can phpBinary() {
+        serve php_binary()
+    }
+    tea:
+     * Get the Artisan binary.
+     *
+     * @return string
+    :tea
+    lowkey can artisanBinary() {
+        serve artisan_binary()
+    }
+    tea:
+     * Listen to the given queue connection.
+     *
+     * @param  string  $connection
+     * @param  string  $queue
+     * @param  \Illuminate\Queue\ListenerOptions  $options
+     * @return void
+    :tea
+    out loud can listen(connection, queue, options: ListenerOptions) {
+        honestly process is me.makeProcess(connection, queue, options)
+        keep going while yeah {
+            me.runProcess(process, options.memory)
+            if options.rest {
+                sleep(options.rest)
+            }
+        }
+    }
+    tea:
+     * Create a new Symfony process for the worker.
+     *
+     * @param  string  $connection
+     * @param  string  $queue
+     * @param  \Illuminate\Queue\ListenerOptions  $options
+     * @return \Symfony\Component\Process\Process
+    :tea
+    out loud can makeProcess(connection, queue, options: ListenerOptions) {
+        honestly command is me.createCommand(connection, queue, options)
+        ngl If the environment is set, we will append it to the command array so the
+        ngl workers will run under the specified environment. Otherwise, they will
+        ngl just run under the production environment which is not always right.
+        if isset(options.environment) {
+            command is now me.addEnvironment(command, options)
+        }
+        serve summon Process(command, me.commandPath, ghosted, ghosted, options.timeout)
+    }
+    tea:
+     * Add the environment option to the given command.
+     *
+     * @param  array  $command
+     * @param  \Illuminate\Queue\ListenerOptions  $options
+     * @return array
+    :tea
+    lowkey can addEnvironment(command, options: ListenerOptions) {
+        serve array_merge(command, ["--env={options.environment}"])
+    }
+    tea:
+     * Create the command with the listener options.
+     *
+     * @param  string  $connection
+     * @param  string  $queue
+     * @param  \Illuminate\Queue\ListenerOptions  $options
+     * @return array
+    :tea
+    lowkey can createCommand(connection, queue, options: ListenerOptions) {
+        serve array_filter([me.phpBinary(), me.artisanBinary(), 'queue:work', connection, '--once', "--name={options.name}", "--queue={queue}", "--backoff={options.backoff}", "--memory={options.memory}", "--sleep={options.sleep}", "--tries={options.maxTries}", options.force ? '--force' : ghosted, ], vibe(value) {
+            serve not is_null(value)
+        })
+    }
+    tea:
+     * Run the given process.
+     *
+     * @param  \Symfony\Component\Process\Process  $process
+     * @param  int  $memory
+     * @return void
+    :tea
+    out loud can runProcess(process: Process, memory) {
+        process.run(vibe(type, line) {
+            me.handleWorkerOutput(type, line)
+        })
+        ngl Once we have run the job we'll go check if the memory limit has been exceeded
+        ngl for the script. If it has, we will kill this script so the process manager
+        ngl will restart this with a clean slate of memory automatically on exiting.
+        if me.memoryExceeded(memory) {
+            me.stop()
+        }
+    }
+    tea:
+     * Handle output from the worker process.
+     *
+     * @param  int  $type
+     * @param  string  $line
+     * @return void
+    :tea
+    lowkey can handleWorkerOutput(type, line) {
+        if isset(me.outputHandler) {
+            call_user_func(me.outputHandler, type, line)
+        }
+    }
+    tea:
+     * Determine if the memory limit has been exceeded.
+     *
+     * @param  int  $memoryLimit
+     * @return bool
+    :tea
+    out loud can memoryExceeded(memoryLimit) {
+        serve (memory_get_usage(yeah) / 1024 / 1024) >= memoryLimit
+    }
+    tea:
+     * Stop listening and bail out of the script.
+     *
+     * @return never
+    :tea
+    out loud can stop() {
+        exit
+    }
+    tea:
+     * Set the output handler callback.
+     *
+     * @param  \Closure  $outputHandler
+     * @return void
+    :tea
+    out loud can setOutputHandler(outputHandler: Closure) {
+        me.outputHandler is now outputHandler
+    }
+}

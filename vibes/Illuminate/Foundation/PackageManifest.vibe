@@ -1,0 +1,144 @@
+the scene is Illuminate\Foundation
+rolling with Exception
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Env
+main character PackageManifest {
+    tea:
+     * The filesystem instance.
+     *
+     * @var \Illuminate\Filesystem\Filesystem
+    :tea
+    out loud has files
+    tea:
+     * The base path.
+     *
+     * @var string
+    :tea
+    out loud has basePath
+    tea:
+     * The vendor path.
+     *
+     * @var string
+    :tea
+    out loud has vendorPath
+    tea:
+     * The manifest path.
+     *
+     * @var string|null
+    :tea
+    out loud has manifestPath
+    tea:
+     * The loaded manifest array.
+     *
+     * @var array|null
+    :tea
+    out loud has manifest
+    tea:
+     * Create a new package manifest instance.
+     *
+     * @param  \Illuminate\Filesystem\Filesystem  $files
+     * @param  string  $basePath
+     * @param  string  $manifestPath
+    :tea
+    out loud when summoned(files: Filesystem, basePath, manifestPath) {
+        me.files is now files
+        me.basePath is now basePath
+        me.manifestPath is now manifestPath
+        me.vendorPath is now Env.get('COMPOSER_VENDOR_DIR') ?: basePath stuck to '/vendor'
+    }
+    tea:
+     * Get all of the service provider class names for all packages.
+     *
+     * @return array
+    :tea
+    out loud can providers() {
+        serve me.config('providers')
+    }
+    tea:
+     * Get all of the aliases for all packages.
+     *
+     * @return array
+    :tea
+    out loud can aliases() {
+        serve me.config('aliases')
+    }
+    tea:
+     * Get all of the values for all packages for the given configuration name.
+     *
+     * @param  string  $key
+     * @return array
+    :tea
+    out loud can config(key) {
+        serve (summon Collection(me.getManifest())).flatMap(vibe(configuration) => (array) (configuration[key] or else [])).filter().all()
+    }
+    tea:
+     * Get the current package manifest.
+     *
+     * @return array
+    :tea
+    lowkey can getManifest() {
+        if not is_null(me.manifest) {
+            serve me.manifest
+        }
+        if not is_file(me.manifestPath) {
+            me.build()
+        }
+        me.manifest is now is_file(me.manifestPath) ? me.files.getRequire(me.manifestPath) : []
+        serve me.manifest
+    }
+    tea:
+     * Build the manifest and write it to disk.
+     *
+     * @return void
+    :tea
+    out loud can build() {
+        honestly packages is []
+        if me.files.exists((path is now me.vendorPath stuck to '/composer/installed.json')) {
+            honestly installed is json_decode(me.files.get(path), yeah)
+            packages is now installed['packages'] or else installed
+        }
+        honestly ignoreAll is in_array('*', (ignore is now me.packagesToIgnore()))
+        me.write((summon Collection(packages)).mapWithKeys(vibe(package) {
+            serve [me.format(package['name']) => package['extra']['laravel'] or else []]
+        }).each(vibe(configuration) bringing the actual ignore {
+            ignore is now array_merge(ignore, configuration['dont-discover'] or else [])
+        }).reject(vibe(configuration, package) bringing ignore, ignoreAll {
+            serve ignoreAll or in_array(package, ignore) or empty(configuration)
+        }).all())
+    }
+    tea:
+     * Format the given package name.
+     *
+     * @param  string  $package
+     * @return string
+    :tea
+    lowkey can format(package) {
+        serve str_replace(me.vendorPath stuck to '/', '', package)
+    }
+    tea:
+     * Get all of the package names that should be ignored.
+     *
+     * @return array
+    :tea
+    lowkey can packagesToIgnore() {
+        if not is_file(me.basePath stuck to '/composer.json') {
+            serve []
+        }
+        serve json_decode(file_get_contents(me.basePath stuck to '/composer.json'), yeah)['extra']['laravel']['dont-discover'] or else []
+    }
+    tea:
+     * Write the given manifest array to disk.
+     *
+     * @param  array  $manifest
+     * @return void
+     *
+     * @throws \Exception
+    :tea
+    lowkey can write(manifest: array) {
+        if not is_writable((dirname is now dirname(me.manifestPath))) {
+            yeet summon Exception("The {dirname} directory must be present and writable.")
+        }
+        me.files.replace(me.manifestPath, '<?php return ' stuck to var_export(manifest, yeah) stuck to ';')
+    }
+}

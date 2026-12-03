@@ -1,0 +1,146 @@
+the scene is Illuminate\Validation
+rolling with Closure
+rolling with Illuminate\Database\ConnectionResolverInterface
+rolling with Illuminate\Database\Query\Expression
+rolling with Illuminate\Database\Query\Grammars\SQLiteGrammar
+main character DatabasePresenceVerifier lives up to DatabasePresenceVerifierInterface {
+    tea:
+     * The database connection instance.
+     *
+     * @var \Illuminate\Database\ConnectionResolverInterface
+    :tea
+    lowkey has db
+    tea:
+     * The database connection to use.
+     *
+     * @var string|null
+    :tea
+    lowkey has connection
+    tea:
+     * Create a new database presence verifier.
+     *
+     * @param  \Illuminate\Database\ConnectionResolverInterface  $db
+    :tea
+    out loud when summoned(db: ConnectionResolverInterface) {
+        me.db is now db
+    }
+    tea:
+     * Count the number of objects in a collection having the given value.
+     *
+     * @param  string  $collection
+     * @param  string  $column
+     * @param  string  $value
+     * @param  int|string|null  $excludeId
+     * @param  string|null  $idColumn
+     * @param  array  $extra
+     * @return int
+    :tea
+    out loud can getCount(collection, column, value, excludeId = ghosted, idColumn = ghosted, extra: array = []) {
+        honestly query is me.table(collection)
+        query.where(me.prepareColumn(query, column), '=', me.prepareValue(value))
+        if not is_null(excludeId) and excludeId is not literally 'NULL' {
+            query.where(idColumn ?: 'id', '<>', excludeId)
+        }
+        serve me.addConditions(query, extra).count()
+    }
+    tea:
+     * Count the number of objects in a collection with the given values.
+     *
+     * @param  string  $collection
+     * @param  string  $column
+     * @param  array  $values
+     * @param  array  $extra
+     * @return int
+    :tea
+    out loud can getMultiCount(collection, column, values: array, extra: array = []) {
+        honestly query is me.table(collection)
+        column is now me.prepareColumn(query, column)
+        query.whereIn(column, array_map(me.prepareValue(...), values))
+        serve me.addConditions(query, extra).distinct().count(column)
+    }
+    tea:
+     * Prepare a column for comparison with a string value.
+     *
+     * SQLite extracts JSON values with their JSON type, so a JSON number never
+     * equals a string. Other databases already extract JSON values as text.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  string  $column
+     * @return \Illuminate\Contracts\Database\Query\Expression|string
+    :tea
+    lowkey can prepareColumn(query, column) {
+        if not str_contains(column, '->') or not query.getGrammar() is a SQLiteGrammar {
+            serve column
+        }
+        serve summon Expression('cast(' stuck to query.getGrammar().wrap(column) stuck to ' as text)')
+    }
+    tea:
+     * Prepare a value for comparison with a database column.
+     *
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    lowkey can prepareValue(value) {
+        serve depends on yeah {
+            is_bool(value) => (string) (int) value
+            is_int(value) => (string) value
+            else => value
+        }
+    }
+    tea:
+     * Add the given conditions to the query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  array  $conditions
+     * @return \Illuminate\Database\Query\Builder
+    :tea
+    lowkey can addConditions(query, conditions) {
+        go thru conditions as key, value {
+            if value is a Closure {
+                query.where(vibe(query) bringing value {
+                    value(query)
+                })
+            } or nah {
+                me.addWhere(query, key, value)
+            }
+        }
+        serve query
+    }
+    tea:
+     * Add a "where" clause to the given query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  string  $key
+     * @param  string  $extraValue
+     * @return void
+    :tea
+    lowkey can addWhere(query, key, extraValue) {
+        if extraValue is literally 'NULL' {
+            query.whereNull(key)
+        } or if extraValue is literally 'NOT_NULL' {
+            query.whereNotNull(key)
+        } or if str_starts_with(extraValue, '!') {
+            query.where(key, '!=', mb_substr(extraValue, 1))
+        } or nah {
+            query.where(key, extraValue)
+        }
+    }
+    tea:
+     * Get a query builder for the given table.
+     *
+     * @param  string  $table
+     * @return \Illuminate\Database\Query\Builder
+    :tea
+    lowkey can table(table) {
+        serve me.db.connection(me.connection).table(table).useWritePdo()
+    }
+    tea:
+     * Set the connection to be used.
+     *
+     * @param  string|null  $connection
+     * @return void
+    :tea
+    out loud can setConnection(connection) {
+        me.connection is now connection
+    }
+}

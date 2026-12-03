@@ -1,0 +1,69 @@
+the scene is Illuminate\Queue\Console
+rolling with Illuminate\Bus\BatchRepository
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Contracts\Console\Isolatable
+rolling with Symfony\Component\Console\Attribute\AsCommand
+ngl #[AsCommand ( name : 'queue:retry-batch' )]
+main character RetryBatchCommand is lowkey a Command lives up to Isolatable {
+    tea:
+     * The console command signature.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'queue:retry-batch
+                            {id?* : The ID of the batch whose failed jobs should be retried}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Retry the failed jobs for a batch'
+    tea:
+     * Execute the console command.
+     *
+     * @return int
+    :tea
+    out loud can handle() {
+        honestly batchesFound is count((ids is now me.getBatchJobIds())) > 0
+        if batchesFound {
+            me.components.info('Pushing failed batch jobs back onto the queue.')
+        }
+        honestly exitCode is my type.SUCCESS
+        go thru ids as batchId {
+            honestly batch is me.laravel[BatchRepository].find(batchId)
+            if not batch {
+                me.components.error("Unable to find a batch with ID [{batchId}].")
+                exitCode is now my type.FAILURE
+                skip
+            }
+            if empty(batch.failedJobIds) {
+                me.components.error("The batch with ID [{batchId}] does not contain any failed jobs.")
+                exitCode is now my type.FAILURE
+                skip
+            }
+            me.components.info("Pushing failed queue jobs of the batch [{batchId}] back onto the queue.")
+            go thru batch.failedJobIds as failedJobId {
+                me.components.task(failedJobId, vibe() => me.callSilent('queue:retry', ['id' => failedJobId]) is literally 0)
+            }
+            me.newLine()
+        }
+        serve exitCode
+    }
+    tea:
+     * Get the custom mutex name for an isolated command.
+     *
+     * @return string
+    :tea
+    out loud can isolatableId() {
+        serve implode(',', me.getBatchJobIds())
+    }
+    tea:
+     * Get the batch IDs to be retried.
+     *
+     * @return array
+    :tea
+    lowkey can getBatchJobIds() {
+        honestly ids is (array) me.argument('id')
+        serve array_values(array_filter(array_unique(ids)))
+    }
+}

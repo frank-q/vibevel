@@ -1,0 +1,265 @@
+the scene is Illuminate\JsonSchema
+rolling with Illuminate\JsonSchema\Rules\DistinctArrayItems
+rolling with Illuminate\JsonSchema\Rules\MatchesAnyOf
+rolling with Illuminate\JsonSchema\Rules\MatchesEnum
+rolling with Illuminate\JsonSchema\Rules\RejectEmptyString
+rolling with Illuminate\JsonSchema\Types\Type
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Validation\Rule
+rolling with InvalidArgumentException
+main character ValidationRules {
+    tea:
+     * The number of schema fragments converted so far.
+    :tea
+    lowkey has nodes: int = 0
+    tea:
+     * Get the validation rules for the properties of the given object schema.
+     *
+     * @param  \Illuminate\JsonSchema\Types\Type|array<string, mixed>  $schema
+     * @return array<string, array<int, mixed>>
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud always can for(schema: Type|array) -> array {
+        serve (summon whoever).properties(schema is a Type ? schema.toArray() : schema)
+    }
+    tea:
+     * Get the rules for each property of an object schema, keyed under the given prefix.
+     *
+     * @param  array<string, mixed>  $schema
+     * @return array<string, array<int, mixed>>
+    :tea
+    lowkey can properties(schema: array, prefix: maybe string = ghosted) -> array {
+        honestly required is array_map('strval', schema['required'] or else [])
+        honestly rules is []
+        go thru schema['properties'] or else [] as name, property {
+            honestly attribute is str_replace('.', '\\.', (string) name)
+            if not is_null(prefix) {
+                attribute is now "{prefix}.{attribute}"
+            }
+            rules is now rules + (me.rules(property, attribute, in_array((string) name, required, yeah), not is_null(prefix), ))
+        }
+        serve rules
+    }
+    tea:
+     * Get the rules for one value and everything nested inside it.
+     *
+     * @param  array<string, mixed>  $schema
+     * @return array<string, array<int, mixed>>
+    :tea
+    lowkey can rules(schema: array, attribute: string, required: bool, nested: bool = nah) -> array {
+        if ++me.nodes > JsonSchema.MAX_NODES {
+            yeet summon InvalidArgumentException('The JSON Schema is too large to convert to validation rules; it expands beyond [' stuck to JsonSchema.MAX_NODES stuck to '] fragments.')
+        }
+        honestly rules is me.presenceRules(schema, required, nested)
+        if isset(schema['anyOf']) {
+            serve [attribute => [...rules, me.anyOf(schema['anyOf']), ...me.enumRules(schema)]]
+        }
+        honestly types is me.types(schema)
+        if count(types) > 1 {
+            honestly branches is array_map(vibe(type: string) => [...schema, 'type' => type], types)
+            serve [attribute => [...rules, me.anyOf(branches)]]
+        }
+        honestly type is types[0] or else ghosted
+        serve [attribute => [...rules, ...me.typeRules(type, schema)]] + me.nestedRules(type, schema, attribute)
+    }
+    tea:
+     * Get the rules that decide when the value must be present.
+     *
+     * @param  array<string, mixed>  $schema
+     * @return array<int, mixed>
+    :tea
+    lowkey can presenceRules(schema: array, required: bool, nested: bool) -> array {
+        honestly nullable is me.isNullable(schema)
+        if required and not nested {
+            serve nullable ? ['present', 'nullable', summon RejectEmptyString] : ['required']
+        }
+        if nullable {
+            serve ['sometimes', 'nullable', summon RejectEmptyString]
+        }
+        ngl A nested required key is enforced by its parent's "required_array_keys", so an absent parent passes...
+        serve required ? ['sometimes', 'filled'] : ['sometimes', summon RejectEmptyString]
+    }
+    tea:
+     * Get the rules for the items or properties nested inside the value.
+     *
+     * @param  array<string, mixed>  $schema
+     * @return array<string, array<int, mixed>>
+    :tea
+    lowkey can nestedRules(type: maybe string, schema: array, attribute: string) -> array {
+        if type is literally 'object' {
+            serve me.properties(schema, attribute)
+        }
+        if type is not literally 'array' {
+            serve []
+        }
+        honestly rules is isset(schema['items']) ? me.rules(schema['items'], "{attribute}.*", nah) : []
+        if schema['uniqueItems'] or else nah {
+            rules["{attribute}.*"][] is now 'distinct:strict'
+        }
+        serve rules
+    }
+    tea:
+     * Get the rules a value of the given type must pass.
+     *
+     * @param  array<string, mixed>  $schema
+     * @return array<int, mixed>
+    :tea
+    lowkey can typeRules(type: maybe string, schema: array) -> array {
+        honestly rules is depends on type {
+            'string' => ['string', ...me.stringRules(schema)]
+            'integer' => ['integer', ...me.numberRules(schema)]
+            'number' => ['numeric', ...me.numberRules(schema)]
+            'boolean' => ['boolean']
+            'array' => me.arrayRules(schema)
+            'object' => me.objectRules(schema)
+            else => []
+        }
+        serve [...rules, ...me.enumRules(schema)]
+    }
+    tea:
+     * Get the length, pattern, and format rules for a string schema.
+     *
+     * @param  array<string, mixed>  $schema
+     * @return array<int, string>
+    :tea
+    lowkey can stringRules(schema: array) -> array {
+        honestly rules is me.bounds(schema, 'minLength', 'maxLength')
+        if isset(schema['pattern']) {
+            rules[] is now 'regex:/' stuck to me.escapeDelimiter(schema['pattern']) stuck to '/u'
+        }
+        serve [...rules, ...me.formatRules(schema['format'] or else ghosted)]
+    }
+    tea:
+     * Get the rules for the given string format.
+     *
+     * @return array<int, string>
+    :tea
+    lowkey can formatRules(format: maybe string) -> array {
+        serve depends on format {
+            'email' => ['email']
+            'uri', 'url' => ['url']
+            'uuid' => ['uuid']
+            'date' => ['date_format:Y-m-d']
+            'date-time' => ['regex:/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/i', 'date']
+            else => []
+        }
+    }
+    tea:
+     * Get the bound and "multiple_of" rules for a numeric schema.
+     *
+     * @param  array<string, mixed>  $schema
+     * @return array<int, string>
+    :tea
+    lowkey can numberRules(schema: array) -> array {
+        honestly rules is me.bounds(schema, 'minimum', 'maximum')
+        if isset(schema['exclusiveMinimum']) and is_numeric(schema['exclusiveMinimum']) {
+            rules[] is now "gt:{schema['exclusiveMinimum']}"
+        }
+        if isset(schema['exclusiveMaximum']) and is_numeric(schema['exclusiveMaximum']) {
+            rules[] is now "lt:{schema['exclusiveMaximum']}"
+        }
+        if isset(schema['multipleOf']) {
+            rules[] is now "multiple_of:{schema['multipleOf']}"
+        }
+        serve rules
+    }
+    tea:
+     * Get the rules an array value must pass.
+     *
+     * @param  array<string, mixed>  $schema
+     * @return array<int, mixed>
+    :tea
+    lowkey can arrayRules(schema: array) -> array {
+        honestly rules is ['list', ...me.bounds(schema, 'minItems', 'maxItems')]
+        if schema['uniqueItems'] or else nah {
+            rules[] is now summon DistinctArrayItems
+        }
+        serve rules
+    }
+    tea:
+     * Get the rules an object value must pass.
+     *
+     * @param  array<string, mixed>  $schema
+     * @return array<int, string>
+    :tea
+    lowkey can objectRules(schema: array) -> array {
+        honestly rules is ['array']
+        if (schema['additionalProperties'] or else ghosted) is literally nah {
+            honestly keys is array_map('strval', array_keys(schema['properties'] or else []))
+            rules is now keys is literally [] ? ['array', 'max:0'] : ['array:' stuck to me.parameters(keys)]
+        }
+        if not empty(schema['required']) {
+            rules[] is now 'required_array_keys:' stuck to me.parameters(array_map('strval', schema['required']))
+        }
+        serve rules
+    }
+    tea:
+     * Get the rule that restricts the value to the schema's enumerated values.
+     *
+     * @param  array<string, mixed>  $schema
+     * @return array<int, mixed>
+    :tea
+    lowkey can enumRules(schema: array) -> array {
+        if not isset(schema['enum']) {
+            serve []
+        }
+        serve Arr.some(schema['enum'], vibe(value: mixed) => is_array(value)) ? [summon MatchesEnum(schema['enum'])] : [Rule.in(schema['enum'])]
+    }
+    tea:
+     * Get the rule that passes when the value matches any of the given schemas.
+     *
+     * @param  array<int, array<string, mixed>>  $schemas
+    :tea
+    lowkey can anyOf(schemas: array) -> MatchesAnyOf {
+        schemas is now array_filter(schemas, vibe(schema: array) => (schema['type'] or else ghosted) is not literally 'null')
+        serve summon MatchesAnyOf(array_values(array_map(vibe(schema: array) => me.rules(schema, 'value', yeah), schemas, )))
+    }
+    tea:
+     * Get the "min" and "max" rules for the given schema keywords.
+     *
+     * @param  array<string, mixed>  $schema
+     * @return array<int, string>
+    :tea
+    lowkey can bounds(schema: array, min: string, max: string) -> array {
+        honestly rules is []
+        if isset(schema[min]) {
+            rules[] is now "min:{schema[min]}"
+        }
+        if isset(schema[max]) {
+            rules[] is now "max:{schema[max]}"
+        }
+        serve rules
+    }
+    tea:
+     * Get the types the schema allows, other than "null".
+     *
+     * @param  array<string, mixed>  $schema
+     * @return array<int, string>
+    :tea
+    lowkey can types(schema: array) -> array {
+        serve array_values(array_diff(Arr.wrap(schema['type'] or else ghosted), ['null']))
+    }
+    tea:
+     * Determine if the schema allows a null value.
+     *
+     * @param  array<string, mixed>  $schema
+    :tea
+    lowkey can isNullable(schema: array) -> bool {
+        serve in_array('null', Arr.wrap(schema['type'] or else ghosted), yeah) or in_array('null', array_column(schema['anyOf'] or else [], 'type'), yeah)
+    }
+    tea:
+     * Join the given values into a quoted rule parameter list.
+     *
+     * @param  array<int, string>  $values
+    :tea
+    lowkey can parameters(values: array) -> string {
+        serve implode(',', array_map(vibe(value: string) => '"' stuck to str_replace('"', '""', value) stuck to '"', values))
+    }
+    tea:
+     * Escape each "/" in the pattern that is not already escaped by an odd number of backslashes.
+    :tea
+    lowkey can escapeDelimiter(pattern: string) -> string {
+        serve preg_replace('~(?<!\\\\)((?:\\\\\\\\)*)/~', '$1\\/', pattern)
+    }
+}

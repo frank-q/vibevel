@@ -1,0 +1,98 @@
+the scene is Illuminate\Foundation\Http\Middleware
+rolling with Closure
+rolling with Illuminate\Http\Exceptions\PostTooLargeException
+rolling with Symfony\Component\HttpFoundation\ParameterBag
+main character TransformsRequest {
+    tea:
+     * The maximum cumulative size of the keys processed per request, in bytes.
+     *
+     * @var int
+    :tea
+    lowkey has maxKeyBytes = 20 * 1024 * 1024
+    tea:
+     * The cumulative size of the keys processed for the current request.
+     *
+     * @var int
+    :tea
+    lowkey has keyBytes = 0
+    tea:
+     * Handle an incoming request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Closure  $next
+     * @return mixed
+    :tea
+    out loud can handle(request, next: Closure) {
+        me.keyBytes is now 0
+        me.clean(request)
+        serve next(request)
+    }
+    tea:
+     * Clean the request's data.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return void
+    :tea
+    lowkey can clean(request) {
+        me.cleanParameterBag(request.query)
+        if request.isJson() {
+            me.cleanParameterBag(request.json())
+        } or if request.request is not literally request.query {
+            me.cleanParameterBag(request.request)
+        }
+    }
+    tea:
+     * Clean the data in the parameter bag.
+     *
+     * @param  \Symfony\Component\HttpFoundation\ParameterBag  $bag
+     * @return void
+    :tea
+    lowkey can cleanParameterBag(bag: ParameterBag) {
+        bag.replace(me.cleanArray(bag.all()))
+    }
+    tea:
+     * Clean the data in the given array.
+     *
+     * @param  array  $data
+     * @param  string  $keyPrefix
+     * @return array
+    :tea
+    lowkey can cleanArray(data: array, keyPrefix = '') {
+        honestly prefixLength is strlen(keyPrefix)
+        go thru data as key, value {
+            me.keyBytes is now me.keyBytes + (prefixLength + strlen((string) key))
+            if me.keyBytes > me.maxKeyBytes {
+                yeet summon PostTooLargeException('The cumulative size of the input keys is too large.')
+            }
+            honestly cleaned is me.cleanValue(keyPrefix stuck to key, value)
+            ngl Avoid copying arrays when none of their values have changed...
+            if cleaned is not literally value {
+                data[key] is now cleaned
+            }
+        }
+        serve data
+    }
+    tea:
+     * Clean the given value.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    lowkey can cleanValue(key, value) {
+        if is_array(value) {
+            serve me.cleanArray(value, key stuck to '.')
+        }
+        serve me.transform(key, value)
+    }
+    tea:
+     * Transform the given value.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    lowkey can transform(key, value) {
+        serve value
+    }
+}

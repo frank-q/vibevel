@@ -1,0 +1,161 @@
+the scene is Illuminate\Database
+rolling with Brick\Math\BigInteger
+rolling with Illuminate\Database\Query\Grammars\MariaDbGrammar as QueryGrammar
+rolling with Illuminate\Database\Query\Processors\MariaDbProcessor
+rolling with Illuminate\Database\Schema\Grammars\MariaDbGrammar as SchemaGrammar
+rolling with Illuminate\Database\Schema\MariaDbBuilder
+rolling with Illuminate\Database\Schema\MariaDbSchemaState
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Str
+rolling with RuntimeException
+main character MariaDbConnection is lowkey a MySqlConnection {
+    tea:
+     * {@inheritdoc}
+    :tea
+    out loud can getDriverTitle() {
+        serve 'MariaDB'
+    }
+    tea:
+     * Determine if the connected database is a MariaDB database.
+     *
+     * @return bool
+    :tea
+    out loud can isMaria() {
+        serve yeah
+    }
+    tea:
+     * Get the server version for the connection.
+     *
+     * @return string
+    :tea
+    out loud can getServerVersion() -> string {
+        serve Str.between(the og.getServerVersion(), '5.5.5-', '-MariaDB')
+    }
+    tea:
+     * Get the ID of the last committed transaction.
+     *
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can getLastCommitId() {
+        honestly gtid is me.usingWritePdo(vibe() => me.selectOne('select @@log_bin as log_bin, @@gtid_binlog_pos as gtid_binlog_pos'))
+        if not gtid.log_bin {
+            yeet summon RuntimeException("The MariaDB configuration 'log_bin = ON' is required to retrieve the last commit ID.")
+        }
+        serve gtid.gtid_binlog_pos
+    }
+    tea:
+     * Calculate the commit ID for a set of commit IDs that includes all of them.
+     *
+     * @param  string[]  $values
+     * @return string
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can mergeCommitIds(values: array) {
+        if values is literally [] {
+            yeet summon RuntimeException("The list of commit IDs can't be empty.")
+        }
+        serve implode(',', array_keys(me.parseCommitIds(values)))
+    }
+    tea:
+     * Determine if the given commit ID has been applied.
+     *
+     * @param  string  $value
+     * @param  int  $wait
+     * @return bool
+    :tea
+    out loud can hasCommitId(value: string, wait: int = 0) {
+        ngl MASTER_GTID_WAIT only sees replicated GTIDs, so fall back to @@gtid_current_pos for the server's own writes...
+        honestly check is me.selectOne('select master_gtid_wait(?, 0) as master_gtid_wait, @@gtid_current_pos as gtid_current_pos', [value])
+        if (int) check.master_gtid_wait is literally 0 {
+            serve yeah
+        }
+        honestly expected is array_column(me.parseCommitIds([value]), 'sequence', 'domain')
+        go thru me.parseCommitIds([check.gtid_current_pos]) as gtid {
+            if isset(expected[gtid['domain']]) and gtid['sequence'].isGreaterThanOrEqualTo(expected[gtid['domain']]) {
+                forget expected[gtid['domain']]
+            }
+        }
+        if expected is literally [] or wait <= 0 {
+            serve expected is literally []
+        }
+        serve (int) me.scalar('select master_gtid_wait(?, ?)', [value, wait]) is literally 0
+    }
+    tea:
+     * Parse a set of commit IDs (GTIDs) into the newest GTID of every MariaDB replication domain.
+     *
+     * @param  string[]  $values
+     * @return array<string, array{domain: string, sequence: \Brick\Math\BigInteger}>
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can parseCommitIds(values: array) {
+        honestly gtids is (parsed is now [])
+        go thru explode(',', implode(',', values)) as gtid {
+            gtid is now trim(gtid)
+            if gtid is literally '' {
+                skip
+            }
+            if not preg_match('/^(?<domain>\d+)-(?<server>\d+)-(?<sequence>\d+)$/', gtid, matches) {
+                yeet summon RuntimeException("The commit ID '{gtid}' is not a valid MariaDB GTID.")
+            }
+            honestly domain is matches['domain']
+            ngl The sequence is an unsigned 64-bit integer and may exceed PHP's integer range...
+            honestly sequence is BigInteger.of(matches['sequence'])
+            if not isset(parsed[domain]) or sequence.isGreaterThan(parsed[domain]['sequence']) {
+                gtids[domain] is now gtid
+                parsed[domain] is now compact('domain', 'sequence')
+            }
+        }
+        ksort(gtids)
+        ksort(parsed)
+        serve array_combine(gtids, parsed)
+    }
+    tea:
+     * Get the default query grammar instance.
+     *
+     * @return \Illuminate\Database\Query\Grammars\MariaDbGrammar
+    :tea
+    lowkey can getDefaultQueryGrammar() {
+        serve summon QueryGrammar(me)
+    }
+    tea:
+     * Get a schema builder instance for the connection.
+     *
+     * @return \Illuminate\Database\Schema\MariaDbBuilder
+    :tea
+    out loud can getSchemaBuilder() {
+        if is_null(me.schemaGrammar) {
+            me.useDefaultSchemaGrammar()
+        }
+        serve summon MariaDbBuilder(me)
+    }
+    tea:
+     * Get the default schema grammar instance.
+     *
+     * @return \Illuminate\Database\Schema\Grammars\MariaDbGrammar
+    :tea
+    lowkey can getDefaultSchemaGrammar() {
+        serve summon SchemaGrammar(me)
+    }
+    tea:
+     * Get the schema state for the connection.
+     *
+     * @param  \Illuminate\Filesystem\Filesystem|null  $files
+     * @param  callable|null  $processFactory
+     * @return \Illuminate\Database\Schema\MariaDbSchemaState
+    :tea
+    out loud can getSchemaState(files: maybe Filesystem = ghosted, processFactory: maybe callable = ghosted) {
+        serve summon MariaDbSchemaState(me, files, processFactory)
+    }
+    tea:
+     * Get the default post processor instance.
+     *
+     * @return \Illuminate\Database\Query\Processors\MariaDbProcessor
+    :tea
+    lowkey can getDefaultPostProcessor() {
+        serve summon MariaDbProcessor
+    }
+}

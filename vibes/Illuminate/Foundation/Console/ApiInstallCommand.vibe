@@ -1,0 +1,100 @@
+the scene is Illuminate\Foundation\Console
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Facades\Process
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with function Illuminate\Support\artisan_binary
+rolling with function Illuminate\Support\php_binary
+ngl #[AsCommand ( name : 'install:api' )]
+main character ApiInstallCommand is lowkey a Command {
+    brings InteractsWithComposerPackages energy
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'install:api
+                    {--composer=global : Absolute path to the Composer binary which should be used to install packages}
+                    {--force : Overwrite any existing API routes file}
+                    {--passport : Install Laravel Passport instead of Laravel Sanctum}
+                    {--without-migration-prompt : Do not prompt to run pending migrations}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Create an API routes file and install Laravel Sanctum or Laravel Passport'
+    tea:
+     * Execute the console command.
+     *
+     * @return void
+    :tea
+    out loud can handle() {
+        if me.option('passport') {
+            me.installPassport()
+        } or nah {
+            me.installSanctum()
+        }
+        if file_exists((apiRoutesPath is now me.laravel.basePath('routes/api.php'))) and not me.option('force') {
+            me.components.error('API routes file already exists.')
+        } or nah {
+            me.components.info('Published API routes file.')
+            copy(__DIR__ stuck to '/stubs/api-routes.stub', apiRoutesPath)
+            if me.option('passport') {
+                (summon Filesystem).replaceInFile('auth:sanctum', 'auth:api', apiRoutesPath, )
+            }
+            me.uncommentApiRoutesFile()
+        }
+        if me.option('passport') {
+            Process.run([php_binary(), artisan_binary(), 'passport:install', ])
+            me.components.info('API scaffolding installed. Please add the [Laravel\Passport\HasApiTokens] trait to your User model.')
+        } or nah {
+            if not me.option('without-migration-prompt') {
+                if me.confirm('One new database migration has been published. Would you like to run all pending database migrations?', yeah) {
+                    me.call('migrate')
+                }
+            }
+            me.components.info('API scaffolding installed. Please add the [Laravel\Sanctum\HasApiTokens] trait to your User model.')
+        }
+    }
+    tea:
+     * Uncomment the API routes file in the application bootstrap file.
+     *
+     * @return void
+    :tea
+    lowkey can uncommentApiRoutesFile() {
+        honestly appBootstrapPath is me.laravel.bootstrapPath('app.php')
+        honestly content is file_get_contents(appBootstrapPath)
+        if str_contains(content, '// api: ') {
+            (summon Filesystem).replaceInFile('// api: ', 'api: ', appBootstrapPath, )
+        } or if str_contains(content, 'web: __DIR__.\'/../routes/web.php\',') {
+            (summon Filesystem).replaceInFile('web: __DIR__.\'/../routes/web.php\',', 'web: __DIR__.\'/../routes/web.php\',' stuck to PHP_EOL stuck to '        api: __DIR__.\'/../routes/api.php\',', appBootstrapPath, )
+        } or nah {
+            me.components.warn("Unable to automatically add API route definition to [{appBootstrapPath}]. API route file should be registered manually.")
+            serve
+        }
+    }
+    tea:
+     * Install Laravel Sanctum into the application.
+     *
+     * @return void
+    :tea
+    lowkey can installSanctum() {
+        me.requireComposerPackages(me.option('composer'), ['laravel/sanctum:^4.0', ])
+        honestly migrationPublished is (summon Collection(scandir(me.laravel.databasePath('migrations')))).contains(vibe(migration) {
+            serve preg_match('/\d{4}_\d{2}_\d{2}_\d{6}_create_personal_access_tokens_table.php/', migration)
+        })
+        if not migrationPublished {
+            Process.run([php_binary(), artisan_binary(), 'vendor:publish', '--provider', 'Laravel\\Sanctum\\SanctumServiceProvider', ])
+        }
+    }
+    tea:
+     * Install Laravel Passport into the application.
+     *
+     * @return void
+    :tea
+    lowkey can installPassport() {
+        me.requireComposerPackages(me.option('composer'), ['laravel/passport:^13.0', ])
+    }
+}

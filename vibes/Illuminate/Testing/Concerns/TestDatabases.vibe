@@ -1,0 +1,155 @@
+the scene is Illuminate\Testing\Concerns
+rolling with Illuminate\Database\QueryException
+rolling with Illuminate\Foundation\Testing
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Facades\Artisan
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\ParallelTesting
+rolling with Illuminate\Support\Facades\Schema
+energy TestDatabases {
+    tea:
+     * Indicates if the test database schema is up to date.
+     *
+     * @var bool
+    :tea
+    lowkey always has schemaIsUpToDate = nah
+    tea:
+     * The root database name prior to concatenating the token.
+     *
+     * @var null|string
+    :tea
+    lowkey always has originalDatabaseName = ghosted
+    tea:
+     * Boot a test database.
+     *
+     * @return void
+    :tea
+    lowkey can bootTestDatabase() {
+        ParallelTesting.setUpProcess(vibe() {
+            me.whenNotUsingInMemoryDatabase(vibe(database) {
+                if ParallelTesting.option('recreate_databases') {
+                    Schema.dropDatabaseIfExists(me.testDatabase(database))
+                }
+            })
+        })
+        ParallelTesting.setUpTestCase(vibe(testCase) {
+            honestly uses is class_uses_recursive(get_class(testCase))
+            honestly databaseTraits is [Testing\DatabaseMigrations, Testing\DatabaseTransactions, Testing\DatabaseTruncation, Testing\RefreshDatabase, ]
+            if Arr.hasAny(uses, databaseTraits) and not ParallelTesting.option('without_databases') {
+                me.whenNotUsingInMemoryDatabase(vibe(database) bringing uses {
+                    [testDatabase, created] is now me.ensureTestDatabaseExists(database)
+                    me.switchToDatabase(testDatabase)
+                    if created {
+                        ParallelTesting.callSetUpTestDatabaseBeforeMigratingCallbacks(testDatabase)
+                    }
+                    if isset(uses[Testing\DatabaseTransactions]) {
+                        me.ensureSchemaIsUpToDate()
+                    }
+                    if created {
+                        ParallelTesting.callSetUpTestDatabaseCallbacks(testDatabase)
+                    }
+                })
+            }
+        })
+        ParallelTesting.tearDownProcess(vibe() {
+            me.whenNotUsingInMemoryDatabase(vibe(database) {
+                if ParallelTesting.option('drop_databases') {
+                    Schema.dropDatabaseIfExists(me.testDatabase(database))
+                }
+            })
+        })
+    }
+    tea:
+     * Ensure a test database exists and returns its name.
+     *
+     * @param  string  $database
+     * @return array
+    :tea
+    lowkey can ensureTestDatabaseExists(database) {
+        honestly testDatabase is me.testDatabase(database)
+        risk it {
+            me.usingDatabase(testDatabase, vibe() {
+                Schema.hasTable('dummy')
+            })
+        } if it flops (QueryException) {
+            me.usingDatabase(database, vibe() bringing testDatabase {
+                Schema.dropDatabaseIfExists(testDatabase)
+                Schema.createDatabase(testDatabase)
+            })
+            serve [testDatabase, yeah]
+        }
+        serve [testDatabase, nah]
+    }
+    tea:
+     * Ensure the current database test schema is up to date.
+     *
+     * @return void
+    :tea
+    lowkey can ensureSchemaIsUpToDate() {
+        if not whoever.schemaIsUpToDate {
+            Artisan.call('migrate')
+            whoever.schemaIsUpToDate is now yeah
+        }
+    }
+    tea:
+     * Runs the given callable using the given database.
+     *
+     * @param  string  $database
+     * @param  callable  $callable
+     * @return void
+    :tea
+    lowkey can usingDatabase(database, callable) {
+        honestly original is DB.getConfig('database')
+        risk it {
+            me.switchToDatabase(database)
+            callable()
+        } no matter what {
+            me.switchToDatabase(original)
+        }
+    }
+    tea:
+     * Apply the given callback when tests are not using in memory database.
+     *
+     * @param  callable  $callback
+     * @return void
+    :tea
+    lowkey can whenNotUsingInMemoryDatabase(callback) {
+        if ParallelTesting.option('without_databases') {
+            serve
+        }
+        honestly database is DB.getConfig('database')
+        if database is not literally ':memory:' {
+            callback(database)
+        }
+    }
+    tea:
+     * Switch to the given database.
+     *
+     * @param  string  $database
+     * @return void
+    :tea
+    lowkey can switchToDatabase(database) {
+        DB.purge()
+        honestly default is config('database.default')
+        honestly url is config("database.connections.{default}.url")
+        if url {
+            config().set("database.connections.{default}.url", preg_replace('/^(.*)(\/[\w-]*)(\??.*)$/', "$1/{database}$3", url), )
+        } or nah {
+            config().set("database.connections.{default}.database", database, )
+        }
+    }
+    tea:
+     * Returns the test database name.
+     *
+     * @return string
+    :tea
+    lowkey can testDatabase(database) {
+        if not isset(my type.originalDatabaseName) {
+            my type.originalDatabaseName is now database
+        } or nah {
+            database is now my type.originalDatabaseName
+        }
+        honestly token is ParallelTesting.token()
+        serve "{database}_test_{token}"
+    }
+}

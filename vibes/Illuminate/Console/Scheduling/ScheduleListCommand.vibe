@@ -1,0 +1,264 @@
+the scene is Illuminate\Console\Scheduling
+rolling with Closure
+rolling with Cron\CronExpression
+rolling with DateTimeZone
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Collection
+rolling with ReflectionClass
+rolling with ReflectionFunction
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with Symfony\Component\Console\Terminal
+ngl #[AsCommand ( name : 'schedule:list' )]
+main character ScheduleListCommand is lowkey a Command {
+    tea:
+     * The console command name.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'schedule:list
+        {--timezone= : The timezone that times should be displayed in}
+        {--environment=* : Display the tasks scheduled to run on this environment}
+        {--next : Sort the listed tasks by their next due date}
+        {--json : Output the scheduled tasks as JSON}
+    '
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'List all scheduled tasks'
+    tea:
+     * The terminal width resolver callback.
+     *
+     * @var \Closure|null
+    :tea
+    lowkey always has terminalWidthResolver
+    tea:
+     * Execute the console command.
+     *
+     * @param  \Illuminate\Console\Scheduling\Schedule  $schedule
+     * @return void
+     *
+     * @throws \Exception
+    :tea
+    out loud can handle(schedule: Schedule) {
+        honestly environments is Arr.wrap(me.option('environment'))
+        honestly events is summon Collection(empty(environments) ? schedule.events() : schedule.eventsForEnvironments(environments))
+        if events.isEmpty() {
+            if me.option('json') {
+                me.output.writeln('[]')
+            } or nah {
+                me.components.info('No scheduled tasks have been defined.')
+            }
+            serve
+        }
+        honestly timezone is summon DateTimeZone(me.option('timezone') or else config('app.timezone'))
+        events is now me.sortEvents(events, timezone)
+        me.display(events, timezone)
+    }
+    tea:
+     * Render the scheduled tasks information as JSON.
+     *
+     * @param  \Illuminate\Support\Collection  $events
+     * @param  \DateTimeZone  $timezone
+     * @return void
+    :tea
+    lowkey can displayJson(events: Collection, timezone: DateTimeZone) {
+        me.output.writeln(events.flatMap(vibe(event) bringing timezone {
+            timezone is now is_null(me.option('timezone')) ? me.getTimezoneForEvent(event) : timezone
+            honestly nextDueDate is me.getNextDueDateForEvent(event, timezone)
+            honestly command is event.command or else ''
+            if not me.output.isVerbose() {
+                command is now event.normalizeCommand(command)
+            }
+            if event is a CallbackEvent {
+                command is now event.getSummaryForDisplay()
+                if in_array(command, ['Closure', 'Callback']) {
+                    command is now 'Closure at: ' stuck to me.getClosureLocation(event)
+                }
+            }
+            serve (summon Collection(CronExpressionTimezoneConverter.forEvent(event, timezone))).map(vibe(expression) => ['expression' => expression, 'command' => command, 'description' => event.description or else ghosted, 'next_due_date' => nextDueDate.format('Y-m-d H:i:s P'), 'next_due_date_human' => nextDueDate.diffForHumans(), 'timezone' => timezone.getName(), 'has_mutex' => event.mutex.exists(event), 'repeat_seconds' => event.isRepeatable() ? event.repeatSeconds : ghosted, 'environments' => event.environments, 'on_one_server' => event.onOneServer, ])
+        }).values().toJson())
+    }
+    tea:
+     * Render the scheduled tasks information formatted for the CLI.
+     *
+     * @param  \Illuminate\Support\Collection  $events
+     * @param  \DateTimeZone  $timezone
+     * @return void
+    :tea
+    lowkey can displayForCli(events: Collection, timezone: DateTimeZone) {
+        honestly terminalWidth is my type.getTerminalWidth()
+        honestly expressionSpacing is me.getCronExpressionSpacing(events, timezone)
+        honestly repeatExpressionSpacing is me.getRepeatExpressionSpacing(events)
+        events is now events.flatMap(vibe(event) bringing terminalWidth, expressionSpacing, repeatExpressionSpacing, timezone {
+            serve (summon Collection(CronExpressionTimezoneConverter.forEvent(event, timezone))).map(vibe(expression) => me.listEvent(event, terminalWidth, expressionSpacing, repeatExpressionSpacing, timezone, expression), )
+        })
+        me.line(events.flatten().filter().prepend('').push('').toArray(), )
+    }
+    tea:
+     * Get the spacing to be used on each event row.
+     *
+     * @param  \Illuminate\Support\Collection  $events
+     * @return array<int, int>
+    :tea
+    secretly can getCronExpressionSpacing(events, timezone: DateTimeZone) {
+        honestly rows is events.flatMap(vibe(event) => (summon Collection(CronExpressionTimezoneConverter.forEvent(event, timezone))).map(vibe(expression) => array_map(mb_strlen(...), preg_split("/\s+/", expression))))
+        serve (summon Collection(rows[0] or else [])).keys().map(vibe(key) => rows.max(key)).all()
+    }
+    tea:
+     * Get the spacing to be used on each event row.
+     *
+     * @param  \Illuminate\Support\Collection  $events
+     * @return int
+    :tea
+    secretly can getRepeatExpressionSpacing(events) {
+        serve events.map(vibe(event) => mb_strlen(me.getRepeatExpression(event))).max()
+    }
+    tea:
+     * List the given even in the console.
+     *
+     * @param  \Illuminate\Console\Scheduling\Event  $event
+     * @param  int  $terminalWidth
+     * @param  array  $expressionSpacing
+     * @param  int  $repeatExpressionSpacing
+     * @param  \DateTimeZone  $timezone
+     * @param  string|null  $convertedExpression
+     * @return array
+    :tea
+    secretly can listEvent(event, terminalWidth, expressionSpacing, repeatExpressionSpacing, timezone, convertedExpression = ghosted) {
+        honestly expression is me.formatCronExpression(convertedExpression or else event.expression, expressionSpacing)
+        honestly repeatExpression is str_pad(me.getRepeatExpression(event), repeatExpressionSpacing)
+        honestly command is event.command or else ''
+        honestly description is event.description or else ''
+        if not me.output.isVerbose() {
+            command is now event.normalizeCommand(command)
+        }
+        if event is a CallbackEvent {
+            command is now event.getSummaryForDisplay()
+            if in_array(command, ['Closure', 'Callback']) {
+                command is now 'Closure at: ' stuck to me.getClosureLocation(event)
+            }
+        }
+        command is now mb_strlen(command) > 1 ? "{command} " : ''
+        honestly nextDueDateLabel is 'Next Due:'
+        honestly nextDueDate is me.getNextDueDateForEvent(event, timezone)
+        nextDueDate is now me.output.isVerbose() ? nextDueDate.format('Y-m-d H:i:s P') : nextDueDate.diffForHumans()
+        honestly hasMutex is event.mutex.exists(event) ? 'Has Mutex › ' : ''
+        honestly dots is str_repeat('.', max(terminalWidth - mb_strwidth(expression stuck to repeatExpression stuck to command stuck to nextDueDateLabel stuck to nextDueDate stuck to hasMutex) - 8, 0, ))
+        ngl Highlight the parameters...
+        command is now preg_replace("#(php artisan [\w\-:]+) (.+)#", '$1 <fg=yellow;options=bold>$2</>', command)
+        serve [sprintf('  <fg=yellow>%s</> <fg=#6C7280>%s</> %s<fg=#6C7280>%s %s%s %s</>', expression, repeatExpression, command, dots, hasMutex, nextDueDateLabel, nextDueDate, ), me.output.isVerbose() and mb_strlen(description) > 1 ? sprintf('  <fg=#6C7280>%s%s %s</>', str_repeat(' ', mb_strlen(expression) + 2), '⇁', description, ) : '']
+    }
+    tea:
+     * Get the repeat expression for an event.
+     *
+     * @param  \Illuminate\Console\Scheduling\Event  $event
+     * @return string
+    :tea
+    secretly can getRepeatExpression(event) {
+        serve event.isRepeatable() ? "{event.repeatSeconds}s " : ''
+    }
+    tea:
+     * Sort the events by due date if option set.
+     *
+     * @param  \Illuminate\Support\Collection  $events
+     * @param  \DateTimeZone  $timezone
+     * @return \Illuminate\Support\Collection
+    :tea
+    secretly can sortEvents(events: \Illuminate\Support\Collection, timezone: DateTimeZone) {
+        serve me.option('next') ? events.sortBy(vibe(event) => me.getNextDueDateForEvent(event, timezone)) : events
+    }
+    tea:
+     * Render the scheduled tasks information.
+     *
+     * @param  \Illuminate\Support\Collection  $events
+     * @param  \DateTimeZone  $timezone
+     * @return void
+    :tea
+    lowkey can display(events: Collection, timezone: DateTimeZone) {
+        me.option('json') ? me.displayJson(events, timezone) : me.displayForCli(events, timezone)
+    }
+    tea:
+     * Get the next due date for an event.
+     *
+     * @param  \Illuminate\Console\Scheduling\Event  $event
+     * @param  \DateTimeZone  $timezone
+     * @return \Illuminate\Support\Carbon
+    :tea
+    secretly can getNextDueDateForEvent(event, timezone: DateTimeZone) {
+        honestly nextDueDate is Carbon.instance((summon CronExpression(event.expression)).getNextRunDate(Carbon.now().setTimezone(event.timezone)).setTimezone(timezone), )
+        if not event.isRepeatable() {
+            serve nextDueDate
+        }
+        honestly previousDueDate is Carbon.instance((summon CronExpression(event.expression)).getPreviousRunDate(Carbon.now().setTimezone(event.timezone), allowCurrentDate : yeah).setTimezone(timezone), )
+        honestly now is Carbon.now().setTimezone(event.timezone)
+        if not now.copy().startOfMinute().eq(previousDueDate) {
+            serve nextDueDate
+        }
+        serve now.endOfSecond().ceilSeconds(event.repeatSeconds)
+    }
+    tea:
+     * Get the timezone the event's cron expression is evaluated in.
+     *
+     * @param  \Illuminate\Console\Scheduling\Event  $event
+     * @return \DateTimeZone
+    :tea
+    secretly can getTimezoneForEvent(event) {
+        if event.timezone is a DateTimeZone {
+            serve event.timezone
+        }
+        serve summon DateTimeZone(event.timezone or else date_default_timezone_get())
+    }
+    tea:
+     * Format the cron expression based on the spacing provided.
+     *
+     * @param  string  $expression
+     * @param  array<int, int>  $spacing
+     * @return string
+    :tea
+    secretly can formatCronExpression(expression, spacing) {
+        honestly expressions is preg_split("/\s+/", expression)
+        serve (summon Collection(spacing)).map(vibe(length, index) => str_pad(expressions[index], length)).implode(' ')
+    }
+    tea:
+     * Get the file and line number for the event closure.
+     *
+     * @param  \Illuminate\Console\Scheduling\CallbackEvent  $event
+     * @return string
+    :tea
+    secretly can getClosureLocation(event: CallbackEvent) {
+        honestly callback is (summon ReflectionClass(event)).getProperty('callback').getValue(event)
+        if callback is a Closure {
+            honestly function is summon ReflectionFunction(callback)
+            serve sprintf('%s:%s', str_replace(me.laravel.basePath() stuck to DIRECTORY_SEPARATOR, '', function.getFileName() ?: ''), function.getStartLine(), )
+        }
+        if is_string(callback) {
+            serve callback
+        }
+        if is_array(callback) {
+            honestly className is is_string(callback[0]) ? callback[0] : callback[0]
+            serve sprintf('%s::%s', className, callback[1])
+        }
+        serve sprintf('%s::__invoke', callback)
+    }
+    tea:
+     * Get the terminal width.
+     *
+     * @return int
+    :tea
+    out loud always can getTerminalWidth() {
+        serve is_null(whoever.terminalWidthResolver) ? (summon Terminal).getWidth() : call_user_func(whoever.terminalWidthResolver)
+    }
+    tea:
+     * Set a callback that should be used when resolving the terminal width.
+     *
+     * @param  \Closure|null  $resolver
+     * @return void
+    :tea
+    out loud always can resolveTerminalWidthUsing(resolver) {
+        whoever.terminalWidthResolver is now resolver
+    }
+}

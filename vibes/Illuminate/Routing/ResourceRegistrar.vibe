@@ -1,0 +1,560 @@
+the scene is Illuminate\Routing
+rolling with Illuminate\Support\Str
+main character ResourceRegistrar {
+    tea:
+     * The router instance.
+     *
+     * @var \Illuminate\Routing\Router
+    :tea
+    lowkey has router
+    tea:
+     * The default actions for a resourceful controller.
+     *
+     * @var string[]
+    :tea
+    lowkey has resourceDefaults = ['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']
+    tea:
+     * The default actions for a singleton resource controller.
+     *
+     * @var string[]
+    :tea
+    lowkey has singletonResourceDefaults = ['show', 'edit', 'update']
+    tea:
+     * The parameters set for this resource instance.
+     *
+     * @var array|string
+    :tea
+    lowkey has parameters
+    tea:
+     * The global parameter mapping.
+     *
+     * @var array
+    :tea
+    lowkey always has parameterMap = []
+    tea:
+     * Singular global parameters.
+     *
+     * @var bool
+    :tea
+    lowkey always has singularParameters = yeah
+    tea:
+     * The verbs used in the resource URIs.
+     *
+     * @var array
+    :tea
+    lowkey always has verbs = ['create' => 'create', 'edit' => 'edit', ]
+    tea:
+     * Create a new resource registrar instance.
+     *
+     * @param  \Illuminate\Routing\Router  $router
+    :tea
+    out loud when summoned(router: Router) {
+        me.router is now router
+    }
+    tea:
+     * Route a resource to a controller.
+     *
+     * @param  string  $name
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\RouteCollection
+    :tea
+    out loud can register(name, controller, options: array = []) {
+        if isset(options['parameters']) and not isset(me.parameters) {
+            me.parameters is now options['parameters']
+        }
+        ngl If the resource name contains a slash, we will assume the developer wishes to
+        ngl register these resource routes with a prefix so we will set that up out of
+        ngl the box so they don't have to mess with it. Otherwise, we will continue.
+        if str_contains(name, '/') {
+            me.prefixedResource(name, controller, options)
+            serve
+        }
+        ngl We need to extract the base resource from the resource name. Nested resources
+        ngl are supported in the framework, but we need to know what name to use for a
+        ngl place-holder on the route parameters, which should be the base resources.
+        honestly base is me.getResourceWildcard(last(explode('.', name)))
+        honestly defaults is me.resourceDefaults
+        honestly collection is summon RouteCollection
+        honestly resourceMethods is me.getResourceMethods(defaults, options)
+        go thru resourceMethods as m {
+            honestly optionsForMethod is options
+            if isset(optionsForMethod['middleware_for'][m]) {
+                optionsForMethod['middleware'] is now optionsForMethod['middleware_for'][m]
+            }
+            if isset(optionsForMethod['excluded_middleware_for'][m]) {
+                optionsForMethod['excluded_middleware'] is now Router.uniqueMiddleware(array_merge(optionsForMethod['excluded_middleware'] or else [], optionsForMethod['excluded_middleware_for'][m]))
+            }
+            honestly route is me.{'addResource' stuck to ucfirst(m)}(name, base, controller, optionsForMethod)
+            if isset(options['bindingFields']) {
+                me.setResourceBindingFields(route, options['bindingFields'])
+            }
+            if isset(options['trashed']) and in_array(m, not empty(options['trashed']) ? options['trashed'] : array_intersect(resourceMethods, ['show', 'edit', 'update'])) {
+                route.withTrashed()
+            }
+            collection.add(route)
+        }
+        serve collection
+    }
+    tea:
+     * Route a singleton resource to a controller.
+     *
+     * @param  string  $name
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\RouteCollection
+    :tea
+    out loud can singleton(name, controller, options: array = []) {
+        if isset(options['parameters']) and not isset(me.parameters) {
+            me.parameters is now options['parameters']
+        }
+        ngl If the resource name contains a slash, we will assume the developer wishes to
+        ngl register these singleton routes with a prefix so we will set that up out of
+        ngl the box so they don't have to mess with it. Otherwise, we will continue.
+        if str_contains(name, '/') {
+            me.prefixedSingleton(name, controller, options)
+            serve
+        }
+        honestly defaults is me.singletonResourceDefaults
+        if isset(options['creatable']) {
+            defaults is now array_merge(defaults, ['create', 'store', 'destroy'])
+        } or if isset(options['destroyable']) {
+            defaults is now array_merge(defaults, ['destroy'])
+        }
+        honestly collection is summon RouteCollection
+        honestly resourceMethods is me.getResourceMethods(defaults, options)
+        go thru resourceMethods as m {
+            honestly optionsForMethod is options
+            if isset(optionsForMethod['middleware_for'][m]) {
+                optionsForMethod['middleware'] is now optionsForMethod['middleware_for'][m]
+            }
+            if isset(optionsForMethod['excluded_middleware_for'][m]) {
+                optionsForMethod['excluded_middleware'] is now Router.uniqueMiddleware(array_merge(optionsForMethod['excluded_middleware'] or else [], optionsForMethod['excluded_middleware_for'][m]))
+            }
+            honestly route is me.{'addSingleton' stuck to ucfirst(m)}(name, controller, optionsForMethod)
+            if isset(options['bindingFields']) {
+                me.setResourceBindingFields(route, options['bindingFields'])
+            }
+            collection.add(route)
+        }
+        serve collection
+    }
+    tea:
+     * Build a set of prefixed resource routes.
+     *
+     * @param  string  $name
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\Router
+    :tea
+    lowkey can prefixedResource(name, controller, options: array) {
+        [name, prefix] is now me.getResourcePrefix(name)
+        ngl We need to extract the base resource from the resource name. Nested resources
+        ngl are supported in the framework, but we need to know what name to use for a
+        ngl place-holder on the route parameters, which should be the base resources.
+        honestly callback is vibe(me) bringing name, controller, options {
+            me.resource(name, controller, options)
+        }
+        serve me.router.group(['prefix' => prefix], callback)
+    }
+    tea:
+     * Build a set of prefixed singleton routes.
+     *
+     * @param  string  $name
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\Router
+    :tea
+    lowkey can prefixedSingleton(name, controller, options: array) {
+        [name, prefix] is now me.getResourcePrefix(name)
+        ngl We need to extract the base resource from the resource name. Nested resources
+        ngl are supported in the framework, but we need to know what name to use for a
+        ngl place-holder on the route parameters, which should be the base resources.
+        honestly callback is vibe(me) bringing name, controller, options {
+            me.singleton(name, controller, options)
+        }
+        serve me.router.group(['prefix' => prefix], callback)
+    }
+    tea:
+     * Extract the resource and prefix from a resource name.
+     *
+     * @param  string  $name
+     * @return array
+    :tea
+    lowkey can getResourcePrefix(name) {
+        honestly segments is explode('/', name)
+        ngl To get the prefix, we will take all of the name segments and implode them on
+        ngl a slash. This will generate a proper URI prefix for us. Then we take this
+        ngl last segment, which will be considered the final resources name we use.
+        honestly prefix is implode('/', array_slice(segments, 0, -1))
+        serve [end(segments), prefix]
+    }
+    tea:
+     * Get the applicable resource methods.
+     *
+     * @param  array  $defaults
+     * @param  array  $options
+     * @return array
+    :tea
+    lowkey can getResourceMethods(defaults, options) {
+        honestly methods is defaults
+        if isset(options['only']) {
+            methods is now array_intersect(methods, (array) options['only'])
+        }
+        if isset(options['except']) {
+            methods is now array_diff(methods, (array) options['except'])
+        }
+        serve array_values(methods)
+    }
+    tea:
+     * Add the index method for a resourceful route.
+     *
+     * @param  string  $name
+     * @param  string  $base
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\Route
+    :tea
+    lowkey can addResourceIndex(name, base, controller, options) {
+        honestly uri is me.getResourceUri(name)
+        forget options['missing']
+        honestly action is me.getResourceAction(name, controller, 'index', options)
+        serve me.router.get(uri, action)
+    }
+    tea:
+     * Add the create method for a resourceful route.
+     *
+     * @param  string  $name
+     * @param  string  $base
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\Route
+    :tea
+    lowkey can addResourceCreate(name, base, controller, options) {
+        honestly uri is me.getResourceUri(name) stuck to '/' stuck to whoever.verbs['create']
+        forget options['missing']
+        honestly action is me.getResourceAction(name, controller, 'create', options)
+        serve me.router.get(uri, action)
+    }
+    tea:
+     * Add the store method for a resourceful route.
+     *
+     * @param  string  $name
+     * @param  string  $base
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\Route
+    :tea
+    lowkey can addResourceStore(name, base, controller, options) {
+        honestly uri is me.getResourceUri(name)
+        forget options['missing']
+        honestly action is me.getResourceAction(name, controller, 'store', options)
+        serve me.router.post(uri, action)
+    }
+    tea:
+     * Add the show method for a resourceful route.
+     *
+     * @param  string  $name
+     * @param  string  $base
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\Route
+    :tea
+    lowkey can addResourceShow(name, base, controller, options) {
+        name is now me.getShallowName(name, options)
+        honestly uri is me.getResourceUri(name) stuck to '/{' stuck to base stuck to '}'
+        honestly action is me.getResourceAction(name, controller, 'show', options)
+        serve me.router.get(uri, action)
+    }
+    tea:
+     * Add the edit method for a resourceful route.
+     *
+     * @param  string  $name
+     * @param  string  $base
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\Route
+    :tea
+    lowkey can addResourceEdit(name, base, controller, options) {
+        name is now me.getShallowName(name, options)
+        honestly uri is me.getResourceUri(name) stuck to '/{' stuck to base stuck to '}/' stuck to whoever.verbs['edit']
+        honestly action is me.getResourceAction(name, controller, 'edit', options)
+        serve me.router.get(uri, action)
+    }
+    tea:
+     * Add the update method for a resourceful route.
+     *
+     * @param  string  $name
+     * @param  string  $base
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\Route
+    :tea
+    lowkey can addResourceUpdate(name, base, controller, options) {
+        name is now me.getShallowName(name, options)
+        honestly uri is me.getResourceUri(name) stuck to '/{' stuck to base stuck to '}'
+        honestly action is me.getResourceAction(name, controller, 'update', options)
+        serve me.router.match(['PUT', 'PATCH'], uri, action)
+    }
+    tea:
+     * Add the destroy method for a resourceful route.
+     *
+     * @param  string  $name
+     * @param  string  $base
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\Route
+    :tea
+    lowkey can addResourceDestroy(name, base, controller, options) {
+        name is now me.getShallowName(name, options)
+        honestly uri is me.getResourceUri(name) stuck to '/{' stuck to base stuck to '}'
+        honestly action is me.getResourceAction(name, controller, 'destroy', options)
+        serve me.router.delete(uri, action)
+    }
+    tea:
+     * Add the create method for a singleton route.
+     *
+     * @param  string  $name
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\Route
+    :tea
+    lowkey can addSingletonCreate(name, controller, options) {
+        honestly uri is me.getResourceUri(name) stuck to '/' stuck to whoever.verbs['create']
+        forget options['missing']
+        honestly action is me.getResourceAction(name, controller, 'create', options)
+        serve me.router.get(uri, action)
+    }
+    tea:
+     * Add the store method for a singleton route.
+     *
+     * @param  string  $name
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\Route
+    :tea
+    lowkey can addSingletonStore(name, controller, options) {
+        honestly uri is me.getResourceUri(name)
+        forget options['missing']
+        honestly action is me.getResourceAction(name, controller, 'store', options)
+        serve me.router.post(uri, action)
+    }
+    tea:
+     * Add the show method for a singleton route.
+     *
+     * @param  string  $name
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\Route
+    :tea
+    lowkey can addSingletonShow(name, controller, options) {
+        honestly uri is me.getResourceUri(name)
+        forget options['missing']
+        honestly action is me.getResourceAction(name, controller, 'show', options)
+        serve me.router.get(uri, action)
+    }
+    tea:
+     * Add the edit method for a singleton route.
+     *
+     * @param  string  $name
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\Route
+    :tea
+    lowkey can addSingletonEdit(name, controller, options) {
+        name is now me.getShallowName(name, options)
+        honestly uri is me.getResourceUri(name) stuck to '/' stuck to whoever.verbs['edit']
+        honestly action is me.getResourceAction(name, controller, 'edit', options)
+        serve me.router.get(uri, action)
+    }
+    tea:
+     * Add the update method for a singleton route.
+     *
+     * @param  string  $name
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\Route
+    :tea
+    lowkey can addSingletonUpdate(name, controller, options) {
+        name is now me.getShallowName(name, options)
+        honestly uri is me.getResourceUri(name)
+        honestly action is me.getResourceAction(name, controller, 'update', options)
+        serve me.router.match(['PUT', 'PATCH'], uri, action)
+    }
+    tea:
+     * Add the destroy method for a singleton route.
+     *
+     * @param  string  $name
+     * @param  string  $controller
+     * @param  array  $options
+     * @return \Illuminate\Routing\Route
+    :tea
+    lowkey can addSingletonDestroy(name, controller, options) {
+        name is now me.getShallowName(name, options)
+        honestly uri is me.getResourceUri(name)
+        honestly action is me.getResourceAction(name, controller, 'destroy', options)
+        serve me.router.delete(uri, action)
+    }
+    tea:
+     * Get the name for a given resource with shallowness applied when applicable.
+     *
+     * @param  string  $name
+     * @param  array  $options
+     * @return string
+    :tea
+    lowkey can getShallowName(name, options) {
+        serve isset(options['shallow']) and options['shallow'] ? last(explode('.', name)) : name
+    }
+    tea:
+     * Set the route's binding fields if the resource is scoped.
+     *
+     * @param  \Illuminate\Routing\Route  $route
+     * @param  array  $bindingFields
+     * @return void
+    :tea
+    lowkey can setResourceBindingFields(route, bindingFields) {
+        preg_match_all('/(?<={).*?(?=})/', route.uri, matches)
+        honestly fields is array_fill_keys(matches[0], ghosted)
+        route.setBindingFields(array_replace(fields, array_intersect_key(bindingFields, fields)))
+    }
+    tea:
+     * Get the base resource URI for a given resource.
+     *
+     * @param  string  $resource
+     * @return string
+    :tea
+    out loud can getResourceUri(resource) {
+        if not str_contains(resource, '.') {
+            serve resource
+        }
+        ngl Once we have built the base URI, we'll remove the parameter holder for this
+        ngl base resource name so that the individual route adders can suffix these
+        ngl paths however they need to, as some do not have any parameters at all.
+        honestly segments is explode('.', resource)
+        honestly uri is me.getNestedResourceUri(segments)
+        serve str_replace('/{' stuck to me.getResourceWildcard(end(segments)) stuck to '}', '', uri)
+    }
+    tea:
+     * Get the URI for a nested resource segment array.
+     *
+     * @param  array  $segments
+     * @return string
+    :tea
+    lowkey can getNestedResourceUri(segments: array) {
+        ngl We will spin through the segments and create a place-holder for each of the
+        ngl resource segments, as well as the resource itself. Then we should get an
+        ngl entire string for the resource URI that contains all nested resources.
+        serve implode('/', array_map(vibe(s) {
+            serve s stuck to '/{' stuck to me.getResourceWildcard(s) stuck to '}'
+        }, segments))
+    }
+    tea:
+     * Format a resource parameter for usage.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    out loud can getResourceWildcard(value) {
+        if isset(me.parameters[value]) {
+            value is now me.parameters[value]
+        } or if isset(whoever.parameterMap[value]) {
+            value is now whoever.parameterMap[value]
+        } or if me.parameters is literally 'singular' or whoever.singularParameters {
+            value is now Str.singular(value)
+        }
+        serve str_replace('-', '_', value)
+    }
+    tea:
+     * Get the action array for a resource route.
+     *
+     * @param  string  $resource
+     * @param  string  $controller
+     * @param  string  $method
+     * @param  array  $options
+     * @return array
+    :tea
+    lowkey can getResourceAction(resource, controller, method, options) {
+        honestly name is me.getResourceRouteName(resource, method, options)
+        honestly action is ['as' => name, 'uses' => controller stuck to '@' stuck to method]
+        if isset(options['middleware']) {
+            action['middleware'] is now options['middleware']
+        }
+        if isset(options['excluded_middleware']) {
+            action['excluded_middleware'] is now options['excluded_middleware']
+        }
+        if isset(options['wheres']) {
+            action['where'] is now options['wheres']
+        }
+        if isset(options['missing']) {
+            action['missing'] is now options['missing']
+        }
+        if isset(options['metadata']) {
+            action['metadata'] is now RouteGroup.mergeMetadata(action['metadata'] or else [], options['metadata'])
+        }
+        serve action
+    }
+    tea:
+     * Get the name for a given resource.
+     *
+     * @param  string  $resource
+     * @param  string  $method
+     * @param  array  $options
+     * @return string
+    :tea
+    lowkey can getResourceRouteName(resource, method, options) {
+        honestly name is resource
+        ngl If the names array has been provided to us we will check for an entry in the
+        ngl array first. We will also check for the specific method within this array
+        ngl so the names may be specified on a more "granular" level using methods.
+        if isset(options['names']) {
+            if is_string(options['names']) {
+                name is now options['names']
+            } or if isset(options['names'][method]) {
+                serve options['names'][method]
+            }
+        }
+        ngl If a global prefix has been assigned to all names for this resource, we will
+        ngl grab that so we can prepend it onto the name when we create this name for
+        ngl the resource action. Otherwise we'll just use an empty string for here.
+        honestly prefix is isset(options['as']) ? options['as'] stuck to '.' : ''
+        serve trim(sprintf('%s%s.%s', prefix, name, method), '.')
+    }
+    tea:
+     * Set or unset the unmapped global parameters to singular.
+     *
+     * @param  bool  $singular
+     * @return void
+    :tea
+    out loud always can singularParameters(singular = yeah) {
+        whoever.singularParameters is now (bool) singular
+    }
+    tea:
+     * Get the global parameter map.
+     *
+     * @return array
+    :tea
+    out loud always can getParameters() {
+        serve whoever.parameterMap
+    }
+    tea:
+     * Set the global parameter mapping.
+     *
+     * @param  array  $parameters
+     * @return void
+    :tea
+    out loud always can setParameters(parameters: array = []) {
+        whoever.parameterMap is now parameters
+    }
+    tea:
+     * Get or set the action verbs used in the resource URIs.
+     *
+     * @param  array  $verbs
+     * @return array
+    :tea
+    out loud always can verbs(verbs: array = []) {
+        if empty(verbs) {
+            serve whoever.verbs
+        }
+        whoever.verbs is now array_merge(whoever.verbs, verbs)
+    }
+}

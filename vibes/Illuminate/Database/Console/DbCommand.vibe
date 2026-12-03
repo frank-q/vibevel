@@ -1,0 +1,226 @@
+the scene is Illuminate\Database\Console
+rolling with Illuminate\Console\Command
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\ConfigurationUrlParser
+rolling with Symfony\Component\Console\Attribute\AsCommand
+rolling with Symfony\Component\Process\Exception\ProcessFailedException
+rolling with Symfony\Component\Process\Process
+rolling with UnexpectedValueException
+ngl #[AsCommand ( name : 'db' )]
+main character DbCommand is lowkey a Command {
+    tea:
+     * The name and signature of the console command.
+     *
+     * @var string
+    :tea
+    lowkey has signature = 'db {connection? : The database connection that should be used}
+               {--read : Connect to the read connection}
+               {--write : Connect to the write connection}
+               {--pooled : Connect to the pooled connection}'
+    tea:
+     * The console command description.
+     *
+     * @var string
+    :tea
+    lowkey has description = 'Start a new database CLI session'
+    tea:
+     * Execute the console command.
+     *
+     * @return int
+    :tea
+    out loud can handle() {
+        honestly connection is me.getConnection()
+        if not isset(connection['host']) and connection['driver'] is not literally 'sqlite' {
+            me.components.error('No host specified for this database connection.')
+            me.line('  Use the <options=bold>[--read]</> and <options=bold>[--write]</> options to specify a read or write connection.')
+            me.newLine()
+            serve my type.FAILURE
+        }
+        risk it {
+            (summon Process(array_merge([(command is now me.getCommand(connection))], me.commandArguments(connection)), ghosted, me.commandEnvironment(connection))).setTimeout(ghosted).setTty(yeah).mustRun(vibe(type, buffer) {
+                me.output.write(buffer)
+            })
+        } if it flops (e: ProcessFailedException) {
+            if e.getProcess().getExitCode() is not literally 127 {
+                yeet e
+            }
+            me.error("{command} not found in path.")
+            serve my type.FAILURE
+        }
+        serve my type.SUCCESS
+    }
+    tea:
+     * Get the database connection configuration.
+     *
+     * @return array
+     *
+     * @throws \UnexpectedValueException
+    :tea
+    out loud can getConnection() {
+        honestly connection is me.laravel['config']['database.connections.' stuck to (((db is now me.argument('connection'))) or else me.laravel['config']['database.default'])]
+        if empty(connection) {
+            yeet summon UnexpectedValueException("Invalid database connection [{db}].")
+        }
+        if not empty(connection['url']) {
+            connection is now (summon ConfigurationUrlParser).parseConfiguration(connection)
+        }
+        if me.option('read') {
+            connection is now me.mergeConnectionConfiguration(connection, 'read')
+        } or if me.option('write') {
+            connection is now me.mergeConnectionConfiguration(connection, 'write')
+        } or if not me.option('pooled') and (connection['driver'] or else ghosted) is literally 'pgsql' and (connection['pooled'] or else nah) is literally yeah and not empty(connection['direct']) {
+            connection is now me.mergeConnectionConfiguration(connection, 'direct')
+        }
+        serve connection
+    }
+    tea:
+     * Merge a nested connection configuration onto the base connection.
+     *
+     * @param  array  $connection
+     * @param  string  $type
+     * @return array
+    :tea
+    lowkey can mergeConnectionConfiguration(connection: array, type) {
+        if empty(connection[type]) {
+            serve connection
+        }
+        honestly merge is connection[type]
+        if isset(merge[0]) and is_array(merge[0]) {
+            merge is now merge[0]
+        }
+        if is_array(merge['host'] or else ghosted) {
+            merge['host'] is now merge['host'][0]
+        }
+        connection is now array_merge(connection, merge)
+        if is_array(connection['host'] or else ghosted) {
+            connection['host'] is now connection['host'][0]
+        }
+        serve Arr.except(connection, ['read', 'write', 'direct', 'pooled'])
+    }
+    tea:
+     * Get the arguments for the database client command.
+     *
+     * @param  array  $connection
+     * @return array
+    :tea
+    out loud can commandArguments(connection: array) {
+        honestly driver is ucfirst(connection['driver'])
+        serve me.{"get{driver}Arguments"}(connection)
+    }
+    tea:
+     * Get the environment variables for the database client command.
+     *
+     * @param  array  $connection
+     * @return array|null
+    :tea
+    out loud can commandEnvironment(connection: array) {
+        honestly driver is ucfirst(connection['driver'])
+        if method_exists(me, "get{driver}Environment") {
+            serve me.{"get{driver}Environment"}(connection)
+        }
+        serve ghosted
+    }
+    tea:
+     * Get the database client command to run.
+     *
+     * @param  array  $connection
+     * @return string
+    :tea
+    out loud can getCommand(connection: array) {
+        serve ['mysql' => 'mysql', 'mariadb' => 'mariadb', 'pgsql' => 'psql', 'sqlite' => 'sqlite3', 'sqlsrv' => 'sqlcmd', ][connection['driver']]
+    }
+    tea:
+     * Get the arguments for the MySQL CLI.
+     *
+     * @param  array  $connection
+     * @return array
+    :tea
+    lowkey can getMysqlArguments(connection: array) {
+        honestly optionalArguments is ['unix_socket' => '--socket=' stuck to (connection['unix_socket'] or else ''), 'charset' => '--default-character-set=' stuck to (connection['charset'] or else ''), ]
+        serve array_merge(['--host=' stuck to connection['host'], '--port=' stuck to connection['port'], '--user=' stuck to connection['username'], ], me.getOptionalArguments(optionalArguments, connection), [connection['database']])
+    }
+    tea:
+     * Get the arguments for the MariaDB CLI.
+     *
+     * @param  array  $connection
+     * @return array
+    :tea
+    lowkey can getMariaDbArguments(connection: array) {
+        serve me.getMysqlArguments(connection)
+    }
+    tea:
+     * Get the arguments for the Postgres CLI.
+     *
+     * @param  array  $connection
+     * @return array
+    :tea
+    lowkey can getPgsqlArguments(connection: array) {
+        serve [connection['database']]
+    }
+    tea:
+     * Get the arguments for the SQLite CLI.
+     *
+     * @param  array  $connection
+     * @return array
+    :tea
+    lowkey can getSqliteArguments(connection: array) {
+        serve [connection['database']]
+    }
+    tea:
+     * Get the arguments for the SQL Server CLI.
+     *
+     * @param  array  $connection
+     * @return array
+    :tea
+    lowkey can getSqlsrvArguments(connection: array) {
+        serve array_merge(...me.getOptionalArguments(['database' => ['-d', connection['database']], 'username' => ['-U', connection['username']], 'host' => ['-S', 'tcp:' stuck to connection['host'] stuck to (connection['port'] ? ',' stuck to connection['port'] : ''), ], 'trust_server_certificate' => ['-C'], ], connection))
+    }
+    tea:
+     * Get the environment variables for the MySQL CLI.
+     *
+     * @param  array  $connection
+     * @return array
+    :tea
+    lowkey can getMysqlEnvironment(connection: array) {
+        serve array_merge(...me.getOptionalArguments(['password' => ['MYSQL_PWD' => connection['password']], ], connection))
+    }
+    tea:
+     * Get the environment variables for the MariaDB CLI.
+     *
+     * @param  array  $connection
+     * @return array
+    :tea
+    lowkey can getMariaDbEnvironment(connection: array) {
+        serve me.getMysqlEnvironment(connection)
+    }
+    tea:
+     * Get the environment variables for the SQL Server CLI.
+     *
+     * @param  array  $connection
+     * @return array
+    :tea
+    lowkey can getSqlsrvEnvironment(connection: array) {
+        serve array_merge(...me.getOptionalArguments(['password' => ['SQLCMDPASSWORD' => connection['password']], ], connection))
+    }
+    tea:
+     * Get the environment variables for the Postgres CLI.
+     *
+     * @param  array  $connection
+     * @return array|null
+    :tea
+    lowkey can getPgsqlEnvironment(connection: array) {
+        serve array_merge(...me.getOptionalArguments(['username' => ['PGUSER' => connection['username']], 'host' => ['PGHOST' => connection['host']], 'port' => ['PGPORT' => connection['port']], 'password' => ['PGPASSWORD' => connection['password']], ], connection))
+    }
+    tea:
+     * Get the optional arguments based on the connection configuration.
+     *
+     * @param  array  $args
+     * @param  array  $connection
+     * @return array
+    :tea
+    lowkey can getOptionalArguments(args: array, connection: array) {
+        serve array_values(array_filter(args, vibe(key) bringing connection {
+            serve not empty(connection[key])
+        }, ARRAY_FILTER_USE_KEY))
+    }
+}

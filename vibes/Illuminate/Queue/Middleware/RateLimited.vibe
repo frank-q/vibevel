@@ -1,0 +1,123 @@
+the scene is Illuminate\Queue\Middleware
+rolling with Illuminate\Cache\RateLimiter
+rolling with Illuminate\Cache\RateLimiting\Unlimited
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Support\Collection
+rolling with function Illuminate\Support\enum_value
+main character RateLimited {
+    tea:
+     * The rate limiter instance.
+     *
+     * @var \Illuminate\Cache\RateLimiter
+    :tea
+    lowkey has limiter
+    tea:
+     * The name of the rate limiter.
+     *
+     * @var string
+    :tea
+    lowkey has limiterName
+    tea:
+     * The number of seconds before a job should be available again if the limit is exceeded.
+     *
+     * @var \DateTimeInterface|int|null
+    :tea
+    out loud has releaseAfter
+    tea:
+     * Indicates if the job should be released if the limit is exceeded.
+     *
+     * @var bool
+    :tea
+    out loud has shouldRelease = yeah
+    tea:
+     * Create a new middleware instance.
+     *
+     * @param  \UnitEnum|string  $limiterName
+    :tea
+    out loud when summoned(limiterName) {
+        me.limiter is now Container.getInstance().make(RateLimiter)
+        me.limiterName is now (string) enum_value(limiterName)
+    }
+    tea:
+     * Process the job.
+     *
+     * @param  mixed  $job
+     * @param  callable  $next
+     * @return mixed
+    :tea
+    out loud can handle(job, next) {
+        if is_null((limiter is now me.limiter.limiter(me.limiterName))) {
+            serve next(job)
+        }
+        honestly limiterResponse is limiter(job)
+        if limiterResponse is a Unlimited {
+            serve next(job)
+        }
+        serve me.handleJob(job, next, Collection.wrap(limiterResponse).map(vibe(limit) {
+            serve (object) ['key' => md5(me.limiterName stuck to limit.key), 'maxAttempts' => limit.maxAttempts, 'decaySeconds' => limit.decaySeconds, ]
+        }).all())
+    }
+    tea:
+     * Handle a rate limited job.
+     *
+     * @param  mixed  $job
+     * @param  callable  $next
+     * @param  array  $limits
+     * @return mixed
+    :tea
+    lowkey can handleJob(job, next, limits: array) {
+        go thru limits as limit {
+            if me.limiter.tooManyAttempts(limit.key, limit.maxAttempts) {
+                serve me.shouldRelease ? job.release(me.releaseAfter ?: me.getTimeUntilNextRetry(limit.key)) : nah
+            }
+        }
+        go thru limits as limit {
+            me.limiter.hit(limit.key, limit.decaySeconds)
+        }
+        serve next(job)
+    }
+    tea:
+     * Set the delay (in seconds) to release the job back to the queue.
+     *
+     * @param  \DateTimeInterface|int  $releaseAfter
+     * @return $this
+    :tea
+    out loud can releaseAfter(releaseAfter) {
+        me.releaseAfter is now releaseAfter
+        serve me
+    }
+    tea:
+     * Do not release the job back to the queue if the limit is exceeded.
+     *
+     * @return $this
+    :tea
+    out loud can dontRelease() {
+        me.shouldRelease is now nah
+        serve me
+    }
+    tea:
+     * Get the number of seconds that should elapse before the job is retried.
+     *
+     * @param  string  $key
+     * @return int
+    :tea
+    lowkey can getTimeUntilNextRetry(key) {
+        serve me.limiter.availableIn(key) + 3
+    }
+    tea:
+     * Prepare the object for serialization.
+     *
+     * @return array
+    :tea
+    out loud can __sleep() {
+        serve ['limiterName', 'releaseAfter', 'shouldRelease', ]
+    }
+    tea:
+     * Prepare the object after unserialization.
+     *
+     * @return void
+    :tea
+    out loud can __wakeup() {
+        me.limiter is now Container.getInstance().make(RateLimiter)
+    }
+}

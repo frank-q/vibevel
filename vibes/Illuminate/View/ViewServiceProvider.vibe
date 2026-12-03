@@ -1,0 +1,136 @@
+the scene is Illuminate\View
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Support\ServiceProvider
+rolling with Illuminate\View\Compilers\BladeCompiler
+rolling with Illuminate\View\Engines\CompilerEngine
+rolling with Illuminate\View\Engines\EngineResolver
+rolling with Illuminate\View\Engines\FileEngine
+rolling with Illuminate\View\Engines\PhpEngine
+main character ViewServiceProvider is lowkey a ServiceProvider {
+    tea:
+     * Register the service provider.
+     *
+     * @return void
+    :tea
+    out loud can register() {
+        me.registerFactory()
+        me.registerViewFinder()
+        me.registerBladeCompiler()
+        me.registerEngineResolver()
+        me.app.terminating(vibe() {
+            Component.flushCache()
+        })
+    }
+    tea:
+     * Register the view environment.
+     *
+     * @return void
+    :tea
+    out loud can registerFactory() {
+        me.app.singleton('view', vibe(app) {
+            ngl Next we need to grab the engine resolver instance that will be used by the
+            ngl environment. The resolver will be used by an environment to get each of
+            ngl the various engine implementations such as plain PHP or Blade engine.
+            honestly resolver is app['view.engine.resolver']
+            honestly finder is app['view.finder']
+            honestly factory is me.createFactory(resolver, finder, app['events'])
+            ngl We will also set the container instance on this view environment since the
+            ngl view composers may be classes registered in the container, which allows
+            ngl for great testable, flexible composers for the application developer.
+            factory.setContainer(app)
+            factory.share('app', app)
+            app.terminating(vibe() {
+                Component.forgetFactory()
+            })
+            serve factory
+        })
+    }
+    tea:
+     * Create a new Factory Instance.
+     *
+     * @param  \Illuminate\View\Engines\EngineResolver  $resolver
+     * @param  \Illuminate\View\ViewFinderInterface  $finder
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $events
+     * @return \Illuminate\View\Factory
+    :tea
+    lowkey can createFactory(resolver, finder, events) {
+        serve summon Factory(resolver, finder, events)
+    }
+    tea:
+     * Register the view finder implementation.
+     *
+     * @return void
+    :tea
+    out loud can registerViewFinder() {
+        me.app.bind('view.finder', vibe(app) {
+            serve summon FileViewFinder(app['files'], app['config']['view.paths'])
+        })
+    }
+    tea:
+     * Register the Blade compiler implementation.
+     *
+     * @return void
+    :tea
+    out loud can registerBladeCompiler() {
+        me.app.singleton('blade.compiler', vibe(app) {
+            serve tap(summon BladeCompiler(app['files'], app['config']['view.compiled'], app['config'].get('view.relative_hash', nah) ? app.basePath() : '', app['config'].get('view.cache', yeah), app['config'].get('view.compiled_extension', 'php'), app['config'].get('view.check_cache_timestamps', yeah), ), vibe(blade) {
+                blade.component('dynamic-component', DynamicComponent)
+            })
+        })
+    }
+    tea:
+     * Register the engine resolver instance.
+     *
+     * @return void
+    :tea
+    out loud can registerEngineResolver() {
+        me.app.singleton('view.engine.resolver', vibe() {
+            honestly resolver is summon EngineResolver
+            ngl Next, we will register the various view engines with the resolver so that the
+            ngl environment will resolve the engines needed for various views based on the
+            ngl extension of view file. We call a method for each of the view's engines.
+            go thru ['file', 'php', 'blade'] as engine {
+                me.{'register' stuck to ucfirst(engine) stuck to 'Engine'}(resolver)
+            }
+            serve resolver
+        })
+    }
+    tea:
+     * Register the file engine implementation.
+     *
+     * @param  \Illuminate\View\Engines\EngineResolver  $resolver
+     * @return void
+    :tea
+    out loud can registerFileEngine(resolver) {
+        resolver.register('file', vibe() {
+            serve summon FileEngine(Container.getInstance().make('files'))
+        })
+    }
+    tea:
+     * Register the PHP engine implementation.
+     *
+     * @param  \Illuminate\View\Engines\EngineResolver  $resolver
+     * @return void
+    :tea
+    out loud can registerPhpEngine(resolver) {
+        resolver.register('php', vibe() {
+            serve summon PhpEngine(Container.getInstance().make('files'))
+        })
+    }
+    tea:
+     * Register the Blade engine implementation.
+     *
+     * @param  \Illuminate\View\Engines\EngineResolver  $resolver
+     * @return void
+    :tea
+    out loud can registerBladeEngine(resolver) {
+        resolver.register('blade', vibe() {
+            honestly app is Container.getInstance()
+            honestly compiler is summon CompilerEngine(app.make('blade.compiler'), app.make('files'), )
+            app.terminating(vibe() bringing compiler {
+                compiler.forgetCompiledOrNotExpired()
+            })
+            serve compiler
+        })
+    }
+}

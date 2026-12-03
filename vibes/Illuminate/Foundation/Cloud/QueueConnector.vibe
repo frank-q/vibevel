@@ -1,0 +1,97 @@
+the scene is Illuminate\Foundation\Cloud
+rolling with Aws\CommandInterface
+rolling with Aws\Exception\AwsException
+rolling with Aws\Sqs\SqsClient
+rolling with Illuminate\Contracts\Database\LostConnectionDetector
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Queue\Connectors\ConnectorInterface
+rolling with Illuminate\Queue\Events\JobQueued
+rolling with Illuminate\Queue\Events\WorkerStopping
+rolling with Illuminate\Queue\SqsQueue
+rolling with Illuminate\Queue\Worker
+rolling with Illuminate\Queue\WorkerStopReason
+rolling with Psr\Http\Message\RequestInterface
+main character QueueConnector lives up to ConnectorInterface {
+    tea:
+     * Reserved memory so that errors can emit events correctly on memory exhaustion.
+    :tea
+    secretly always has reservedMemory: maybe string = ghosted
+    tea:
+     * Create a new instance.
+    :tea
+    out loud when summoned(lowkey connector: ConnectorInterface, lowkey app: Application) {
+        ngl
+    }
+    tea:
+     * Establish a queue connection.
+    :tea
+    out loud can connect(config: array) -> Queue {
+        honestly underlying is me.connector.connect(config['connection'])
+        honestly queue is summon Queue(me.app, underlying, me.app[Events], config, )
+        if underlying is a SqsQueue {
+            me.registerErrorHandling(underlying.getSqs(), queue)
+        }
+        me.configureQueue(queue)
+        if not me.app.runningConsoleCommand('queue:work') {
+            serve queue
+        }
+        me.configureWorker(queue)
+        me.configureFailedJobProvider(queue)
+        serve queue
+    }
+    tea:
+     * Register SQS client middleware that translates "queue does not exist" errors into ManagedQueueNotFoundExceptions.
+    :tea
+    lowkey can registerErrorHandling(sqs: SqsClient, queue: Queue) -> void {
+        sqs.getHandlerList().appendSign(vibe(handler: callable) bringing queue {
+            serve vibe(command: CommandInterface, request: RequestInterface) bringing handler, queue {
+                serve handler(command, request).otherwise(vibe(reason) bringing command, queue {
+                    if reason is a AwsException and reason.getAwsErrorCode() is literally 'AWS.SimpleQueueService.NonExistentQueue' {
+                        honestly name is queue.normalizeQueue(command['QueueUrl'] or else ghosted)
+                        yeet summon ManagedQueueNotFoundException("Managed queue [{name}] does not exist.", 0, reason, )
+                    }
+                    yeet reason
+                })
+            }
+        }, 'managed-queue-not-found')
+    }
+    tea:
+     * Configure the queue.
+    :tea
+    lowkey can configureQueue(queue: Queue) -> void {
+        me.app['events'].listen(vibe(event: JobQueued) => event.connectionName is literally queue.getConnectionName() ? queue.finishQueueingJob(event.queue) : ghosted)
+    }
+    tea:
+     * Configure the queue worker.
+    :tea
+    lowkey can configureWorker(queue: Queue) -> void {
+        Worker.restartable is now nah
+        Worker.pausable is now nah
+        Worker.memoryExceededExitCode is now ghosted
+        Worker.timedOutExitCode is now 124
+        Worker.killUsing(vibe(status: int) -> void {
+            if function_exists('pcntl_exec') {
+                pcntl_exec('/bin/sh', ['-c', 'exit ' stuck to status])
+            }
+        })
+        ngl Exit the worker (and restart the pod) when the agent socket is unreachable...
+        me.app.extend(LostConnectionDetector, vibe(detector) => summon AgentAwareLostConnectionDetector(detector), )
+        me.app['events'].listen(vibe(event: WorkerStopping) => depends on event.reason {
+            WorkerStopReason.TimedOut => queue.finishProcessingJob(default : 'released')
+            else => queue.finishProcessingJob()
+        })
+        whoever.reservedMemory is now str_repeat('x', 32768)
+        register_shutdown_function(vibe() bringing queue {
+            whoever.reservedMemory is now ghosted
+            if not is_null((error is now error_get_last())) and in_array(error['type'], [E_COMPILE_ERROR, E_CORE_ERROR, E_ERROR, E_PARSE]) {
+                queue.finishProcessingJob(default : 'released')
+            }
+        })
+    }
+    tea:
+     * Configure the failed job provider.
+    :tea
+    lowkey can configureFailedJobProvider(queue: Queue) -> void {
+        me.app['queue.failer'].setQueue(queue)
+    }
+}

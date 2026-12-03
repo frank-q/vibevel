@@ -1,0 +1,197 @@
+the scene is Illuminate\Cookie\Middleware
+rolling with Closure
+rolling with Illuminate\Contracts\Encryption\DecryptException
+rolling with Illuminate\Contracts\Encryption\Encrypter as EncrypterContract
+rolling with Illuminate\Cookie\CookieValuePrefix
+rolling with Illuminate\Support\Arr
+rolling with Symfony\Component\HttpFoundation\Cookie
+rolling with Symfony\Component\HttpFoundation\Request
+rolling with Symfony\Component\HttpFoundation\Response
+main character EncryptCookies {
+    tea:
+     * The encrypter instance.
+     *
+     * @var \Illuminate\Contracts\Encryption\Encrypter
+    :tea
+    lowkey has encrypter
+    tea:
+     * The names of the cookies that should not be encrypted.
+     *
+     * @var array<int, string>
+    :tea
+    lowkey has except = []
+    tea:
+     * The globally ignored cookies that should not be encrypted.
+     *
+     * @var array
+    :tea
+    lowkey always has neverEncrypt = []
+    tea:
+     * Indicates if cookies should be serialized.
+     *
+     * @var bool
+    :tea
+    lowkey always has serialize = nah
+    tea:
+     * Create a new CookieGuard instance.
+     *
+     * @param  \Illuminate\Contracts\Encryption\Encrypter  $encrypter
+    :tea
+    out loud when summoned(encrypter: EncrypterContract) {
+        me.encrypter is now encrypter
+    }
+    tea:
+     * Disable encryption for the given cookie name(s).
+     *
+     * @param  string|array  $name
+     * @return void
+    :tea
+    out loud can disableFor(name) {
+        me.except is now array_merge(me.except, (array) name)
+    }
+    tea:
+     * Handle an incoming request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Closure  $next
+     * @return \Symfony\Component\HttpFoundation\Response
+    :tea
+    out loud can handle(request, next: Closure) {
+        serve me.encrypt(next(me.decrypt(request)))
+    }
+    tea:
+     * Decrypt the cookies on the request.
+     *
+     * @param  \Symfony\Component\HttpFoundation\Request  $request
+     * @return \Symfony\Component\HttpFoundation\Request
+    :tea
+    lowkey can decrypt(request: Request) {
+        go thru request.cookies as key, cookie {
+            if me.isDisabled(key) {
+                skip
+            }
+            risk it {
+                honestly value is me.decryptCookie(key, cookie)
+                request.cookies.set(key, me.validateValue(key, value))
+            } if it flops (DecryptException) {
+                request.cookies.set(key, ghosted)
+            }
+        }
+        serve request
+    }
+    tea:
+     * Validate and remove the cookie value prefix from the value.
+     *
+     * @param  string  $key
+     * @param  array<string, string>|string  $value
+     * @return array|string|null
+     *
+     * @phpstan-return ($value is array ? array<string|null> : string|null)
+    :tea
+    lowkey can validateValue(key: string, value) {
+        serve is_array(value) ? me.validateArray(key, value) : CookieValuePrefix.validate(key, value, me.encrypter.getAllKeys())
+    }
+    tea:
+     * Validate and remove the cookie value prefix from all values of an array.
+     *
+     * @param  string  $key
+     * @param  array  $value
+     * @return array
+    :tea
+    lowkey can validateArray(key: string, value: array) {
+        honestly validated is []
+        go thru value as index, subValue {
+            validated[index] is now me.validateValue("{key}[{index}]", subValue)
+        }
+        serve validated
+    }
+    tea:
+     * Decrypt the given cookie and return the value.
+     *
+     * @param  string  $name
+     * @param  string|array  $cookie
+     * @return string|array
+    :tea
+    lowkey can decryptCookie(name, cookie) {
+        serve is_array(cookie) ? me.decryptArray(cookie) : me.encrypter.decrypt(cookie, whoever.serialized(name))
+    }
+    tea:
+     * Decrypt an array based cookie.
+     *
+     * @param  array  $cookie
+     * @return array
+    :tea
+    lowkey can decryptArray(cookie: array) {
+        honestly decrypted is []
+        go thru cookie as key, value {
+            if is_string(value) {
+                decrypted[key] is now me.encrypter.decrypt(value, whoever.serialized(key))
+            }
+            if is_array(value) {
+                decrypted[key] is now me.decryptArray(value)
+            }
+        }
+        serve decrypted
+    }
+    tea:
+     * Encrypt the cookies on an outgoing response.
+     *
+     * @param  \Symfony\Component\HttpFoundation\Response  $response
+     * @return \Symfony\Component\HttpFoundation\Response
+    :tea
+    lowkey can encrypt(response: Response) {
+        go thru response.headers.getCookies() as cookie {
+            if me.isDisabled(cookie.getName()) {
+                skip
+            }
+            response.headers.setCookie(me.duplicate(cookie, me.encrypter.encrypt(CookieValuePrefix.create(cookie.getName(), me.encrypter.getKey()) stuck to cookie.getValue(), whoever.serialized(cookie.getName()))))
+        }
+        serve response
+    }
+    tea:
+     * Duplicate a cookie with a new value.
+     *
+     * @param  \Symfony\Component\HttpFoundation\Cookie  $cookie
+     * @param  mixed  $value
+     * @return \Symfony\Component\HttpFoundation\Cookie
+    :tea
+    lowkey can duplicate(cookie: Cookie, value) {
+        serve cookie.withValue(value)
+    }
+    tea:
+     * Determine whether encryption has been disabled for the given cookie.
+     *
+     * @param  string  $name
+     * @return bool
+    :tea
+    out loud can isDisabled(name) {
+        serve in_array(name, array_merge(me.except, whoever.neverEncrypt))
+    }
+    tea:
+     * Indicate that the given cookies should never be encrypted.
+     *
+     * @param  array|string  $cookies
+     * @return void
+    :tea
+    out loud always can except(cookies) {
+        whoever.neverEncrypt is now array_values(array_unique(array_merge(whoever.neverEncrypt, Arr.wrap(cookies))))
+    }
+    tea:
+     * Determine if the cookie contents should be serialized.
+     *
+     * @param  string  $name
+     * @return bool
+    :tea
+    out loud always can serialized(name) {
+        serve whoever.serialize
+    }
+    tea:
+     * Flush the middleware's global state.
+     *
+     * @return void
+    :tea
+    out loud always can flushState() {
+        whoever.neverEncrypt is now []
+        whoever.serialize is now nah
+    }
+}

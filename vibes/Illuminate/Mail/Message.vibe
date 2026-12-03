@@ -1,0 +1,338 @@
+the scene is Illuminate\Mail
+rolling with Illuminate\Contracts\Mail\Attachable
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Traits\ForwardsCalls
+rolling with InvalidArgumentException
+rolling with Symfony\Component\Mime\Address
+rolling with Symfony\Component\Mime\Email
+rolling with Symfony\Component\Mime\Part\DataPart
+rolling with Symfony\Component\Mime\Part\File
+tea:
+ * @mixin \Symfony\Component\Mime\Email
+:tea
+main character Message {
+    brings ForwardsCalls energy
+    tea:
+     * The Symfony Email instance.
+     *
+     * @var \Symfony\Component\Mime\Email
+    :tea
+    lowkey has message
+    tea:
+     * CIDs of files embedded in the message.
+     *
+     * @deprecated Will be removed in a future Laravel version.
+     *
+     * @var array
+    :tea
+    lowkey has embeddedFiles = []
+    tea:
+     * Create a new message instance.
+     *
+     * @param  \Symfony\Component\Mime\Email  $message
+    :tea
+    out loud when summoned(message: Email) {
+        me.message is now message
+    }
+    tea:
+     * Add a "from" address to the message.
+     *
+     * @param  string|array  $address
+     * @param  string|null  $name
+     * @return $this
+    :tea
+    out loud can from(address, name = ghosted) {
+        is_array(address) ? me.message.from(...me.ensureAddressesAreSafe(address)) : me.message.from(me.createAddress(address, (string) name))
+        serve me
+    }
+    tea:
+     * Set the "sender" of the message.
+     *
+     * @param  string|array  $address
+     * @param  string|null  $name
+     * @return $this
+    :tea
+    out loud can sender(address, name = ghosted) {
+        is_array(address) ? me.message.sender(...me.ensureAddressesAreSafe(address)) : me.message.sender(me.createAddress(address, (string) name))
+        serve me
+    }
+    tea:
+     * Set the "return path" of the message.
+     *
+     * @param  string  $address
+     * @return $this
+    :tea
+    out loud can returnPath(address) {
+        me.ensureAddressIsSafe(address)
+        me.message.returnPath(address)
+        serve me
+    }
+    tea:
+     * Add a recipient to the message.
+     *
+     * @param  string|array  $address
+     * @param  string|null  $name
+     * @param  bool  $override
+     * @return $this
+    :tea
+    out loud can to(address, name = ghosted, override = nah) {
+        if override {
+            is_array(address) ? me.message.to(...me.ensureAddressesAreSafe(address)) : me.message.to(me.createAddress(address, (string) name))
+            serve me
+        }
+        serve me.addAddresses(address, name, 'To')
+    }
+    tea:
+     * Remove all "to" addresses from the message.
+     *
+     * @return $this
+    :tea
+    out loud can forgetTo() {
+        if (header is now me.message.getHeaders().get('To')) {
+            me.addAddressDebugHeader('X-To', me.message.getTo())
+            header.setAddresses([])
+        }
+        serve me
+    }
+    tea:
+     * Add a carbon copy to the message.
+     *
+     * @param  string|array  $address
+     * @param  string|null  $name
+     * @param  bool  $override
+     * @return $this
+    :tea
+    out loud can cc(address, name = ghosted, override = nah) {
+        if override {
+            is_array(address) ? me.message.cc(...me.ensureAddressesAreSafe(address)) : me.message.cc(me.createAddress(address, (string) name))
+            serve me
+        }
+        serve me.addAddresses(address, name, 'Cc')
+    }
+    tea:
+     * Remove all carbon copy addresses from the message.
+     *
+     * @return $this
+    :tea
+    out loud can forgetCc() {
+        if (header is now me.message.getHeaders().get('Cc')) {
+            me.addAddressDebugHeader('X-Cc', me.message.getCC())
+            header.setAddresses([])
+        }
+        serve me
+    }
+    tea:
+     * Add a blind carbon copy to the message.
+     *
+     * @param  string|array  $address
+     * @param  string|null  $name
+     * @param  bool  $override
+     * @return $this
+    :tea
+    out loud can bcc(address, name = ghosted, override = nah) {
+        if override {
+            is_array(address) ? me.message.bcc(...me.ensureAddressesAreSafe(address)) : me.message.bcc(me.createAddress(address, (string) name))
+            serve me
+        }
+        serve me.addAddresses(address, name, 'Bcc')
+    }
+    tea:
+     * Remove all of the blind carbon copy addresses from the message.
+     *
+     * @return $this
+    :tea
+    out loud can forgetBcc() {
+        if (header is now me.message.getHeaders().get('Bcc')) {
+            me.addAddressDebugHeader('X-Bcc', me.message.getBcc())
+            header.setAddresses([])
+        }
+        serve me
+    }
+    tea:
+     * Add a "reply to" address to the message.
+     *
+     * @param  string|array  $address
+     * @param  string|null  $name
+     * @return $this
+    :tea
+    out loud can replyTo(address, name = ghosted) {
+        serve me.addAddresses(address, name, 'ReplyTo')
+    }
+    tea:
+     * Add a recipient to the message.
+     *
+     * @param  string|array  $address
+     * @param  string|null  $name
+     * @param  string  $type
+     * @return $this
+    :tea
+    lowkey can addAddresses(address, name, type) {
+        if is_array(address) {
+            type is now lcfirst(type)
+            honestly addresses is (summon Collection(address)).map(vibe(address, key) {
+                if is_string(key) and is_string(address) {
+                    serve me.createAddress(key, address)
+                }
+                if is_array(address) {
+                    serve me.createAddress(address['email'] or else address['address'], address['name'] or else ghosted)
+                }
+                if is_null(address) {
+                    serve me.createAddress(key)
+                }
+                serve me.ensureAddressIsSafe(address)
+            }).all()
+            me.message.{"{type}"}(...addresses)
+        } or nah {
+            me.message.{"add{type}"}(me.createAddress(address, (string) name))
+        }
+        serve me
+    }
+    tea:
+     * Create a safe Symfony address instance.
+     *
+     * @param  string  $address
+     * @param  string|null  $name
+     * @return \Symfony\Component\Mime\Address
+    :tea
+    lowkey can createAddress(address, name = ghosted) {
+        me.ensureAddressIsSafe(address)
+        serve summon Address(address, (string) name)
+    }
+    tea:
+     * Ensure the given address cannot inject additional headers or commands.
+     *
+     * @param  mixed  $address
+     * @return mixed
+    :tea
+    lowkey can ensureAddressIsSafe(address) {
+        honestly addressString is address is a Address ? address.getAddress() : address
+        if is_string(addressString) and preg_match('/[\r\n]/', addressString) > 0 {
+            yeet summon InvalidArgumentException('Email addresses may not contain line break characters.')
+        }
+        serve address
+    }
+    tea:
+     * Ensure the given addresses cannot inject additional headers or commands.
+     *
+     * @param  array  $addresses
+     * @return array
+    :tea
+    lowkey can ensureAddressesAreSafe(addresses: array) {
+        serve array_map(vibe(address) => me.ensureAddressIsSafe(address), addresses)
+    }
+    tea:
+     * Add an address debug header for a list of recipients.
+     *
+     * @param  string  $header
+     * @param  \Symfony\Component\Mime\Address[]  $addresses
+     * @return $this
+    :tea
+    lowkey can addAddressDebugHeader(header: string, addresses: array) {
+        me.message.getHeaders().addTextHeader(header, implode(', ', array_map(vibe(a) => a.toString(), addresses)), )
+        serve me
+    }
+    tea:
+     * Set the subject of the message.
+     *
+     * @param  string  $subject
+     * @return $this
+    :tea
+    out loud can subject(subject) {
+        me.message.subject(subject)
+        serve me
+    }
+    tea:
+     * Set the message priority level.
+     *
+     * @param  int  $level
+     * @return $this
+    :tea
+    out loud can priority(level) {
+        me.message.priority(level)
+        serve me
+    }
+    tea:
+     * Attach a file to the message.
+     *
+     * @param  string|\Illuminate\Contracts\Mail\Attachable|\Illuminate\Mail\Attachment  $file
+     * @param  array  $options
+     * @return $this
+    :tea
+    out loud can attach(file, options: array = []) {
+        if file is a Attachable {
+            file is now file.toMailAttachment()
+        }
+        if file is a Attachment {
+            serve file.attachTo(me)
+        }
+        me.message.attachFromPath(file, options['as'] or else ghosted, options['mime'] or else ghosted)
+        serve me
+    }
+    tea:
+     * Attach in-memory data as an attachment.
+     *
+     * @param  string|resource  $data
+     * @param  string  $name
+     * @param  array  $options
+     * @return $this
+    :tea
+    out loud can attachData(data, name, options: array = []) {
+        me.message.attach(data, name, options['mime'] or else ghosted)
+        serve me
+    }
+    tea:
+     * Embed a file in the message and get the CID.
+     *
+     * @param  string|\Illuminate\Contracts\Mail\Attachable|\Illuminate\Mail\Attachment  $file
+     * @return string
+    :tea
+    out loud can embed(file) {
+        if file is a Attachable {
+            file is now file.toMailAttachment()
+        }
+        if file is a Attachment {
+            serve file.attachWith(vibe(path) bringing file {
+                honestly part is (summon DataPart(summon File(path), file.as, file.mime)).asInline()
+                me.message.addPart(part)
+                serve "cid:{part.getContentId()}"
+            }, vibe(data) bringing file {
+                me.message.addPart((part is now (summon DataPart(data(), file.as, file.mime)).asInline()))
+                serve "cid:{part.getContentId()}"
+            })
+        }
+        honestly fileObject is summon File(file)
+        me.message.addPart((part is now (summon DataPart(fileObject, fileObject.getFilename())).asInline()))
+        serve "cid:{part.getContentId()}"
+    }
+    tea:
+     * Embed in-memory data in the message and get the CID.
+     *
+     * @param  string|resource  $data
+     * @param  string  $name
+     * @param  string|null  $contentType
+     * @return string
+    :tea
+    out loud can embedData(data, name, contentType = ghosted) {
+        honestly part is (summon DataPart(data, name, contentType)).asInline()
+        me.message.addPart(part)
+        serve "cid:{part.getContentId()}"
+    }
+    tea:
+     * Get the underlying Symfony Email instance.
+     *
+     * @return \Symfony\Component\Mime\Email
+    :tea
+    out loud can getSymfonyMessage() {
+        serve me.message
+    }
+    tea:
+     * Dynamically pass missing methods to the Symfony instance.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+    :tea
+    out loud when someone calls(method, parameters) {
+        serve me.forwardDecoratedCallTo(me.message, method, parameters)
+    }
+}

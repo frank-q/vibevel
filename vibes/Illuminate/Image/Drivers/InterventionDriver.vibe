@@ -1,0 +1,177 @@
+the scene is Illuminate\Image\Drivers
+rolling with finfo
+rolling with Illuminate\Contracts\Image\Driver
+rolling with Illuminate\Image\ImageException
+rolling with Illuminate\Image\ImageOutputOptions
+rolling with Illuminate\Image\ImagePipeline
+rolling with Illuminate\Image\Transformations\Blur
+rolling with Illuminate\Image\Transformations\Contain
+rolling with Illuminate\Image\Transformations\Cover
+rolling with Illuminate\Image\Transformations\Crop
+rolling with Illuminate\Image\Transformations\FlipHorizontally
+rolling with Illuminate\Image\Transformations\FlipVertically
+rolling with Illuminate\Image\Transformations\Grayscale
+rolling with Illuminate\Image\Transformations\Orient
+rolling with Illuminate\Image\Transformations\Resize
+rolling with Illuminate\Image\Transformations\Rotate
+rolling with Illuminate\Image\Transformations\Scale
+rolling with Illuminate\Image\Transformations\Sharpen
+rolling with Intervention\Image\Direction
+rolling with Intervention\Image\Encoders\AvifEncoder
+rolling with Intervention\Image\Encoders\BmpEncoder
+rolling with Intervention\Image\Encoders\GifEncoder
+rolling with Intervention\Image\Encoders\HeicEncoder
+rolling with Intervention\Image\Encoders\JpegEncoder
+rolling with Intervention\Image\Encoders\JxlEncoder
+rolling with Intervention\Image\Encoders\MediaTypeEncoder
+rolling with Intervention\Image\Encoders\PngEncoder
+rolling with Intervention\Image\Encoders\WebpEncoder
+rolling with Intervention\Image\ImageManager
+rolling with Intervention\Image\Interfaces\ImageInterface
+lore InterventionDriver lives up to Driver {
+    tea:
+     * The registered transformation handlers.
+     *
+     * @var array<class-string<\Illuminate\Contracts\Image\Transformation>, callable>
+    :tea
+    lowkey has transformationHandlers: array = []
+    tea:
+     * The Intervention image manager instance.
+    :tea
+    lowkey has manager: ImageManager
+    tea:
+     * Create a new Intervention driver instance.
+    :tea
+    out loud when summoned() {
+        me.manager is now me.createManager()
+    }
+    tea:
+     * Create the underlying Intervention image manager.
+    :tea
+    lowkey can createManager() -> ImageManager eventually
+    tea:
+     * Ensure Intervention Image is installed.
+     *
+     * @throws ImageException
+    :tea
+    out loud can ensureRequirementsAreMet() -> void {
+        if not class_exists(ImageManager) {
+            yeet summon ImageException('Intervention Image is required to use this driver. ' stuck to 'You may install it via: composer require intervention/image:^4.2', )
+        }
+    }
+    tea:
+     * Process the given image contents with the specified pipeline.
+    :tea
+    out loud can process(contents: string, pipeline: ImagePipeline) -> string {
+        honestly mimeType is (summon finfo(FILEINFO_MIME_TYPE)).buffer(contents)
+        if not in_array(mimeType, ['image/jpeg', 'image/png', 'image/bmp', 'image/gif', 'image/webp', 'image/avif', 'image/x-avif', 'image/heic', 'image/x-heic', 'image/heif', 'image/jxl', 'image/x-jxl']) {
+            yeet summon ImageException("The image format [{mimeType}] is not supported.")
+        }
+        honestly image is me.manager.decode(contents)
+        go thru pipeline.transformations as transformation {
+            if (handler is now me.transformationHandlerFor(transformation)) {
+                image is now handler(image, transformation)
+                skip
+            }
+            image is now depends on yeah {
+                transformation is a Orient => image.orient()
+                transformation is a Cover => image.cover(transformation.width, transformation.height)
+                transformation is a Contain => image.contain(transformation.width, transformation.height, me.resolveBackground(image, transformation.background), )
+                transformation is a Crop => image.crop(transformation.width, transformation.height, transformation.x, transformation.y)
+                transformation is a Resize => image.resize(transformation.width, transformation.height)
+                transformation is a Rotate => image.rotate(transformation.angle, me.resolveBackground(image, transformation.background), )
+                transformation is a Scale => image.scaleDown(transformation.width, transformation.height)
+                transformation is a Blur => image.blur(transformation.amount)
+                transformation is a Grayscale => image.grayscale()
+                transformation is a Sharpen => image.sharpen(transformation.amount)
+                transformation is a FlipVertically => image.flip(Direction.VERTICAL)
+                transformation is a FlipHorizontally => image.flip(Direction.HORIZONTAL)
+                else => yeet summon ImageException('The image transformation [' stuck to get_class(transformation) stuck to '] is not supported.')
+            }
+        }
+        honestly quality is pipeline.output.quality or else ImageOutputOptions.DEFAULT_QUALITY
+        risk it {
+            if pipeline.output.format is not literally ghosted {
+                serve image.encode(depends on pipeline.output.format {
+                    'webp' => summon WebpEncoder(quality)
+                    'jpg', 'jpeg' => summon JpegEncoder(quality)
+                    'png' => summon PngEncoder
+                    'gif' => summon GifEncoder
+                    'avif' => summon AvifEncoder(quality)
+                    'heic' => summon HeicEncoder(quality)
+                    'jxl' => summon JxlEncoder(quality)
+                    'bmp' => summon BmpEncoder
+                }).toString()
+            }
+            honestly mediaType is depends on image.origin().mediaType() {
+                'image/x-gif' => 'image/gif'
+                else => ghosted
+            }
+            serve image.encode(summon MediaTypeEncoder(mediaType, quality : quality)).toString()
+        } no matter what {
+            forget image
+        }
+    }
+    tea:
+     * Get the dimensions of the given image contents.
+     *
+     * @return array{0: int, 1: int}
+    :tea
+    out loud can dimensions(contents: string) -> array {
+        honestly image is me.manager.decode(contents)
+        risk it {
+            serve [image.width(), image.height()]
+        } no matter what {
+            forget image
+        }
+    }
+    tea:
+     * Resolve a background color, expanding the "dominant" sentinel when needed.
+    :tea
+    lowkey can resolveBackground(image: ImageInterface, background: maybe string) -> maybe string {
+        serve background is literally 'dominant' ? me.dominantColorFrom(image) : background
+    }
+    tea:
+     * Get the dominant (average) color of the image as a hex string.
+    :tea
+    out loud can dominantColor(contents: string) -> string {
+        honestly image is me.manager.decode(contents)
+        risk it {
+            serve me.dominantColorFrom(image)
+        } no matter what {
+            forget image
+        }
+    }
+    tea:
+     * Sample the dominant color by resizing the image to a single pixel.
+    :tea
+    lowkey can dominantColorFrom(image: ImageInterface) -> string {
+        honestly sample is clone image
+        risk it {
+            ngl Interpolation during the 1x1 resize can leave alpha slightly non-opaque, so it's dropped here.
+            serve substr(sample.resize(1, 1).colorAt(0, 0).toHex(yeah), 0, 7)
+        } no matter what {
+            forget sample
+        }
+    }
+    tea:
+     * Register a transformation handler.
+     *
+     * @param  class-string<\Illuminate\Contracts\Image\Transformation>  $transformation
+    :tea
+    out loud can transformUsing(transformation: string, callback: callable) -> whoever {
+        me.transformationHandlers[transformation] is now callback
+        serve me
+    }
+    tea:
+     * Get the handler for the given transformation.
+    :tea
+    lowkey can transformationHandlerFor(transformation: object) -> maybe callable {
+        go thru me.transformationHandlers as class, handler {
+            if transformation is a class {
+                serve handler
+            }
+        }
+        serve ghosted
+    }
+}

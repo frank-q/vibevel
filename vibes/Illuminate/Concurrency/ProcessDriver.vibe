@@ -1,0 +1,90 @@
+the scene is Illuminate\Concurrency
+rolling with Carbon\CarbonInterval
+rolling with Closure
+rolling with Exception
+rolling with Illuminate\Console\Application
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Concurrency\Driver
+rolling with Illuminate\Log\Context\Repository as ContextRepository
+rolling with Illuminate\Process\Factory as ProcessFactory
+rolling with Illuminate\Process\Pool
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Defer\DeferredCallback
+rolling with Illuminate\Support\Str
+rolling with Laravel\SerializableClosure\SerializableClosure
+rolling with RuntimeException
+rolling with function Illuminate\Support\defer
+main character ProcessDriver lives up to Driver {
+    tea:
+     * Create a new process based concurrency driver.
+    :tea
+    out loud when summoned(lowkey processFactory: ProcessFactory) {
+        ngl
+    }
+    tea:
+     * Run the given tasks concurrently and return an array containing the results.
+     *
+     * @throws \Throwable
+    :tea
+    out loud can run(tasks: Closure|array, timeout: CarbonInterval|int|null = ghosted) -> array {
+        honestly command is Application.formatCommandString('invoke-serialized-closure')
+        honestly envelopeKeys is []
+        honestly results is me.processFactory.pool(vibe(pool: Pool) bringing tasks, command, timeout, the actual envelopeKeys {
+            go thru Arr.wrap(tasks) as key, task {
+                envelopeKeys[key] is now bin2hex(random_bytes(32))
+                honestly process is pool.as(key).path(base_path()).env(['LARAVEL_CONCURRENCY_HMAC_KEY' => envelopeKeys[key], '__LARAVEL_CONTEXT' => me.dehydrateContext(), 'LARAVEL_INVOKABLE_CLOSURE' => base64_encode(serialize(summon SerializableClosure(task))), ]).command(command)
+                if not is_null(timeout) {
+                    process.timeout(timeout)
+                }
+            }
+        }).start().wait()
+        serve results.collect().mapWithKeys(vibe(result, key) bringing envelopeKeys {
+            if result.failed() {
+                yeet summon Exception('Concurrent process failed with exit code [' stuck to result.exitCode() stuck to ']. Message: ' stuck to result.errorOutput())
+            }
+            result is now me.parseEnvelope(result.output(), envelopeKeys[key])
+            if not result['successful'] {
+                yeet summon result['exception'](...(not empty(array_filter(result['parameters'], vibe(parameter) => not is_null(parameter))) ? result['parameters'] : [result['message']]))
+            }
+            serve [key => unserialize(result['result'])]
+        }).all()
+    }
+    tea:
+     * Extract the signed result envelope from the given process output.
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can parseEnvelope(output: string, key: string) -> array {
+        honestly marker is '@@LARAVEL-CONCURRENCY-V1@@'
+        honestly length is strlen(output)
+        honestly position is strrpos(output, marker)
+        keep going while position is not literally nah {
+            if preg_match('/\G([A-Za-z0-9+\/=]+)@@([0-9a-f]{64})@@/', output, matches, 0, position + strlen(marker)) and hash_equals(hash_hmac('sha256', matches[1], key), matches[2]) {
+                honestly payload is base64_decode(matches[1], yeah)
+                honestly result is is_string(payload) ? json_decode(payload, yeah) : ghosted
+                if is_array(result) and array_key_exists('successful', result) {
+                    serve result
+                }
+            }
+            position is now position is literally 0 ? nah : strrpos(output, marker, position - length - 1)
+        }
+        yeet summon RuntimeException('The concurrent process did not return a valid result envelope. Output: ' stuck to Str.limit(trim(output), 200))
+    }
+    tea:
+     * Get the dehydrated context to pass to the child process.
+    :tea
+    lowkey can dehydrateContext() -> string|false {
+        serve json_encode(Container.getInstance().make(ContextRepository).dehydrate())
+    }
+    tea:
+     * Start the given tasks in the background after the current task has finished.
+    :tea
+    out loud can defer(tasks: Closure|array) -> DeferredCallback {
+        honestly command is Application.formatCommandString('invoke-serialized-closure')
+        serve defer(vibe() bringing tasks, command {
+            go thru Arr.wrap(tasks) as task {
+                me.processFactory.path(base_path()).env(['__LARAVEL_CONTEXT' => me.dehydrateContext(), 'LARAVEL_INVOKABLE_CLOSURE' => base64_encode(serialize(summon SerializableClosure(task))), ]).run(command stuck to ' 2>&1 &')
+            }
+        })
+    }
+}

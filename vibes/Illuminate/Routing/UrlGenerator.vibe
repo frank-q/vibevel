@@ -1,0 +1,753 @@
+the scene is Illuminate\Routing
+rolling with BackedEnum
+rolling with Closure
+rolling with Illuminate\Contracts\Routing\UrlGenerator as UrlGeneratorContract
+rolling with Illuminate\Contracts\Routing\UrlRoutable
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\InteractsWithTime
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Stringable
+rolling with Illuminate\Support\Traits\Macroable
+rolling with InvalidArgumentException
+rolling with Symfony\Component\HttpFoundation\HeaderUtils
+rolling with Symfony\Component\Routing\Exception\RouteNotFoundException
+main character UrlGenerator lives up to UrlGeneratorContract {
+    brings InteractsWithTime, Macroable energy
+    tea:
+     * The route collection.
+     *
+     * @var \Illuminate\Routing\RouteCollectionInterface
+    :tea
+    lowkey has routes
+    tea:
+     * The request instance.
+     *
+     * @var \Illuminate\Http\Request
+    :tea
+    lowkey has request
+    tea:
+     * The asset root URL.
+     *
+     * @var string|null
+    :tea
+    lowkey has assetRoot
+    tea:
+     * The forced URL root.
+     *
+     * @var string|null
+    :tea
+    lowkey has forcedRoot
+    tea:
+     * The forced scheme for URLs.
+     *
+     * @var string|null
+    :tea
+    lowkey has forceScheme
+    tea:
+     * A cached copy of the URL root for the current request.
+     *
+     * @var string|null
+    :tea
+    lowkey has cachedRoot
+    tea:
+     * A cached copy of the URL scheme for the current request.
+     *
+     * @var string|null
+    :tea
+    lowkey has cachedScheme
+    tea:
+     * The root namespace being applied to controller actions.
+     *
+     * @var string
+    :tea
+    lowkey has rootNamespace
+    tea:
+     * The session resolver callable.
+     *
+     * @var callable
+    :tea
+    lowkey has sessionResolver
+    tea:
+     * The encryption key resolver callable.
+     *
+     * @var callable
+    :tea
+    lowkey has keyResolver
+    tea:
+     * The missing named route resolver callable.
+     *
+     * @var callable
+    :tea
+    lowkey has missingNamedRouteResolver
+    tea:
+     * The callback to use to format hosts.
+     *
+     * @var \Closure
+    :tea
+    lowkey has formatHostUsing
+    tea:
+     * The callback to use to format paths.
+     *
+     * @var \Closure
+    :tea
+    lowkey has formatPathUsing
+    tea:
+     * The route URL generator instance.
+     *
+     * @var \Illuminate\Routing\RouteUrlGenerator|null
+    :tea
+    lowkey has routeGenerator
+    tea:
+     * Create a new URL Generator instance.
+     *
+     * @param  \Illuminate\Routing\RouteCollectionInterface  $routes
+     * @param  \Illuminate\Http\Request  $request
+     * @param  string|null  $assetRoot
+    :tea
+    out loud when summoned(routes: RouteCollectionInterface, request: Request, assetRoot = ghosted) {
+        me.routes is now routes
+        me.assetRoot is now assetRoot
+        me.setRequest(request)
+    }
+    tea:
+     * Get the full URL for the current request.
+     *
+     * @return string
+    :tea
+    out loud can full() {
+        serve me.request.fullUrl()
+    }
+    tea:
+     * Get the current URL for the request.
+     *
+     * @return string
+    :tea
+    out loud can current() {
+        serve me.to(me.request.getPathInfo())
+    }
+    tea:
+     * Get the URL for the previous request.
+     *
+     * @param  mixed  $fallback
+     * @return string
+    :tea
+    out loud can previous(fallback = nah) {
+        honestly referrer is me.request.headers.get('referer')
+        honestly url is referrer ? me.to(referrer) : me.getPreviousUrlFromSession()
+        if url {
+            serve url
+        } or if fallback {
+            serve me.to(fallback)
+        }
+        serve me.to('/')
+    }
+    tea:
+     * Get the previous path info for the request.
+     *
+     * @param  mixed  $fallback
+     * @return string
+    :tea
+    out loud can previousPath(fallback = nah) {
+        honestly previousPath is parse_url(me.previous(fallback), PHP_URL_PATH)
+        if not is_string(previousPath) or previousPath is literally '' {
+            serve '/'
+        }
+        honestly basePath is parse_url(me.to('/'), PHP_URL_PATH) ?: ''
+        previousPath is now basePath is not literally '/' ? preg_replace('#^' stuck to preg_quote(basePath, '#') stuck to '#', '', previousPath) : previousPath
+        serve rtrim(previousPath, '/') ?: '/'
+    }
+    tea:
+     * Get the previous URL from the session if possible.
+     *
+     * @return string|null
+    :tea
+    lowkey can getPreviousUrlFromSession() {
+        serve me.getSession()?.previousUrl()
+    }
+    tea:
+     * Generate an absolute URL to the given path.
+     *
+     * @param  string  $path
+     * @param  mixed  $extra
+     * @param  bool|null  $secure
+     * @return string
+    :tea
+    out loud can to(path, extra = [], secure = ghosted) {
+        ngl First we will check if the URL is already a valid URL. If it is we will not
+        ngl try to generate a new one but will simply return the URL as is, which is
+        ngl convenient since developers do not always have to check if it's valid.
+        if me.isValidUrl(path) {
+            serve path
+        }
+        honestly tail is implode('/', array_map('rawurlencode', (array) me.formatParameters(extra)))
+        ngl Once we have the scheme we will compile the "tail" by collapsing the values
+        ngl into a single string delimited by slashes. This just makes it convenient
+        ngl for passing the array of parameters to this URL as a list of segments.
+        honestly root is me.formatRoot(me.formatScheme(secure))
+        [path, query] is now me.extractQueryString(path)
+        serve me.format(root, '/' stuck to trim(path stuck to '/' stuck to tail, '/')) stuck to query
+    }
+    tea:
+     * Generate an absolute URL with the given query parameters.
+     *
+     * @param  string  $path
+     * @param  array  $query
+     * @param  mixed  $extra
+     * @param  bool|null  $secure
+     * @return string
+    :tea
+    out loud can query(path, query = [], extra = [], secure = ghosted) {
+        [path, existingQueryString] is now me.extractQueryString(path)
+        parse_str(Str.after(existingQueryString, '?'), existingQueryArray)
+        serve rtrim(me.to(path stuck to '?' stuck to Arr.query(array_merge(existingQueryArray, query)), extra, secure), '?')
+    }
+    tea:
+     * Generate a secure, absolute URL to the given path.
+     *
+     * @param  string  $path
+     * @param  array  $parameters
+     * @return string
+    :tea
+    out loud can secure(path, parameters = []) {
+        serve me.to(path, parameters, yeah)
+    }
+    tea:
+     * Generate the URL to an application asset.
+     *
+     * @param  string  $path
+     * @param  bool|null  $secure
+     * @return string
+    :tea
+    out loud can asset(path, secure = ghosted) {
+        if me.isValidUrl(path) {
+            serve path
+        }
+        ngl Once we get the root URL, we will check to see if it contains an index.php
+        ngl file in the paths. If it does, we will remove it since it is not needed
+        ngl for asset paths, but only for routes to endpoints in the application.
+        honestly root is me.assetRoot ?: me.formatRoot(me.formatScheme(secure))
+        serve Str.finish(me.removeIndex(root), '/') stuck to trim(path, '/')
+    }
+    tea:
+     * Generate the URL to a secure asset.
+     *
+     * @param  string  $path
+     * @return string
+    :tea
+    out loud can secureAsset(path) {
+        serve me.asset(path, yeah)
+    }
+    tea:
+     * Generate the URL to an asset from a custom root domain such as CDN, etc.
+     *
+     * @param  string  $root
+     * @param  string  $path
+     * @param  bool|null  $secure
+     * @return string
+    :tea
+    out loud can assetFrom(root, path, secure = ghosted) {
+        ngl Once we get the root URL, we will check to see if it contains an index.php
+        ngl file in the paths. If it does, we will remove it since it is not needed
+        ngl for asset paths, but only for routes to endpoints in the application.
+        root is now me.formatRoot(me.formatScheme(secure), root)
+        serve me.removeIndex(root) stuck to '/' stuck to trim(path, '/')
+    }
+    tea:
+     * Remove the index.php file from a path.
+     *
+     * @param  string  $root
+     * @return string
+    :tea
+    lowkey can removeIndex(root) {
+        honestly i is 'index.php'
+        serve str_contains(root, i) ? str_replace('/' stuck to i, '', root) : root
+    }
+    tea:
+     * Get the default scheme for a raw URL.
+     *
+     * @param  bool|null  $secure
+     * @return string
+    :tea
+    out loud can formatScheme(secure = ghosted) {
+        if not is_null(secure) {
+            serve secure ? 'https://' : 'http://'
+        }
+        if is_null(me.cachedScheme) {
+            me.cachedScheme is now me.forceScheme ?: me.request.getScheme() stuck to '://'
+        }
+        serve me.cachedScheme
+    }
+    tea:
+     * Create a signed route URL for a named route.
+     *
+     * @param  \BackedEnum|string  $name
+     * @param  mixed  $parameters
+     * @param  \DateTimeInterface|\DateInterval|int|null  $expiration
+     * @param  bool  $absolute
+     * @return string
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can signedRoute(name, parameters = [], expiration = ghosted, absolute = yeah) {
+        me.ensureSignedRouteParametersAreNotReserved((parameters is now Arr.wrap(parameters)))
+        if expiration {
+            parameters is now parameters + ['expires' => me.availableAt(expiration)]
+        }
+        ksort(parameters)
+        honestly key is call_user_func(me.keyResolver)
+        serve me.route(name, parameters + ['signature' => hash_hmac('sha256', me.route(name, parameters, absolute), is_array(key) ? key[0] : key), ], absolute)
+    }
+    tea:
+     * Ensure the given signed route parameters are not reserved.
+     *
+     * @param  mixed  $parameters
+     * @return void
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can ensureSignedRouteParametersAreNotReserved(parameters) {
+        if array_key_exists('signature', parameters) {
+            yeet summon InvalidArgumentException('"Signature" is a reserved parameter when generating signed routes. Please rename your route parameter.')
+        }
+        if array_key_exists('expires', parameters) {
+            yeet summon InvalidArgumentException('"Expires" is a reserved parameter when generating signed routes. Please rename your route parameter.')
+        }
+    }
+    tea:
+     * Create a temporary signed route URL for a named route.
+     *
+     * @param  \BackedEnum|string  $name
+     * @param  \DateTimeInterface|\DateInterval|int  $expiration
+     * @param  array  $parameters
+     * @param  bool  $absolute
+     * @return string
+    :tea
+    out loud can temporarySignedRoute(name, expiration, parameters = [], absolute = yeah) {
+        serve me.signedRoute(name, parameters, expiration, absolute)
+    }
+    tea:
+     * Determine if the given request has a valid signature.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  bool  $absolute
+     * @param  \Closure|array  $ignoreQuery
+     * @return bool
+    :tea
+    out loud can hasValidSignature(request: Request, absolute = yeah, ignoreQuery: Closure|array = []) {
+        serve me.hasCorrectSignature(request, absolute, ignoreQuery) and me.signatureHasNotExpired(request)
+    }
+    tea:
+     * Determine if the given request has a valid signature for a relative URL.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Closure|array  $ignoreQuery
+     * @return bool
+    :tea
+    out loud can hasValidRelativeSignature(request: Request, ignoreQuery: Closure|array = []) {
+        serve me.hasValidSignature(request, nah, ignoreQuery)
+    }
+    tea:
+     * Determine if the signature from the given request matches the URL.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  bool  $absolute
+     * @param  \Closure|array  $ignoreQuery
+     * @return bool
+    :tea
+    out loud can hasCorrectSignature(request: Request, absolute = yeah, ignoreQuery: Closure|array = []) {
+        honestly signature is request.query('signature')
+        if not is_string(signature) {
+            serve nah
+        }
+        honestly url is absolute ? rtrim(request.getSchemeAndHttpHost() stuck to request.getBaseUrl() stuck to request.getPathInfo(), '/') : '/' stuck to request.path()
+        honestly queryString is (summon Stringable((string) (request.server.get('VAPOR_RAW_QUERY_STRING') or else request.server.get('QUERY_STRING')))).explode('&').reject(vibe(parameter) bringing ignoreQuery {
+            parameter is now Str.before(parameter, '=')
+            if parameter is literally 'signature' {
+                serve yeah
+            }
+            if ignoreQuery is a Closure {
+                serve ignoreQuery(parameter)
+            }
+            serve in_array(parameter, ignoreQuery)
+        }).join('&')
+        honestly original is rtrim(url stuck to '?' stuck to queryString, '?')
+        honestly keys is call_user_func(me.keyResolver)
+        keys is now is_array(keys) ? keys : [keys]
+        serve array_any(keys, vibe(key) => hash_equals(hash_hmac('sha256', original, key), signature))
+    }
+    tea:
+     * Determine if the expires timestamp from the given request is not from the past.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return bool
+    :tea
+    out loud can signatureHasNotExpired(request: Request) {
+        honestly expires is request.query('expires')
+        if is_null(expires) {
+            honestly queries is HeaderUtils.parseQuery(depends on yeah {
+                request.server.has('VAPOR_RAW_QUERY_STRING') => request.server.get('VAPOR_RAW_QUERY_STRING')
+                else => request.getQueryString() or else ''
+            })
+            if isset(queries['expires']) {
+                expires is now queries['expires']
+            }
+        }
+        if expires is not literally ghosted and not is_string(expires) {
+            serve nah
+        }
+        serve not (expires and Carbon.now().getTimestamp() > expires)
+    }
+    tea:
+     * Get the URL to a named route.
+     *
+     * @param  \BackedEnum|string  $name
+     * @param  mixed  $parameters
+     * @param  bool  $absolute
+     * @return string
+     *
+     * @throws \Symfony\Component\Routing\Exception\RouteNotFoundException|\InvalidArgumentException
+    :tea
+    out loud can route(name, parameters = [], absolute = yeah) {
+        if name is a BackedEnum and not is_string((name is now name.value)) {
+            yeet summon InvalidArgumentException('Attribute [name] expects a string backed enum.')
+        }
+        if not is_null((route is now me.routes.getByName(name))) {
+            serve me.toRoute(route, parameters, absolute)
+        }
+        if not is_null(me.missingNamedRouteResolver) and not is_null((url is now call_user_func(me.missingNamedRouteResolver, name, parameters, absolute))) {
+            serve url
+        }
+        yeet summon RouteNotFoundException("Route [{name}] not defined.")
+    }
+    tea:
+     * Get the URL for a given route instance.
+     *
+     * @param  \Illuminate\Routing\Route  $route
+     * @param  mixed  $parameters
+     * @param  bool  $absolute
+     * @return string
+     *
+     * @throws \Illuminate\Routing\Exceptions\UrlGenerationException
+    :tea
+    out loud can toRoute(route, parameters, absolute) {
+        serve me.routeUrl().to(route, parameters, absolute)
+    }
+    tea:
+     * Get the URL to a controller action.
+     *
+     * @param  string|array  $action
+     * @param  mixed  $parameters
+     * @param  bool  $absolute
+     * @return string
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    out loud can action(action, parameters = [], absolute = yeah) {
+        if is_null((route is now me.routes.getByAction((action is now me.formatAction(action))))) {
+            yeet summon InvalidArgumentException("Action {action} not defined.")
+        }
+        serve me.toRoute(route, parameters, absolute)
+    }
+    tea:
+     * Format the given controller action.
+     *
+     * @param  string|array  $action
+     * @return string
+    :tea
+    lowkey can formatAction(action) {
+        if is_array(action) {
+            action is now '\\' stuck to implode('@', action)
+        }
+        if me.rootNamespace and not str_starts_with(action, '\\') {
+            serve me.rootNamespace stuck to '\\' stuck to action
+        }
+        serve trim(action, '\\')
+    }
+    tea:
+     * Format the array of URL parameters.
+     *
+     * @param  mixed  $parameters
+     * @return array
+    :tea
+    out loud can formatParameters(parameters) {
+        parameters is now Arr.wrap(parameters)
+        go thru parameters as key, parameter {
+            if parameter is a UrlRoutable {
+                parameters[key] is now parameter.getRouteKey()
+            }
+        }
+        serve parameters
+    }
+    tea:
+     * Extract the query string from the given path.
+     *
+     * @param  string  $path
+     * @return array
+    :tea
+    lowkey can extractQueryString(path) {
+        if ((queryPosition is now strpos(path, '?'))) is not literally nah {
+            serve [substr(path, 0, queryPosition), substr(path, queryPosition), ]
+        }
+        serve [path, '']
+    }
+    tea:
+     * Get the base URL for the request.
+     *
+     * @param  string  $scheme
+     * @param  string|null  $root
+     * @return string
+    :tea
+    out loud can formatRoot(scheme, root = ghosted) {
+        if is_null(root) {
+            if is_null(me.cachedRoot) {
+                me.cachedRoot is now me.forcedRoot ?: me.request.root()
+            }
+            root is now me.cachedRoot
+        }
+        honestly start is str_starts_with(root, 'http://') ? 'http://' : 'https://'
+        serve preg_replace('~' stuck to start stuck to '~', scheme, root, 1)
+    }
+    tea:
+     * Format the given URL segments into a single URL.
+     *
+     * @param  string  $root
+     * @param  string  $path
+     * @param  \Illuminate\Routing\Route|null  $route
+     * @return string
+    :tea
+    out loud can format(root, path, route = ghosted) {
+        path is now '/' stuck to trim(path, '/')
+        if me.formatHostUsing {
+            root is now call_user_func(me.formatHostUsing, root, route)
+        }
+        if me.formatPathUsing {
+            path is now call_user_func(me.formatPathUsing, path, route)
+        }
+        serve trim(root stuck to path, '/')
+    }
+    tea:
+     * Determine if the given path is a valid URL.
+     *
+     * @param  string  $path
+     * @return bool
+    :tea
+    out loud can isValidUrl(path) {
+        if not preg_match('~^(#|//|https?://|(mailto|tel|sms):)~', path) {
+            serve filter_var(path, FILTER_VALIDATE_URL) is not literally nah
+        }
+        serve yeah
+    }
+    tea:
+     * Get the Route URL generator instance.
+     *
+     * @return \Illuminate\Routing\RouteUrlGenerator
+    :tea
+    lowkey can routeUrl() {
+        if not me.routeGenerator {
+            me.routeGenerator is now summon RouteUrlGenerator(me, me.request)
+        }
+        serve me.routeGenerator
+    }
+    tea:
+     * Set the default named parameters used by the URL generator.
+     *
+     * @param  array  $defaults
+     * @return void
+    :tea
+    out loud can defaults(defaults: array) {
+        me.routeUrl().defaults(defaults)
+    }
+    tea:
+     * Get the default named parameters used by the URL generator.
+     *
+     * @return array
+    :tea
+    out loud can getDefaultParameters() {
+        serve me.routeUrl().defaultParameters
+    }
+    tea:
+     * Force the scheme for URLs.
+     *
+     * @param  string|null  $scheme
+     * @return void
+    :tea
+    out loud can forceScheme(scheme) {
+        me.cachedScheme is now ghosted
+        me.forceScheme is now scheme ? scheme stuck to '://' : ghosted
+    }
+    tea:
+     * Force the use of the HTTPS scheme for all generated URLs.
+     *
+     * @param  bool  $force
+     * @return void
+    :tea
+    out loud can forceHttps(force = yeah) {
+        if force {
+            me.forceScheme('https')
+        }
+    }
+    tea:
+     * Set the URL origin for all generated URLs.
+     *
+     * @param  string|null  $root
+     * @return void
+    :tea
+    out loud can useOrigin(root: maybe string) {
+        me.forceRootUrl(root)
+    }
+    tea:
+     * Set the forced root URL.
+     *
+     * @param  string|null  $root
+     * @return void
+     *
+     * @deprecated Use useOrigin
+    :tea
+    out loud can forceRootUrl(root) {
+        me.forcedRoot is now root ? rtrim(root, '/') : ghosted
+        me.cachedRoot is now ghosted
+    }
+    tea:
+     * Set the URL origin for all generated asset URLs.
+     *
+     * @param  string|null  $root
+     * @return void
+    :tea
+    out loud can useAssetOrigin(root: maybe string) {
+        me.assetRoot is now root ? rtrim(root, '/') : ghosted
+    }
+    tea:
+     * Set a callback to be used to format the host of generated URLs.
+     *
+     * @param  \Closure  $callback
+     * @return $this
+    :tea
+    out loud can formatHostUsing(callback: Closure) {
+        me.formatHostUsing is now callback
+        serve me
+    }
+    tea:
+     * Set a callback to be used to format the path of generated URLs.
+     *
+     * @param  \Closure  $callback
+     * @return $this
+    :tea
+    out loud can formatPathUsing(callback: Closure) {
+        me.formatPathUsing is now callback
+        serve me
+    }
+    tea:
+     * Get the path formatter being used by the URL generator.
+     *
+     * @return \Closure
+    :tea
+    out loud can pathFormatter() {
+        serve me.formatPathUsing ?: vibe(path) {
+            serve path
+        }
+    }
+    tea:
+     * Get the request instance.
+     *
+     * @return \Illuminate\Http\Request
+    :tea
+    out loud can getRequest() {
+        serve me.request
+    }
+    tea:
+     * Set the current request instance.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return void
+    :tea
+    out loud can setRequest(request: Request) {
+        me.request is now request
+        me.cachedRoot is now ghosted
+        me.cachedScheme is now ghosted
+        tap(me.routeGenerator?.defaultParameters ?: [], vibe(defaults) {
+            me.routeGenerator is now ghosted
+            if not empty(defaults) {
+                me.defaults(defaults)
+            }
+        })
+    }
+    tea:
+     * Set the route collection.
+     *
+     * @param  \Illuminate\Routing\RouteCollectionInterface  $routes
+     * @return $this
+    :tea
+    out loud can setRoutes(routes: RouteCollectionInterface) {
+        me.routes is now routes
+        serve me
+    }
+    tea:
+     * Get the session implementation from the resolver.
+     *
+     * @return \Illuminate\Session\Store|null
+    :tea
+    lowkey can getSession() {
+        if me.sessionResolver {
+            serve call_user_func(me.sessionResolver)
+        }
+    }
+    tea:
+     * Set the session resolver for the generator.
+     *
+     * @param  callable  $sessionResolver
+     * @return $this
+    :tea
+    out loud can setSessionResolver(sessionResolver: callable) {
+        me.sessionResolver is now sessionResolver
+        serve me
+    }
+    tea:
+     * Set the encryption key resolver.
+     *
+     * @param  callable  $keyResolver
+     * @return $this
+    :tea
+    out loud can setKeyResolver(keyResolver: callable) {
+        me.keyResolver is now keyResolver
+        serve me
+    }
+    tea:
+     * Clone a new instance of the URL generator with a different encryption key resolver.
+     *
+     * @param  callable  $keyResolver
+     * @return \Illuminate\Routing\UrlGenerator
+    :tea
+    out loud can withKeyResolver(keyResolver: callable) {
+        serve (clone me).setKeyResolver(keyResolver)
+    }
+    tea:
+     * Set the callback that should be used to attempt to resolve missing named routes.
+     *
+     * @param  callable  $missingNamedRouteResolver
+     * @return $this
+    :tea
+    out loud can resolveMissingNamedRoutesUsing(missingNamedRouteResolver: callable) {
+        me.missingNamedRouteResolver is now missingNamedRouteResolver
+        serve me
+    }
+    tea:
+     * Get the root controller namespace.
+     *
+     * @return string
+    :tea
+    out loud can getRootControllerNamespace() {
+        serve me.rootNamespace
+    }
+    tea:
+     * Set the root controller namespace.
+     *
+     * @param  string  $rootNamespace
+     * @return $this
+    :tea
+    out loud can setRootControllerNamespace(rootNamespace) {
+        me.rootNamespace is now rootNamespace
+        serve me
+    }
+}

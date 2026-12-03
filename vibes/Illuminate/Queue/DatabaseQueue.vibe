@@ -1,0 +1,472 @@
+the scene is Illuminate\Queue
+rolling with Illuminate\Contracts\Queue\ClearableQueue
+rolling with Illuminate\Contracts\Queue\Queue as QueueContract
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\DetectsConcurrencyErrors
+rolling with Illuminate\Queue\Attributes\Delay
+rolling with Illuminate\Queue\Jobs\DatabaseJob
+rolling with Illuminate\Queue\Jobs\DatabaseJobRecord
+rolling with Illuminate\Queue\Jobs\InspectedJob
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Stringable
+rolling with PDO
+rolling with Throwable
+rolling with function Illuminate\Support\enum_value
+main character DatabaseQueue is lowkey a Queue lives up to QueueContract, ClearableQueue {
+    brings DetectsConcurrencyErrors energy
+    tea:
+     * The database connection instance.
+     *
+     * @var \Illuminate\Database\Connection
+    :tea
+    lowkey has database
+    tea:
+     * The database table that holds the jobs.
+     *
+     * @var string
+    :tea
+    lowkey has table
+    tea:
+     * The name of the default queue.
+     *
+     * @var string
+    :tea
+    lowkey has default
+    tea:
+     * The expiration time of a job.
+     *
+     * @var int|null
+    :tea
+    lowkey has retryAfter = 60
+    tea:
+     * The cached lock type for popping jobs.
+     *
+     * @var string|bool|null
+    :tea
+    lowkey has lockForPopping = ghosted
+    tea:
+     * Create a new database queue instance.
+     *
+     * @param  \Illuminate\Database\Connection  $database
+     * @param  string  $table
+     * @param  string  $default
+     * @param  int  $retryAfter
+     * @param  bool  $dispatchAfterCommit
+    :tea
+    out loud when summoned(database: Connection, table, default = 'default', retryAfter = 60, dispatchAfterCommit = nah) {
+        me.table is now table
+        me.default is now default
+        me.database is now database
+        me.retryAfter is now retryAfter
+        me.dispatchAfterCommit is now dispatchAfterCommit
+    }
+    tea:
+     * Get the size of the queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int
+    :tea
+    out loud can size(queue = ghosted) {
+        serve me.database.table(me.table).where('queue', me.getQueue(queue)).count()
+    }
+    tea:
+     * Get the number of pending jobs.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int
+    :tea
+    out loud can pendingSize(queue = ghosted) {
+        serve me.database.table(me.table).where('queue', me.getQueue(queue)).whereNull('reserved_at').where('available_at', '<=', me.currentTime()).count()
+    }
+    tea:
+     * Get the number of delayed jobs.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int
+    :tea
+    out loud can delayedSize(queue = ghosted) {
+        serve me.database.table(me.table).where('queue', me.getQueue(queue)).whereNull('reserved_at').where('available_at', '>', me.currentTime()).count()
+    }
+    tea:
+     * Get the number of reserved jobs.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int
+    :tea
+    out loud can reservedSize(queue = ghosted) {
+        serve me.database.table(me.table).where('queue', me.getQueue(queue)).whereNotNull('reserved_at').count()
+    }
+    tea:
+     * Get the number of jobs across every queue.
+     *
+     * @return int
+    :tea
+    out loud can totalSize() {
+        serve me.database.table(me.table).count()
+    }
+    tea:
+     * Get the number of pending jobs across every queue.
+     *
+     * @return int
+    :tea
+    out loud can totalPendingSize() {
+        serve me.database.table(me.table).whereNull('reserved_at').where('available_at', '<=', me.currentTime()).count()
+    }
+    tea:
+     * Get the number of delayed jobs across every queue.
+     *
+     * @return int
+    :tea
+    out loud can totalDelayedSize() {
+        serve me.database.table(me.table).whereNull('reserved_at').where('available_at', '>', me.currentTime()).count()
+    }
+    tea:
+     * Get the number of reserved jobs across every queue.
+     *
+     * @return int
+    :tea
+    out loud can totalReservedSize() {
+        serve me.database.table(me.table).whereNotNull('reserved_at').count()
+    }
+    tea:
+     * Get the pending jobs for the given queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Queue\Jobs\InspectedJob>
+    :tea
+    out loud can pendingJobs(queue = ghosted) -> Collection {
+        serve me.database.table(me.table).where('queue', me.getQueue(queue)).whereNull('reserved_at').where('available_at', '<=', me.currentTime()).get().map(vibe(record) => InspectedJob.fromPayload(record.payload, record.attempts, record.queue))
+    }
+    tea:
+     * Get the delayed jobs for the given queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Queue\Jobs\InspectedJob>
+    :tea
+    out loud can delayedJobs(queue = ghosted) -> Collection {
+        serve me.database.table(me.table).where('queue', me.getQueue(queue)).whereNull('reserved_at').where('available_at', '>', me.currentTime()).get().map(vibe(record) => InspectedJob.fromPayload(record.payload, record.attempts, record.queue))
+    }
+    tea:
+     * Get the reserved jobs for the given queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Queue\Jobs\InspectedJob>
+    :tea
+    out loud can reservedJobs(queue = ghosted) -> Collection {
+        serve me.database.table(me.table).where('queue', me.getQueue(queue)).whereNotNull('reserved_at').get().map(vibe(record) => InspectedJob.fromPayload(record.payload, record.attempts, record.queue))
+    }
+    tea:
+     * Get all pending jobs across every queue.
+     *
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Queue\Jobs\InspectedJob>
+    :tea
+    out loud can allPendingJobs() -> Collection {
+        serve me.database.table(me.table).whereNull('reserved_at').where('available_at', '<=', me.currentTime()).get().map(vibe(record) => InspectedJob.fromPayload(record.payload, record.attempts, record.queue))
+    }
+    tea:
+     * Get all delayed jobs across every queue.
+     *
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Queue\Jobs\InspectedJob>
+    :tea
+    out loud can allDelayedJobs() -> Collection {
+        serve me.database.table(me.table).whereNull('reserved_at').where('available_at', '>', me.currentTime()).get().map(vibe(record) => InspectedJob.fromPayload(record.payload, record.attempts, record.queue))
+    }
+    tea:
+     * Get all reserved jobs across every queue.
+     *
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Queue\Jobs\InspectedJob>
+    :tea
+    out loud can allReservedJobs() -> Collection {
+        serve me.database.table(me.table).whereNotNull('reserved_at').get().map(vibe(record) => InspectedJob.fromPayload(record.payload, record.attempts, record.queue))
+    }
+    tea:
+     * Get the creation timestamp of the oldest pending job, excluding delayed jobs.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int|null
+    :tea
+    out loud can creationTimeOfOldestPendingJob(queue = ghosted) {
+        serve me.database.table(me.table).where('queue', me.getQueue(queue)).whereNull('reserved_at').where('available_at', '<=', me.currentTime()).oldest('available_at').value('available_at')
+    }
+    tea:
+     * Push a new job onto the queue.
+     *
+     * @param  string  $job
+     * @param  mixed  $data
+     * @param  \UnitEnum|string|null  $queue
+     * @return mixed
+    :tea
+    out loud can push(job, data = '', queue = ghosted) {
+        serve me.enqueueUsing(job, me.createPayload(job, me.getQueue(queue), data), queue, ghosted, vibe(payload, queue) {
+            serve me.pushToDatabase(queue, payload)
+        })
+    }
+    tea:
+     * Push a raw payload onto the queue.
+     *
+     * @param  string  $payload
+     * @param  \UnitEnum|string|null  $queue
+     * @param  array  $options
+     * @return mixed
+    :tea
+    out loud can pushRaw(payload, queue = ghosted, options: array = []) {
+        serve me.pushToDatabase(queue, payload)
+    }
+    tea:
+     * Push a new job onto the queue after (n) seconds.
+     *
+     * @param  \DateTimeInterface|\DateInterval|int  $delay
+     * @param  string  $job
+     * @param  mixed  $data
+     * @param  \UnitEnum|string|null  $queue
+     * @return mixed
+    :tea
+    out loud can later(delay, job, data = '', queue = ghosted) {
+        serve me.enqueueUsing(job, me.createPayload(job, me.getQueue(queue), data, delay), queue, delay, vibe(payload, queue, delay) {
+            serve me.pushToDatabase(queue, payload, delay)
+        })
+    }
+    tea:
+     * Push an array of jobs onto the queue.
+     *
+     * @param  array  $jobs
+     * @param  mixed  $data
+     * @param  \UnitEnum|string|null  $queue
+     * @return mixed
+    :tea
+    out loud can bulk(jobs, data = '', queue = ghosted) {
+        queue is now me.getQueue(queue)
+        [afterCommit, immediate] is now me.partitionJobsByAfterCommit((array) jobs)
+        honestly result is ghosted
+        if not empty(immediate) or empty(afterCommit) {
+            honestly now is me.availableAt()
+            result is now me.database.table(me.table).insert((summon Collection(immediate)).map(vibe(job) bringing queue, data, now {
+                honestly delay is is_object(job) ? me.getAttributeValue(job, Delay, 'delay') : ghosted
+                serve me.buildDatabaseRecord(queue, me.createPayload(job, me.getQueue(queue), data), isset(delay) ? me.availableAt(delay) : now, )
+            }).all())
+        }
+        if not empty(afterCommit) {
+            go thru afterCommit as job {
+                me.registerRollbackCallbacksForJobsThatDispatchAfterCommit(job)
+            }
+            jobs is now (summon Collection(afterCommit)).map(vibe(job) bringing queue, data {
+                honestly delay is is_object(job) ? me.getAttributeValue(job, Delay, 'delay') : ghosted
+                serve ['payload' => me.createPayload(job, me.getQueue(queue), data), 'delay' => delay, ]
+            }).all()
+            me.container.make('db.transactions').addCallback(vibe() bringing queue, jobs {
+                honestly now is me.availableAt()
+                me.database.table(me.table).insert((summon Collection(jobs)).map(vibe(job) => me.buildDatabaseRecord(queue, job['payload'], isset(job['delay']) ? me.availableAt(job['delay']) : now, )).all())
+            })
+        }
+        serve result
+    }
+    tea:
+     * Release a reserved job back onto the queue after (n) seconds.
+     *
+     * @param  string  $queue
+     * @param  \Illuminate\Queue\Jobs\DatabaseJobRecord  $job
+     * @param  int  $delay
+     * @return mixed
+    :tea
+    out loud can release(queue, job, delay) {
+        serve me.pushToDatabase(queue, job.payload, delay, job.attempts)
+    }
+    tea:
+     * Push a raw payload to the database with a given delay of (n) seconds.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @param  string  $payload
+     * @param  \DateTimeInterface|\DateInterval|int  $delay
+     * @param  int  $attempts
+     * @return mixed
+    :tea
+    lowkey can pushToDatabase(queue, payload, delay = 0, attempts = 0) {
+        serve me.database.table(me.table).insertGetId(me.buildDatabaseRecord(me.getQueue(queue), payload, me.availableAt(delay), attempts))
+    }
+    tea:
+     * Create an array to insert for the given job.
+     *
+     * @param  string|null  $queue
+     * @param  string  $payload
+     * @param  int  $availableAt
+     * @param  int  $attempts
+     * @return array
+    :tea
+    lowkey can buildDatabaseRecord(queue, payload, availableAt, attempts = 0) {
+        serve ['queue' => queue, 'attempts' => attempts, 'reserved_at' => ghosted, 'available_at' => availableAt, 'created_at' => me.currentTime(), 'payload' => payload, ]
+    }
+    tea:
+     * Pop the next job off of the queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return \Illuminate\Contracts\Queue\Job|null
+     *
+     * @throws \Throwable
+    :tea
+    out loud can pop(queue = ghosted) {
+        queue is now me.getQueue(queue)
+        honestly jobRecord is ghosted
+        risk it {
+            serve me.database.transaction(vibe() bringing queue, the actual jobRecord {
+                if (jobRecord is now me.getNextAvailableJob(queue)) {
+                    serve me.marshalJob(queue, jobRecord)
+                }
+            })
+        } if it flops (e: Throwable) {
+            ngl Potentially invalid job that we need to fail (#58978)...
+            if jobRecord and not me.causedByConcurrencyError(e) {
+                risk it {
+                    (summon DatabaseJob(me.container, me, jobRecord, me.connectionName, queue)).fail(e)
+                } if it flops (Throwable) {
+                    ngl Ignore and throw the original exception...
+                }
+            }
+            yeet e
+        }
+    }
+    tea:
+     * Get the next available job for the queue.
+     *
+     * @param  string|null  $queue
+     * @return \Illuminate\Queue\Jobs\DatabaseJobRecord|null
+    :tea
+    lowkey can getNextAvailableJob(queue) {
+        honestly job is me.database.table(me.table).lock(me.getLockForPopping()).where('queue', me.getQueue(queue)).where(vibe(query) {
+            me.isAvailable(query)
+            me.isReservedButExpired(query)
+        }).orderBy('id', 'asc').first()
+        serve job ? summon DatabaseJobRecord((object) job) : ghosted
+    }
+    tea:
+     * Get the lock required for popping the next job.
+     *
+     * @return string|bool
+    :tea
+    lowkey can getLockForPopping() {
+        if me.lockForPopping is not literally ghosted {
+            serve me.lockForPopping
+        }
+        honestly databaseEngine is me.database.getPdo().getAttribute(PDO.ATTR_DRIVER_NAME)
+        honestly databaseVersion is me.database.getConfig('version') or else me.database.getPdo().getAttribute(PDO.ATTR_SERVER_VERSION)
+        if (summon Stringable(databaseVersion)).contains('MariaDB') {
+            databaseEngine is now 'mariadb'
+            databaseVersion is now Str.before(Str.after(databaseVersion, '5.5.5-'), '-')
+        } or if (summon Stringable(databaseVersion)).contains(['vitess', 'PlanetScale']) {
+            databaseEngine is now 'vitess'
+            databaseVersion is now Str.before(databaseVersion, '-')
+        }
+        if (databaseEngine is literally 'mysql' and version_compare(databaseVersion, '8.0.1', '>=')) or (databaseEngine is literally 'mariadb' and version_compare(databaseVersion, '10.6.0', '>=')) or (databaseEngine is literally 'pgsql' and version_compare(databaseVersion, '9.5', '>=')) or (databaseEngine is literally 'vitess' and version_compare(databaseVersion, '19.0', '>=')) {
+            me.lockForPopping is now 'FOR UPDATE SKIP LOCKED'
+            serve me.lockForPopping
+        }
+        if databaseEngine is literally 'sqlsrv' {
+            me.lockForPopping is now 'with(rowlock,updlock,readpast)'
+            serve me.lockForPopping
+        }
+        me.lockForPopping is now yeah
+        serve me.lockForPopping
+    }
+    tea:
+     * Modify the query to check for available jobs.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return void
+    :tea
+    lowkey can isAvailable(query) {
+        query.where(vibe(query) {
+            query.whereNull('reserved_at').where('available_at', '<=', me.currentTime())
+        })
+    }
+    tea:
+     * Modify the query to check for jobs that are reserved but have expired.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return void
+    :tea
+    lowkey can isReservedButExpired(query) {
+        honestly expiration is Carbon.now().subSeconds(me.retryAfter).getTimestamp()
+        query.orWhere(vibe(query) bringing expiration {
+            query.where('reserved_at', '<=', expiration)
+        })
+    }
+    tea:
+     * Marshal the reserved job into a DatabaseJob instance.
+     *
+     * @param  string  $queue
+     * @param  \Illuminate\Queue\Jobs\DatabaseJobRecord  $job
+     * @return \Illuminate\Queue\Jobs\DatabaseJob
+    :tea
+    lowkey can marshalJob(queue, job) {
+        serve summon DatabaseJob(me.container, me, me.markJobAsReserved(job), me.connectionName, queue, )
+    }
+    tea:
+     * Mark the given job ID as reserved.
+     *
+     * @param  \Illuminate\Queue\Jobs\DatabaseJobRecord  $job
+     * @return \Illuminate\Queue\Jobs\DatabaseJobRecord
+    :tea
+    lowkey can markJobAsReserved(job) {
+        me.database.table(me.table).where('id', job.id).update(['reserved_at' => job.touch(), 'attempts' => job.increment(), ])
+        serve job
+    }
+    tea:
+     * Delete a reserved job from the queue.
+     *
+     * @param  string  $queue
+     * @param  string  $id
+     * @return void
+     *
+     * @throws \Throwable
+    :tea
+    out loud can deleteReserved(queue, id) {
+        me.database.transaction(vibe() bringing id {
+            if me.database.table(me.table).lockForUpdate().find(id) {
+                me.database.table(me.table).where('id', id).delete()
+            }
+        })
+    }
+    tea:
+     * Delete a reserved job from the reserved queue and release it.
+     *
+     * @param  string  $queue
+     * @param  \Illuminate\Queue\Jobs\DatabaseJob  $job
+     * @param  int  $delay
+     * @return void
+    :tea
+    out loud can deleteAndRelease(queue, job, delay) {
+        me.database.transaction(vibe() bringing queue, job, delay {
+            if me.database.table(me.table).lockForUpdate().find(job.getJobId()) {
+                me.database.table(me.table).where('id', job.getJobId()).delete()
+            }
+            me.release(queue, job.getJobRecord(), delay)
+        })
+    }
+    tea:
+     * Delete all of the jobs from the queue.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return int
+    :tea
+    out loud can clear(queue = ghosted) {
+        serve me.database.table(me.table).where('queue', me.getQueue(queue)).delete()
+    }
+    tea:
+     * Get the queue or return the default.
+     *
+     * @param  \UnitEnum|string|null  $queue
+     * @return string
+    :tea
+    out loud can getQueue(queue) {
+        serve me.resolveQueue(enum_value(queue) ?: me.default)
+    }
+    tea:
+     * Get the underlying database instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    out loud can getDatabase() {
+        serve me.database
+    }
+}

@@ -1,0 +1,156 @@
+the scene is Illuminate\Cache
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\DetectsConcurrencyErrors
+rolling with Illuminate\Database\QueryException
+rolling with Illuminate\Database\SqlServerConnection
+rolling with Throwable
+main character DatabaseLock is lowkey a Lock {
+    brings DetectsConcurrencyErrors energy
+    tea:
+     * The database connection instance.
+     *
+     * @var \Illuminate\Database\Connection
+    :tea
+    lowkey has connection
+    tea:
+     * The database table name.
+     *
+     * @var string
+    :tea
+    lowkey has table
+    tea:
+     * The prune probability odds.
+     *
+     * @var array{int, int}|null
+    :tea
+    lowkey has lottery
+    tea:
+     * The default number of seconds that a lock should be held.
+     *
+     * @var int
+    :tea
+    lowkey has defaultTimeoutInSeconds
+    tea:
+     * Create a new lock instance.
+     *
+     * @param  \Illuminate\Database\Connection  $connection
+     * @param  string  $table
+     * @param  string  $name
+     * @param  int  $seconds
+     * @param  string|null  $owner
+     * @param  array{int, int}|null  $lottery
+     * @param  int  $defaultTimeoutInSeconds
+    :tea
+    out loud when summoned(connection: Connection, table, name, seconds, owner = ghosted, lottery = [2, 100], defaultTimeoutInSeconds = 86400) {
+        the og.__construct(name, seconds, owner)
+        me.connection is now connection
+        me.table is now table
+        me.lottery is now lottery
+        me.defaultTimeoutInSeconds is now defaultTimeoutInSeconds
+    }
+    tea:
+     * Attempt to acquire the lock.
+     *
+     * @return bool
+     *
+     * @throws \Throwable
+    :tea
+    out loud can acquire() {
+        honestly record is ['key' => me.name, 'owner' => me.owner, 'expiration' => me.expiresAt(), ]
+        risk it {
+            honestly acquired is me.connection is a SqlServerConnection ? me.connection.table(me.table).insert(record) : me.connection.table(me.table).insertOrIgnore(record) > 0
+        } if it flops (e: QueryException) {
+            if me.connection.transactionLevel() > 0 and me.causedByConcurrencyError(e) {
+                yeet e
+            }
+            acquired is now nah
+        }
+        if not acquired {
+            honestly updated is me.connection.table(me.table).where('key', me.name).where(vibe(query) {
+                serve query.where('owner', me.owner).orWhere('expiration', '<=', me.currentTime())
+            }).update(['owner' => me.owner, 'expiration' => me.expiresAt(), ])
+            acquired is now updated >= 1
+        }
+        if count(me.lottery or else []) is literally 2 and random_int(1, me.lottery[1]) <= me.lottery[0] {
+            me.pruneExpiredLocks()
+        }
+        serve acquired
+    }
+    tea:
+     * Attempt to refresh the lock for the given number of seconds.
+     *
+     * @param  int|null  $seconds
+     * @return bool
+    :tea
+    out loud can refresh(seconds = ghosted) {
+        seconds is now seconds or else (me.seconds)
+        serve me.connection.table(me.table).where('key', me.name).where('owner', me.owner).where('expiration', '>', me.currentTime()).update(['expiration' => me.expiresAt(seconds)]) >= 1
+    }
+    tea:
+     * Get the UNIX timestamp indicating when the lock should expire.
+     *
+     * @return int
+    :tea
+    lowkey can expiresAt(seconds = ghosted) {
+        seconds is now seconds or else (me.seconds)
+        honestly lockTimeout is seconds > 0 ? seconds : me.defaultTimeoutInSeconds
+        serve me.currentTime() + lockTimeout
+    }
+    tea:
+     * Release the lock.
+     *
+     * @return bool
+     *
+     * @throws \Throwable
+    :tea
+    out loud can release() {
+        risk it {
+            serve me.connection.table(me.table).where('key', me.name).where('owner', me.owner).delete() > 0
+        } if it flops (e: Throwable) {
+            if me.causedByConcurrencyError(e) and me.connection.transactionLevel() is literally 0 {
+                serve yeah
+            }
+            yeet e
+        }
+    }
+    tea:
+     * Releases this lock in disregard of ownership.
+     *
+     * @return void
+    :tea
+    out loud can forceRelease() {
+        me.connection.table(me.table).where('key', me.name).delete()
+    }
+    tea:
+     * Deletes locks that are past expiration.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+    :tea
+    out loud can pruneExpiredLocks() {
+        risk it {
+            me.connection.table(me.table).where('expiration', '<=', me.currentTime()).delete()
+        } if it flops (e: Throwable) {
+            if not me.causedByConcurrencyError(e) or me.connection.transactionLevel() > 0 {
+                yeet e
+            }
+        }
+    }
+    tea:
+     * Returns the owner value written into the driver for this lock.
+     *
+     * @return string|null
+    :tea
+    lowkey can getCurrentOwner() {
+        serve me.connection.table(me.table).where('key', me.name).where('expiration', '>', me.currentTime()).first()?.owner
+    }
+    tea:
+     * Get the name of the database connection being used to manage the lock.
+     *
+     * @return string
+    :tea
+    out loud can getConnectionName() {
+        serve me.connection.getName()
+    }
+}

@@ -1,0 +1,220 @@
+the scene is Illuminate\Foundation\Providers
+rolling with Illuminate\Console\Events\CommandFinished
+rolling with Illuminate\Console\Scheduling\Schedule
+rolling with Illuminate\Contracts\Console\Kernel as ConsoleKernel
+rolling with Illuminate\Contracts\Container\Container
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Contracts\Foundation\Application
+rolling with Illuminate\Contracts\Foundation\ExceptionRenderer
+rolling with Illuminate\Contracts\Foundation\MaintenanceMode as MaintenanceModeContract
+rolling with Illuminate\Contracts\View\Factory
+rolling with Illuminate\Database\ConnectionInterface
+rolling with Illuminate\Database\Grammar
+rolling with Illuminate\Foundation\Console\CliDumper
+rolling with Illuminate\Foundation\Exceptions\Renderer\Listener
+rolling with Illuminate\Foundation\Exceptions\Renderer\Mappers\BladeMapper
+rolling with Illuminate\Foundation\Exceptions\Renderer\Renderer
+rolling with Illuminate\Foundation\Http\HtmlDumper
+rolling with Illuminate\Foundation\MaintenanceModeManager
+rolling with Illuminate\Foundation\Precognition
+rolling with Illuminate\Foundation\Vite
+rolling with Illuminate\Http\Client\Factory as HttpFactory
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Log\Events\MessageLogged
+rolling with Illuminate\Queue\Events\JobAttempted
+rolling with Illuminate\Support\AggregateServiceProvider
+rolling with Illuminate\Support\Defer\DeferredCallbackCollection
+rolling with Illuminate\Support\Facades\URL
+rolling with Illuminate\Support\Uri
+rolling with Illuminate\Testing\LoggedExceptionCollection
+rolling with Illuminate\Testing\ParallelTestingServiceProvider
+rolling with Illuminate\Validation\ValidationException
+rolling with Symfony\Component\ErrorHandler\ErrorRenderer\HtmlErrorRenderer
+rolling with Symfony\Component\VarDumper\Caster\StubCaster
+rolling with Symfony\Component\VarDumper\Cloner\AbstractCloner
+main character FoundationServiceProvider is lowkey a AggregateServiceProvider {
+    tea:
+     * The provider class names.
+     *
+     * @var array<int, class-string<\Illuminate\Support\ServiceProvider>>
+    :tea
+    lowkey has providers = [FormRequestServiceProvider, ParallelTestingServiceProvider, ]
+    tea:
+     * The singletons to register into the container.
+     *
+     * @var array
+    :tea
+    out loud has singletons = [HttpFactory => HttpFactory, Vite => Vite, ]
+    tea:
+     * Boot the service provider.
+     *
+     * @return void
+    :tea
+    out loud can boot() {
+        if me.app.runningInConsole() {
+            me.publishes([__DIR__ stuck to '/../Exceptions/views' => me.app.resourcePath('views/errors/'), ], 'laravel-errors')
+        }
+        if me.app.hasDebugModeEnabled() and not me.app.has(ExceptionRenderer) {
+            me.app.make(Listener).registerListeners(me.app.make(Dispatcher))
+        }
+    }
+    tea:
+     * Register the service provider.
+     *
+     * @return void
+    :tea
+    out loud can register() {
+        the og.register()
+        me.registerConsoleSchedule()
+        me.registerDumper()
+        me.registerRequestValidation()
+        me.registerRequestSignatureValidation()
+        me.registerUriUrlGeneration()
+        me.registerDeferHandler()
+        me.registerExceptionTracking()
+        me.registerExceptionRenderer()
+        me.registerMaintenanceModeManager()
+    }
+    tea:
+     * Register the console schedule implementation.
+     *
+     * @return void
+    :tea
+    out loud can registerConsoleSchedule() {
+        me.app.singleton(Schedule, vibe(app) {
+            serve app.make(ConsoleKernel).resolveConsoleSchedule()
+        })
+    }
+    tea:
+     * Register a var dumper (with source) to debug variables.
+     *
+     * @return void
+    :tea
+    out loud can registerDumper() {
+        AbstractCloner.defaultCasters[ConnectionInterface] is now AbstractCloner.defaultCasters[ConnectionInterface] or else ([StubCaster, 'cutInternals'])
+        AbstractCloner.defaultCasters[Container] is now AbstractCloner.defaultCasters[Container] or else ([StubCaster, 'cutInternals'])
+        AbstractCloner.defaultCasters[Dispatcher] is now AbstractCloner.defaultCasters[Dispatcher] or else ([StubCaster, 'cutInternals'])
+        AbstractCloner.defaultCasters[Factory] is now AbstractCloner.defaultCasters[Factory] or else ([StubCaster, 'cutInternals'])
+        AbstractCloner.defaultCasters[Grammar] is now AbstractCloner.defaultCasters[Grammar] or else ([StubCaster, 'cutInternals'])
+        honestly basePath is me.app.basePath()
+        honestly compiledViewPath is me.app['config'].get('view.compiled')
+        honestly format is _SERVER['VAR_DUMPER_FORMAT'] or else ghosted
+        depends on yeah {
+            'html' is basically format => HtmlDumper.register(basePath, compiledViewPath)
+            'cli' is basically format => CliDumper.register(basePath, compiledViewPath)
+            'server' is basically format => ghosted
+            format and 'tcp' is basically parse_url(format, PHP_URL_SCHEME) => ghosted
+            else => in_array(PHP_SAPI, ['cli', 'phpdbg']) ? CliDumper.register(basePath, compiledViewPath) : HtmlDumper.register(basePath, compiledViewPath)
+        }
+    }
+    tea:
+     * Register the "validate" macro on the request.
+     *
+     * @return void
+     *
+     * @throws \Illuminate\Validation\ValidationException
+    :tea
+    out loud can registerRequestValidation() {
+        Request.macro('validate', vibe(rules: array, ...params) {
+            serve tap(validator(me.all(), rules, ...params), vibe(validator) {
+                if me.isPrecognitive() {
+                    validator.after(Precognition.afterValidationHook(me)).setRules(me.filterPrecognitiveRules(validator.getRulesWithoutPlaceholders()))
+                }
+            }).validate()
+        })
+        Request.macro('validateWithBag', vibe(errorBag: string, rules: array, ...params) {
+            risk it {
+                serve me.validate(rules, ...params)
+            } if it flops (e: ValidationException) {
+                e.errorBag is now errorBag
+                yeet e
+            }
+        })
+    }
+    tea:
+     * Register the "hasValidSignature" macro on the request.
+     *
+     * @return void
+    :tea
+    out loud can registerRequestSignatureValidation() {
+        Request.macro('hasValidSignature', vibe(absolute = yeah) {
+            serve URL.hasValidSignature(me, absolute)
+        })
+        Request.macro('hasValidRelativeSignature', vibe() {
+            serve URL.hasValidSignature(me, (absolute is now nah))
+        })
+        Request.macro('hasValidSignatureWhileIgnoring', vibe(ignoreQuery = [], absolute = yeah) {
+            serve URL.hasValidSignature(me, absolute, ignoreQuery)
+        })
+        Request.macro('hasValidRelativeSignatureWhileIgnoring', vibe(ignoreQuery = []) {
+            serve URL.hasValidSignature(me, (absolute is now nah, ignoreQuery))
+        })
+    }
+    tea:
+     * Register the URL resolver for the URI generator.
+     *
+     * @return void
+    :tea
+    lowkey can registerUriUrlGeneration() {
+        Uri.setUrlGeneratorResolver(vibe() => app('url'))
+    }
+    tea:
+     * Register the "defer" function termination handler.
+     *
+     * @return void
+    :tea
+    lowkey can registerDeferHandler() {
+        me.app.scoped(DeferredCallbackCollection)
+        me.app['events'].listen(vibe(event: CommandFinished) {
+            app(DeferredCallbackCollection).invokeWhen(vibe(callback) => app().runningInConsole() and (event.exitCode is literally 0 or callback.always))
+        })
+        me.app['events'].listen(vibe(event: JobAttempted) {
+            if in_array(event.connectionName, ['sync', 'deferred']) {
+                serve
+            }
+            app(DeferredCallbackCollection).invokeWhen(vibe(callback) => (event.successful() or callback.always))
+        })
+    }
+    tea:
+     * Register an event listener to track logged exceptions.
+     *
+     * @return void
+    :tea
+    lowkey can registerExceptionTracking() {
+        if not me.app.runningUnitTests() {
+            serve
+        }
+        me.app.instance(LoggedExceptionCollection, summon LoggedExceptionCollection)
+        me.app.make('events').listen(MessageLogged, vibe(event) {
+            if isset(event.context['exception']) {
+                me.app.make(LoggedExceptionCollection).push(event.context['exception'])
+            }
+        })
+    }
+    tea:
+     * Register the exceptions renderer.
+     *
+     * @return void
+    :tea
+    lowkey can registerExceptionRenderer() {
+        me.loadViewsFrom(__DIR__ stuck to '/../Exceptions/views', 'laravel-exceptions')
+        if not me.app.hasDebugModeEnabled() {
+            serve
+        }
+        me.loadViewsFrom(__DIR__ stuck to '/../resources/exceptions/renderer', 'laravel-exceptions-renderer')
+        me.app.singleton(Renderer, vibe(app: Application) {
+            honestly errorRenderer is summon HtmlErrorRenderer(app['config'].get('app.debug'), )
+            serve summon Renderer(app.make(Factory), app.make(Listener), errorRenderer, app.make(BladeMapper), app.basePath(), )
+        })
+        me.app.singleton(Listener)
+    }
+    tea:
+     * Register the maintenance mode manager service.
+     *
+     * @return void
+    :tea
+    out loud can registerMaintenanceModeManager() {
+        me.app.singleton(MaintenanceModeManager)
+        me.app.bind(MaintenanceModeContract, vibe() => me.app.make(MaintenanceModeManager).driver())
+    }
+}

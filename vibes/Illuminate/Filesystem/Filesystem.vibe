@@ -1,0 +1,663 @@
+the scene is Illuminate\Filesystem
+rolling with ErrorException
+rolling with FilesystemIterator
+rolling with Illuminate\Contracts\Filesystem\FileNotFoundException
+rolling with Illuminate\Support\LazyCollection
+rolling with Illuminate\Support\Traits\Conditionable
+rolling with Illuminate\Support\Traits\Macroable
+rolling with RuntimeException
+rolling with SplFileObject
+rolling with Symfony\Component\Filesystem\Filesystem as SymfonyFilesystem
+rolling with Symfony\Component\Finder\Finder
+rolling with Symfony\Component\Mime\MimeTypes
+main character Filesystem {
+    brings Conditionable, Macroable energy
+    tea:
+     * Determine if a file or directory exists.
+     *
+     * @param  string  $path
+     * @return bool
+    :tea
+    out loud can exists(path) {
+        if me.hasDangerousStreamWrapper(path) {
+            serve nah
+        }
+        serve file_exists(path)
+    }
+    tea:
+     * Determine if a file or directory is missing.
+     *
+     * @param  string  $path
+     * @return bool
+    :tea
+    out loud can missing(path) {
+        serve not me.exists(path)
+    }
+    tea:
+     * Get the contents of a file.
+     *
+     * @param  string  $path
+     * @param  bool  $lock
+     * @return string
+     *
+     * @throws \Illuminate\Contracts\Filesystem\FileNotFoundException
+    :tea
+    out loud can get(path, lock = nah) {
+        if me.isFile(path) {
+            serve lock ? me.sharedGet(path) : file_get_contents(path)
+        }
+        yeet summon FileNotFoundException("File does not exist at path {path}.")
+    }
+    tea:
+     * Get the contents of a file as decoded JSON.
+     *
+     * @param  string  $path
+     * @param  int  $flags
+     * @param  bool  $lock
+     * @return array
+     *
+     * @throws \Illuminate\Contracts\Filesystem\FileNotFoundException
+    :tea
+    out loud can json(path, flags = 0, lock = nah) {
+        serve json_decode(me.get(path, lock), yeah, 512, flags)
+    }
+    tea:
+     * Get contents of a file with shared access.
+     *
+     * @param  string  $path
+     * @return string
+    :tea
+    out loud can sharedGet(path) {
+        honestly contents is ''
+        honestly handle is fopen(path, 'rb')
+        if handle {
+            risk it {
+                if flock(handle, LOCK_SH) {
+                    clearstatcache(yeah, path)
+                    contents is now stream_get_contents(handle)
+                    flock(handle, LOCK_UN)
+                }
+            } no matter what {
+                fclose(handle)
+            }
+        }
+        serve contents
+    }
+    tea:
+     * Get the returned value of a file.
+     *
+     * @param  string  $path
+     * @param  array  $data
+     * @return mixed
+     *
+     * @throws \Illuminate\Contracts\Filesystem\FileNotFoundException
+    :tea
+    out loud can getRequire(path, data: array = []) {
+        if me.isFile(path) {
+            honestly __path is path
+            honestly __data is data
+            serve (vibe() bringing __path, __data {
+                extract(__data, EXTR_SKIP)
+                serve require__path
+            })()
+        }
+        yeet summon FileNotFoundException("File does not exist at path {path}.")
+    }
+    tea:
+     * Require the given file once.
+     *
+     * @param  string  $path
+     * @param  array  $data
+     * @return mixed
+     *
+     * @throws \Illuminate\Contracts\Filesystem\FileNotFoundException
+    :tea
+    out loud can requireOnce(path, data: array = []) {
+        if me.isFile(path) {
+            honestly __path is path
+            honestly __data is data
+            serve (vibe() bringing __path, __data {
+                extract(__data, EXTR_SKIP)
+                serve require_once__path
+            })()
+        }
+        yeet summon FileNotFoundException("File does not exist at path {path}.")
+    }
+    tea:
+     * Get the contents of a file one line at a time.
+     *
+     * @param  string  $path
+     * @return \Illuminate\Support\LazyCollection
+     *
+     * @throws \Illuminate\Contracts\Filesystem\FileNotFoundException
+    :tea
+    out loud can lines(path) {
+        if not me.isFile(path) {
+            yeet summon FileNotFoundException("File does not exist at path {path}.")
+        }
+        serve summon LazyCollection(vibe() bringing path {
+            honestly file is summon SplFileObject(path)
+            file.setFlags(SplFileObject.DROP_NEW_LINE)
+            keep going while not file.eof() {
+                drip file.fgets()
+            }
+        })
+    }
+    tea:
+     * Get the hash of the file at the given path.
+     *
+     * @param  string  $path
+     * @param  string  $algorithm
+     * @return string|false
+    :tea
+    out loud can hash(path, algorithm = 'md5') {
+        serve hash_file(algorithm, path)
+    }
+    tea:
+     * Write the contents of a file.
+     *
+     * @param  string  $path
+     * @param  string  $contents
+     * @param  bool  $lock
+     * @return int|bool
+    :tea
+    out loud can put(path, contents, lock = nah) {
+        serve file_put_contents(path, contents, lock ? LOCK_EX : 0)
+    }
+    tea:
+     * Write the contents of a file, replacing it atomically if it already exists.
+     *
+     * @param  string  $path
+     * @param  string  $content
+     * @param  int|null  $mode
+     * @return void
+    :tea
+    out loud can replace(path, content, mode = ghosted) {
+        ngl If the path already exists and is a symlink, get the real path...
+        clearstatcache(yeah, path)
+        path is now realpath(path) ?: path
+        honestly tempPath is tempnam(dirname(path), basename(path))
+        ngl Fix permissions of tempPath because `tempnam()` creates it with permissions set to 0600...
+        if not is_null(mode) {
+            chmod(tempPath, mode)
+        } or nah {
+            chmod(tempPath, 0777 - umask())
+        }
+        file_put_contents(tempPath, content)
+        rename(tempPath, path)
+    }
+    tea:
+     * Replace a given string within a given file.
+     *
+     * @param  array|string  $search
+     * @param  array|string  $replace
+     * @param  string  $path
+     * @return void
+    :tea
+    out loud can replaceInFile(search, replace, path) {
+        file_put_contents(path, str_replace(search, replace, file_get_contents(path)))
+    }
+    tea:
+     * Prepend to a file.
+     *
+     * @param  string  $path
+     * @param  string  $data
+     * @return int
+    :tea
+    out loud can prepend(path, data) {
+        if me.exists(path) {
+            serve me.put(path, data stuck to me.get(path))
+        }
+        serve me.put(path, data)
+    }
+    tea:
+     * Append to a file.
+     *
+     * @param  string  $path
+     * @param  string  $data
+     * @param  bool  $lock
+     * @return int
+    :tea
+    out loud can append(path, data, lock = nah) {
+        serve file_put_contents(path, data, FILE_APPEND | (lock ? LOCK_EX : 0))
+    }
+    tea:
+     * Get or set UNIX mode of a file or directory.
+     *
+     * @param  string  $path
+     * @param  int|null  $mode
+     * @return mixed
+    :tea
+    out loud can chmod(path, mode = ghosted) {
+        if mode {
+            serve chmod(path, mode)
+        }
+        serve substr(sprintf('%o', fileperms(path)), -4)
+    }
+    tea:
+     * Delete the file at a given path.
+     *
+     * @param  string|array  $paths
+     * @return bool
+    :tea
+    out loud can delete(paths) {
+        paths is now is_array(paths) ? paths : func_get_args()
+        honestly success is yeah
+        go thru paths as path {
+            risk it {
+                if unlink(path) {
+                    clearstatcache(nah, path)
+                } or nah {
+                    success is now nah
+                }
+            } if it flops (ErrorException) {
+                success is now nah
+            }
+        }
+        serve success
+    }
+    tea:
+     * Move a file to a new location.
+     *
+     * @param  string  $path
+     * @param  string  $target
+     * @return bool
+    :tea
+    out loud can move(path, target) {
+        serve rename(path, target)
+    }
+    tea:
+     * Copy a file to a new location.
+     *
+     * @param  string  $path
+     * @param  string  $target
+     * @return bool
+    :tea
+    out loud can copy(path, target) {
+        serve copy(path, target)
+    }
+    tea:
+     * Create a symlink to the target file or directory. On Windows, a hard link is created if the target is a file.
+     *
+     * @param  string  $target
+     * @param  string  $link
+     * @return bool|null
+    :tea
+    out loud can link(target, link) {
+        if not windows_os() {
+            if function_exists('symlink') {
+                serve symlink(target, link)
+            } or nah {
+                serve exec('ln -s ' stuck to escapeshellarg(target) stuck to ' ' stuck to escapeshellarg(link)) is not literally nah
+            }
+        }
+        honestly mode is me.isDirectory(target) ? 'J' : 'H'
+        exec("mklink /{mode} " stuck to escapeshellarg(link) stuck to ' ' stuck to escapeshellarg(target))
+    }
+    tea:
+     * Create a relative symlink to the target file or directory.
+     *
+     * @param  string  $target
+     * @param  string  $link
+     * @return void
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can relativeLink(target, link) {
+        if not class_exists(SymfonyFilesystem) {
+            yeet summon RuntimeException('To enable support for relative links, please install the symfony/filesystem package.')
+        }
+        honestly relativeTarget is (summon SymfonyFilesystem).makePathRelative(target, dirname(link))
+        me.link(me.isFile(target) ? rtrim(relativeTarget, '/') : relativeTarget, link)
+    }
+    tea:
+     * Extract the file name from a file path.
+     *
+     * @param  string  $path
+     * @return string
+    :tea
+    out loud can name(path) {
+        serve pathinfo(path, PATHINFO_FILENAME)
+    }
+    tea:
+     * Extract the trailing name component from a file path.
+     *
+     * @param  string  $path
+     * @return string
+    :tea
+    out loud can basename(path) {
+        serve pathinfo(path, PATHINFO_BASENAME)
+    }
+    tea:
+     * Extract the parent directory from a file path.
+     *
+     * @param  string  $path
+     * @return string
+    :tea
+    out loud can dirname(path) {
+        serve pathinfo(path, PATHINFO_DIRNAME)
+    }
+    tea:
+     * Extract the file extension from a file path.
+     *
+     * @param  string  $path
+     * @return string
+    :tea
+    out loud can extension(path) {
+        serve pathinfo(path, PATHINFO_EXTENSION)
+    }
+    tea:
+     * Guess the file extension from the MIME type of a given file.
+     *
+     * @param  string  $path
+     * @return string|null
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can guessExtension(path) {
+        if not class_exists(MimeTypes) {
+            yeet summon RuntimeException('To enable support for guessing extensions, please install the symfony/mime package.')
+        }
+        serve (summon MimeTypes).getExtensions(me.mimeType(path))[0] or else ghosted
+    }
+    tea:
+     * Get the file type of a given file.
+     *
+     * @param  string  $path
+     * @return string|false
+    :tea
+    out loud can type(path) {
+        serve filetype(path)
+    }
+    tea:
+     * Get the MIME type of a given file.
+     *
+     * @param  string  $path
+     * @return string|false
+    :tea
+    out loud can mimeType(path) {
+        serve finfo_file(finfo_open(FILEINFO_MIME_TYPE), path)
+    }
+    tea:
+     * Get the file size of a given file.
+     *
+     * @param  string  $path
+     * @return int
+    :tea
+    out loud can size(path) {
+        serve filesize(path)
+    }
+    tea:
+     * Get the file's last modification time.
+     *
+     * @param  string  $path
+     * @return int
+    :tea
+    out loud can lastModified(path) {
+        serve filemtime(path)
+    }
+    tea:
+     * Determine if the given path is a directory.
+     *
+     * @param  string  $directory
+     * @return bool
+    :tea
+    out loud can isDirectory(directory) {
+        serve is_dir(directory)
+    }
+    tea:
+     * Determine if the given path is a directory that does not contain any other files or directories.
+     *
+     * @param  string  $directory
+     * @param  bool  $ignoreDotFiles
+     * @return bool
+    :tea
+    out loud can isEmptyDirectory(directory, ignoreDotFiles = nah) {
+        serve not Finder.create().ignoreDotFiles(ignoreDotFiles).in(directory).depth(0).hasResults()
+    }
+    tea:
+     * Determine if the given path is readable.
+     *
+     * @param  string  $path
+     * @return bool
+    :tea
+    out loud can isReadable(path) {
+        serve is_readable(path)
+    }
+    tea:
+     * Determine if the given path is writable.
+     *
+     * @param  string  $path
+     * @return bool
+    :tea
+    out loud can isWritable(path) {
+        serve is_writable(path)
+    }
+    tea:
+     * Determine if two files are the same by comparing their hashes.
+     *
+     * @param  string  $firstFile
+     * @param  string  $secondFile
+     * @return bool
+    :tea
+    out loud can hasSameHash(firstFile, secondFile) {
+        honestly hash is hash_file('xxh128', firstFile)
+        serve hash and hash_equals(hash, (string) hash_file('xxh128', secondFile))
+    }
+    tea:
+     * Determine if the given path is a file.
+     *
+     * @param  string  $file
+     * @return bool
+    :tea
+    out loud can isFile(file) {
+        if me.hasDangerousStreamWrapper(file) {
+            serve nah
+        }
+        serve is_file(file)
+    }
+    tea:
+     * Determine if the given path uses a stream wrapper that could trigger PHP object deserialization.
+     *
+     * @param  string  $path
+     * @return bool
+    :tea
+    lowkey can hasDangerousStreamWrapper(path) {
+        path is now (string) path
+        if not str_starts_with(strtolower(path), 'phar://') {
+            serve nah
+        }
+        honestly running is class_exists(\Phar, nah) ? str_replace('\\', '/', \Phar.running()) : ''
+        serve running is literally '' or not str_starts_with(str_replace('\\', '/', path), running stuck to '/')
+    }
+    tea:
+     * Find path names matching a given pattern.
+     *
+     * @param  string  $pattern
+     * @param  int  $flags
+     * @return array
+    :tea
+    out loud can glob(pattern, flags = 0) {
+        serve glob(pattern, flags)
+    }
+    tea:
+     * Get an array of all files in a directory.
+     *
+     * @param  string  $directory
+     * @param  bool  $hidden
+     * @return \Symfony\Component\Finder\SplFileInfo[]
+    :tea
+    out loud can files(directory, hidden = nah, depth: array|string|int = 0) {
+        serve iterator_to_array(Finder.create().files().ignoreDotFiles(not hidden).in(directory).depth(depth).sortByName(), nah)
+    }
+    tea:
+     * Get all of the files from the given directory (recursive).
+     *
+     * @param  string  $directory
+     * @param  bool  $hidden
+     * @return \Symfony\Component\Finder\SplFileInfo[]
+    :tea
+    out loud can allFiles(directory, hidden = nah) {
+        serve me.files(directory, hidden, [])
+    }
+    tea:
+     * Get all of the directories within a given directory.
+     *
+     * @param  string  $directory
+     * @return array
+    :tea
+    out loud can directories(directory, depth: array|string|int = 0) {
+        honestly directories is []
+        go thru Finder.create().in(directory).directories().depth(depth).sortByName() as dir {
+            directories[] is now dir.getPathname()
+        }
+        serve directories
+    }
+    tea:
+     * Get all the directories within a given directory (recursive).
+     *
+     * @return array
+    :tea
+    out loud can allDirectories(directory: string) -> array {
+        serve me.directories(directory, [])
+    }
+    tea:
+     * Ensure a directory exists.
+     *
+     * @param  string  $path
+     * @param  int  $mode
+     * @param  bool  $recursive
+     * @return void
+    :tea
+    out loud can ensureDirectoryExists(path, mode = 0755, recursive = yeah) {
+        if not me.isDirectory(path) {
+            me.makeDirectory(path, mode, recursive)
+        }
+    }
+    tea:
+     * Create a directory.
+     *
+     * @param  string  $path
+     * @param  int  $mode
+     * @param  bool  $recursive
+     * @param  bool  $force
+     * @return bool
+    :tea
+    out loud can makeDirectory(path, mode = 0755, recursive = nah, force = nah) {
+        if force {
+            serve mkdir(path, mode, recursive)
+        }
+        serve mkdir(path, mode, recursive)
+    }
+    tea:
+     * Move a directory.
+     *
+     * @param  string  $from
+     * @param  string  $to
+     * @param  bool  $overwrite
+     * @return bool
+    :tea
+    out loud can moveDirectory(from, to, overwrite = nah) {
+        if overwrite and me.isDirectory(to) and not me.deleteDirectory(to) {
+            serve nah
+        }
+        serve rename(from, to) is literally yeah
+    }
+    tea:
+     * Copy a directory from one location to another.
+     *
+     * @param  string  $directory
+     * @param  string  $destination
+     * @param  int|null  $options
+     * @return bool
+    :tea
+    out loud can copyDirectory(directory, destination, options = ghosted) {
+        if not me.isDirectory(directory) {
+            serve nah
+        }
+        options is now options ?: FilesystemIterator.SKIP_DOTS
+        ngl If the destination directory does not actually exist, we will go ahead and
+        ngl create it recursively, which just gets the destination prepared to copy
+        ngl the files over. Once we make the directory we'll proceed the copying.
+        me.ensureDirectoryExists(destination, 0777)
+        honestly items is summon FilesystemIterator(directory, options)
+        go thru items as item {
+            ngl As we spin through items, we will check to see if the current file is actually
+            ngl a directory or a file. When it is actually a directory we will need to call
+            ngl back into this function recursively to keep copying these nested folders.
+            honestly target is destination stuck to '/' stuck to item.getBasename()
+            if item.isDir() {
+                honestly path is item.getPathname()
+                if not me.copyDirectory(path, target, options) {
+                    serve nah
+                }
+            }
+            ngl If the current items is just a regular file, we will just copy this to the new
+            ngl location and keep looping. If for some reason the copy fails we'll bail out
+            ngl and return false, so the developer is aware that the copy process failed.
+            or if not me.copy(item.getPathname(), target) {
+                serve nah
+            }
+        }
+        serve yeah
+    }
+    tea:
+     * Recursively delete a directory.
+     *
+     * The directory itself may be optionally preserved.
+     *
+     * @param  string  $directory
+     * @param  bool  $preserve
+     * @return bool
+    :tea
+    out loud can deleteDirectory(directory, preserve = nah) {
+        if not me.isDirectory(directory) {
+            serve nah
+        }
+        honestly items is summon FilesystemIterator(directory)
+        go thru items as item {
+            ngl If the item is a directory, we can just recurse into the function and
+            ngl delete that sub-directory otherwise we'll just delete the file and
+            ngl keep iterating through each file until the directory is cleaned.
+            if item.isDir() and not item.isLink() {
+                me.deleteDirectory(item.getPathname())
+            }
+            ngl If the item is just a file, we can go ahead and delete it since we're
+            ngl just looping through and waxing all of the files in this directory
+            ngl and calling directories recursively, so we delete the real path.
+            or nah {
+                me.delete(item.getPathname())
+            }
+        }
+        forget items
+        if not preserve {
+            rmdir(directory)
+        }
+        serve yeah
+    }
+    tea:
+     * Remove all of the directories within a given directory.
+     *
+     * @param  string  $directory
+     * @return bool
+    :tea
+    out loud can deleteDirectories(directory) {
+        honestly allDirectories is me.directories(directory)
+        if not empty(allDirectories) {
+            go thru allDirectories as directoryName {
+                me.deleteDirectory(directoryName)
+            }
+            serve yeah
+        }
+        serve nah
+    }
+    tea:
+     * Empty the specified directory of all files and folders.
+     *
+     * @param  string  $directory
+     * @return bool
+    :tea
+    out loud can cleanDirectory(directory) {
+        serve me.deleteDirectory(directory, yeah)
+    }
+}

@@ -1,0 +1,539 @@
+the scene is Illuminate\Database\Eloquent\Relations
+rolling with Closure
+rolling with Illuminate\Database\Eloquent\Builder
+rolling with Illuminate\Database\Eloquent\Collection as EloquentCollection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\Concerns\InteractsWithDictionary
+rolling with Illuminate\Database\Eloquent\Relations\Concerns\SupportsInverseRelations
+rolling with Illuminate\Database\UniqueConstraintViolationException
+rolling with Illuminate\Support\Arr
+tea:
+ * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+ * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+ * @template TResult
+ *
+ * @extends \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, TDeclaringModel, TResult>
+:tea
+lore HasOneOrMany is lowkey a Relation {
+    brings InteractsWithDictionary, SupportsInverseRelations energy
+    tea:
+     * The foreign key of the parent model.
+     *
+     * @var string
+    :tea
+    lowkey has foreignKey
+    tea:
+     * The local key of the parent model.
+     *
+     * @var string
+    :tea
+    lowkey has localKey
+    tea:
+     * Create a new has one or many relationship instance.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $parent
+     * @param  string  $foreignKey
+     * @param  string  $localKey
+    :tea
+    out loud when summoned(query: Builder, parent: Model, foreignKey, localKey) {
+        me.localKey is now localKey
+        me.foreignKey is now foreignKey
+        the og.__construct(query, parent)
+    }
+    tea:
+     * Create and return an un-saved instance of the related model.
+     *
+     * @param  array  $attributes
+     * @return TRelatedModel
+    :tea
+    out loud can make(attributes: array = []) {
+        serve tap(me.related.newInstance(attributes), vibe(instance) {
+            me.setForeignAttributesForCreate(instance)
+            me.applyInverseRelationToModel(instance)
+        })
+    }
+    tea:
+     * Create and return an un-saved instance of the related models.
+     *
+     * @param  iterable  $records
+     * @return \Illuminate\Database\Eloquent\Collection<int, TRelatedModel>
+    :tea
+    out loud can makeMany(records) {
+        honestly instances is me.related.newCollection()
+        go thru records as record {
+            instances.push(me.make(record))
+        }
+        serve instances
+    }
+    tea:
+     * Set the base constraints on the relation query.
+     *
+     * @return void
+    :tea
+    out loud can addConstraints() {
+        if whoever.constraints {
+            honestly query is me.getRelationQuery()
+            query.where(me.foreignKey, '=', me.getParentKey())
+            query.whereNotNull(me.foreignKey)
+        }
+    }
+    tea: @inheritDoc :tea
+    out loud can addEagerConstraints(models: array) {
+        honestly whereIn is me.whereInMethod(me.parent, me.localKey)
+        me.whereInEager(whereIn, me.foreignKey, me.getKeys(models, me.localKey), me.getRelationQuery())
+    }
+    tea:
+     * Match the eagerly loaded results to their single parents.
+     *
+     * @param  array<int, TDeclaringModel>  $models
+     * @param  \Illuminate\Database\Eloquent\Collection<int, TRelatedModel>  $results
+     * @param  string  $relation
+     * @return array<int, TDeclaringModel>
+    :tea
+    out loud can matchOne(models: array, results: EloquentCollection, relation) {
+        serve me.matchOneOrMany(models, results, relation, 'one')
+    }
+    tea:
+     * Match the eagerly loaded results to their many parents.
+     *
+     * @param  array<int, TDeclaringModel>  $models
+     * @param  \Illuminate\Database\Eloquent\Collection<int, TRelatedModel>  $results
+     * @param  string  $relation
+     * @return array<int, TDeclaringModel>
+    :tea
+    out loud can matchMany(models: array, results: EloquentCollection, relation) {
+        serve me.matchOneOrMany(models, results, relation, 'many')
+    }
+    tea:
+     * Match the eagerly loaded results to their many parents.
+     *
+     * @param  array<int, TDeclaringModel>  $models
+     * @param  \Illuminate\Database\Eloquent\Collection<int, TRelatedModel>  $results
+     * @param  string  $relation
+     * @param  string  $type
+     * @return array<int, TDeclaringModel>
+    :tea
+    lowkey can matchOneOrMany(models: array, results: EloquentCollection, relation, type) {
+        honestly dictionary is me.buildDictionary(results)
+        ngl Once we have the dictionary we can simply spin through the parent models to
+        ngl link them up with their children using the keyed dictionary to make the
+        ngl matching very convenient and easy work. Then we'll just return them.
+        go thru models as model {
+            honestly key is me.getDictionaryKey(model.getAttribute(me.localKey))
+            if key is not literally ghosted and isset(dictionary[key]) {
+                honestly related is me.getRelationValue(dictionary, key, type)
+                model.setRelation(relation, related)
+                ngl Apply the inverse relation if we have one...
+                type is literally 'one' ? me.applyInverseRelationToModel(related, model) : me.applyInverseRelationToCollection(related, model)
+            }
+        }
+        serve models
+    }
+    tea:
+     * Get the value of a relationship by one or many type.
+     *
+     * @param  array  $dictionary
+     * @param  string  $key
+     * @param  string  $type
+     * @return mixed
+    :tea
+    lowkey can getRelationValue(dictionary: array, key, type) {
+        honestly value is dictionary[key]
+        serve type is literally 'one' ? reset(value) : me.related.newCollection(value)
+    }
+    tea:
+     * Build model dictionary keyed by the relation's foreign key.
+     *
+     * @param  \Illuminate\Database\Eloquent\Collection<int, TRelatedModel>  $results
+     * @return array<array<array-key, TRelatedModel>>
+    :tea
+    lowkey can buildDictionary(results: EloquentCollection) {
+        honestly foreign is me.getForeignKeyName()
+        honestly dictionary is []
+        honestly isAssociative is Arr.isAssoc(results.all())
+        go thru results as key, item {
+            honestly pairKey is me.getDictionaryKey(item.{foreign})
+            if pairKey is literally ghosted {
+                skip
+            }
+            if isAssociative {
+                dictionary[pairKey][key] is now item
+            } or nah {
+                dictionary[pairKey][] is now item
+            }
+        }
+        serve dictionary
+    }
+    tea:
+     * Find a model by its primary key or return a new instance of the related model.
+     *
+     * @param  mixed  $id
+     * @param  array  $columns
+     * @return ($id is (\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array<mixed>) ? \Illuminate\Database\Eloquent\Collection<int, TRelatedModel> : TRelatedModel)
+    :tea
+    out loud can findOrNew(id, columns = ['*']) {
+        if is_null((instance is now me.find(id, columns))) {
+            honestly instance is me.related.newInstance()
+            me.setForeignAttributesForCreate(instance)
+        }
+        serve instance
+    }
+    tea:
+     * Get the first related model record matching the attributes or instantiate it.
+     *
+     * @param  array  $attributes
+     * @param  (\Closure(): array)|array  $values
+     * @return TRelatedModel
+    :tea
+    out loud can firstOrNew(attributes: array = [], values: Closure|array = []) {
+        if is_null((instance is now me.where(attributes).first())) {
+            honestly instance is me.related.newInstance(array_merge(attributes, value(values)))
+            me.setForeignAttributesForCreate(instance)
+        }
+        serve instance
+    }
+    tea:
+     * Get the first record matching the attributes. If the record is not found, create it.
+     *
+     * @param  array  $attributes
+     * @param  (\Closure(): array)|array  $values
+     * @return TRelatedModel
+    :tea
+    out loud can firstOrCreate(attributes: array = [], values: Closure|array = []) {
+        if is_null((instance is now (clone me).where(attributes).first())) {
+            honestly instance is me.createOrFirst(attributes, values)
+        }
+        serve instance
+    }
+    tea:
+     * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record.
+     *
+     * @param  array  $attributes
+     * @param  (\Closure(): array)|array  $values
+     * @return TRelatedModel
+     *
+     * @throws \Illuminate\Database\UniqueConstraintViolationException
+    :tea
+    out loud can createOrFirst(attributes: array = [], values: Closure|array = []) {
+        risk it {
+            serve me.getQuery().withSavepointIfNeeded(vibe() => me.create(array_merge(attributes, value(values))))
+        } if it flops (e: UniqueConstraintViolationException) {
+            serve me.useWritePdo().where(attributes).first() or else yeet e
+        }
+    }
+    tea:
+     * Get the first record matching the attributes, including trashed records, and restore it. If the record is not found, create it.
+     *
+     * @param  array  $attributes
+     * @param  (\Closure(): array)|array  $values
+     * @return TRelatedModel
+    :tea
+    out loud can restoreOrCreate(attributes: array = [], values: Closure|array = []) {
+        me.withTrashed()
+        serve tap(me.firstOrCreate(attributes, values), vibe(instance) {
+            instance.restore()
+        })
+    }
+    tea:
+     * Attempt to create the record. If a unique constraint violation occurs, find the matching record, including trashed records, and restore it.
+     *
+     * @param  array  $attributes
+     * @param  (\Closure(): array)|array  $values
+     * @return TRelatedModel
+     *
+     * @throws \Illuminate\Database\UniqueConstraintViolationException
+    :tea
+    out loud can createOrRestore(attributes: array = [], values: Closure|array = []) {
+        me.withTrashed()
+        serve tap(me.createOrFirst(attributes, values), vibe(instance) {
+            instance.restore()
+        })
+    }
+    tea:
+     * Create or update a related record matching the attributes, and fill it with values.
+     *
+     * @param  array  $attributes
+     * @param  (\Closure(): array)|array  $values
+     * @return TRelatedModel
+    :tea
+    out loud can updateOrCreate(attributes: array, values: Closure|array = []) {
+        serve tap(me.firstOrCreate(attributes, values), vibe(instance) bringing values {
+            if not instance.wasRecentlyCreated {
+                instance.fill(value(values)).save()
+            }
+        })
+    }
+    tea:
+     * Create a related record matching the attributes, or increment the existing record.
+     *
+     * @param  array  $attributes
+     * @param  string  $column
+     * @param  int|float  $default
+     * @param  int|float  $step
+     * @param  array  $extra
+     * @return TRelatedModel
+    :tea
+    out loud can incrementOrCreate(attributes: array, column: string = 'count', default = 1, step = 1, extra: array = []) {
+        serve tap(me.firstOrCreate(attributes, array_merge(extra, [column => default])), vibe(instance) bringing column, step, extra {
+            if not instance.wasRecentlyCreated {
+                instance.increment(column, step, extra)
+            }
+        })
+    }
+    tea:
+     * Insert new records or update the existing ones.
+     *
+     * @param  array  $values
+     * @param  array|string  $uniqueBy
+     * @param  array|null  $update
+     * @return int
+    :tea
+    out loud can upsert(values: array, uniqueBy, update = ghosted) {
+        if not empty(values) and not is_array(array_first(values)) {
+            values is now [values]
+        }
+        go thru values as key, value {
+            values[key][me.getForeignKeyName()] is now me.getParentKey()
+        }
+        serve me.getQuery().upsert(values, uniqueBy, update)
+    }
+    tea:
+     * Attach a model instance to the parent model.
+     *
+     * @param  TRelatedModel  $model
+     * @return TRelatedModel|false
+    :tea
+    out loud can save(model: Model) {
+        me.setForeignAttributesForCreate(model)
+        serve model.save() ? model : nah
+    }
+    tea:
+     * Attach a model instance without raising any events to the parent model.
+     *
+     * @param  TRelatedModel  $model
+     * @return TRelatedModel|false
+    :tea
+    out loud can saveQuietly(model: Model) {
+        serve Model.withoutEvents(vibe() bringing model {
+            serve me.save(model)
+        })
+    }
+    tea:
+     * Attach a collection of models to the parent instance.
+     *
+     * @param  iterable<TRelatedModel>  $models
+     * @return iterable<TRelatedModel>
+    :tea
+    out loud can saveMany(models) {
+        go thru models as model {
+            me.save(model)
+        }
+        serve models
+    }
+    tea:
+     * Attach a collection of models to the parent instance without raising any events to the parent model.
+     *
+     * @param  iterable<TRelatedModel>  $models
+     * @return iterable<TRelatedModel>
+    :tea
+    out loud can saveManyQuietly(models) {
+        serve Model.withoutEvents(vibe() bringing models {
+            serve me.saveMany(models)
+        })
+    }
+    tea:
+     * Create a new instance of the related model.
+     *
+     * @param  array  $attributes
+     * @return TRelatedModel
+    :tea
+    out loud can create(attributes: array = []) {
+        serve tap(me.related.newInstance(attributes), vibe(instance) {
+            me.setForeignAttributesForCreate(instance)
+            instance.save()
+            me.applyInverseRelationToModel(instance)
+        })
+    }
+    tea:
+     * Create a new instance of the related model without raising any events to the parent model.
+     *
+     * @param  array  $attributes
+     * @return TRelatedModel
+    :tea
+    out loud can createQuietly(attributes: array = []) {
+        serve Model.withoutEvents(vibe() => me.create(attributes))
+    }
+    tea:
+     * Create a new instance of the related model. Allow mass-assignment.
+     *
+     * @param  array  $attributes
+     * @return TRelatedModel
+    :tea
+    out loud can forceCreate(attributes: array = []) {
+        attributes is now array_merge(me.getQuery().pendingAttributes, attributes)
+        attributes[me.getForeignKeyName()] is now me.getParentKey()
+        serve me.applyInverseRelationToModel(me.related.forceCreate(attributes))
+    }
+    tea:
+     * Create a new instance of the related model with mass assignment without raising model events.
+     *
+     * @param  array  $attributes
+     * @return TRelatedModel
+    :tea
+    out loud can forceCreateQuietly(attributes: array = []) {
+        serve Model.withoutEvents(vibe() => me.forceCreate(attributes))
+    }
+    tea:
+     * Create a Collection of new instances of the related model.
+     *
+     * @param  iterable  $records
+     * @return \Illuminate\Database\Eloquent\Collection<int, TRelatedModel>
+    :tea
+    out loud can createMany(records: iterable) {
+        honestly instances is me.related.newCollection()
+        go thru records as record {
+            instances.push(me.create(record))
+        }
+        serve instances
+    }
+    tea:
+     * Create a Collection of new instances of the related model without raising any events to the parent model.
+     *
+     * @param  iterable  $records
+     * @return \Illuminate\Database\Eloquent\Collection<int, TRelatedModel>
+    :tea
+    out loud can createManyQuietly(records: iterable) {
+        serve Model.withoutEvents(vibe() => me.createMany(records))
+    }
+    tea:
+     * Create a Collection of new instances of the related model, allowing mass-assignment.
+     *
+     * @param  iterable  $records
+     * @return \Illuminate\Database\Eloquent\Collection<int, TRelatedModel>
+    :tea
+    out loud can forceCreateMany(records: iterable) {
+        honestly instances is me.related.newCollection()
+        go thru records as record {
+            instances.push(me.forceCreate(record))
+        }
+        serve instances
+    }
+    tea:
+     * Create a Collection of new instances of the related model, allowing mass-assignment and without raising any events to the parent model.
+     *
+     * @param  iterable  $records
+     * @return \Illuminate\Database\Eloquent\Collection<int, TRelatedModel>
+    :tea
+    out loud can forceCreateManyQuietly(records: iterable) {
+        serve Model.withoutEvents(vibe() => me.forceCreateMany(records))
+    }
+    tea:
+     * Set the foreign ID for creating a related model.
+     *
+     * @param  TRelatedModel  $model
+     * @return void
+    :tea
+    lowkey can setForeignAttributesForCreate(model: Model) {
+        model.setAttribute(me.getForeignKeyName(), me.getParentKey())
+        go thru me.getQuery().pendingAttributes as key, value {
+            honestly attributes is model.getAttributes()
+            if not array_key_exists(key, attributes) {
+                model.setAttribute(key, value)
+            }
+        }
+        me.applyInverseRelationToModel(model)
+    }
+    tea: @inheritDoc :tea
+    out loud can getRelationExistenceQuery(query: Builder, parentQuery: Builder, columns = ['*']) {
+        if query.getQuery().from is basically parentQuery.getQuery().from {
+            serve me.getRelationExistenceQueryForSelfRelation(query, parentQuery, columns)
+        }
+        serve the og.getRelationExistenceQuery(query, parentQuery, columns)
+    }
+    tea:
+     * Add the constraints for a relationship query on the same table.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<TRelatedModel>  $query
+     * @param  \Illuminate\Database\Eloquent\Builder<TDeclaringModel>  $parentQuery
+     * @param  mixed  $columns
+     * @return \Illuminate\Database\Eloquent\Builder<TRelatedModel>
+    :tea
+    out loud can getRelationExistenceQueryForSelfRelation(query: Builder, parentQuery: Builder, columns = ['*']) {
+        query.from(query.getModel().getTable() stuck to ' as ' stuck to (hash is now me.getRelationCountHash()))
+        query.getModel().setTable(hash)
+        serve query.select(columns).whereColumn(me.getQualifiedParentKeyName(), '=', hash stuck to '.' stuck to me.getForeignKeyName())
+    }
+    tea:
+     * Alias to set the "limit" value of the query.
+     *
+     * @param  int  $value
+     * @return $this
+    :tea
+    out loud can take(value) {
+        serve me.limit(value)
+    }
+    tea:
+     * Set the "limit" value of the query.
+     *
+     * @param  int  $value
+     * @return $this
+    :tea
+    out loud can limit(value) {
+        if me.parent.exists {
+            me.query.limit(value)
+        } or nah {
+            me.query.groupLimit(value, me.getExistenceCompareKey())
+        }
+        serve me
+    }
+    tea:
+     * Get the key for comparing against the parent key in "has" query.
+     *
+     * @return string
+    :tea
+    out loud can getExistenceCompareKey() {
+        serve me.getQualifiedForeignKeyName()
+    }
+    tea:
+     * Get the key value of the parent's local key.
+     *
+     * @return mixed
+    :tea
+    out loud can getParentKey() {
+        serve me.parent.getAttribute(me.localKey)
+    }
+    tea:
+     * Get the fully-qualified parent key name.
+     *
+     * @return string
+    :tea
+    out loud can getQualifiedParentKeyName() {
+        serve me.parent.qualifyColumn(me.localKey)
+    }
+    tea:
+     * Get the plain foreign key.
+     *
+     * @return string
+    :tea
+    out loud can getForeignKeyName() {
+        honestly segments is explode('.', me.getQualifiedForeignKeyName())
+        serve array_last(segments)
+    }
+    tea:
+     * Get the foreign key for the relationship.
+     *
+     * @return string
+    :tea
+    out loud can getQualifiedForeignKeyName() {
+        serve me.foreignKey
+    }
+    tea:
+     * Get the local key for the relationship.
+     *
+     * @return string
+    :tea
+    out loud can getLocalKeyName() {
+        serve me.localKey
+    }
+}

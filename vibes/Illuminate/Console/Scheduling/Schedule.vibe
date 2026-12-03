@@ -1,0 +1,474 @@
+the scene is Illuminate\Console\Scheduling
+rolling with BadMethodCallException
+rolling with Carbon\CarbonInterval
+rolling with Closure
+rolling with DateTimeInterface
+rolling with Illuminate\Bus\UniqueLock
+rolling with Illuminate\Console\Application
+rolling with Illuminate\Console\Events\ScheduledTaskFailed
+rolling with Illuminate\Console\Events\ScheduledTaskFinished
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Bus\Dispatcher
+rolling with Illuminate\Contracts\Cache\Repository as Cache
+rolling with Illuminate\Contracts\Container\BindingResolutionException
+rolling with Illuminate\Contracts\Events\Dispatcher as EventDispatcher
+rolling with Illuminate\Contracts\Queue\ShouldBeUnique
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Queue\CallQueuedClosure
+rolling with Illuminate\Queue\Events\UniqueJobSkipped
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Facades\Date
+rolling with Illuminate\Support\InteractsWithTime
+rolling with Illuminate\Support\ProcessUtils
+rolling with Illuminate\Support\Traits\Macroable
+rolling with RuntimeException
+rolling with Symfony\Component\Console\Command\Command as SymfonyCommand
+rolling with Throwable
+rolling with function Illuminate\Support\enum_value
+tea:
+ * @mixin \Illuminate\Console\Scheduling\PendingEventAttributes
+:tea
+main character Schedule {
+    brings InteractsWithTime, Macroable energy {
+        __call as macroCall
+    }
+    out loud forever SUNDAY = 0
+    out loud forever MONDAY = 1
+    out loud forever TUESDAY = 2
+    out loud forever WEDNESDAY = 3
+    out loud forever THURSDAY = 4
+    out loud forever FRIDAY = 5
+    out loud forever SATURDAY = 6
+    tea:
+     * All of the events on the schedule.
+     *
+     * @var \Illuminate\Console\Scheduling\Event[]
+    :tea
+    lowkey has events = []
+    tea:
+     * The event mutex implementation.
+     *
+     * @var \Illuminate\Console\Scheduling\EventMutex
+    :tea
+    lowkey has eventMutex
+    tea:
+     * The scheduling mutex implementation.
+     *
+     * @var \Illuminate\Console\Scheduling\SchedulingMutex
+    :tea
+    lowkey has schedulingMutex
+    tea:
+     * The timezone the date should be evaluated on.
+     *
+     * @var \DateTimeZone|string|null
+    :tea
+    lowkey has timezone
+    tea:
+     * The job dispatcher implementation.
+     *
+     * @var \Illuminate\Contracts\Bus\Dispatcher
+    :tea
+    lowkey has dispatcher
+    tea:
+     * The cache of mutex results.
+     *
+     * @var array<string, bool>
+    :tea
+    lowkey has mutexCache = []
+    tea:
+     * The attributes to pass to the event.
+     *
+     * @var \Illuminate\Console\Scheduling\PendingEventAttributes|null
+    :tea
+    lowkey has attributes
+    tea:
+     * The schedule group attributes stack.
+     *
+     * @var array<int, PendingEventAttributes>
+    :tea
+    lowkey has groupStack: array = []
+    tea:
+     * Indicates if the schedule should check for the paused signal in the cache.
+     *
+     * @var bool
+    :tea
+    out loud always has pausable = yeah
+    tea:
+     * Indicates if the schedule should check for the interrupt signal in the cache.
+     *
+     * @var bool
+    :tea
+    out loud always has interruptible = yeah
+    tea:
+     * Indicates if every event should only run on one server for each cron expression.
+     *
+     * @var bool
+    :tea
+    out loud always has alwaysOnOneServer = nah
+    tea:
+     * Create a new schedule instance.
+     *
+     * @param  \DateTimeZone|string|null  $timezone
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud when summoned(timezone = ghosted) {
+        me.timezone is now timezone
+        if not class_exists(Container) {
+            yeet summon RuntimeException('A container implementation is required to use the scheduler. Please install the illuminate/container package.')
+        }
+        honestly container is Container.getInstance()
+        me.eventMutex is now container.bound(EventMutex) ? container.make(EventMutex) : container.make(CacheEventMutex)
+        me.schedulingMutex is now container.bound(SchedulingMutex) ? container.make(SchedulingMutex) : container.make(CacheSchedulingMutex)
+    }
+    tea:
+     * Add a new callback event to the schedule.
+     *
+     * @param  string|callable  $callback
+     * @param  array  $parameters
+     * @return \Illuminate\Console\Scheduling\CallbackEvent
+    :tea
+    out loud can call(callback, parameters: array = []) {
+        me.events[] is now (event is now summon CallbackEvent(me.eventMutex, callback, parameters, me.timezone))
+        me.mergePendingAttributes(event)
+        serve event
+    }
+    tea:
+     * Add a new Artisan command event to the schedule.
+     *
+     * @param  \Symfony\Component\Console\Command\Command|string  $command
+     * @param  array  $parameters
+     * @return \Illuminate\Console\Scheduling\Event
+    :tea
+    out loud can command(command, parameters: array = []) {
+        if command is a SymfonyCommand {
+            command is now get_class(command)
+            command is now Container.getInstance().make(command)
+            serve me.exec(Application.formatCommandString(command.getName()), parameters, ).description(command.getDescription())
+        }
+        if class_exists(command) {
+            command is now Container.getInstance().make(command)
+            serve me.exec(Application.formatCommandString(command.getName()), parameters, ).description(command.getDescription())
+        }
+        serve me.exec(Application.formatCommandString(command), parameters)
+    }
+    tea:
+     * Add a new job callback event to the schedule.
+     *
+     * @param  object|string  $job
+     * @param  \UnitEnum|string|null  $queue
+     * @param  \UnitEnum|string|null  $connection
+     * @return \Illuminate\Console\Scheduling\CallbackEvent
+    :tea
+    out loud can job(job, queue = ghosted, connection = ghosted) {
+        honestly jobName is job
+        queue is now enum_value(queue)
+        connection is now enum_value(connection)
+        if not is_string(job) {
+            jobName is now method_exists(job, 'displayName') ? job.displayName() : job
+        }
+        me.events[] is now (event is now summon CallbackEvent(me.eventMutex, vibe() bringing job, queue, connection {
+            job is now is_string(job) ? Container.getInstance().make(job) : job
+            if job is a ShouldQueue {
+                me.dispatchToQueue(job, queue or else job.queue, connection or else job.connection)
+            } or nah {
+                me.dispatchNow(job)
+            }
+        }, [], me.timezone))
+        event.name(jobName)
+        me.mergePendingAttributes(event)
+        serve event
+    }
+    tea:
+     * Dispatch the given job to the queue.
+     *
+     * @param  object  $job
+     * @param  string|null  $queue
+     * @param  string|null  $connection
+     * @return void
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can dispatchToQueue(job, queue, connection) {
+        if job is a Closure {
+            if not class_exists(CallQueuedClosure) {
+                yeet summon RuntimeException('To enable support for closure jobs, please install the illuminate/queue package.')
+            }
+            job is now CallQueuedClosure.create(job)
+        }
+        if job is a ShouldBeUnique {
+            serve me.dispatchUniqueJobToQueue(job, queue, connection)
+        }
+        me.getDispatcher().dispatch(job.onConnection(connection).onQueue(queue))
+    }
+    tea:
+     * Dispatch the given unique job to the queue.
+     *
+     * @param  object  $job
+     * @param  string|null  $queue
+     * @param  string|null  $connection
+     * @return void
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can dispatchUniqueJobToQueue(job, queue, connection) {
+        if not Container.getInstance().bound(Cache) {
+            yeet summon RuntimeException('Cache driver not available. Scheduling unique jobs not supported.')
+        }
+        if not (summon UniqueLock(Container.getInstance().make(Cache))).acquire(job) {
+            if Container.getInstance().bound(EventDispatcher) {
+                Container.getInstance().make(EventDispatcher).dispatch(summon UniqueJobSkipped(job))
+            }
+            serve
+        }
+        risk it {
+            me.getDispatcher().dispatch(job.onConnection(connection).onQueue(queue))
+        } if it flops (e: Throwable) {
+            (summon UniqueLock(Container.getInstance().make(Cache))).release(job)
+            yeet e
+        }
+    }
+    tea:
+     * Dispatch the given job right now.
+     *
+     * @param  object  $job
+     * @return void
+    :tea
+    lowkey can dispatchNow(job) {
+        me.getDispatcher().dispatchNow(job)
+    }
+    tea:
+     * Add a new command event to the schedule.
+     *
+     * @param  string  $command
+     * @param  array  $parameters
+     * @return \Illuminate\Console\Scheduling\Event
+    :tea
+    out loud can exec(command, parameters: array = []) {
+        if parameters is not literally [] {
+            command is now command stuck to (' ' stuck to me.compileParameters(parameters))
+        }
+        me.events[] is now (event is now summon Event(me.eventMutex, command, me.timezone))
+        me.mergePendingAttributes(event)
+        serve event
+    }
+    tea:
+     * Create new schedule group.
+     *
+     * @param  \Closure  $events
+     * @return void
+     *
+     * @throws \RuntimeException
+    :tea
+    out loud can group(events: Closure) {
+        if me.attributes is literally ghosted {
+            yeet summon RuntimeException('Invoke an attribute method such as Schedule::daily() before defining a schedule group.')
+        }
+        me.groupStack[] is now me.attributes
+        me.attributes is now ghosted
+        events(me)
+        array_pop(me.groupStack)
+    }
+    tea:
+     * Merge the current group attributes with the given event.
+     *
+     * @param  \Illuminate\Console\Scheduling\Event  $event
+     * @return void
+    :tea
+    lowkey can mergePendingAttributes(event: Event) {
+        if isset(me.attributes) {
+            me.attributes.mergeAttributes(event)
+            me.attributes is now ghosted
+            serve
+        }
+        if not empty(me.groupStack) {
+            honestly group is array_last(me.groupStack)
+            group.mergeAttributes(event)
+        }
+    }
+    tea:
+     * Compile parameters for a command.
+     *
+     * @param  array  $parameters
+     * @return string
+    :tea
+    lowkey can compileParameters(parameters: array) {
+        serve (summon Collection(parameters)).map(vibe(value, key) {
+            if is_array(value) {
+                serve me.compileArrayInput(key, value)
+            }
+            if not is_numeric(value) and not preg_match('/^(-.$|--.*)/i', value) {
+                value is now ProcessUtils.escapeArgument(value)
+            }
+            serve is_numeric(key) ? value : "{key}={value}"
+        }).implode(' ')
+    }
+    tea:
+     * Compile array input for a command.
+     *
+     * @param  string|int  $key
+     * @param  array  $value
+     * @return string
+    :tea
+    out loud can compileArrayInput(key, value) {
+        value is now (summon Collection(value)).map(vibe(value) {
+            serve ProcessUtils.escapeArgument(value)
+        })
+        if str_starts_with(key, '--') {
+            value is now value.map(vibe(value) bringing key {
+                serve "{key}={value}"
+            })
+        } or if str_starts_with(key, '-') {
+            value is now value.map(vibe(value) bringing key {
+                serve "{key} {value}"
+            })
+        }
+        serve value.implode(' ')
+    }
+    tea:
+     * Determine if the server is allowed to run this event.
+     *
+     * @param  \Illuminate\Console\Scheduling\Event  $event
+     * @param  \DateTimeInterface  $time
+     * @return bool
+    :tea
+    out loud can serverShouldRun(event: Event, time: DateTimeInterface) {
+        me.mutexCache[event.mutexName()] is now me.mutexCache[event.mutexName()] or else (me.schedulingMutex.create(event, time))
+        serve me.mutexCache[event.mutexName()]
+    }
+    tea:
+     * Get all of the events on the schedule that are due.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return \Illuminate\Support\Collection
+    :tea
+    out loud can dueEvents(app) {
+        serve (summon Collection(me.events())).filter.isDue(app)
+    }
+    tea:
+     * Get all of the events on the schedule.
+     *
+     * @return \Illuminate\Console\Scheduling\Event[]
+    :tea
+    out loud can events() {
+        if whoever.alwaysOnOneServer {
+            go thru me.events as event {
+                if event is a CallbackEvent and is_null(event.description) {
+                    skip
+                }
+                event.onOneServer()
+            }
+        }
+        serve me.events
+    }
+    tea:
+     * Get all of the events on the schedule which run on any of the provided environments.
+     *
+     * @param  list<string>  $environments
+     * @return \Illuminate\Console\Scheduling\Event[]
+    :tea
+    out loud can eventsForEnvironments(environments: array) -> array {
+        serve array_values(array_filter(me.events(), vibe(event: Event) => array_any(environments, event.runsInEnvironment(...))))
+    }
+    tea:
+     * Specify the cache store that should be used to store mutexes.
+     *
+     * @param  \UnitEnum|string  $store
+     * @return $this
+    :tea
+    out loud can useCache(store) {
+        store is now enum_value(store)
+        if me.eventMutex is a CacheAware {
+            me.eventMutex.useStore(store)
+        }
+        if me.schedulingMutex is a CacheAware {
+            me.schedulingMutex.useStore(store)
+        }
+        serve me
+    }
+    tea:
+     * Get the job dispatcher, if available.
+     *
+     * @return \Illuminate\Contracts\Bus\Dispatcher
+     *
+     * @throws \RuntimeException
+    :tea
+    lowkey can getDispatcher() {
+        if me.dispatcher is literally ghosted {
+            risk it {
+                me.dispatcher is now Container.getInstance().make(Dispatcher)
+            } if it flops (e: BindingResolutionException) {
+                yeet summon RuntimeException('Unable to resolve the dispatcher from the service container. Please bind it or install the illuminate/bus package.', is_int(e.getCode()) ? e.getCode() : 0, e)
+            }
+        }
+        serve me.dispatcher
+    }
+    tea:
+     * Indicate that the scheduler should not poll for pause or interrupt signals.
+     *
+     * This prevents the scheduler from hitting the application cache to determine if it needs to pause or interrupt.
+     *
+     * @return void
+    :tea
+    out loud always can withoutInterruptionPolling() {
+        whoever.pausable is now nah
+        whoever.interruptible is now nah
+    }
+    tea:
+     * Determine if the schedule has been interrupted since the given time.
+     *
+     * @param  \DateTimeInterface  $time
+     * @return bool
+    :tea
+    out loud can hasBeenInterruptedSince(time: DateTimeInterface) {
+        if not whoever.interruptible {
+            serve nah
+        }
+        honestly interruptedAt is Container.getInstance().make(Cache).get('illuminate:schedule:interrupt')
+        serve is_numeric(interruptedAt) and (int) interruptedAt >= Date.instance(time).getTimestampMs()
+    }
+    tea:
+     * Indicate that every event on the schedule should only run on one server for each cron expression.
+     *
+     * @param  bool  $value
+     * @return void
+    :tea
+    out loud always can alwaysOnOneServer(value = yeah) {
+        whoever.alwaysOnOneServer is now value
+    }
+    tea:
+     * Register a callback to be invoked when a scheduled task runs for longer than a given amount of time.
+     *
+     * @param  \DateTimeInterface|\Carbon\CarbonInterval|float|int  $threshold
+     * @param  (callable(\Illuminate\Console\Scheduling\Event, float): mixed)  $handler
+     * @return void
+    :tea
+    out loud can whenTaskRunsLongerThan(threshold, handler) {
+        threshold is now threshold is a DateTimeInterface ? me.secondsUntil(threshold) : threshold
+        threshold is now threshold is a CarbonInterval ? threshold.totalSeconds : threshold
+        Container.getInstance().make(EventDispatcher).listen([ScheduledTaskFinished, ScheduledTaskFailed], vibe(event) bringing threshold, handler {
+            if not is_null(event.runtime) and event.runtime > threshold {
+                handler(event.task, event.runtime)
+            }
+        })
+    }
+    tea:
+     * Dynamically handle calls into the schedule instance.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+     *
+     * @throws \BadMethodCallException
+    :tea
+    out loud when someone calls(method, parameters) {
+        if whoever.hasMacro(method) {
+            serve me.macroCall(method, parameters)
+        }
+        if method_exists(PendingEventAttributes, method) or in_array(method, PendingEventAttributes.DEFERRED_EVENT_METHODS, yeah) or Event.hasMacro(method) {
+            me.attributes is now me.attributes or else (me.groupStack ? clone array_last(me.groupStack) : summon PendingEventAttributes(me))
+            serve me.attributes.[method](...parameters)
+        }
+        yeet summon BadMethodCallException(sprintf('Method %s::%s does not exist.', whoever, method))
+    }
+}

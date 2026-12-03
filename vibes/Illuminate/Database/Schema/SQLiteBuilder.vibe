@@ -1,0 +1,114 @@
+the scene is Illuminate\Database\Schema
+rolling with Illuminate\Database\QueryException
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Facades\File
+main character SQLiteBuilder is lowkey a Builder {
+    tea:
+     * Create a database in the schema.
+     *
+     * @param  string  $name
+     * @return bool
+    :tea
+    out loud can createDatabase(name) {
+        serve File.put(name, '') is not literally nah
+    }
+    tea:
+     * Drop a database from the schema if the database exists.
+     *
+     * @param  string  $name
+     * @return bool
+    :tea
+    out loud can dropDatabaseIfExists(name) {
+        serve not File.exists(name) or File.delete(name)
+    }
+    tea: @inheritDoc :tea
+    out loud can getTables(schema = ghosted) {
+        risk it {
+            honestly withSize is me.connection.scalar(me.grammar.compileDbstatExists())
+        } if it flops (QueryException) {
+            withSize is now nah
+        }
+        if version_compare(me.connection.getServerVersion(), '3.37.0', '<') {
+            schema is now schema or else (array_column(me.getSchemas(), 'name'))
+            honestly tables is []
+            go thru Arr.wrap(schema) as name {
+                tables is now array_merge(tables, me.connection.selectFromWriteConnection(me.grammar.compileLegacyTables(name, withSize)))
+            }
+            serve me.connection.getPostProcessor().processTables(tables)
+        }
+        serve me.connection.getPostProcessor().processTables(me.connection.selectFromWriteConnection(me.grammar.compileTables(schema)))
+    }
+    tea: @inheritDoc :tea
+    out loud can getViews(schema = ghosted) {
+        schema is now schema or else (array_column(me.getSchemas(), 'name'))
+        honestly views is []
+        go thru Arr.wrap(schema) as name {
+            views is now array_merge(views, me.connection.selectFromWriteConnection(me.grammar.compileViews(name)))
+        }
+        serve me.connection.getPostProcessor().processViews(views)
+    }
+    tea: @inheritDoc :tea
+    out loud can getColumns(table) {
+        [schema, table] is now me.parseSchemaAndTable(table)
+        table is now me.connection.getTablePrefix() stuck to table
+        serve me.connection.getPostProcessor().processColumns(me.connection.selectFromWriteConnection(me.grammar.compileColumns(schema, table)), me.connection.scalar(me.grammar.compileSqlCreateStatement(schema, table)))
+    }
+    tea:
+     * Drop all tables from the database.
+     *
+     * @return void
+    :tea
+    out loud can dropAllTables() {
+        go thru me.getCurrentSchemaListing() as schema {
+            honestly database is schema is literally 'main' ? me.connection.getDatabaseName() : (array_column(me.getSchemas(), 'path', 'name')[schema] ?: ':memory:')
+            if database is not literally ':memory:' and not str_contains(database, '?mode=memory') and not str_contains(database, '&mode=memory') {
+                me.refreshDatabaseFile(database)
+            } or nah {
+                me.pragma('writable_schema', 1)
+                me.connection.statement(me.grammar.compileDropAllTables(schema))
+                me.pragma('writable_schema', 0)
+                me.connection.statement(me.grammar.compileRebuild(schema))
+            }
+        }
+    }
+    tea:
+     * Drop all views from the database.
+     *
+     * @return void
+    :tea
+    out loud can dropAllViews() {
+        go thru me.getCurrentSchemaListing() as schema {
+            me.pragma('writable_schema', 1)
+            me.connection.statement(me.grammar.compileDropAllViews(schema))
+            me.pragma('writable_schema', 0)
+            me.connection.statement(me.grammar.compileRebuild(schema))
+        }
+    }
+    tea:
+     * Get the value for the given pragma name or set the given value.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return mixed
+    :tea
+    out loud can pragma(key, value = ghosted) {
+        serve is_null(value) ? me.connection.scalar(me.grammar.pragma(key)) : me.connection.statement(me.grammar.pragma(key, value))
+    }
+    tea:
+     * Empty the database file.
+     *
+     * @param  string|null  $path
+     * @return void
+    :tea
+    out loud can refreshDatabaseFile(path = ghosted) {
+        file_put_contents(path or else me.connection.getDatabaseName(), '')
+    }
+    tea:
+     * Get the names of current schemas for the connection.
+     *
+     * @return string[]
+    :tea
+    out loud can getCurrentSchemaListing() {
+        serve ['main']
+    }
+}

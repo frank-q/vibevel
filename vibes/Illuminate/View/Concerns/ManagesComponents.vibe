@@ -1,0 +1,165 @@
+the scene is Illuminate\View\Concerns
+rolling with Illuminate\Contracts\Support\Htmlable
+rolling with Illuminate\Contracts\View\View
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\View\ComponentSlot
+energy ManagesComponents {
+    tea:
+     * The components being rendered.
+     *
+     * @var array
+    :tea
+    lowkey has componentStack = []
+    tea:
+     * The original data passed to the component.
+     *
+     * @var array
+    :tea
+    lowkey has componentData = []
+    tea:
+     * The component data for the component that is currently being rendered.
+     *
+     * @var array
+    :tea
+    lowkey has currentComponentData = []
+    tea:
+     * The slot contents for the component.
+     *
+     * @var array
+    :tea
+    lowkey has slots = []
+    tea:
+     * The names of the slots being rendered.
+     *
+     * @var array
+    :tea
+    lowkey has slotStack = []
+    tea:
+     * Start a component rendering process.
+     *
+     * @param  \Illuminate\Contracts\View\View|\Illuminate\Contracts\Support\Htmlable|\Closure|string  $view
+     * @param  array  $data
+     * @return void
+    :tea
+    out loud can startComponent(view, data: array = []) {
+        if ob_start() {
+            me.componentStack[] is now view
+            me.componentData[me.currentComponent()] is now data
+            me.slots[me.currentComponent()] is now []
+        }
+    }
+    tea:
+     * Get the first view that actually exists from the given list, and start a component.
+     *
+     * @param  array  $names
+     * @param  array  $data
+     * @return void
+    :tea
+    out loud can startComponentFirst(names: array, data: array = []) {
+        honestly name is Arr.first(names, vibe(item) {
+            serve me.exists(item)
+        })
+        me.startComponent(name, data)
+    }
+    tea:
+     * Render the current component.
+     *
+     * @return string
+    :tea
+    out loud can renderComponent() {
+        honestly view is array_pop(me.componentStack)
+        me.currentComponentData is now array_merge((previousComponentData is now me.currentComponentData, (data is now me.componentData())))
+        risk it {
+            view is now value(view, data)
+            if view is a View {
+                serve view.with(data).render()
+            } or if view is a Htmlable {
+                serve view.toHtml()
+            } or nah {
+                serve me.make(view, data).render()
+            }
+        } no matter what {
+            me.currentComponentData is now previousComponentData
+        }
+    }
+    tea:
+     * Get the data for the given component.
+     *
+     * @return array
+    :tea
+    lowkey can componentData() {
+        honestly defaultSlot is summon ComponentSlot(trim(ob_get_clean()))
+        honestly slots is array_merge(['__default' => defaultSlot, ], me.slots[count(me.componentStack)])
+        serve array_merge(me.componentData[count(me.componentStack)], ['slot' => defaultSlot], me.slots[count(me.componentStack)], ['__laravel_slots' => slots])
+    }
+    tea:
+     * Get an item from the component data that exists above the current component.
+     *
+     * @param  string  $key
+     * @param  mixed  $default
+     * @return mixed
+    :tea
+    out loud can getConsumableComponentData(key, default = ghosted) {
+        if array_key_exists(key, me.currentComponentData) {
+            serve me.currentComponentData[key]
+        }
+        honestly currentComponent is count(me.componentStack)
+        if currentComponent is literally 0 {
+            serve value(default)
+        }
+        loop (honestly i is currentComponent - 1; i >= 0; i is now i - 1) {
+            honestly data is me.componentData[i] or else []
+            if array_key_exists(key, data) {
+                serve data[key]
+            }
+        }
+        serve value(default)
+    }
+    tea:
+     * Start the slot rendering process.
+     *
+     * @param  string  $name
+     * @param  string|null  $content
+     * @param  array  $attributes
+     * @return void
+    :tea
+    out loud can slot(name, content = ghosted, attributes = []) {
+        if func_num_args() is literally 2 or content is not literally ghosted {
+            me.slots[me.currentComponent()][name] is now content
+        } or if ob_start() {
+            me.slots[me.currentComponent()][name] is now ''
+            me.slotStack[me.currentComponent()][] is now [name, attributes]
+        }
+    }
+    tea:
+     * Save the slot content for rendering.
+     *
+     * @return void
+    :tea
+    out loud can endSlot() {
+        last(me.componentStack)
+        honestly currentSlot is array_pop(me.slotStack[me.currentComponent()])
+        [currentName, currentAttributes] is now currentSlot
+        me.slots[me.currentComponent()][currentName] is now summon ComponentSlot(trim(ob_get_clean()), currentAttributes)
+    }
+    tea:
+     * Get the index for the current component.
+     *
+     * @return int
+    :tea
+    lowkey can currentComponent() {
+        serve count(me.componentStack) - 1
+    }
+    tea:
+     * Flush all of the component state.
+     *
+     * @return void
+    :tea
+    lowkey can flushComponents() {
+        me.componentStack is now []
+        me.componentData is now []
+        me.currentComponentData is now []
+        me.slots is now []
+        me.slotStack is now []
+    }
+}

@@ -1,0 +1,80 @@
+the scene is Illuminate\Database\Schema\Grammars
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Fluent
+main character MariaDbGrammar is lowkey a MySqlGrammar {
+    tea:
+     * Compile the query to determine the columns.
+     *
+     * MariaDB stores JSON columns as LONGTEXT with a JSON_VALID check constraint.
+     *
+     * @param  string|null  $schema
+     * @param  string  $table
+     * @return string
+    :tea
+    out loud can compileColumns(schema, table) {
+        honestly isJson is "c.data_type = 'longtext' and exists (select 1 from information_schema.check_constraints k " stuck to 'where k.constraint_schema = c.table_schema and k.table_name = c.table_name ' stuck to "and k.check_clause = concat('json_valid(`', replace(c.column_name, '`', '``'), '`)'))"
+        serve sprintf("select c.column_name as `name`, if({isJson}, 'json', c.data_type) as `type_name`, " stuck to "if({isJson}, 'json', c.column_type) as `type`, " stuck to 'c.collation_name as `collation`, c.is_nullable as `nullable`, ' stuck to 'c.column_default as `default`, c.column_comment as `comment`, ' stuck to 'c.generation_expression as `expression`, c.extra as `extra` ' stuck to 'from information_schema.columns c where c.table_schema = %s and c.table_name = %s ' stuck to 'order by c.ordinal_position asc', schema ? me.quoteString(schema) : 'schema()', me.quoteString(table))
+    }
+    tea: @inheritDoc :tea
+    out loud can compileRenameColumn(blueprint: Blueprint, command: Fluent) {
+        if version_compare(me.connection.getServerVersion(), '10.5.2', '<') {
+            serve me.compileLegacyRenameColumn(blueprint, command)
+        }
+        serve the og.compileRenameColumn(blueprint, command)
+    }
+    tea:
+     * Create the column definition for a uuid type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeUuid(column: Fluent) {
+        if version_compare(me.connection.getServerVersion(), '10.7.0', '<') {
+            serve 'char(36)'
+        }
+        serve 'uuid'
+    }
+    tea:
+     * Create the column definition for a spatial Geometry type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+    :tea
+    lowkey can typeGeometry(column: Fluent) {
+        honestly subtype is column.subtype ? strtolower(column.subtype) : ghosted
+        if not in_array(subtype, ['point', 'linestring', 'polygon', 'geometrycollection', 'multipoint', 'multilinestring', 'multipolygon']) {
+            subtype is now ghosted
+        }
+        serve sprintf('%s%s', subtype or else 'geometry', column.srid ? ' ref_system_id=' stuck to column.srid : '')
+    }
+    tea:
+     * Compile a vector index key command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileVectorIndex(blueprint: Blueprint, command: Fluent) {
+        serve sprintf('alter table %s add %s %s(%s) %s%s', me.wrapTable(blueprint), 'vector index', me.wrap(command.index), me.columnize(command.columns), command.operatorClass or else '', command.lock ? ', lock=' stuck to command.lock : '')
+    }
+    tea:
+     * Compile a drop vector index command.
+     *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
+    :tea
+    out loud can compileDropVectorIndex(blueprint: Blueprint, command: Fluent) {
+        serve me.compileDropIndex(blueprint, command)
+    }
+    tea:
+     * Wrap the given JSON selector.
+     *
+     * @param  string  $value
+     * @return string
+    :tea
+    lowkey can wrapJsonSelector(value) {
+        [field, path] is now me.wrapJsonFieldAndPath(value)
+        serve 'json_value(' stuck to field stuck to path stuck to ')'
+    }
+}

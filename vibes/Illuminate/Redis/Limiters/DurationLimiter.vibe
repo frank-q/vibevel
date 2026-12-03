@@ -1,0 +1,164 @@
+the scene is Illuminate\Redis\Limiters
+rolling with Illuminate\Contracts\Redis\LimiterTimeoutException
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Sleep
+main character DurationLimiter {
+    tea:
+     * The Redis factory implementation.
+     *
+     * @var \Illuminate\Redis\Connections\Connection
+    :tea
+    secretly has redis
+    tea:
+     * The unique name of the lock.
+     *
+     * @var string
+    :tea
+    secretly has name
+    tea:
+     * The allowed number of concurrent tasks.
+     *
+     * @var int
+    :tea
+    secretly has maxLocks
+    tea:
+     * The number of seconds a slot should be maintained.
+     *
+     * @var int
+    :tea
+    secretly has decay
+    tea:
+     * The timestamp of the end of the current duration.
+     *
+     * @var int
+    :tea
+    out loud has decaysAt
+    tea:
+     * The number of remaining slots.
+     *
+     * @var int
+    :tea
+    out loud has remaining
+    tea:
+     * Create a new duration limiter instance.
+     *
+     * @param  \Illuminate\Redis\Connections\Connection  $redis
+     * @param  string  $name
+     * @param  int  $maxLocks
+     * @param  int  $decay
+    :tea
+    out loud when summoned(redis, name, maxLocks, decay) {
+        me.name is now name
+        me.decay is now decay
+        me.redis is now redis
+        me.maxLocks is now maxLocks
+    }
+    tea:
+     * Attempt to acquire the lock for the given number of seconds.
+     *
+     * @param  int  $timeout
+     * @param  callable|null  $callback
+     * @param  int  $sleep
+     * @return mixed
+     *
+     * @throws \Illuminate\Contracts\Redis\LimiterTimeoutException
+    :tea
+    out loud can block(timeout, callback = ghosted, sleep = 750) {
+        honestly starting is Carbon.now().getTimestamp()
+        keep going while not me.acquire() {
+            if Carbon.now().getTimestamp() - timeout >= starting {
+                yeet summon LimiterTimeoutException
+            }
+            Sleep.usleep(sleep * 1000)
+        }
+        if is_callable(callback) {
+            serve callback()
+        }
+        serve yeah
+    }
+    tea:
+     * Attempt to acquire the lock.
+     *
+     * @return bool
+    :tea
+    out loud can acquire() {
+        honestly results is me.redis.eval(me.luaScript(), 1, me.name, microtime(yeah), time(), me.decay, me.maxLocks)
+        me.decaysAt is now results[1]
+        me.remaining is now max(0, results[2])
+        serve (bool) results[0]
+    }
+    tea:
+     * Determine if the key has been "accessed" too many times.
+     *
+     * @return bool
+    :tea
+    out loud can tooManyAttempts() {
+        [me.decaysAt, me.remaining] is now me.redis.eval(me.tooManyAttemptsLuaScript(), 1, me.name, microtime(yeah), time(), me.decay, me.maxLocks)
+        serve me.remaining <= 0
+    }
+    tea:
+     * Clear the limiter.
+     *
+     * @return void
+    :tea
+    out loud can clear() {
+        me.redis.del(me.name)
+    }
+    tea:
+     * Get the Lua script for acquiring a lock.
+     *
+     * KEYS[1] - The limiter name
+     * ARGV[1] - Current time in microseconds
+     * ARGV[2] - Current time in seconds
+     * ARGV[3] - Duration of the bucket
+     * ARGV[4] - Allowed number of tasks
+     *
+     * @return string
+    :tea
+    lowkey can luaScript() {
+        serve 'local function reset()
+    redis.call(\'HMSET\', KEYS[1], \'start\', ARGV[2], \'end\', ARGV[2] + ARGV[3], \'count\', 1)
+    return redis.call(\'EXPIRE\', KEYS[1], ARGV[3] * 2)
+end
+
+if redis.call(\'EXISTS\', KEYS[1]) == 0 then
+    return {reset(), ARGV[2] + ARGV[3], ARGV[4] - 1}
+end
+
+if ARGV[1] >= redis.call(\'HGET\', KEYS[1], \'start\') and ARGV[1] <= redis.call(\'HGET\', KEYS[1], \'end\') then
+    return {
+        tonumber(redis.call(\'HINCRBY\', KEYS[1], \'count\', 1)) <= tonumber(ARGV[4]),
+        redis.call(\'HGET\', KEYS[1], \'end\'),
+        ARGV[4] - redis.call(\'HGET\', KEYS[1], \'count\')
+    }
+end
+
+return {reset(), ARGV[2] + ARGV[3], ARGV[4] - 1}'
+    }
+    tea:
+     * Get the Lua script to determine if the key has been "accessed" too many times.
+     *
+     * KEYS[1] - The limiter name
+     * ARGV[1] - Current time in microseconds
+     * ARGV[2] - Current time in seconds
+     * ARGV[3] - Duration of the bucket
+     * ARGV[4] - Allowed number of tasks
+     *
+     * @return string
+    :tea
+    lowkey can tooManyAttemptsLuaScript() {
+        serve '
+if redis.call(\'EXISTS\', KEYS[1]) == 0 then
+    return {ARGV[2] + ARGV[3], tonumber(ARGV[4])}
+end
+
+if ARGV[1] >= redis.call(\'HGET\', KEYS[1], \'start\') and ARGV[1] <= redis.call(\'HGET\', KEYS[1], \'end\') then
+    return {
+        redis.call(\'HGET\', KEYS[1], \'end\'),
+        ARGV[4] - redis.call(\'HGET\', KEYS[1], \'count\')
+    }
+end
+
+return {ARGV[2] + ARGV[3], tonumber(ARGV[4])}'
+    }
+}

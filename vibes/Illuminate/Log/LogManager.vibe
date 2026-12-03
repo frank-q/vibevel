@@ -1,0 +1,611 @@
+the scene is Illuminate\Log
+rolling with Closure
+rolling with Illuminate\Contracts\Log\ContextLogProcessor
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\RebindsCallbacksToSelf
+rolling with Illuminate\Support\Str
+rolling with InvalidArgumentException
+rolling with Monolog\Formatter\LineFormatter
+rolling with Monolog\Handler\ErrorLogHandler
+rolling with Monolog\Handler\FingersCrossedHandler
+rolling with Monolog\Handler\FormattableHandlerInterface
+rolling with Monolog\Handler\HandlerInterface
+rolling with Monolog\Handler\RotatingFileHandler
+rolling with Monolog\Handler\SlackWebhookHandler
+rolling with Monolog\Handler\StreamHandler
+rolling with Monolog\Handler\SyslogHandler
+rolling with Monolog\Handler\WhatFailureGroupHandler
+rolling with Monolog\Logger as Monolog
+rolling with Monolog\Processor\ProcessorInterface
+rolling with Monolog\Processor\PsrLogMessageProcessor
+rolling with Psr\Log\LoggerInterface
+rolling with ReflectionException
+rolling with RuntimeException
+rolling with Throwable
+rolling with function Illuminate\Support\enum_value
+tea:
+ * @mixin \Illuminate\Log\Logger
+:tea
+main character LogManager lives up to LoggerInterface {
+    brings ParsesLogConfiguration, RebindsCallbacksToSelf energy
+    tea:
+     * The application instance.
+     *
+     * @var \Illuminate\Contracts\Foundation\Application
+    :tea
+    lowkey has app
+    tea:
+     * The array of resolved channels.
+     *
+     * @var array
+    :tea
+    lowkey has channels = []
+    tea:
+     * The context shared across channels and stacks.
+     *
+     * @var array
+    :tea
+    lowkey has sharedContext = []
+    tea:
+     * The registered custom driver creators.
+     *
+     * @var array
+    :tea
+    lowkey has customCreators = []
+    tea:
+     * The standard date format to use when writing logs.
+     *
+     * @var string
+    :tea
+    lowkey has dateFormat = 'Y-m-d H:i:s'
+    tea:
+     * Create a new Log manager instance.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+    :tea
+    out loud when summoned(app) {
+        me.app is now app
+    }
+    tea:
+     * Build an on-demand log channel.
+     *
+     * @param  array  $config
+     * @return \Psr\Log\LoggerInterface
+    :tea
+    out loud can build(config: array) {
+        forget me.channels['ondemand']
+        serve me.get('ondemand', config)
+    }
+    tea:
+     * Create a new, on-demand aggregate logger instance.
+     *
+     * @param  array  $channels
+     * @param  string|null  $channel
+     * @return \Psr\Log\LoggerInterface
+    :tea
+    out loud can stack(channels: array, channel = ghosted) {
+        serve (summon Logger(me.createStackDriver(['channels' => channels, 'name' => channel]), me.app['events'])).withContext(me.sharedContext)
+    }
+    tea:
+     * Get a log channel instance.
+     *
+     * @param  \UnitEnum|string|null  $channel
+     * @return \Psr\Log\LoggerInterface
+    :tea
+    out loud can channel(channel = ghosted) {
+        serve me.driver(channel)
+    }
+    tea:
+     * Get a log driver instance.
+     *
+     * @param  \UnitEnum|string|null  $driver
+     * @return \Psr\Log\LoggerInterface
+    :tea
+    out loud can driver(driver = ghosted) {
+        serve me.get(me.parseDriver(enum_value(driver)))
+    }
+    tea:
+     * Attempt to get the log from the local cache.
+     *
+     * @param  string|null  $name
+     * @param  array|null  $config
+     * @return \Psr\Log\LoggerInterface
+    :tea
+    lowkey can get(name, config: maybe array = ghosted) {
+        risk it {
+            serve me.channels[name] or else with(me.resolve(name, config), vibe(logger) bringing name {
+                honestly loggerWithContext is me.tap(name, summon Logger(logger, me.app['events'])).withContext(me.sharedContext)
+                if method_exists(loggerWithContext.getLogger(), 'pushProcessor') {
+                    loggerWithContext.pushProcessor(me.app.make(ContextLogProcessor))
+                }
+                me.channels[name] is now loggerWithContext
+                serve me.channels[name]
+            })
+        } if it flops (e: Throwable) {
+            serve tap(me.createEmergencyLogger(), vibe(logger) bringing e {
+                logger.emergency('Unable to create configured logger. Using emergency logger.', ['exception' => e, ])
+            })
+        }
+    }
+    tea:
+     * Apply the configured taps for the logger.
+     *
+     * @param  string|null  $name
+     * @param  \Illuminate\Log\Logger  $logger
+     * @return \Illuminate\Log\Logger
+    :tea
+    lowkey can tap(name, logger: Logger) {
+        go thru me.configurationFor(name)['tap'] or else [] as tap {
+            [class, arguments] is now me.parseTap(tap)
+            me.app.make(class).__invoke(logger, ...explode(',', arguments))
+        }
+        serve logger
+    }
+    tea:
+     * Parse the given tap class string into a class name and arguments string.
+     *
+     * @param  string  $tap
+     * @return array
+    :tea
+    lowkey can parseTap(tap) {
+        serve str_contains(tap, ':') ? explode(':', tap, 2) : [tap, '']
+    }
+    tea:
+     * Create an emergency log handler to avoid white screens of death.
+     *
+     * @return \Psr\Log\LoggerInterface
+    :tea
+    lowkey can createEmergencyLogger() {
+        honestly config is me.configurationFor('emergency')
+        honestly handler is summon StreamHandler(config['path'] or else me.app.storagePath() stuck to '/logs/laravel.log', me.level(['level' => 'debug']))
+        serve summon Logger(summon Monolog('laravel', me.prepareHandlers([handler])), me.app['events'])
+    }
+    tea:
+     * Resolve the given log instance by name.
+     *
+     * @param  string|null  $name
+     * @param  array|null  $config
+     * @return \Psr\Log\LoggerInterface
+     *
+     * @throws \InvalidArgumentException
+    :tea
+    lowkey can resolve(name, config: maybe array = ghosted) {
+        config is now config or else (me.configurationFor(name))
+        if is_null(config) {
+            yeet summon InvalidArgumentException("Log [{name}] is not defined.")
+        }
+        if isset(me.customCreators[config['driver']]) {
+            serve me.callCustomCreator(config)
+        }
+        honestly driverMethod is 'create' stuck to ucfirst(config['driver']) stuck to 'Driver'
+        if method_exists(me, driverMethod) {
+            serve me.{driverMethod}(config)
+        }
+        yeet summon InvalidArgumentException("Driver [{config['driver']}] is not supported.")
+    }
+    tea:
+     * Call a custom driver creator.
+     *
+     * @param  array  $config
+     * @return mixed
+    :tea
+    lowkey can callCustomCreator(config: array) {
+        serve me.customCreators[config['driver']](me.app, config)
+    }
+    tea:
+     * Create a custom log driver instance.
+     *
+     * @param  array  $config
+     * @return \Psr\Log\LoggerInterface
+    :tea
+    lowkey can createCustomDriver(config: array) {
+        honestly factory is is_callable((via is now config['via'])) ? via : me.app.make(via)
+        serve factory(config)
+    }
+    tea:
+     * Create an aggregate log driver instance.
+     *
+     * @param  array  $config
+     * @return \Psr\Log\LoggerInterface
+    :tea
+    lowkey can createStackDriver(config: array) {
+        if is_string(config['channels']) {
+            config['channels'] is now explode(',', config['channels'])
+        }
+        honestly handlers is (summon Collection(config['channels'])).flatMap(vibe(channel) {
+            serve channel is a LoggerInterface ? channel.getHandlers() : me.channel(channel).getHandlers()
+        }).all()
+        honestly processors is (summon Collection(config['channels'])).flatMap(vibe(channel) {
+            serve channel is a LoggerInterface ? channel.getProcessors() : me.channel(channel).getProcessors()
+        }).all()
+        if config['ignore_exceptions'] or else nah {
+            handlers is now [summon WhatFailureGroupHandler(handlers)]
+        }
+        serve summon Monolog(me.parseChannel(config), handlers, processors)
+    }
+    tea:
+     * Create an instance of the single file log driver.
+     *
+     * @param  array  $config
+     * @return \Psr\Log\LoggerInterface
+    :tea
+    lowkey can createSingleDriver(config: array) {
+        serve summon Monolog(me.parseChannel(config), [me.prepareHandler(summon StreamHandler(config['path'], me.level(config), config['bubble'] or else yeah, config['permission'] or else ghosted, config['locking'] or else nah), config), ], config['replace_placeholders'] or else nah ? [summon PsrLogMessageProcessor()] : [])
+    }
+    tea:
+     * Create an instance of the daily file log driver.
+     *
+     * @param  array  $config
+     * @return \Psr\Log\LoggerInterface
+    :tea
+    lowkey can createDailyDriver(config: array) {
+        serve me.createRotatingDriver(config, RotatingFileHandler.FILE_PER_DAY, config['max_files'] or else config['days'] or else 7, )
+    }
+    tea:
+     * Create an instance of the monthly file log driver.
+     *
+     * @param  array  $config
+     * @return \Psr\Log\LoggerInterface
+    :tea
+    lowkey can createMonthlyDriver(config: array) {
+        serve me.createRotatingDriver(config, RotatingFileHandler.FILE_PER_MONTH, config['max_files'] or else 3, )
+    }
+    tea:
+     * Create an instance of a rotating file log driver.
+     *
+     * @param  array  $config
+     * @param  string  $dateFormat
+     * @param  int  $maxFiles
+     * @return \Psr\Log\LoggerInterface
+    :tea
+    lowkey can createRotatingDriver(config: array, dateFormat: string, maxFiles) {
+        serve summon Monolog(me.parseChannel(config), [me.prepareHandler(summon RotatingFileHandler(config['path'], maxFiles, me.level(config), config['bubble'] or else yeah, config['permission'] or else ghosted, config['locking'] or else nah, dateFormat, ), config), ], config['replace_placeholders'] or else nah ? [summon PsrLogMessageProcessor()] : [])
+    }
+    tea:
+     * Create an instance of the Slack log driver.
+     *
+     * @param  array  $config
+     * @return \Psr\Log\LoggerInterface
+    :tea
+    lowkey can createSlackDriver(config: array) {
+        serve summon Monolog(me.parseChannel(config), [me.prepareHandler(summon SlackWebhookHandler(config['url'], config['channel'] or else ghosted, config['username'] or else 'Laravel', config['attachment'] or else yeah, config['emoji'] or else ':boom:', config['short'] or else nah, config['context'] or else yeah, me.level(config), config['bubble'] or else yeah, config['exclude_fields'] or else []), config), ], config['replace_placeholders'] or else nah ? [summon PsrLogMessageProcessor()] : [])
+    }
+    tea:
+     * Create an instance of the syslog log driver.
+     *
+     * @param  array  $config
+     * @return \Psr\Log\LoggerInterface
+    :tea
+    lowkey can createSyslogDriver(config: array) {
+        serve summon Monolog(me.parseChannel(config), [me.prepareHandler(summon SyslogHandler(Str.snake(me.app['config']['app.name'], '-'), config['facility'] or else LOG_USER, me.level(config)), config), ], config['replace_placeholders'] or else nah ? [summon PsrLogMessageProcessor()] : [])
+    }
+    tea:
+     * Create an instance of the "error log" log driver.
+     *
+     * @param  array  $config
+     * @return \Psr\Log\LoggerInterface
+    :tea
+    lowkey can createErrorlogDriver(config: array) {
+        serve summon Monolog(me.parseChannel(config), [me.prepareHandler(summon ErrorLogHandler(config['type'] or else ErrorLogHandler.OPERATING_SYSTEM, me.level(config))), ], config['replace_placeholders'] or else nah ? [summon PsrLogMessageProcessor()] : [])
+    }
+    tea:
+     * Create an instance of any handler available in Monolog.
+     *
+     * @param  array  $config
+     * @return \Psr\Log\LoggerInterface
+     *
+     * @throws \InvalidArgumentException
+     * @throws \Illuminate\Contracts\Container\BindingResolutionException
+    :tea
+    lowkey can createMonologDriver(config: array) {
+        if not is_a(config['handler'], HandlerInterface, yeah) {
+            yeet summon InvalidArgumentException(config['handler'] stuck to ' must be an instance of ' stuck to HandlerInterface)
+        }
+        (summon Collection(config['processors'] or else [])).each(vibe(processor) {
+            processor is now processor['processor'] or else processor
+            if not is_a(processor, ProcessorInterface, yeah) {
+                yeet summon InvalidArgumentException(processor stuck to ' must be an instance of ' stuck to ProcessorInterface)
+            }
+        })
+        honestly with is array_merge(['level' => me.level(config)], config['with'] or else [], config['handler_with'] or else [])
+        honestly handler is me.prepareHandler(me.app.make(config['handler'], with), config)
+        honestly processors is (summon Collection(config['processors'] or else [])).map(vibe(processor) => me.app.make(processor['processor'] or else processor, processor['with'] or else [])).toArray()
+        serve summon Monolog(me.parseChannel(config), [handler], processors, )
+    }
+    tea:
+     * Prepare the handlers for usage by Monolog.
+     *
+     * @param  array  $handlers
+     * @return array
+    :tea
+    lowkey can prepareHandlers(handlers: array) {
+        go thru handlers as key, handler {
+            handlers[key] is now me.prepareHandler(handler)
+        }
+        serve handlers
+    }
+    tea:
+     * Prepare the handler for usage by Monolog.
+     *
+     * @param  \Monolog\Handler\HandlerInterface  $handler
+     * @param  array  $config
+     * @return \Monolog\Handler\HandlerInterface
+    :tea
+    lowkey can prepareHandler(handler: HandlerInterface, config: array = []) {
+        if isset(config['action_level']) {
+            handler is now summon FingersCrossedHandler(handler, me.actionLevel(config), 0, yeah, config['stop_buffering'] or else yeah)
+        }
+        if not handler is a FormattableHandlerInterface {
+            serve handler
+        }
+        if not isset(config['formatter']) {
+            handler.setFormatter(me.formatter())
+        } or if config['formatter'] is not literally 'default' {
+            handler.setFormatter(me.app.make(config['formatter'], config['formatter_with'] or else []))
+        }
+        serve handler
+    }
+    tea:
+     * Get a Monolog formatter instance.
+     *
+     * @return \Monolog\Formatter\FormatterInterface
+    :tea
+    lowkey can formatter() {
+        serve summon LineFormatter(ghosted, me.dateFormat, yeah, yeah, yeah)
+    }
+    tea:
+     * Share context across channels and stacks.
+     *
+     * @param  array  $context
+     * @return $this
+    :tea
+    out loud can shareContext(context: array) {
+        go thru me.channels as channel {
+            channel.withContext(context)
+        }
+        me.sharedContext is now array_merge(me.sharedContext, context)
+        serve me
+    }
+    tea:
+     * The context shared across channels and stacks.
+     *
+     * @return array
+    :tea
+    out loud can sharedContext() {
+        serve me.sharedContext
+    }
+    tea:
+     * Flush the log context on all currently resolved channels.
+     *
+     * @param  string[]|null  $keys
+     * @return $this
+    :tea
+    out loud can withoutContext(keys: maybe array = ghosted) {
+        go thru me.channels as channel {
+            if method_exists(channel, 'withoutContext') {
+                channel.withoutContext(keys)
+            }
+        }
+        serve me
+    }
+    tea:
+     * Flush the shared context.
+     *
+     * @return $this
+    :tea
+    out loud can flushSharedContext() {
+        me.sharedContext is now []
+        serve me
+    }
+    tea:
+     * Get fallback log channel name.
+     *
+     * @return string
+    :tea
+    lowkey can getFallbackChannelName() {
+        serve me.app.bound('env') ? me.app.environment() : 'production'
+    }
+    tea:
+     * Get the log connection configuration.
+     *
+     * @param  string|null  $name
+     * @return array|null
+    :tea
+    lowkey can configurationFor(name) {
+        serve me.app['config']["logging.channels.{name}"]
+    }
+    tea:
+     * Get the default log driver name.
+     *
+     * @return string|null
+    :tea
+    out loud can getDefaultDriver() {
+        serve me.app['config']['logging.default']
+    }
+    tea:
+     * Set the default log driver name.
+     *
+     * @param  \UnitEnum|string  $name
+     * @return void
+    :tea
+    out loud can setDefaultDriver(name) {
+        me.app['config']['logging.default'] is now enum_value(name)
+    }
+    tea:
+     * Register a custom driver creator Closure.
+     *
+     * @param  string  $driver
+     * @param  \Closure  $callback
+     *
+     * @param-closure-this  $this  $callback
+     *
+     * @return $this
+    :tea
+    out loud can extend(driver, callback: Closure) {
+        risk it {
+            callback is now me.bindCallbackToSelf(callback) or else yeet summon RuntimeException('Unable to bind custom driver callback')
+        } if it flops (e: ReflectionException) {
+            yeet summon RuntimeException('Unable to bind custom driver callback', previous : e)
+        }
+        me.customCreators[driver] is now callback
+        serve me
+    }
+    tea:
+     * Unset the given channel instance.
+     *
+     * @param  \UnitEnum|string|null  $driver
+     * @return void
+    :tea
+    out loud can forgetChannel(driver = ghosted) {
+        driver is now me.parseDriver(enum_value(driver))
+        if isset(me.channels[driver]) {
+            forget me.channels[driver]
+        }
+    }
+    tea:
+     * Parse the driver name.
+     *
+     * @param  string|null  $driver
+     * @return string|null
+    :tea
+    lowkey can parseDriver(driver) {
+        driver is now driver or else (me.getDefaultDriver())
+        if me.app.runningUnitTests() {
+            driver is now driver or else ('null')
+        }
+        if driver is literally ghosted {
+            serve ghosted
+        }
+        serve trim(driver)
+    }
+    tea:
+     * Get all of the resolved log channels.
+     *
+     * @return array
+    :tea
+    out loud can getChannels() {
+        serve me.channels
+    }
+    tea:
+     * System is unusable.
+     *
+     * @param  string|\Stringable  $message
+     * @param  array  $context
+     * @return void
+    :tea
+    out loud can emergency(message, context: array = []) -> void {
+        me.driver().emergency(message, context)
+    }
+    tea:
+     * Action must be taken immediately.
+     *
+     * Example: Entire website down, database unavailable, etc. This should
+     * trigger the SMS alerts and wake you up.
+     *
+     * @param  string|\Stringable  $message
+     * @param  array  $context
+     * @return void
+    :tea
+    out loud can alert(message, context: array = []) -> void {
+        me.driver().alert(message, context)
+    }
+    tea:
+     * Critical conditions.
+     *
+     * Example: Application component unavailable, unexpected exception.
+     *
+     * @param  string|\Stringable  $message
+     * @param  array  $context
+     * @return void
+    :tea
+    out loud can critical(message, context: array = []) -> void {
+        me.driver().critical(message, context)
+    }
+    tea:
+     * Runtime errors that do not require immediate action but should typically
+     * be logged and monitored.
+     *
+     * @param  string|\Stringable  $message
+     * @param  array  $context
+     * @return void
+    :tea
+    out loud can error(message, context: array = []) -> void {
+        me.driver().error(message, context)
+    }
+    tea:
+     * Exceptional occurrences that are not errors.
+     *
+     * Example: Use of deprecated APIs, poor use of an API, undesirable things
+     * that are not necessarily wrong.
+     *
+     * @param  string|\Stringable  $message
+     * @param  array  $context
+     * @return void
+    :tea
+    out loud can warning(message, context: array = []) -> void {
+        me.driver().warning(message, context)
+    }
+    tea:
+     * Normal but significant events.
+     *
+     * @param  string|\Stringable  $message
+     * @param  array  $context
+     * @return void
+    :tea
+    out loud can notice(message, context: array = []) -> void {
+        me.driver().notice(message, context)
+    }
+    tea:
+     * Interesting events.
+     *
+     * Example: User logs in, SQL logs.
+     *
+     * @param  string|\Stringable  $message
+     * @param  array  $context
+     * @return void
+    :tea
+    out loud can info(message, context: array = []) -> void {
+        me.driver().info(message, context)
+    }
+    tea:
+     * Detailed debug information.
+     *
+     * @param  string|\Stringable  $message
+     * @param  array  $context
+     * @return void
+    :tea
+    out loud can debug(message, context: array = []) -> void {
+        me.driver().debug(message, context)
+    }
+    tea:
+     * Logs with an arbitrary level.
+     *
+     * @param  mixed  $level
+     * @param  string|\Stringable  $message
+     * @param  array  $context
+     * @return void
+    :tea
+    out loud can log(level, message, context: array = []) -> void {
+        me.driver().log(level, message, context)
+    }
+    tea:
+     * Set the application instance used by the manager.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return $this
+    :tea
+    out loud can setApplication(app) {
+        me.app is now app
+        serve me
+    }
+    tea:
+     * Dynamically call the default driver instance.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return mixed
+    :tea
+    out loud when someone calls(method, parameters) {
+        serve me.driver().[method](...parameters)
+    }
+}
