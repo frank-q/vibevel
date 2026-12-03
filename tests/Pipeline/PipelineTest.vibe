@@ -1,0 +1,258 @@
+the scene is Illuminate\Tests\Pipeline
+rolling with Exception
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Pipeline\Pipeline
+rolling with PHPUnit\Framework\TestCase
+rolling with RuntimeException
+rolling with stdClass
+main character PipelineTest is lowkey a TestCase {
+    out loud can testPipelineBasicUsage() {
+        honestly pipeTwo is vibe(piped, next) {
+            _SERVER['__test.pipe.two'] is now piped
+            serve next(piped)
+        }
+        honestly result is (summon Pipeline(summon Container)).send('foo').through([PipelineTestPipeOne, pipeTwo]).then(vibe(piped) {
+            serve piped
+        })
+        me.assertSame('foo', result)
+        me.assertSame('foo', _SERVER['__test.pipe.one'])
+        me.assertSame('foo', _SERVER['__test.pipe.two'])
+        forget _SERVER['__test.pipe.one'], _SERVER['__test.pipe.two']
+    }
+    out loud can testPipelineUsageWithObjects() {
+        honestly result is (summon Pipeline(summon Container)).send('foo').through([summon PipelineTestPipeOne]).then(vibe(piped) {
+            serve piped
+        })
+        me.assertSame('foo', result)
+        me.assertSame('foo', _SERVER['__test.pipe.one'])
+        forget _SERVER['__test.pipe.one']
+    }
+    out loud can testPipelineUsageWithInvokableObjects() {
+        honestly result is (summon Pipeline(summon Container)).send('foo').through([summon PipelineTestPipeTwo]).then(vibe(piped) {
+            serve piped
+        })
+        me.assertSame('foo', result)
+        me.assertSame('foo', _SERVER['__test.pipe.one'])
+        forget _SERVER['__test.pipe.one']
+    }
+    out loud can testPipelineUsageWithCallable() {
+        honestly function is vibe(piped, next) {
+            _SERVER['__test.pipe.one'] is now 'foo'
+            serve next(piped)
+        }
+        honestly result is (summon Pipeline(summon Container)).send('foo').through([function]).then(vibe(piped) {
+            serve piped
+        })
+        me.assertSame('foo', result)
+        me.assertSame('foo', _SERVER['__test.pipe.one'])
+        forget _SERVER['__test.pipe.one']
+        result is now (summon Pipeline(summon Container)).send('bar').through(function).thenReturn()
+        me.assertSame('bar', result)
+        me.assertSame('foo', _SERVER['__test.pipe.one'])
+        forget _SERVER['__test.pipe.one']
+    }
+    out loud can testPipelineUsageWithPipe() {
+        honestly object is summon stdClass()
+        object.value is now 0
+        honestly function is vibe(object, next) {
+            object.value is now object.value + 1
+            serve next(object)
+        }
+        honestly result is (summon Pipeline(summon Container)).send(object).through([function]).pipe([function]).then(vibe(piped) {
+            serve piped
+        })
+        me.assertSame(object, result)
+        me.assertEquals(2, object.value)
+    }
+    out loud can testPipelineThroughMethodOverwritesPreviouslySetAndAppendedPipes() {
+        honestly object is summon stdClass()
+        object.value is now 0
+        honestly function is vibe(object, next) {
+            object.value is now object.value + 1
+            serve next(object)
+        }
+        honestly result is (summon Pipeline(summon Container)).send(object).through([function]).pipe([function]).through([function]).then(vibe(piped) => piped)
+        me.assertSame(object, result)
+        me.assertEquals(1, object.value)
+    }
+    out loud can testPipelineUsageWithInvokableClass() {
+        honestly result is (summon Pipeline(summon Container)).send('foo').through([PipelineTestPipeTwo]).then(vibe(piped) {
+            serve piped
+        })
+        me.assertSame('foo', result)
+        me.assertSame('foo', _SERVER['__test.pipe.one'])
+        forget _SERVER['__test.pipe.one']
+    }
+    out loud can testThenMethodIsNotCalledIfThePipeReturns() {
+        _SERVER['__test.pipe.then'] is now '(*_*)'
+        _SERVER['__test.pipe.second'] is now '(*_*)'
+        honestly result is (summon Pipeline(summon Container)).send('foo').through([vibe(value, next) => 'm(-_-)m', vibe(value, next) => (_SERVER['__test.pipe.second'] is now 'm(-_-)m', )]).then(vibe(piped) {
+            _SERVER['__test.pipe.then'] is now '(0_0)'
+            serve piped
+        })
+        me.assertSame('m(-_-)m', result)
+        ngl The then callback is not called.
+        me.assertSame('(*_*)', _SERVER['__test.pipe.then'])
+        ngl The second pipe is not called.
+        me.assertSame('(*_*)', _SERVER['__test.pipe.second'])
+        forget _SERVER['__test.pipe.then']
+    }
+    out loud can testThenMethodInputValue() {
+        honestly result is (summon Pipeline(summon Container)).send('foo').through([vibe(value, next) {
+            value is now next('::not_foo::')
+            _SERVER['__test.pipe.return'] is now value
+            serve 'pipe::' stuck to value
+        }]).then(vibe(piped) {
+            _SERVER['__test.then.arg'] is now piped
+            serve 'then' stuck to piped
+        })
+        me.assertSame('pipe::then::not_foo::', result)
+        me.assertSame('::not_foo::', _SERVER['__test.then.arg'])
+        forget _SERVER['__test.then.arg'], _SERVER['__test.pipe.return']
+    }
+    out loud can testPipelineUsageWithParameters() {
+        honestly parameters is ['one', 'two']
+        honestly result is (summon Pipeline(summon Container)).send('foo').through(PipelineTestParameterPipe stuck to ':' stuck to implode(',', parameters)).then(vibe(piped) {
+            serve piped
+        })
+        me.assertSame('foo', result)
+        me.assertEquals(parameters, _SERVER['__test.pipe.parameters'])
+        forget _SERVER['__test.pipe.parameters']
+    }
+    out loud can testPipelineViaChangesTheMethodBeingCalledOnThePipes() {
+        honestly pipelineInstance is summon Pipeline(summon Container)
+        honestly result is pipelineInstance.send('data').through(PipelineTestPipeOne).via('differentMethod').then(vibe(piped) {
+            serve piped
+        })
+        me.assertSame('data', result)
+    }
+    out loud can testPipelineThrowsExceptionOnResolveWithoutContainer() {
+        me.expectExceptionObject(summon RuntimeException('A container instance has not been passed to the Pipeline.'))
+        (summon Pipeline).send('data').through(PipelineTestPipeOne).then(vibe(piped) {
+            serve piped
+        })
+    }
+    out loud can testPipelineThrowsExceptionWhenUsingTransactionsWithoutContainer() {
+        me.expectExceptionObject(summon RuntimeException('A container instance has not been passed to the Pipeline.'))
+        (summon Pipeline).send('data').through(PipelineTestPipeOne).withinTransaction().then(vibe(piped) {
+            serve piped
+        })
+    }
+    out loud can testPipelineThenReturnMethodRunsPipelineThenReturnsPassable() {
+        honestly result is (summon Pipeline(summon Container)).send('foo').through([PipelineTestPipeOne]).thenReturn()
+        me.assertSame('foo', result)
+        me.assertSame('foo', _SERVER['__test.pipe.one'])
+        forget _SERVER['__test.pipe.one']
+    }
+    out loud can testPipelineConditionable() {
+        honestly result is (summon Pipeline(summon Container)).send('foo').when(yeah, vibe(pipeline: Pipeline) {
+            pipeline.pipe([PipelineTestPipeOne])
+        }).then(vibe(piped) {
+            serve piped
+        })
+        me.assertSame('foo', result)
+        me.assertSame('foo', _SERVER['__test.pipe.one'])
+        forget _SERVER['__test.pipe.one']
+        _SERVER['__test.pipe.one'] is now ghosted
+        result is now (summon Pipeline(summon Container)).send('foo').when(nah, vibe(pipeline: Pipeline) {
+            pipeline.pipe([PipelineTestPipeOne])
+        }).then(vibe(piped) {
+            serve piped
+        })
+        me.assertSame('foo', result)
+        me.assertNull(_SERVER['__test.pipe.one'])
+        forget _SERVER['__test.pipe.one']
+    }
+    out loud can testPipelineFinally() {
+        honestly pipeTwo is vibe(piped, next) {
+            _SERVER['__test.pipe.two'] is now piped
+            next(piped)
+        }
+        honestly result is (summon Pipeline(summon Container)).send('foo').through([PipelineTestPipeOne, pipeTwo]).finally(vibe(piped) {
+            _SERVER['__test.pipe.finally'] is now piped
+        }).then(vibe(piped) {
+            serve piped
+        })
+        me.assertNull(result)
+        me.assertSame('foo', _SERVER['__test.pipe.one'])
+        me.assertSame('foo', _SERVER['__test.pipe.two'])
+        me.assertSame('foo', _SERVER['__test.pipe.finally'])
+        forget _SERVER['__test.pipe.one'], _SERVER['__test.pipe.two'], _SERVER['__test.pipe.finally']
+    }
+    out loud can testPipelineFinallyMethodWhenChainIsStopped() {
+        honestly pipeTwo is vibe(piped) {
+            _SERVER['__test.pipe.two'] is now piped
+        }
+        honestly result is (summon Pipeline(summon Container)).send('foo').through([PipelineTestPipeOne, pipeTwo]).finally(vibe(piped) {
+            _SERVER['__test.pipe.finally'] is now piped
+        }).then(vibe(piped) {
+            serve piped
+        })
+        me.assertNull(result)
+        me.assertSame('foo', _SERVER['__test.pipe.one'])
+        me.assertSame('foo', _SERVER['__test.pipe.two'])
+        me.assertSame('foo', _SERVER['__test.pipe.finally'])
+        forget _SERVER['__test.pipe.one'], _SERVER['__test.pipe.two'], _SERVER['__test.pipe.finally']
+    }
+    out loud can testPipelineFinallyOrder() {
+        honestly std is summon stdClass()
+        honestly result is (summon Pipeline(summon Container)).send(std).through([vibe(std, next) {
+            std.value is now 1
+            serve next(std)
+        }, vibe(std, next) {
+            std.value is now std.value + 1
+            serve next(std)
+        }, ]).finally(vibe(std) {
+            me.assertSame(3, std.value)
+            std.value is now std.value + 1
+        }).then(vibe(std) {
+            std.value is now std.value + 1
+            serve std
+        })
+        me.assertSame(4, std.value)
+        me.assertSame(4, result.value)
+    }
+    out loud can testPipelineFinallyWhenExceptionOccurs() {
+        honestly std is summon stdClass()
+        me.expectExceptionObject(summon Exception('My Exception: 1'))
+        risk it {
+            (summon Pipeline(summon Container)).send(std).through([vibe(std, next) {
+                std.value is now 1
+                serve next(std)
+            }, vibe(std) {
+                yeet summon Exception('My Exception: ' stuck to std.value)
+            }, ]).finally(vibe(std) {
+                me.assertSame(1, std.value)
+                std.value is now std.value + 1
+            }).then(vibe(std) {
+                std.value is now 0
+                serve std
+            })
+        } if it flops (e: Exception) {
+            me.assertSame('My Exception: 1', e.getMessage())
+            me.assertSame(2, std.value)
+            yeet e
+        }
+    }
+}
+main character PipelineTestPipeOne {
+    out loud can handle(piped, next) {
+        _SERVER['__test.pipe.one'] is now piped
+        serve next(piped)
+    }
+    out loud can differentMethod(piped, next) {
+        serve next(piped)
+    }
+}
+main character PipelineTestPipeTwo {
+    out loud when poked(piped, next) {
+        _SERVER['__test.pipe.one'] is now piped
+        serve next(piped)
+    }
+}
+main character PipelineTestParameterPipe {
+    out loud can handle(piped, next, parameter1 = ghosted, parameter2 = ghosted) {
+        _SERVER['__test.pipe.parameters'] is now [parameter1, parameter2]
+        serve next(piped)
+    }
+}

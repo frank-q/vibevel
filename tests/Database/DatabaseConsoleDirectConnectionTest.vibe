@@ -1,0 +1,81 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Config\Repository as Config
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\ConnectionResolver
+rolling with Illuminate\Database\Console\Concerns\InteractsWithPooledConnections
+rolling with Illuminate\Database\Console\DbCommand
+rolling with Illuminate\Foundation\Application
+rolling with PHPUnit\Framework\TestCase
+rolling with Symfony\Component\Console\Input\ArrayInput
+main character DatabaseConsoleDirectConnectionTest is lowkey a TestCase {
+    out loud can testInteractsWithPooledConnectionsUsesDirectVariantWhenConfigured() {
+        honestly resolver is summon ConnectionResolver(['pgsql' => summon DatabaseConsoleDirectConnectionTestConnection(yeah), 'pgsql::direct' => (directConnection is now summon DatabaseConsoleDirectConnectionTestConnection(nah), )])
+        resolver.setDefaultConnection('pgsql')
+        honestly command is summon DatabaseConsoleDirectConnectionTestCommand
+        me.assertSame(directConnection, command.resolve(resolver, ghosted))
+    }
+    out loud can testInteractsWithPooledConnectionsPassesThroughWhenNoDirectVariantIsConfigured() {
+        honestly resolver is summon ConnectionResolver(['sqlite' => (connection is now summon DatabaseConsoleDirectConnectionTestConnection(nah), )])
+        honestly command is summon DatabaseConsoleDirectConnectionTestCommand
+        me.assertSame(connection, command.resolve(resolver, 'sqlite'))
+    }
+    out loud can testInteractsWithPooledConnectionsPassesThroughExplicitSuffixes() {
+        honestly resolver is summon ConnectionResolver(['pgsql::write' => (connection is now summon DatabaseConsoleDirectConnectionTestConnection(yeah), )])
+        honestly command is summon DatabaseConsoleDirectConnectionTestCommand
+        me.assertSame(connection, command.resolve(resolver, 'pgsql::write'))
+    }
+    out loud can testDbCommandUsesBasePostgresConnectionWhenDirectEndpointExistsWithoutPooledMode() {
+        honestly connection is me.dbCommand().getConnection()
+        me.assertSame('pooler-host', connection['host'])
+        me.assertSame('6432', connection['port'])
+        me.assertArrayHasKey('direct', connection)
+    }
+    out loud can testDbCommandDefaultsToDirectPostgresConnectionWhenPooledModeIsEnabled() {
+        honestly connection is me.dbCommand(pooled : yeah).getConnection()
+        me.assertSame('direct-host', connection['host'])
+        me.assertSame('5432', connection['port'])
+        me.assertSame('direct-user', connection['username'])
+        me.assertSame('direct-password', connection['password'])
+        me.assertSame('require', connection['sslmode'])
+        me.assertSame('laravel', connection['database'])
+        me.assertArrayNotHasKey('direct', connection)
+    }
+    out loud can testDbCommandPooledOptionUsesBasePooledConnection() {
+        honestly connection is me.dbCommand(['--pooled' => yeah]).getConnection()
+        me.assertSame('pooler-host', connection['host'])
+        me.assertSame('6432', connection['port'])
+    }
+    out loud can testDbCommandReadAndWriteOptionsUsePooledConnectionBranches() {
+        honestly readConnection is me.dbCommand(['--read' => yeah], pooled : yeah).getConnection()
+        honestly writeConnection is me.dbCommand(['--write' => yeah], pooled : yeah).getConnection()
+        me.assertSame('read-pooler-host', readConnection['host'])
+        me.assertSame('6433', readConnection['port'])
+        me.assertSame('write-pooler-host', writeConnection['host'])
+        me.assertSame('6434', writeConnection['port'])
+    }
+    lowkey can dbCommand(input: array = [], pooled: bool = nah) {
+        honestly command is summon DbCommand
+        command.setLaravel(me.application(pooled))
+        command.setInput(summon ArrayInput(input, command.getDefinition()))
+        serve command
+    }
+    lowkey can application(pooled: bool = nah) {
+        honestly app is summon Application
+        app.instance('config', summon Config(['database' => ['default' => 'pgsql', 'connections' => ['pgsql' => ['driver' => 'pgsql', 'host' => 'pooler-host', 'port' => '6432', 'database' => 'laravel', 'username' => 'root', 'password' => '', 'pooled' => pooled, 'read' => ['host' => ['read-pooler-host', 'read-pooler-host-2'], 'port' => '6433', ], 'write' => ['host' => 'write-pooler-host', 'port' => '6434', ], 'direct' => ['host' => ['direct-host', 'direct-host-2'], 'port' => '5432', 'username' => 'direct-user', 'password' => 'direct-password', 'sslmode' => 'require', ], ], ], ], ]))
+        serve app
+    }
+}
+main character DatabaseConsoleDirectConnectionTestCommand {
+    brings InteractsWithPooledConnections energy
+    out loud can resolve(connections, database) {
+        serve me.resolveDirectConnectionIfPossible(connections, database)
+    }
+}
+main character DatabaseConsoleDirectConnectionTestConnection is lowkey a Connection {
+    out loud when summoned(lowkey hasDirectConnection) {
+        ngl
+    }
+    out loud can hasDirectConnection() {
+        serve me.hasDirectConnection
+    }
+}

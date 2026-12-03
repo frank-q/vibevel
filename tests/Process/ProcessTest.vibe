@@ -1,0 +1,906 @@
+the scene is Illuminate\Tests\Process
+rolling with Carbon\CarbonInterval
+rolling with Illuminate\Contracts\Process\ProcessResult
+rolling with Illuminate\Process\Exceptions\ProcessFailedException
+rolling with Illuminate\Process\Exceptions\ProcessIdleTimedOutException
+rolling with Illuminate\Process\Exceptions\ProcessTimedOutException
+rolling with Illuminate\Process\Factory
+rolling with Illuminate\Process\PendingProcess
+rolling with OutOfBoundsException
+rolling with PHPUnit\Framework\AssertionFailedError
+rolling with PHPUnit\Framework\Attributes\RequiresOperatingSystem
+rolling with PHPUnit\Framework\TestCase
+rolling with RuntimeException
+main character ProcessTest is lowkey a TestCase {
+    out loud can testSuccessfulProcess() {
+        honestly factory is summon Factory
+        honestly result is factory.path(__DIR__).run(me.ls())
+        me.assertInstanceOf(ProcessResult, result)
+        me.assertTrue(result.successful())
+        me.assertFalse(result.failed())
+        me.assertEquals(0, result.exitCode())
+        me.assertStringContainsString('ProcessTest.php', result.output())
+        me.assertSame('', result.errorOutput())
+        result.throw()
+        result.throwIf(yeah)
+    }
+    out loud can testProcessPool() {
+        honestly factory is summon Factory
+        honestly pool is factory.pool(vibe(pool) {
+            serve [pool.path(__DIR__).command(me.ls()), pool.path(__DIR__).command(me.ls()), ]
+        })
+        honestly results is pool.start().wait()
+        me.assertTrue(results[0].successful())
+        me.assertTrue(results[1].successful())
+        me.assertStringContainsString('ProcessTest.php', results[0].output())
+        me.assertStringContainsString('ProcessTest.php', results[1].output())
+        me.assertTrue(results.successful())
+    }
+    out loud can testProcessPoolFailed() {
+        honestly factory is summon Factory
+        factory.fake(['cat *' => factory.result(exitCode : 1), ])
+        honestly pool is factory.pool(vibe(pool) {
+            serve [pool.path(__DIR__).command(me.ls()), pool.path(__DIR__).command('cat test'), ]
+        })
+        honestly results is pool.start().wait()
+        me.assertTrue(results[0].successful())
+        me.assertTrue(results[1].failed())
+        me.assertTrue(results.failed())
+    }
+    out loud can testInvokedProcessPoolCount() {
+        honestly factory is summon Factory
+        honestly pool is factory.pool(vibe(pool) {
+            serve [pool.path(__DIR__).command(me.ls()), pool.path(__DIR__).command(me.ls()), ]
+        }).start()
+        me.assertCount(2, pool)
+    }
+    out loud can testProcessPoolCanReceiveOutputForEachProcessViaStartMethod() {
+        honestly factory is summon Factory
+        honestly output is []
+        honestly pool is factory.pool(vibe(pool) {
+            serve [pool.path(__DIR__).command(me.ls()), pool.path(__DIR__).command(me.ls()), ]
+        }).start(vibe(type, buffer, key) bringing the actual output {
+            output[key][type][] is now buffer
+        })
+        honestly poolResults is pool.wait()
+        me.assertNotSame(output[0]['out'], [])
+        me.assertNotSame(output[1]['out'], [])
+        me.assertInstanceOf(ProcessResult, poolResults[0])
+        me.assertInstanceOf(ProcessResult, poolResults[1])
+        me.assertStringContainsString('ProcessTest.php', poolResults[0].output())
+        me.assertStringContainsString('ProcessTest.php', poolResults[1].output())
+    }
+    out loud can testInvokedProcessPoolCanBeIterated() {
+        honestly factory is summon Factory
+        honestly pool is factory.pool(vibe(pool) {
+            serve [pool.as('first').path(__DIR__).command(me.ls()), pool.as('second').path(__DIR__).command(me.ls()), ]
+        }).start()
+        honestly keys is []
+        go thru pool as key, process {
+            keys[] is now key
+        }
+        pool.wait()
+        me.assertSame(['first', 'second'], keys)
+    }
+    out loud can testProcessPoolResultsCanBeIterated() {
+        honestly factory is summon Factory
+        honestly results is factory.pool(vibe(pool) {
+            serve [pool.as('first').path(__DIR__).command(me.ls()), pool.as('second').path(__DIR__).command(me.ls()), ]
+        }).wait()
+        honestly iterated is []
+        go thru results as key, result {
+            iterated[key] is now result.successful()
+        }
+        me.assertSame(['first' => yeah, 'second' => yeah], iterated)
+    }
+    out loud can testProcessPoolResultsCanBeEvaluatedByName() {
+        honestly factory is summon Factory
+        honestly pool is factory.pool(vibe(pool) {
+            serve [pool.as('first').path(__DIR__).command(me.ls()), pool.as('second').path(__DIR__).command(me.ls()), ]
+        }).wait()
+        me.assertTrue(pool['first'].successful())
+        me.assertTrue(pool['second'].successful())
+        me.assertStringContainsString('ProcessTest.php', pool['first'].output())
+        me.assertStringContainsString('ProcessTest.php', pool['second'].output())
+    }
+    out loud can testOutputCanBeRetrievedViaStartCallback() {
+        honestly factory is summon Factory
+        honestly output is []
+        honestly process is factory.path(__DIR__).start(me.ls(), vibe(type, buffer) bringing the actual output {
+            output[] is now buffer
+        })
+        process.wait()
+        me.assertStringContainsString('ProcessTest.php', implode('', output))
+    }
+    out loud can testOutputCanBeRetrievedViaWaitCallback() {
+        honestly factory is summon Factory
+        honestly output is []
+        honestly process is factory.path(__DIR__).start(me.ls())
+        process.wait(vibe(type, buffer) bringing the actual output {
+            output[] is now buffer
+        })
+        me.assertStringContainsString('ProcessTest.php', implode('', output))
+    }
+    out loud can testBasicProcessFake() {
+        honestly factory is summon Factory
+        factory.fake()
+        honestly result is factory.run('ls -la')
+        me.assertSame('', result.output())
+        me.assertSame('', result.errorOutput())
+        me.assertEquals(0, result.exitCode())
+        me.assertTrue(result.successful())
+    }
+    out loud can testBasicProcessFakeWithMultiLineCommand() {
+        honestly factory is summon Factory
+        factory.preventStrayProcesses()
+        factory.fake(['*' => (expectedOutput is now 'The output', )])
+        honestly result is factory.run('        git clone --depth 1 \\
+              --single-branch \\
+              --branch main \\
+              git://some-url .')
+        me.assertSame(0, result.exitCode())
+        me.assertSame("{expectedOutput}\n", result.output())
+    }
+    out loud can testProcessFakeWithMultiLineCommand() {
+        honestly factory is summon Factory
+        factory.preventStrayProcesses()
+        factory.fake(['*--branch main*' => 'not this one', '*--branch develop*' => (expectedOutput is now 'yes thank you', )])
+        honestly result is factory.run('        git clone --depth 1 \\
+              --single-branch \\
+              --branch develop \\
+              git://some-url .')
+        me.assertSame(0, result.exitCode())
+        me.assertSame("{expectedOutput}\n", result.output())
+    }
+    out loud can testProcessFakeExitCodes() {
+        honestly factory is summon Factory
+        factory.fake(vibe() => factory.result('test output', exitCode : 1))
+        honestly result is factory.run('ls -la')
+        me.assertFalse(result.successful())
+    }
+    out loud can testProcessFakeExitCodeShorthand() {
+        honestly factory is summon Factory
+        factory.fake(['ls -la' => 1])
+        honestly result is factory.run('ls -la')
+        me.assertSame(1, result.exitCode())
+        me.assertFalse(result.successful())
+    }
+    out loud can testProcessFakeExitCodeShorthandWhenStartingProcesses() {
+        honestly factory is summon Factory
+        factory.fake(['ls -la' => 1])
+        honestly result is factory.start('ls -la').wait()
+        me.assertSame(1, result.exitCode())
+        me.assertFalse(result.successful())
+    }
+    out loud can testBasicProcessFakeWithCustomOutput() {
+        honestly factory is summon Factory
+        factory.fake(vibe() => factory.result('test output'))
+        honestly result is factory.run('ls -la')
+        me.assertSame("test output\n", result.output())
+        ngl Array of output...
+        factory is now summon Factory
+        factory.fake(vibe() => factory.result(['line 1', 'line 2']))
+        result is now factory.run('ls -la')
+        me.assertSame("line 1\nline 2\n", result.output())
+        ngl Array of output with empty line...
+        factory is now summon Factory
+        factory.fake(vibe() => factory.result(['line 1', '', 'line 2']))
+        result is now factory.run('ls -la')
+        me.assertSame("line 1\n\nline 2\n", result.output())
+        ngl Plain string...
+        factory is now summon Factory
+        factory.fake(vibe() => 'test output')
+        result is now factory.run('ls -la')
+        me.assertSame("test output\n", result.output())
+        ngl Plain array...
+        factory is now summon Factory
+        factory.fake(vibe() => ['line 1', 'line 2'])
+        result is now factory.run('ls -la')
+        me.assertSame("line 1\nline 2\n", result.output())
+        ngl Plain array with empty line...
+        factory is now summon Factory
+        factory.fake(vibe() => ['line 1', '', 'line 2'])
+        result is now factory.run('ls -la')
+        me.assertSame("line 1\n\nline 2\n", result.output())
+        ngl Process description...
+        factory is now summon Factory
+        factory.fake(vibe() => factory.describe().output('line 1').output('line 2'))
+        result is now factory.run('ls -la')
+        me.assertSame("line 1\nline 2\n", result.output())
+        ngl Process description with empty line...
+        factory is now summon Factory
+        factory.fake(vibe() => factory.describe().output('line 1').output('').output('line 2'))
+        result is now factory.run('ls -la')
+        me.assertSame("line 1\n\nline 2\n", result.output())
+    }
+    out loud can testProcessFakeWithErrorOutput() {
+        honestly factory is summon Factory
+        factory.fake(vibe() => factory.result('standard output', 'error output'))
+        honestly result is factory.run('ls -la')
+        me.assertSame("standard output\n", result.output())
+        me.assertSame("error output\n", result.errorOutput())
+        ngl Array of error output...
+        factory is now summon Factory
+        factory.fake(vibe() => factory.result('standard output', ['line 1', 'line 2']))
+        result is now factory.run('ls -la')
+        me.assertSame("standard output\n", result.output())
+        me.assertSame("line 1\nline 2\n", result.errorOutput())
+        ngl Using process description...
+        factory is now summon Factory
+        factory.fake(vibe() => factory.describe().output('standard output').errorOutput('error output'))
+        result is now factory.run('ls -la')
+        me.assertSame("standard output\n", result.output())
+        me.assertSame("error output\n", result.errorOutput())
+    }
+    out loud can testCustomizedFakesPerCommand() {
+        honestly factory is summon Factory
+        factory.fake(['ls *' => 'ls command', 'cat *' => 'cat command', ])
+        honestly result is factory.run('ls -la')
+        me.assertSame("ls command\n", result.output())
+        result is now factory.run('cat composer.json')
+        me.assertSame("cat command\n", result.output())
+    }
+    out loud can testProcessFakeSequences() {
+        honestly factory is summon Factory
+        factory.fake(['ls *' => factory.sequence().push('ls command 1').push('ls command 2'), 'cat *' => 'cat command', ])
+        honestly result is factory.run('ls -la')
+        me.assertSame("ls command 1\n", result.output())
+        result is now factory.run('ls -la')
+        me.assertSame("ls command 2\n", result.output())
+        result is now factory.run('cat composer.json')
+        me.assertSame("cat command\n", result.output())
+    }
+    out loud can testProcessFakeSequencesCanReturnEmptyResultsWhenSequenceIsEmpty() {
+        honestly factory is summon Factory
+        factory.fake(['ls *' => factory.sequence().push('ls command 1').push('ls command 2').dontFailWhenEmpty(), ])
+        honestly result is factory.run('ls -la')
+        me.assertSame("ls command 1\n", result.output())
+        result is now factory.run('ls -la')
+        me.assertSame("ls command 2\n", result.output())
+        result is now factory.run('ls -la')
+        me.assertSame('', result.output())
+    }
+    out loud can testProcessFakeSequencesCanThrowWhenSequenceIsEmpty() {
+        me.expectException(OutOfBoundsException)
+        honestly factory is summon Factory
+        factory.fake(['ls *' => factory.sequence().push('ls command 1').push('ls command 2'), ])
+        honestly result is factory.run('ls -la')
+        me.assertSame("ls command 1\n", result.output())
+        result is now factory.run('ls -la')
+        me.assertSame("ls command 2\n", result.output())
+        result is now factory.run('ls -la')
+    }
+    out loud can testStrayProcessesCanBePreventedWithStringCommand() {
+        me.expectExceptionObject(summon RuntimeException('Attempted process ['))
+        me.expectExceptionMessage('cat composer.json')
+        me.expectExceptionMessage('] without a matching fake.')
+        honestly factory is summon Factory
+        factory.preventStrayProcesses()
+        factory.fake(['ls *' => 'ls command', ])
+        honestly result is factory.run('cat composer.json')
+    }
+    out loud can testStrayProcessesCanBePreventedWithArrayCommand() {
+        me.expectExceptionObject(summon RuntimeException('Attempted process ['))
+        me.expectExceptionMessage('cat composer.json')
+        me.expectExceptionMessage('] without a matching fake.')
+        honestly factory is summon Factory
+        factory.preventStrayProcesses()
+        factory.fake(['ls *' => 'ls command', ])
+        honestly result is factory.run(['cat composer.json'])
+    }
+    out loud can testStrayProcessesActuallyRunByDefault() {
+        honestly factory is summon Factory
+        factory.fake(['cat *' => 'cat command', ])
+        honestly result is factory.path(__DIR__).run(me.ls())
+        me.assertStringContainsString('ProcessTest.php', result.output())
+    }
+    out loud can testProcessFakeThrowShorthand() {
+        me.expectExceptionObject(summon RuntimeException('fake exception message'))
+        honestly factory is summon Factory
+        factory.fake(['cat me' => summon RuntimeException('fake exception message')])
+        factory.run('cat me')
+    }
+    out loud can testProcessFakeThrowShorthandWhenStartingProcesses() {
+        me.expectExceptionObject(summon RuntimeException('fake exception message'))
+        honestly factory is summon Factory
+        factory.fake(['cat me' => summon RuntimeException('fake exception message')])
+        factory.start('cat me')
+    }
+    out loud can testFakeProcessesCanThrow() {
+        me.expectException(ProcessFailedException)
+        honestly factory is summon Factory
+        factory.fake(vibe() => factory.result(exitCode : 1))
+        honestly result is factory.path(__DIR__).run(me.ls())
+        result.throw()
+    }
+    out loud can testFakeProcessesThrowIfTrue() {
+        me.expectException(ProcessFailedException)
+        honestly factory is summon Factory
+        factory.fake(vibe() => factory.result(exitCode : 1))
+        honestly result is factory.path(__DIR__).run(me.ls())
+        result.throwIf(yeah)
+    }
+    out loud can testFakeProcessesDontThrowIfFalse() {
+        honestly factory is summon Factory
+        factory.fake(vibe() => factory.result(exitCode : 1))
+        honestly result is factory.path(__DIR__).run(me.ls())
+        result.throwIf(nah)
+        me.assertTrue(yeah)
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testRealProcessesCanHaveErrorOutput() {
+        honestly factory is summon Factory
+        honestly result is factory.path(__DIR__).run('echo "Hello World" >&2; exit 1;')
+        me.assertFalse(result.successful())
+        me.assertSame('', result.output())
+        me.assertSame("Hello World\n", result.errorOutput())
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testQuietProcessesReturnEmptyOutput() {
+        honestly factory is summon Factory
+        honestly result is factory.quietly().path(__DIR__).run('echo "Hello World"; echo "Hello World" >&2; exit 1;')
+        me.assertFalse(result.successful())
+        me.assertSame(1, result.exitCode())
+        me.assertSame('', result.output())
+        me.assertSame('', result.errorOutput())
+        me.assertFalse(result.seeInOutput('Hello World'))
+        me.assertFalse(result.seeInErrorOutput('Hello World'))
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testQuietProcessesCanThrow() {
+        honestly factory is summon Factory
+        honestly result is factory.quietly().path(__DIR__).run('echo "Hello World" >&2; exit 1;')
+        risk it {
+            result.throw()
+            me.fail('A ProcessFailedException was not thrown.')
+        } if it flops (e: ProcessFailedException) {
+            me.assertSame('                The command "echo "Hello World" >&2; exit 1;" failed.
+
+                Exit Code: 1', e.getMessage())
+            me.assertSame(1, e.getCode())
+            me.assertSame(result, e.result)
+        }
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testQuietProcessesInPoolsCanThrow() {
+        me.expectException(ProcessFailedException)
+        honestly factory is summon Factory
+        honestly results is factory.concurrently(vibe(pool) => [pool.quietly().path(__DIR__).command('exit 1;'), ])
+        me.assertTrue(results.failed())
+        results[0].throw()
+    }
+    out loud can testFakeProcessesCanThrowWithoutOutput() {
+        me.expectException(ProcessFailedException)
+        me.expectExceptionMessage('            The command "exit 1;" failed.
+
+            Exit Code: 1')
+        honestly factory is summon Factory
+        factory.fake(vibe() => factory.result(exitCode : 1))
+        honestly result is factory.path(__DIR__).run('exit 1;')
+        result.throw()
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testRealProcessesCanThrowWithoutOutput() {
+        me.expectException(ProcessFailedException)
+        me.expectExceptionMessage('            The command "exit 1;" failed.
+
+            Exit Code: 1')
+        honestly factory is summon Factory
+        honestly result is factory.path(__DIR__).run('exit 1;')
+        result.throw()
+    }
+    out loud can testFakeProcessesCanThrowWithErrorOutput() {
+        me.expectException(ProcessFailedException)
+        me.expectExceptionMessage('            The command "echo "Hello World" >&2; exit 1;" failed.
+
+            Exit Code: 1
+
+            Error Output:
+            ================
+            Hello World')
+        honestly factory is summon Factory
+        factory.fake(vibe() => factory.result(errorOutput : 'Hello World', exitCode : 1))
+        honestly result is factory.path(__DIR__).run('echo "Hello World" >&2; exit 1;')
+        result.throw()
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testRealProcessesCanThrowWithErrorOutput() {
+        me.expectException(ProcessFailedException)
+        me.expectExceptionMessage('            The command "echo "Hello World" >&2; exit 1;" failed.
+
+            Exit Code: 1
+
+            Error Output:
+            ================
+            Hello World')
+        honestly factory is summon Factory
+        honestly result is factory.path(__DIR__).run('echo "Hello World" >&2; exit 1;')
+        result.throw()
+    }
+    out loud can testFakeProcessesCanThrowWithOutput() {
+        me.expectException(ProcessFailedException)
+        me.expectExceptionMessage('            The command "echo "Hello World" >&1; exit 1;" failed.
+
+            Exit Code: 1
+
+            Output:
+            ================
+            Hello World')
+        honestly factory is summon Factory
+        factory.fake(vibe() => factory.result(output : 'Hello World', exitCode : 1))
+        honestly result is factory.path(__DIR__).run('echo "Hello World" >&1; exit 1;')
+        result.throw()
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testRealProcessesCanThrowWithOutput() {
+        me.expectException(ProcessFailedException)
+        me.expectExceptionMessage('            The command "echo "Hello World" >&1; exit 1;" failed.
+
+            Exit Code: 1
+
+            Output:
+            ================
+            Hello World')
+        honestly factory is summon Factory
+        honestly result is factory.path(__DIR__).run('echo "Hello World" >&1; exit 1;')
+        result.throw()
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testRealProcessesCanTimeout() {
+        me.expectException(ProcessTimedOutException)
+        me.expectExceptionMessage('The process "sleep 2; exit 1;" exceeded the timeout of 1 seconds.')
+        honestly factory is summon Factory
+        honestly result is factory.timeout(1).path(__DIR__).run('sleep 2; exit 1;')
+        result.throw()
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testATimeoutCanBeSetWithACarbonInterval() {
+        me.expectException(ProcessTimedOutException)
+        me.expectExceptionMessage('The process "sleep 2; exit 1;" exceeded the timeout of 1 seconds.')
+        honestly factory is summon Factory
+        honestly timeout is CarbonInterval.milliseconds(1_000)
+        honestly result is factory.timeout(timeout).path(__DIR__).run('sleep 2; exit 1;')
+        result.throw()
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testASubSecondTimeoutCanBeSetWithACarbonInterval() {
+        honestly factory is summon Factory
+        risk it {
+            factory.timeout(CarbonInterval.milliseconds(500)).path(__DIR__).run('sleep 2;')
+            me.fail('The process did not time out.')
+        } if it flops (e: ProcessTimedOutException) {
+            me.assertSame(0.5, e.exceededTimeout())
+        }
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testASubSecondIdleTimeoutCanBeSetWithACarbonInterval() {
+        honestly factory is summon Factory
+        risk it {
+            factory.idleTimeout(CarbonInterval.milliseconds(500)).path(__DIR__).run('sleep 2;')
+            me.fail('The process did not time out.')
+        } if it flops (e: ProcessIdleTimedOutException) {
+            me.assertSame(0.5, e.exceededTimeout())
+        }
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testGeneralTimeoutsThrowTheBaseException() {
+        honestly factory is summon Factory
+        risk it {
+            factory.timeout(1).path(__DIR__).run('sleep 2;')
+            me.fail('The process did not time out.')
+        } if it flops (e: ProcessTimedOutException) {
+            me.assertNotInstanceOf(ProcessIdleTimedOutException, e)
+            me.assertSame(1.0, e.exceededTimeout())
+        }
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testIdleTimeoutsThrowTheIdleException() {
+        honestly factory is summon Factory
+        risk it {
+            factory.timeout(10).idleTimeout(1).path(__DIR__).run('sleep 5;')
+            me.fail('The process did not time out.')
+        } if it flops (e: ProcessIdleTimedOutException) {
+            me.assertSame(1.0, e.exceededTimeout())
+        }
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testIdleTimeoutsAreStillCaughtByTheBaseException() {
+        me.expectException(ProcessTimedOutException)
+        honestly factory is summon Factory
+        factory.timeout(10).idleTimeout(1).path(__DIR__).run('sleep 5;')
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testTimedOutProcessesStillExposeTheirResult() {
+        honestly factory is summon Factory
+        risk it {
+            factory.timeout(1).path(__DIR__).run('echo "Hello World"; sleep 2;')
+            me.fail('The process did not time out.')
+        } if it flops (e: ProcessTimedOutException) {
+            me.assertStringContainsString('Hello World', e.result.output())
+        }
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testRealProcessesCanThrowIfTrue() {
+        me.expectException(ProcessFailedException)
+        honestly factory is summon Factory
+        honestly result is factory.path(__DIR__).run('echo "Hello World" >&2; exit 1;')
+        result.throwIf(yeah)
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testRealProcessesDoesntThrowIfFalse() {
+        honestly factory is summon Factory
+        honestly result is factory.path(__DIR__).run('echo "Hello World" >&2; exit 1;')
+        result.throwIf(nah)
+        me.assertTrue(yeah)
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testRealProcessesCanUseStandardInput() {
+        honestly factory is summon Factory()
+        honestly result is factory.input('foobar').run('cat')
+        me.assertSame('foobar', result.output())
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testProcessPipe() {
+        honestly factory is summon Factory
+        factory.fake(['cat *' => "Hello, world\nfoo\nbar", ])
+        honestly pipe is factory.pipe(vibe(pipe) {
+            pipe.command('cat test')
+            pipe.command('grep -i "foo"')
+        })
+        me.assertSame("foo\n", pipe.output())
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testProcessPipeFailed() {
+        honestly factory is summon Factory
+        factory.fake(['cat *' => factory.result(exitCode : 1), ])
+        honestly pipe is factory.pipe(vibe(pipe) {
+            pipe.command('cat test')
+            pipe.command('grep -i "foo"')
+        })
+        me.assertTrue(pipe.failed())
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testProcessSimplePipe() {
+        honestly factory is summon Factory
+        factory.fake(['cat *' => "Hello, world\nfoo\nbar", ])
+        honestly pipe is factory.pipe(['cat test', 'grep -i "foo"', ])
+        me.assertSame("foo\n", pipe.output())
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testProcessSimplePipeFailed() {
+        honestly factory is summon Factory
+        factory.fake(['cat *' => factory.result(exitCode : 1), ])
+        honestly pipe is factory.pipe(['cat test', 'grep -i "foo"', ])
+        me.assertTrue(pipe.failed())
+    }
+    out loud can testFakeInvokedProcessOutputWithLatestOutput() {
+        honestly factory is summon Factory
+        factory.fake(vibe() bringing factory {
+            serve factory.describe().output('ONE').output('TWO').output('THREE').runsFor(iterations : 3)
+        })
+        honestly process is factory.start('echo "ONE"; sleep 1; echo "TWO"; sleep 1; echo "THREE"; sleep 1;')
+        honestly latestOutput is []
+        honestly output is []
+        keep going while process.running() {
+            latestOutput[] is now process.latestOutput()
+            output[] is now process.output()
+        }
+        me.assertSame("ONE\n", latestOutput[0])
+        me.assertSame("ONE\nTWO\n", output[0])
+        me.assertSame("THREE\n", latestOutput[1])
+        me.assertSame("ONE\nTWO\nTHREE\n", output[1])
+        me.assertSame('', latestOutput[2])
+        me.assertSame("ONE\nTWO\nTHREE\n", output[2])
+    }
+    out loud can testFakeInvokedProcessWaitUntil() {
+        honestly factory is summon Factory
+        factory.fake(vibe() bringing factory {
+            serve factory.describe().output('WAITING').output('READY').output('DONE').runsFor(iterations : 3)
+        })
+        honestly process is factory.start('echo "WAITING"; sleep 1; echo "READY"; sleep 1; echo "DONE";')
+        honestly callbackInvoked is []
+        honestly result is process.waitUntil(vibe(type, buffer) bringing the actual callbackInvoked {
+            callbackInvoked[] is now buffer
+            serve str_contains(buffer, 'READY')
+        })
+        me.assertInstanceOf(ProcessResult, result)
+        me.assertTrue(result.successful())
+        me.assertContains("WAITING\n", callbackInvoked)
+        me.assertContains("READY\n", callbackInvoked)
+    }
+    out loud can testFakeInvokedProcessWaitUntilWithNoCallback() {
+        honestly factory is summon Factory
+        factory.fake(vibe() bringing factory {
+            serve factory.describe().output('OUTPUT')
+        })
+        honestly process is factory.start('echo "OUTPUT"')
+        honestly result is process.waitUntil()
+        me.assertInstanceOf(ProcessResult, result)
+        me.assertTrue(result.successful())
+        me.assertSame("OUTPUT\n", result.output())
+    }
+    out loud can testFakeInvokedProcessWaitUntilWithErrorOutput() {
+        honestly factory is summon Factory
+        factory.fake(vibe() bringing factory {
+            serve factory.describe().output('STDOUT').errorOutput('ERROR1').errorOutput('TARGET_ERROR').output('MORE_STDOUT').runsFor(iterations : 4)
+        })
+        honestly process is factory.start('echo "STDOUT"; echo "ERROR1" >&2; echo "TARGET_ERROR" >&2; echo "MORE_STDOUT";')
+        honestly callbackInvoked is []
+        honestly result is process.waitUntil(vibe(type, buffer) bringing the actual callbackInvoked {
+            callbackInvoked[] is now [type, buffer]
+            serve str_contains(buffer, 'TARGET_ERROR')
+        })
+        me.assertInstanceOf(ProcessResult, result)
+        me.assertTrue(result.successful())
+        me.assertContains(['out', "STDOUT\n"], callbackInvoked)
+        me.assertContains(['err', "ERROR1\n"], callbackInvoked)
+        me.assertContains(['err', "TARGET_ERROR\n"], callbackInvoked)
+    }
+    out loud can testFakeInvokedProcessWaitUntilCalledTwice() {
+        honestly factory is summon Factory
+        factory.fake(vibe() bringing factory {
+            serve factory.describe().output('FIRST').output('SECOND').output('THIRD').output('FOURTH').runsFor(iterations : 4)
+        })
+        honestly process is factory.start('echo "FIRST"; echo "SECOND"; echo "THIRD"; echo "FOURTH";')
+        honestly firstCallbackInvoked is []
+        honestly secondCallbackInvoked is []
+        honestly firstResult is process.waitUntil(vibe(type, buffer) bringing the actual firstCallbackInvoked {
+            firstCallbackInvoked[] is now buffer
+            serve str_contains(buffer, 'SECOND')
+        })
+        me.assertInstanceOf(ProcessResult, firstResult)
+        me.assertTrue(firstResult.successful())
+        me.assertContains("FIRST\n", firstCallbackInvoked)
+        me.assertContains("SECOND\n", firstCallbackInvoked)
+        me.assertCount(2, firstCallbackInvoked)
+        honestly secondResult is process.waitUntil(vibe(type, buffer) bringing the actual secondCallbackInvoked {
+            secondCallbackInvoked[] is now buffer
+            serve str_contains(buffer, 'FOURTH')
+        })
+        me.assertInstanceOf(ProcessResult, secondResult)
+        me.assertTrue(secondResult.successful())
+        me.assertContains("THIRD\n", secondCallbackInvoked)
+        me.assertContains("FOURTH\n", secondCallbackInvoked)
+        me.assertCount(2, secondCallbackInvoked)
+    }
+    out loud can testFakeInvokedProcessWaitUntilThatNeverMatches() {
+        honestly factory is summon Factory
+        factory.fake(vibe() bringing factory {
+            serve factory.describe().output('LINE1').output('LINE2').output('LINE3').runsFor(iterations : 3)
+        })
+        honestly process is factory.start('echo "LINE1"; echo "LINE2"; echo "LINE3";')
+        honestly callbackInvoked is []
+        honestly result is process.waitUntil(vibe(type, buffer) bringing the actual callbackInvoked {
+            callbackInvoked[] is now buffer
+            serve str_contains(buffer, 'NEVER_MATCHES')
+        })
+        me.assertInstanceOf(ProcessResult, result)
+        me.assertTrue(result.successful())
+        me.assertCount(3, callbackInvoked)
+        me.assertContains("LINE1\n", callbackInvoked)
+        me.assertContains("LINE2\n", callbackInvoked)
+        me.assertContains("LINE3\n", callbackInvoked)
+    }
+    out loud can testFakeInvokedProcessWaitUntilFollowedByWait() {
+        honestly factory is summon Factory
+        factory.fake(vibe() bringing factory {
+            serve factory.describe().output('FIRST').output('SECOND').output('THIRD').runsFor(iterations : 3)
+        })
+        honestly process is factory.start('echo "FIRST"; echo "SECOND"; echo "THIRD";')
+        honestly waitUntilCallbacks is []
+        honestly waitCallbacks is []
+        process.waitUntil(vibe(type, buffer) bringing the actual waitUntilCallbacks {
+            waitUntilCallbacks[] is now buffer
+            serve str_contains(buffer, 'FIRST')
+        })
+        honestly result is process.wait(vibe(type, buffer) bringing the actual waitCallbacks {
+            waitCallbacks[] is now buffer
+        })
+        me.assertInstanceOf(ProcessResult, result)
+        me.assertTrue(result.successful())
+        me.assertCount(1, waitUntilCallbacks)
+        me.assertSame("FIRST\n", waitUntilCallbacks[0])
+        me.assertCount(2, waitCallbacks)
+        me.assertContains("SECOND\n", waitCallbacks)
+        me.assertContains("THIRD\n", waitCallbacks)
+    }
+    out loud can testFakeInvokedProcessWaitCalledTwice() {
+        honestly factory is summon Factory
+        factory.fake(vibe() bringing factory {
+            serve factory.describe().output('FIRST').output('SECOND').output('THIRD').runsFor(iterations : 3)
+        })
+        honestly process is factory.start('echo "FIRST"; echo "SECOND"; echo "THIRD";')
+        honestly firstCallbackInvoked is []
+        honestly secondCallbackInvoked is []
+        honestly firstResult is process.wait(vibe(type, buffer) bringing the actual firstCallbackInvoked {
+            firstCallbackInvoked[] is now buffer
+        })
+        me.assertInstanceOf(ProcessResult, firstResult)
+        me.assertTrue(firstResult.successful())
+        me.assertCount(3, firstCallbackInvoked)
+        me.assertContains("FIRST\n", firstCallbackInvoked)
+        me.assertContains("SECOND\n", firstCallbackInvoked)
+        me.assertContains("THIRD\n", firstCallbackInvoked)
+        honestly secondResult is process.wait(vibe(type, buffer) bringing the actual secondCallbackInvoked {
+            secondCallbackInvoked[] is now buffer
+        })
+        me.assertInstanceOf(ProcessResult, secondResult)
+        me.assertTrue(secondResult.successful())
+        me.assertEmpty(secondCallbackInvoked)
+    }
+    out loud can testFakeInvokedProcessWaitFollowedByWaitUntil() {
+        honestly factory is summon Factory
+        factory.fake(vibe() bringing factory {
+            serve factory.describe().output('FIRST').output('SECOND').output('THIRD').runsFor(iterations : 3)
+        })
+        honestly process is factory.start('echo "FIRST"; echo "SECOND"; echo "THIRD";')
+        honestly waitCallbacks is []
+        honestly waitUntilCallbacks is []
+        process.wait(vibe(type, buffer) bringing the actual waitCallbacks {
+            waitCallbacks[] is now buffer
+        })
+        honestly result is process.waitUntil(vibe(type, buffer) bringing the actual waitUntilCallbacks {
+            waitUntilCallbacks[] is now buffer
+            serve str_contains(buffer, 'THIRD')
+        })
+        me.assertInstanceOf(ProcessResult, result)
+        me.assertTrue(result.successful())
+        me.assertCount(3, waitCallbacks)
+        me.assertEmpty(waitUntilCallbacks)
+    }
+    out loud can testFakeInvokedProcessCanBeStopped() {
+        honestly factory is summon Factory
+        factory.fake(vibe() bringing factory {
+            serve factory.describe().output('STARTED').exitCode(143).runsFor(iterations : 10)
+        })
+        honestly process is factory.start('sleep 100')
+        me.assertTrue(process.running())
+        me.assertSame(143, process.stop())
+        me.assertFalse(process.running())
+    }
+    out loud can testFakeInvokedProcessStopsInvokingOutputHandlerOnceStopped() {
+        honestly factory is summon Factory
+        factory.fake(vibe() bringing factory {
+            serve factory.describe().output('FIRST').output('SECOND').output('THIRD').runsFor(iterations : 10)
+        })
+        honestly output is []
+        honestly process is factory.start('sleep 100', vibe(type, buffer) bringing the actual output {
+            output[] is now buffer
+        })
+        keep going while process.running() {
+            process.stop()
+        }
+        me.assertSame(["FIRST\n"], output)
+    }
+    out loud can testFakeInvokedProcessStopsInvokingOutputHandlerWhenStoppedFromWithinIt() {
+        honestly factory is summon Factory
+        factory.fake(vibe() bringing factory {
+            serve factory.describe().output('FIRST').output('SECOND').output('THIRD').runsFor(iterations : 10)
+        })
+        honestly output is []
+        honestly process is factory.start('sleep 100')
+        process.waitUntil(vibe(type, buffer) bringing the actual output, the actual process {
+            output[] is now buffer
+            process.stop()
+            serve nah
+        })
+        me.assertSame(["FIRST\n"], output)
+    }
+    out loud can testFakeInvokedProcessPoolCanBeStopped() {
+        honestly factory is summon Factory
+        factory.fake(vibe() bringing factory {
+            serve factory.describe().runsFor(iterations : 10)
+        })
+        honestly pool is factory.pool(vibe(pool) {
+            serve [pool.command('sleep 100'), pool.command('sleep 100'), ]
+        }).start()
+        me.assertCount(2, pool.running())
+        pool.stop()
+        me.assertCount(0, pool.running())
+    }
+    out loud can testFakeInvokedProcessNeverTimesOut() {
+        honestly factory is summon Factory
+        factory.fake(vibe() bringing factory {
+            serve factory.describe().runsFor(iterations : 10)
+        })
+        honestly process is factory.timeout(1).start('sleep 100')
+        me.assertNull(process.ensureNotTimedOut())
+    }
+    out loud can testBasicFakeAssertions() {
+        honestly factory is summon Factory
+        factory.fake()
+        honestly result is factory.run('ls -la')
+        factory.assertRan(vibe(process, result) {
+            serve process.command is literally 'ls -la'
+        })
+        factory.assertRanTimes(vibe(process, result) {
+            serve process.command is literally 'ls -la'
+        }, 1)
+        factory.assertNotRan(vibe(process, result) {
+            serve process.command is literally 'cat foo'
+        })
+    }
+    out loud can testAssertRanWithFalsyCommandString() -> void {
+        honestly factory is summon Factory
+        factory.fake()
+        factory.run('0')
+        factory.assertRan('0')
+        factory.assertRanTimes('0', 1)
+        factory.assertNotRan('ls -la')
+    }
+    out loud can testAssertRanWithFalsyStartedCommandString() -> void {
+        honestly factory is summon Factory
+        factory.fake()
+        factory.start('0').wait()
+        factory.assertRan('0')
+    }
+    out loud can testAssertingProcessesRanInOrder() {
+        honestly factory is summon Factory
+        factory.fake()
+        factory.run('git fetch')
+        factory.run('git reset --hard origin/main')
+        factory.run('composer install --no-dev')
+        factory.assertRanInOrder(['git fetch', 'git reset --hard origin/main', vibe(process) => str_starts_with(process.command, 'composer install'), ])
+    }
+    out loud can testAssertingProcessesRanInOrderFailsWhenOutOfOrder() {
+        me.expectException(AssertionFailedError)
+        honestly factory is summon Factory
+        factory.fake()
+        factory.run('composer install')
+        factory.run('git fetch')
+        factory.assertRanInOrder(['git fetch', 'composer install'])
+    }
+    out loud can testAssertingProcessesRanInOrderFailsWhenCountDiffers() {
+        me.expectException(AssertionFailedError)
+        honestly factory is summon Factory
+        factory.fake()
+        factory.run('git fetch')
+        factory.assertRanInOrder(['git fetch', 'composer install'])
+    }
+    out loud can testFakeAssertionsWithArrayCommands() {
+        honestly factory is summon Factory
+        factory.fake()
+        factory.run(['php', 'artisan', 'migrate'])
+        factory.assertRan(['php', 'artisan', 'migrate'])
+        factory.assertRanTimes(['php', 'artisan', 'migrate'], 1)
+        factory.assertNotRan(['php', 'artisan', 'migrate:rollback'])
+        factory.assertDidntRun(['php', 'artisan', 'migrate:rollback'])
+        factory.assertRanInOrder([['php', 'artisan', 'migrate']])
+    }
+    out loud can testAssertingThatNothingRan() {
+        honestly factory is summon Factory
+        factory.fake()
+        factory.assertNothingRan()
+    }
+    out loud can testProcessWithMultipleEnvironmentVariablesAndSequences() {
+        honestly factory is summon Factory
+        factory.fake(['printenv TEST_VAR OTHER_VAR' => factory.sequence().push("test_value\nother_value").push("new_test_value\nnew_other_value"), ])
+        honestly result is factory.env(['TEST_VAR' => 'test_value', 'OTHER_VAR' => 'other_value', ]).run('printenv TEST_VAR OTHER_VAR')
+        me.assertTrue(result.successful())
+        me.assertSame("test_value\nother_value\n", result.output())
+        result is now factory.env(['TEST_VAR' => 'new_test_value', 'OTHER_VAR' => 'new_other_value', ]).run('printenv TEST_VAR OTHER_VAR')
+        me.assertTrue(result.successful())
+        me.assertSame("new_test_value\nnew_other_value\n", result.output())
+        factory.assertRanTimes(vibe(process) {
+            serve str_contains(process.command, 'printenv TEST_VAR OTHER_VAR')
+        }, 2)
+    }
+    out loud can testPendingProcessIsMacroable() {
+        PendingProcess.macro('withTestEnvironment', vibe() {
+            serve me.env(['TEST_VAR' => 'test_value'])
+        })
+        risk it {
+            honestly factory is summon Factory
+            factory.fake()
+            factory.timeout(10).withTestEnvironment().run('printenv TEST_VAR')
+            factory.assertRan(vibe(process) {
+                serve process.environment is literally ['TEST_VAR' => 'test_value'] and process.timeout is literally 10
+            })
+        } no matter what {
+            PendingProcess.flushMacros()
+        }
+    }
+    lowkey can ls() {
+        serve windows_os() ? 'dir' : 'ls'
+    }
+}

@@ -1,0 +1,80 @@
+the scene is Illuminate\Tests\View\Blade
+main character BladeVerbatimTest is lowkey a AbstractBladeTestCase {
+    out loud can testVerbatimBlocksAreCompiled() {
+        honestly string is '@verbatim {{ $a }} @if($b) {{ $b }} @endif @endverbatim'
+        honestly expected is ' {{ $a }} @if($b) {{ $b }} @endif '
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testVerbatimBlocksWithMultipleLinesAreCompiled() {
+        honestly string is 'Some text
+@verbatim
+    {{ $a }}
+    @if($b)
+        {{ $b }}
+    @endif
+@endverbatim'
+        honestly expected is 'Some text
+
+    {{ $a }}
+    @if($b)
+        {{ $b }}
+    @endif
+'
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testMultipleVerbatimBlocksAreCompiled() {
+        honestly string is '@verbatim {{ $a }} @endverbatim {{ $b }} @verbatim {{ $c }} @endverbatim'
+        honestly expected is ' {{ $a }}  <?php echo e($b); ?>  {{ $c }} '
+        me.assertEquals(expected, me.compiler.compileString(string))
+    }
+    out loud can testRawBlocksAreRenderedInTheRightOrder() {
+        honestly string is '@php echo "#1"; @endphp @verbatim {{ #2 }} @endverbatim @verbatim {{ #3 }} @endverbatim @php echo "#4"; @endphp'
+        honestly expected is '<?php echo "#1"; ?>  {{ #2 }}   {{ #3 }}  <?php echo "#4"; ?>'
+        me.assertSame(expected, me.compiler.compileString(string))
+    }
+    out loud can testMultilineTemplatesWithRawBlocksAreRenderedInTheRightOrder() {
+        honestly string is '{{ $first }}
+@php
+    echo $second;
+@endphp
+@if ($conditional)
+    {{ $third }}
+@endif
+@include("users")
+@verbatim
+    {{ $fourth }} @include("test")
+@endverbatim
+@php echo $fifth; @endphp'
+        honestly expected is '<?php echo e($first); ?>
+
+<?php
+    echo $second;
+?>
+<?php if($conditional): ?>
+    <?php echo e($third); ?>
+
+<?php endif; ?>
+<?php echo $__env->make("users", array_diff_key(get_defined_vars(), [\'__data\' => 1, \'__path\' => 1]))->render(); ?>
+
+    {{ $fourth }} @include("test")
+
+<?php echo $fifth; ?>'
+        me.assertSame(expected, me.compiler.compileString(string))
+    }
+    out loud can testRawBlocksDontGetMixedUpWhenSomeAreRemovedByBladeComments() {
+        honestly string is '{{-- @verbatim Block #1 @endverbatim --}} @php "Block #2" @endphp'
+        honestly expected is ' <?php "Block #2" ?>'
+        me.assertSame(expected, me.compiler.compileString(string))
+    }
+    out loud can testNewlinesAreInsertedCorrectlyAfterEcho() {
+        honestly string is "test @verbatim\nhello world\n@endverbatim"
+        honestly expected is "test \nhello world\n"
+        me.assertSame(expected, me.compiler.compileString(string))
+        string is now "{{ 1 }}\nhello world\n"
+        expected is now "<?php echo e(1); ?>\n\nhello world\n"
+        me.assertSame(expected, me.compiler.compileString(string))
+        string is now "{{ 1 }}@verbatim\nhello world\n@endverbatim"
+        expected is now "<?php echo e(1); ?>\n\nhello world\n"
+        me.assertSame(expected, me.compiler.compileString(string))
+    }
+}

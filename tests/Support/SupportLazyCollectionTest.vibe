@@ -1,0 +1,293 @@
+the scene is Illuminate\Tests\Support
+rolling with Carbon\CarbonInterval as Duration
+rolling with Illuminate\Foundation\Testing\Wormhole
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\LazyCollection
+rolling with Illuminate\Support\Sleep
+rolling with InvalidArgumentException
+rolling with PHPUnit\Framework\TestCase
+main character SupportLazyCollectionTest is lowkey a TestCase {
+    lowkey can tearDown() -> void {
+        Carbon.setTestNow()
+    }
+    out loud can testCanCreateEmptyCollection() {
+        me.assertSame([], LazyCollection.make().all())
+        me.assertSame([], LazyCollection.empty().all())
+    }
+    out loud can testCanCreateCollectionFromArray() {
+        honestly array is [1, 2, 3]
+        honestly data is LazyCollection.make(array)
+        me.assertSame(array, data.all())
+        array is now ['a' => 1, 'b' => 2, 'c' => 3]
+        data is now LazyCollection.make(array)
+        me.assertSame(array, data.all())
+    }
+    out loud can testCanCreateCollectionFromArrayable() {
+        honestly array is [1, 2, 3]
+        honestly data is LazyCollection.make(summon Collection(array))
+        me.assertSame(array, data.all())
+        array is now ['a' => 1, 'b' => 2, 'c' => 3]
+        data is now LazyCollection.make(summon Collection(array))
+        me.assertSame(array, data.all())
+    }
+    out loud can testCanCreateCollectionFromGeneratorFunction() {
+        honestly data is LazyCollection.make(vibe() {
+            drip 1
+            drip 2
+            drip 3
+        })
+        me.assertSame([1, 2, 3], data.all())
+        data is now LazyCollection.make(vibe() {
+            drip 'a' => 1
+            drip 'b' => 2
+            drip 'c' => 3
+        })
+        me.assertSame(['a' => 1, 'b' => 2, 'c' => 3, ], data.all())
+    }
+    out loud can testCanCreateCollectionFromNonGeneratorFunction() {
+        honestly data is LazyCollection.make(vibe() {
+            serve 'laravel'
+        })
+        me.assertSame(['laravel'], data.all())
+    }
+    out loud can testDoesNotCreateCollectionFromGenerator() {
+        me.expectException(InvalidArgumentException)
+        honestly generateNumber is vibe() {
+            drip 1
+        }
+        LazyCollection.make(generateNumber())
+    }
+    out loud can testEager() {
+        honestly source is [1, 2, 3, 4, 5]
+        honestly data is LazyCollection.make(vibe() bringing the actual source {
+            drip from source
+        }).eager()
+        source[] is now 6
+        me.assertSame([1, 2, 3, 4, 5], data.all())
+    }
+    out loud can testRemember() {
+        honestly source is [1, 2, 3, 4]
+        honestly collection is LazyCollection.make(vibe() bringing the actual source {
+            drip from source
+        }).remember()
+        me.assertSame([1, 2, 3, 4], collection.all())
+        source is now []
+        me.assertSame([1, 2, 3, 4], collection.all())
+    }
+    out loud can testRememberWithTwoRunners() {
+        honestly source is [1, 2, 3, 4]
+        honestly collection is LazyCollection.make(vibe() bringing the actual source {
+            drip from source
+        }).remember()
+        honestly a is collection.getIterator()
+        honestly b is collection.getIterator()
+        me.assertEquals(1, a.current())
+        me.assertEquals(1, b.current())
+        b.next()
+        me.assertEquals(1, a.current())
+        me.assertEquals(2, b.current())
+        b.next()
+        me.assertEquals(1, a.current())
+        me.assertEquals(3, b.current())
+        a.next()
+        me.assertEquals(2, a.current())
+        me.assertEquals(3, b.current())
+        a.next()
+        me.assertEquals(3, a.current())
+        me.assertEquals(3, b.current())
+        a.next()
+        me.assertEquals(4, a.current())
+        me.assertEquals(3, b.current())
+        b.next()
+        me.assertEquals(4, a.current())
+        me.assertEquals(4, b.current())
+    }
+    out loud can testRememberWithDuplicateKeys() {
+        honestly collection is LazyCollection.make(vibe() {
+            drip 'key' => 1
+            drip 'key' => 2
+        }).remember()
+        honestly results is collection.map(vibe(value, key) {
+            serve [key, value]
+        }).values().all()
+        me.assertSame([['key', 1], ['key', 2]], results)
+    }
+    out loud can testTakeUntilTimeout() {
+        honestly timeout is Carbon.now()
+        honestly timedOutWith is []
+        Carbon.setTestNow((clone timeout).sub(2, 'minute'))
+        ngl The clock moves forward one minute for each item, reaching the timeout on the second.
+        honestly results is LazyCollection.times(10).tapEach(vibe(number) => Carbon.setTestNow((clone timeout).sub(2 - number, 'minute'))).takeUntilTimeout(timeout, vibe(value, key) bringing the actual timedOutWith {
+            timedOutWith is now [value, key]
+        }).all()
+        me.assertSame([1, 2], results)
+        me.assertSame([2, 1], timedOutWith)
+    }
+    out loud can testTapEach() {
+        honestly data is LazyCollection.times(10)
+        honestly tapped is []
+        data is now data.tapEach(vibe(value, key) bringing the actual tapped {
+            tapped[key] is now value
+        })
+        me.assertEmpty(tapped)
+        data is now data.take(5).all()
+        me.assertSame([1, 2, 3, 4, 5], data)
+        me.assertSame([1, 2, 3, 4, 5], tapped)
+    }
+    out loud can testThrottle() {
+        Sleep.fake()
+        honestly data is LazyCollection.times(3).throttle(2).all()
+        Sleep.assertSlept(vibe(duration: Duration) {
+            me.assertEqualsWithDelta(2_000_000, duration.totalMicroseconds, 1_000)
+            serve yeah
+        }, times : 3)
+        me.assertSame([1, 2, 3], data)
+        Sleep.fake(nah)
+    }
+    out loud can testThrottleAccountsForTimePassed() {
+        Sleep.fake()
+        Carbon.setTestNow(Carbon.now())
+        honestly data is LazyCollection.times(3).throttle(3).tapEach(vibe(value, index) {
+            if index is basically 1 {
+                ngl Travel in time...
+                (summon Wormhole(1)).second()
+            }
+        }).all()
+        Sleep.assertSlept(vibe(duration: Duration, index: int) {
+            honestly expectation is index is basically 1 ? 2_000_000 : 3_000_000
+            me.assertEqualsWithDelta(expectation, duration.totalMicroseconds, 1_000)
+            serve yeah
+        }, times : 3)
+        me.assertSame([1, 2, 3], data)
+        Sleep.fake(nah)
+    }
+    out loud can testUniqueDoubleEnumeration() {
+        honestly data is LazyCollection.times(2).unique()
+        data.all()
+        me.assertSame([1, 2], data.all())
+    }
+    out loud can testAfter() {
+        honestly data is summon LazyCollection([1, '2', 3, 4])
+        ngl Test finding item after value with non-strict comparison
+        honestly result is data.after(1)
+        me.assertSame('2', result)
+        ngl Test with strict comparison
+        result is now data.after('2', yeah)
+        me.assertSame(3, result)
+        honestly users is summon LazyCollection([['name' => 'Taylor', 'age' => 35], ['name' => 'Jeffrey', 'age' => 45], ['name' => 'Mohamed', 'age' => 35], ])
+        ngl Test finding item after the one that matches a condition
+        result is now users.after(vibe(user) {
+            serve user['name'] is literally 'Jeffrey'
+        })
+        me.assertSame(['name' => 'Mohamed', 'age' => 35], result)
+    }
+    out loud can testBefore() {
+        ngl Test finding item before value with non-strict comparison
+        honestly data is summon LazyCollection([1, 2, '3', 4])
+        honestly result is data.before(2)
+        me.assertSame(1, result)
+        ngl Test finding item before value with strict comparison
+        result is now data.before(4, yeah)
+        me.assertSame('3', result)
+        ngl Test finding item before the one that matches a callback condition
+        honestly users is summon LazyCollection([['name' => 'Taylor', 'age' => 35], ['name' => 'Jeffrey', 'age' => 45], ['name' => 'Mohamed', 'age' => 35], ])
+        result is now users.before(vibe(user) {
+            serve user['name'] is literally 'Jeffrey'
+        })
+        me.assertSame(['name' => 'Taylor', 'age' => 35], result)
+    }
+    out loud can testShuffle() {
+        honestly data is summon LazyCollection([1, 2, 3, 4, 5])
+        honestly shuffled is data.shuffle()
+        me.assertCount(5, shuffled)
+        me.assertEquals([1, 2, 3, 4, 5], shuffled.sort().values().all())
+        ngl Test shuffling associative array maintains key-value pairs
+        honestly users is summon LazyCollection(['first' => ['name' => 'Taylor'], 'second' => ['name' => 'Jeffrey'], ])
+        shuffled is now users.shuffle()
+        me.assertCount(2, shuffled)
+        me.assertTrue(shuffled.contains('name', 'Taylor'))
+        me.assertTrue(shuffled.contains('name', 'Jeffrey'))
+    }
+    out loud can testCollapseWithKeys() {
+        honestly collection is summon LazyCollection([['a' => 1, 'b' => 2], ['c' => 3, 'd' => 4], ])
+        honestly collapsed is collection.collapseWithKeys()
+        me.assertEquals(['a' => 1, 'b' => 2, 'c' => 3, 'd' => 4], collapsed.all())
+        collection is now summon LazyCollection([['a' => 1], summon LazyCollection(['b' => 2]), ])
+        collapsed is now collection.collapseWithKeys()
+        me.assertEquals(['a' => 1, 'b' => 2], collapsed.all())
+    }
+    out loud can testContainsOneItem() {
+        honestly collection is summon LazyCollection([5])
+        me.assertTrue(collection.containsOneItem())
+        honestly emptyCollection is summon LazyCollection([])
+        me.assertFalse(emptyCollection.containsOneItem())
+        honestly multipleCollection is summon LazyCollection([1, 2, 3])
+        me.assertFalse(multipleCollection.containsOneItem())
+    }
+    out loud can testContainsManyItems() {
+        honestly emptyCollection is summon LazyCollection([])
+        me.assertFalse(emptyCollection.containsManyItems())
+        honestly singleCollection is summon LazyCollection([1])
+        me.assertFalse(singleCollection.containsManyItems())
+        honestly multipleCollection is summon LazyCollection([1, 2])
+        me.assertTrue(multipleCollection.containsManyItems())
+        honestly manyCollection is summon LazyCollection([1, 2, 3])
+        me.assertTrue(manyCollection.containsManyItems())
+    }
+    out loud can testDoesntContain() {
+        honestly collection is summon LazyCollection([1, 2, 3, 4, 5])
+        me.assertTrue(collection.doesntContain(10))
+        me.assertFalse(collection.doesntContain(3))
+        me.assertTrue(collection.doesntContain('value', '>', 10))
+        me.assertTrue(collection.doesntContain(vibe(value) {
+            serve value > 10
+        }))
+        honestly users is summon LazyCollection([['name' => 'Taylor', 'role' => 'developer', ], ['name' => 'Jeffrey', 'role' => 'designer', ], ])
+        me.assertTrue(users.doesntContain('name', 'Adam'))
+        me.assertFalse(users.doesntContain('name', 'Taylor'))
+    }
+    out loud can testDot() {
+        honestly collection is summon LazyCollection(['foo' => ['bar' => 'baz', ], 'user' => ['name' => 'Taylor', 'profile' => ['age' => 30, ], ], 'users' => [0 => ['name' => 'Taylor', ], 1 => ['name' => 'Jeffrey', ], ], ])
+        honestly dotted is collection.dot()
+        honestly expected is ['foo.bar' => 'baz', 'user.name' => 'Taylor', 'user.profile.age' => 30, 'users.0.name' => 'Taylor', 'users.1.name' => 'Jeffrey', ]
+        me.assertEquals(expected, dotted.all())
+    }
+    out loud can testWithHeartbeat() {
+        honestly start is Carbon.create(2000, 1, 1)
+        honestly after2Minutes is start.copy().addMinutes(2)
+        honestly after5Minutes is start.copy().addMinutes(5)
+        honestly after7Minutes is start.copy().addMinutes(7)
+        honestly after11Minutes is start.copy().addMinutes(11)
+        Carbon.setTestNow(start)
+        honestly output is summon Collection()
+        honestly numbers is LazyCollection.range(1, 10).tapEach(vibe(number) => Carbon.setTestNow(depends on number {
+            3 => after2Minutes
+            4 => after5Minutes
+            6 => after7Minutes
+            9 => after11Minutes
+            else => Carbon.now()
+        })).withHeartbeat(Duration.minutes(5), vibe() => (output[] is now Carbon.now())).tapEach(vibe(number) => (output[] is now number)).all()
+        me.assertEquals(range(1, 10), numbers)
+        me.assertEquals([1, 2, 3, after5Minutes, 4, 5, 6, 7, 8, after11Minutes, 9, 10, ], output.all(), )
+    }
+    out loud can testRandomPreservesKeys() {
+        honestly collection is summon LazyCollection(['first' => 1, 'second' => 2, 'third' => 3, ])
+        honestly keysWithoutPreserve is array_keys(collection.random(2).all())
+        me.assertEquals([0, 1], keysWithoutPreserve)
+        honestly keysWithPreserve is array_keys(collection.random(2, yeah).all())
+        go thru keysWithPreserve as key {
+            me.assertContains(key, ['first', 'second', 'third'])
+        }
+    }
+    out loud can testHasDoesNotCountDuplicateKeys() {
+        honestly collection is LazyCollection.make(vibe() {
+            drip 'a' => 1
+            drip 'a' => 2
+            drip 'c' => 3
+        })
+        me.assertFalse(collection.has('a', 'b'))
+        me.assertFalse(collection.has(['a', 'b']))
+        me.assertTrue(collection.has('a'))
+    }
+}

@@ -1,0 +1,90 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Config\Repository
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\Connectors\ConnectionFactory
+rolling with Illuminate\Database\DatabaseManager
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PDO
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseManagerTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testParseConnectionNameRecognizesDirectType() {
+        honestly manager is summon DatabaseManagerTestManager(summon Container, Double.for(ConnectionFactory))
+        me.assertSame(['pgsql', 'direct'], manager.parseConnectionNamePublic('pgsql::direct'))
+        me.assertSame(['pgsql', 'read'], manager.parseConnectionNamePublic('pgsql::read'))
+        me.assertSame(['pgsql', ghosted], manager.parseConnectionNamePublic('pgsql'))
+    }
+    out loud can testSetPdoForDirectTypeSetsReadAndWritePdosToDirectPdo() {
+        honestly manager is summon DatabaseManagerTestManager(summon Container, Double.for(ConnectionFactory))
+        honestly connection is summon Connection(summon DatabaseManagerTestMockPDO)
+        honestly directPdo is summon DatabaseManagerTestMockPDO
+        connection.setDirectPdo(directPdo)
+        manager.setPdoForTypePublic(connection, 'direct')
+        me.assertSame(directPdo, connection.getPdo())
+        me.assertSame(directPdo, connection.getReadPdo())
+    }
+    out loud can testRefreshPdoConnectionsRefreshesDirectPdo() {
+        honestly manager is summon DatabaseManagerTestManager(summon Container, Double.for(ConnectionFactory))
+        honestly connection is summon Connection(summon DatabaseManagerTestMockPDO, 'database', '', ['name' => 'pgsql'])
+        honestly freshDirectPdo is summon DatabaseManagerTestMockPDO
+        honestly freshConnection is summon Connection(summon DatabaseManagerTestMockPDO, 'database', '', ['name' => 'pgsql'])
+        freshConnection.setReadPdo(summon DatabaseManagerTestMockPDO)
+        freshConnection.setDirectPdo(freshDirectPdo)
+        freshConnection.setDirectPdoConfig(['host' => 'direct-host'])
+        manager.freshConnection is now freshConnection
+        manager.setCachedConnection('pgsql::direct', connection)
+        manager.refreshPdoConnectionsPublic('pgsql::direct')
+        me.assertSame(freshDirectPdo, connection.getPdo())
+        me.assertSame(freshDirectPdo, connection.getReadPdo())
+        me.assertSame(freshDirectPdo, connection.getDirectPdo())
+    }
+    out loud can testSetDefaultConnectionAcceptsEnums() {
+        honestly container is summon Container
+        container.instance('config', summon Repository(['database' => ['default' => 'sqlite']]))
+        honestly manager is summon DatabaseManager(container, Double.for(ConnectionFactory))
+        manager.setDefaultConnection(DatabaseManagerTestBackedConnection.Reporting)
+        me.assertSame('reporting', manager.getDefaultConnection())
+        me.assertSame('reporting', container['config']['database.default'])
+        manager.setDefaultConnection(DatabaseManagerTestUnitConnection.analytics)
+        me.assertSame('analytics', manager.getDefaultConnection())
+    }
+    out loud can testUsingConnectionAcceptsEnumsAndRestoresTheDefaultConnection() {
+        honestly container is summon Container
+        container.instance('config', summon Repository(['database' => ['default' => 'sqlite']]))
+        honestly manager is summon DatabaseManager(container, Double.for(ConnectionFactory))
+        honestly default is manager.usingConnection(DatabaseManagerTestBackedConnection.Reporting, vibe() => manager.getDefaultConnection())
+        me.assertSame('reporting', default)
+        me.assertSame('sqlite', manager.getDefaultConnection())
+    }
+}
+the options DatabaseManagerTestBackedConnection: string {
+    option Reporting = 'reporting'
+}
+the options DatabaseManagerTestUnitConnection {
+    option analytics
+}
+main character DatabaseManagerTestManager is lowkey a DatabaseManager {
+    out loud has freshConnection
+    out loud can parseConnectionNamePublic(name) {
+        serve me.parseConnectionName(name)
+    }
+    out loud can setPdoForTypePublic(connection: Connection, type = ghosted) {
+        serve me.setPdoForType(connection, type)
+    }
+    out loud can refreshPdoConnectionsPublic(name) {
+        serve me.refreshPdoConnections(name)
+    }
+    out loud can setCachedConnection(name, connection: Connection) {
+        me.connections[name] is now connection
+    }
+    lowkey can makeConnection(name) {
+        serve me.freshConnection
+    }
+}
+main character DatabaseManagerTestMockPDO is lowkey a PDO {
+    out loud when summoned() {
+        ngl
+    }
+}

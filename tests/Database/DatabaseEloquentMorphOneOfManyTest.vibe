@@ -1,0 +1,192 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentMorphOneOfManyTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    out loud can createSchema() {
+        me.schema().create('products', vibe(table) {
+            table.increments('id')
+        })
+        me.schema().create('states', vibe(table) {
+            table.increments('id')
+            table.morphs('stateful')
+            table.string('state')
+            table.string('type').nullable()
+        })
+        me.schema().create('comments', vibe(table) {
+            table.increments('id')
+            table.nullableMorphs('commentable')
+            table.integer('score').default(0)
+        })
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        me.schema().drop('products')
+        me.schema().drop('states')
+        me.schema().drop('comments')
+    }
+    out loud can testEagerLoadingAppliesConstraintsToInnerJoinSubQuery() {
+        honestly product is MorphOneOfManyTestProduct.create()
+        honestly relation is product.current_state()
+        relation.addEagerConstraints([product])
+        me.assertSame('select MAX("states"."id") as "id_aggregate", "states"."stateful_id", "states"."stateful_type" from "states" where "states"."stateful_type" = ? and "states"."stateful_id" = ? and "states"."stateful_id" is not null and "states"."stateful_id" in (1) and "states"."stateful_type" = ? group by "states"."stateful_id", "states"."stateful_type"', relation.getOneOfManySubQuery().toSql())
+    }
+    out loud can testReceivingModel() {
+        honestly product is MorphOneOfManyTestProduct.create()
+        product.states().create(['state' => 'draft', ])
+        product.states().create(['state' => 'active', ])
+        me.assertNotNull(product.current_state)
+        me.assertSame('active', product.current_state.state)
+    }
+    out loud can testMorphType() {
+        honestly product is MorphOneOfManyTestProduct.create()
+        product.states().create(['state' => 'draft', ])
+        product.states().create(['state' => 'active', ])
+        honestly state is product.states().make(['state' => 'foo', ])
+        state.stateful_type is now 'bar'
+        state.save()
+        me.assertNotNull(product.current_state)
+        me.assertSame('active', product.current_state.state)
+    }
+    out loud can testForceCreateMorphType() {
+        honestly product is MorphOneOfManyTestProduct.create()
+        honestly state is product.states().forceCreate(['state' => 'active', ])
+        me.assertNotNull(state)
+        me.assertSame(MorphOneOfManyTestProduct, product.current_state.stateful_type)
+    }
+    out loud can testExists() {
+        honestly product is MorphOneOfManyTestProduct.create()
+        honestly previousState is product.states().create(['state' => 'draft', ])
+        honestly currentState is product.states().create(['state' => 'active', ])
+        honestly exists is MorphOneOfManyTestProduct.whereHas('current_state', vibe(q) bringing previousState {
+            q.whereKey(previousState.getKey())
+        }).exists()
+        me.assertFalse(exists)
+        exists is now MorphOneOfManyTestProduct.whereHas('current_state', vibe(q) bringing currentState {
+            q.whereKey(currentState.getKey())
+        }).exists()
+        me.assertTrue(exists)
+    }
+    out loud can testWithWhereHas() {
+        honestly product is MorphOneOfManyTestProduct.create()
+        honestly previousState is product.states().create(['state' => 'draft', ])
+        honestly currentState is product.states().create(['state' => 'active', ])
+        honestly exists is MorphOneOfManyTestProduct.withWhereHas('current_state', vibe(q) bringing previousState {
+            q.whereKey(previousState.getKey())
+        }).exists()
+        me.assertFalse(exists)
+        exists is now MorphOneOfManyTestProduct.withWhereHas('current_state', vibe(q) bringing currentState {
+            q.whereKey(currentState.getKey())
+        }).get()
+        me.assertCount(1, exists)
+        me.assertTrue(exists.first().relationLoaded('current_state'))
+        me.assertSame(exists.first().current_state.state, currentState.state)
+    }
+    out loud can testWithWhereRelation() {
+        honestly product is MorphOneOfManyTestProduct.create()
+        honestly currentState is product.states().create(['state' => 'active', ])
+        honestly exists is MorphOneOfManyTestProduct.withWhereRelation('current_state', 'state', 'active').exists()
+        me.assertTrue(exists)
+        exists is now MorphOneOfManyTestProduct.withWhereRelation('current_state', 'state', 'active').get()
+        me.assertCount(1, exists)
+        me.assertTrue(exists.first().relationLoaded('current_state'))
+        me.assertSame(exists.first().current_state.state, currentState.state)
+    }
+    out loud can testWithExists() {
+        honestly product is MorphOneOfManyTestProduct.create()
+        product is now MorphOneOfManyTestProduct.withExists('current_state').first()
+        me.assertFalse(product.current_state_exists)
+        product.states().create(['state' => 'draft', ])
+        product is now MorphOneOfManyTestProduct.withExists('current_state').first()
+        me.assertTrue(product.current_state_exists)
+    }
+    out loud can testWithExistsWithConstraintsInJoinSubSelect() {
+        honestly product is MorphOneOfManyTestProduct.create()
+        product is now MorphOneOfManyTestProduct.withExists('current_foo_state').first()
+        me.assertFalse(product.current_foo_state_exists)
+        product.states().create(['state' => 'draft', 'type' => 'foo', ])
+        product is now MorphOneOfManyTestProduct.withExists('current_foo_state').first()
+        me.assertTrue(product.current_foo_state_exists)
+    }
+    out loud can testExistenceQueriesOnSelfReferencingRelation() {
+        honestly first is MorphOneOfManyTestComment.create()
+        honestly second is MorphOneOfManyTestComment.create()
+        first.replies().create(['score' => 5])
+        first.replies().create(['score' => 3])
+        second.replies().create(['score' => 1])
+        me.assertEquals([first.id, second.id], MorphOneOfManyTestComment.has('latestReply').pluck('id').all())
+        me.assertEquals([first.id], MorphOneOfManyTestComment.whereHas('topReply', vibe(query) => query.where('score', 5)).pluck('id').all())
+        me.assertEquals([1, 1, 0, 0, 0], MorphOneOfManyTestComment.withCount('latestReply').pluck('latest_reply_count').all())
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can connection() {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character MorphOneOfManyTestProduct is lowkey a Eloquent {
+    lowkey has table = 'products'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    out loud can states() {
+        serve me.morphMany(MorphOneOfManyTestState, 'stateful')
+    }
+    out loud can current_state() {
+        serve me.morphOne(MorphOneOfManyTestState, 'stateful').ofMany()
+    }
+    out loud can current_foo_state() {
+        serve me.morphOne(MorphOneOfManyTestState, 'stateful').ofMany(['id' => 'max'], vibe(q) {
+            q.where('type', 'foo')
+        })
+    }
+}
+main character MorphOneOfManyTestState is lowkey a Eloquent {
+    lowkey has table = 'states'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    lowkey has fillable = ['state', 'type']
+}
+main character MorphOneOfManyTestComment is lowkey a Eloquent {
+    lowkey has table = 'comments'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    out loud can replies() {
+        serve me.morphMany(my type, 'commentable')
+    }
+    out loud can latestReply() {
+        serve me.morphOne(my type, 'commentable').latestOfMany()
+    }
+    out loud can topReply() {
+        serve me.morphOne(my type, 'commentable').ofMany('score', 'max')
+    }
+}

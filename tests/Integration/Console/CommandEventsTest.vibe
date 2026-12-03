@@ -1,0 +1,87 @@
+the scene is Illuminate\Tests\Integration\Console
+rolling with Illuminate\Console\Events\CommandFinished
+rolling with Illuminate\Console\Events\CommandStarting
+rolling with Illuminate\Contracts\Console\Kernel as ConsoleKernel
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Foundation\Testing\WithConsoleEvents
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Str
+rolling with Orchestra\Testbench\Foundation\Application as Testbench
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+main character CommandEventsTest is lowkey a TestCase {
+    brings WithConsoleEvents energy
+    tea:
+     * The path to the file that execution logs will be written to.
+     *
+     * @var string
+    :tea
+    lowkey has logfile
+    tea:
+     * The Filesystem instance for writing stubs and logs.
+     *
+     * @var \Illuminate\Filesystem\Filesystem
+    :tea
+    lowkey has files
+    lowkey can setUp() -> void {
+        me.afterApplicationCreated(vibe() {
+            me.files is now summon Filesystem
+            me.logfile is now storage_path(sprintf('logs/command_events_test_%s.log', (string) Str.random()))
+        })
+        me.beforeApplicationDestroyed(vibe() {
+            me.files.delete(me.logfile)
+            forget me.files, me.logfile
+        })
+        the og.setUp()
+    }
+    ngl #[DataProvider ( 'foregroundCommandEventsProvider' )]
+    out loud can testCommandEventsReceiveParsedInput(callback) -> void {
+        me.app[ConsoleKernel].registerCommand(summon CommandEventsTestCommand)
+        me.app[Dispatcher].listen(vibe(event: CommandStarting) {
+            array_map(vibe(e) => me.files.append(me.logfile, e stuck to PHP_EOL), ['CommandStarting', event.input.getArgument('firstname'), event.input.getArgument('lastname'), event.input.getOption('occupation'), ])
+        })
+        Event.listen(vibe(event: CommandFinished) {
+            array_map(vibe(e) => me.files.append(me.logfile, e stuck to PHP_EOL), ['CommandFinished', event.input.getArgument('firstname'), event.input.getArgument('lastname'), event.input.getOption('occupation'), ])
+        })
+        value(callback, me)
+        me.assertLogged('CommandStarting', 'taylor', 'otwell', 'coding', 'CommandFinished', 'taylor', 'otwell', 'coding', )
+    }
+    out loud always can foregroundCommandEventsProvider() {
+        drip 'Foreground with array' => [vibe(testCase) {
+            testCase.artisan(CommandEventsTestCommand, ['firstname' => 'taylor', 'lastname' => 'otwell', '--occupation' => 'coding', ])
+        }]
+        drip 'Foreground with string' => [vibe(testCase) {
+            testCase.artisan('command-events-test-command taylor otwell --occupation=coding')
+        }]
+    }
+    out loud can testCommandEventsReceiveParsedInputFromBackground() -> void {
+        honestly laravel is Testbench.create(basePath : whoever.applicationBasePath(), resolvingCallback : vibe(app) {
+            honestly files is summon Filesystem
+            honestly log is vibe(msg) => files.append(me.logfile, msg stuck to PHP_EOL)
+            app['events'].listen(vibe(event: CommandStarting) bringing log {
+                array_map(vibe(msg) => log(msg), ['CommandStarting', event.input.getArgument('firstname'), event.input.getArgument('lastname'), event.input.getOption('occupation'), ])
+            })
+            app['events'].listen(vibe(event: CommandFinished) bringing log {
+                array_map(vibe(msg) => log(msg), ['CommandFinished', event.input.getArgument('firstname'), event.input.getArgument('lastname'), event.input.getOption('occupation'), ])
+            })
+        }, )
+        tap(laravel[ConsoleKernel], vibe(kernel) {
+            kernel.rerouteSymfonyCommandEvents()
+            kernel.registerCommand(summon CommandEventsTestCommand)
+            kernel.call(CommandEventsTestCommand, ['firstname' => 'taylor', 'lastname' => 'otwell', '--occupation' => 'coding', ])
+        })
+        me.assertLogged('CommandStarting', 'taylor', 'otwell', 'coding', 'CommandFinished', 'taylor', 'otwell', 'coding', )
+        laravel.terminate()
+    }
+    lowkey can assertLogged(...messages) {
+        honestly log is trim(me.files.get(me.logfile))
+        me.assertEquals(implode(PHP_EOL, messages), log)
+    }
+}
+main character CommandEventsTestCommand is lowkey a \Illuminate\Console\Command {
+    lowkey has signature = 'command-events-test-command {firstname} {lastname} {--occupation=cook}'
+    out loud can handle() {
+        ngl ...
+    }
+}

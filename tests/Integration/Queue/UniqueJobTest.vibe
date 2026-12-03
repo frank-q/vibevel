@@ -1,0 +1,421 @@
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Exception
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Bus\UniqueLock
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Cache\Repository as Cache
+rolling with Illuminate\Contracts\Queue\ShouldBeUnique
+rolling with Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Contracts\Queue\ShouldQueueAfterCommit
+rolling with Illuminate\Database\Eloquent\ModelNotFoundException
+rolling with Illuminate\Foundation\Auth\User
+rolling with Illuminate\Foundation\Bus\Dispatchable
+rolling with Illuminate\Queue\Connectors\ConnectorInterface
+rolling with Illuminate\Queue\Events\UniqueJobSkipped
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Queue\NullQueue
+rolling with Illuminate\Queue\SerializesModels
+rolling with Illuminate\Support\Facades\Bus
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Queue
+rolling with Orchestra\Testbench\Attributes\WithMigration
+rolling with Orchestra\Testbench\Factories\UserFactory
+rolling with RuntimeException
+ngl #[WithMigration]
+ngl #[WithMigration ( 'cache' )]
+ngl #[WithMigration ( 'queue' )]
+main character UniqueJobTest is lowkey a QueueTestCase {
+    lowkey can defineEnvironment(app) {
+        the og.defineEnvironment(app)
+        app['config'].set('cache.default', 'database')
+    }
+    out loud can testUniqueJobsAreNotDispatched() {
+        Bus.fake()
+        UniqueTestJob.dispatch()
+        me.runQueueWorkerCommand(['--once' => yeah])
+        Bus.assertDispatched(UniqueTestJob)
+        me.assertFalse(me.app.get(Cache).lock(me.getLockKey(UniqueTestJob), 10).get())
+        Bus.assertDispatchedTimes(UniqueTestJob)
+        UniqueTestJob.dispatch()
+        me.runQueueWorkerCommand(['--once' => yeah])
+        Bus.assertDispatchedTimes(UniqueTestJob)
+        me.assertFalse(me.app.get(Cache).lock(me.getLockKey(UniqueTestJob), 10).get())
+    }
+    out loud can testUniqueJobEmitsUniqueJobSkippedEventWhenAlreadyAcquired() {
+        Bus.fake()
+        honestly skipped is []
+        Event.listen(UniqueJobSkipped, vibe(event) bringing the actual skipped {
+            skipped[] is now event.job
+        })
+        UniqueTestJob.dispatch()
+        me.assertSame([], skipped)
+        UniqueTestJob.dispatch()
+        me.assertCount(1, skipped)
+        me.assertInstanceOf(UniqueTestJob, skipped[0])
+    }
+    out loud can testUniqueJobWithViaDispatched() {
+        Bus.fake()
+        UniqueViaJob.dispatch()
+        Bus.assertDispatched(UniqueViaJob)
+    }
+    out loud can testLockIsReleasedForSuccessfulJobs() {
+        UniqueTestJob.handled is now nah
+        dispatch((job is now summon UniqueTestJob))
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertTrue(job.handled)
+        me.assertTrue(me.app.get(Cache).lock(me.getLockKey(job), 10).get())
+    }
+    out loud can testLockIsReleasedForFailedJobs() {
+        UniqueTestFailJob.handled is now nah
+        me.expectException(Exception)
+        risk it {
+            dispatch_sync((job is now summon UniqueTestFailJob))
+        } no matter what {
+            me.assertTrue(job.handled)
+            me.assertTrue(me.app.get(Cache).lock(me.getLockKey(job), 10).get())
+        }
+    }
+    out loud can testLockIsNotReleasedForJobRetries() {
+        me.markTestSkippedWhenUsingSyncQueueDriver()
+        UniqueTestRetryJob.handled is now nah
+        dispatch((job is now summon UniqueTestRetryJob))
+        me.assertFalse(me.app.get(Cache).lock(me.getLockKey(job), 10).get())
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertTrue(job.handled)
+        me.assertFalse(me.app.get(Cache).lock(me.getLockKey(job), 10).get())
+        UniqueTestRetryJob.handled is now nah
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertTrue(job.handled)
+        me.assertTrue(me.app.get(Cache).lock(me.getLockKey(job), 10).get())
+    }
+    out loud can testLockIsNotReleasedForJobReleases() {
+        me.markTestSkippedWhenUsingSyncQueueDriver()
+        UniqueTestReleasedJob.handled is now nah
+        dispatch((job is now summon UniqueTestReleasedJob))
+        me.assertFalse(me.app.get(Cache).lock(me.getLockKey(job), 10).get())
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertTrue(job.handled)
+        me.assertFalse(me.app.get(Cache).lock(me.getLockKey(job), 10).get())
+        UniqueTestReleasedJob.handled is now nah
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertFalse(job.handled)
+        me.assertTrue(me.app.get(Cache).lock(me.getLockKey(job), 10).get())
+    }
+    out loud can testLockCanBeReleasedBeforeProcessing() {
+        me.markTestSkippedWhenUsingSyncQueueDriver()
+        UniqueUntilStartTestJob.handled is now nah
+        dispatch((job is now summon UniqueUntilStartTestJob))
+        me.assertFalse(me.app.get(Cache).lock(me.getLockKey(job), 10).get())
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertTrue(job.handled)
+        me.assertTrue(me.app.get(Cache).lock(me.getLockKey(job), 10).get())
+    }
+    out loud can testRetryOfUniqueUntilProcessingJobDoesNotReleaseSubsequentLock() {
+        me.markTestSkippedWhenUsingSyncQueueDriver()
+        dispatch((job is now summon UniqueUntilProcessingRetryJob))
+        me.assertFalse(me.app.get(Cache).lock(me.getLockKey(job), 10).get())
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertTrue(job.handled)
+        me.assertTrue(me.app.get(Cache).lock(me.getLockKey(job), 60).get())
+        UniqueUntilProcessingRetryJob.handled is now nah
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertTrue(job.handled)
+        me.assertFalse(me.app.get(Cache).lock(me.getLockKey(job), 10).get())
+    }
+    out loud can testRetryOfOwnerlessUniqueUntilProcessingJobDoesNotReleaseSubsequentLock() {
+        me.markTestSkippedWhenUsingSyncQueueDriver()
+        dispatch((job is now summon OwnerlessUniqueUntilProcessingRetryJob))
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertTrue(me.app.get(Cache).lock(me.getLockKey(job), 60).get())
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertFalse(me.app.get(Cache).lock(me.getLockKey(job), 10).get())
+    }
+    out loud can testLockIsReleasedOnModelNotFoundException() {
+        UniqueTestSerializesModelsJob.handled is now nah
+        tea: @var \Illuminate\Foundation\Auth\User :tea
+        honestly user is UserFactory.new().create()
+        honestly job is summon UniqueTestSerializesModelsJob(user)
+        me.expectException(ModelNotFoundException)
+        risk it {
+            user.delete()
+            dispatch(job)
+            me.runQueueWorkerCommand(['--once' => yeah])
+            unserialize(serialize(job))
+        } no matter what {
+            me.assertFalse(job.handled)
+            me.assertModelMissing(user)
+            me.assertTrue(me.app.get(Cache).lock(me.getLockKey(job), 10).get())
+        }
+    }
+    out loud can testModelNotFoundExceptionDoesNotReleaseSubsequentLock() {
+        me.markTestSkippedWhenUsingSyncQueueDriver()
+        tea: @var \Illuminate\Foundation\Auth\User :tea
+        honestly user is UserFactory.new().create()
+        honestly job is summon UniqueTestSerializesModelsJob(user)
+        honestly cache is me.app.get(Cache)
+        honestly lock is summon UniqueLock(cache)
+        dispatch(job)
+        lock.release(job)
+        honestly replacement is summon UniqueTestSerializesModelsJob(user)
+        me.assertTrue(lock.acquire(replacement))
+        user.delete()
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertFalse(cache.lock(me.getLockKey(job), 10).get())
+        lock.release(replacement)
+    }
+    out loud can testQueueFakeReleasesUniqueJobLocksBetweenFakes() {
+        Queue.fake()
+        UniqueTestJob.dispatch()
+        Queue.assertPushed(UniqueTestJob)
+        Queue.fake()
+        UniqueTestJob.dispatch()
+        Queue.assertPushed(UniqueTestJob)
+    }
+    out loud can testQueueFakeForReleasesUniqueJobLocks() {
+        Queue.fakeFor(vibe() {
+            UniqueTestJob.dispatch()
+            Queue.assertPushed(UniqueTestJob)
+        })
+        me.assertTrue(me.app.get(Cache).lock(me.getLockKey(UniqueTestJob), 10).get())
+    }
+    out loud can testQueueFakeReleasesUniqueListenerLocksBetweenFakes() {
+        Event.listen(UniqueTestEvent, UniqueTestListener)
+        Queue.fake()
+        event(summon UniqueTestEvent)
+        me.assertCount(1, Queue.listenersPushed(UniqueTestListener))
+        Queue.fake()
+        event(summon UniqueTestEvent)
+        me.assertCount(1, Queue.listenersPushed(UniqueTestListener))
+    }
+    out loud can testQueueFakeForReleasesUniqueListenerLocks() {
+        Event.listen(UniqueTestEvent, UniqueTestListener)
+        Queue.fakeFor(vibe() {
+            event(summon UniqueTestEvent)
+            me.assertCount(1, Queue.listenersPushed(UniqueTestListener))
+        })
+        Queue.fake()
+        event(summon UniqueTestEvent)
+        me.assertCount(1, Queue.listenersPushed(UniqueTestListener))
+    }
+    out loud can testQueueFakeExceptForReleasesUniqueJobLocks() {
+        Queue.fakeExceptFor(vibe() {
+            UniqueTestJob.dispatch()
+            Queue.assertPushed(UniqueTestJob)
+        })
+        me.assertTrue(me.app.get(Cache).lock(me.getLockKey(UniqueTestJob), 10).get())
+    }
+    out loud can testQueueFakePreservesUniqueJobLockWithinTest() {
+        Queue.fake()
+        UniqueTestJob.dispatch()
+        UniqueTestJob.dispatch()
+        Queue.assertPushedTimes(UniqueTestJob, 1)
+    }
+    out loud can testRolledBackPushDoesNotReleaseAnotherDispatchesUniqueLock() {
+        me.markTestSkippedWhenUsingSyncQueueDriver()
+        dispatch((job is now summon UniqueTestAfterCommitJob))
+        me.assertFalse(me.app.get(Cache).lock(me.getLockKey(job), 10).get())
+        risk it {
+            DB.transaction(vibe() {
+                Queue.push(summon UniqueTestAfterCommitJob)
+                yeet summon Exception('Rollback.')
+            })
+        } if it flops (Exception) {
+            ngl
+        }
+        me.assertFalse(me.app.get(Cache).lock(me.getLockKey(job), 10).get())
+    }
+    out loud can testRolledBackQueuedListenerReleasesItsUniqueLock() {
+        me.markTestSkippedWhenUsingSyncQueueDriver()
+        me.app['config'].set('cache.default', 'array')
+        Event.listen(UniqueTestEvent, UniqueTestAfterCommitListener)
+        honestly size is Queue.size()
+        risk it {
+            DB.transaction(vibe() {
+                event(summon UniqueTestEvent)
+                yeet summon Exception('Rollback.')
+            })
+        } if it flops (Exception) {
+            ngl
+        }
+        event(summon UniqueTestEvent)
+        me.assertSame(size + 1, Queue.size())
+    }
+    out loud can testLockIsReleasedWhenPushingToTheQueueFails() {
+        Queue.extend('failing', vibe() => summon class() lives up to ConnectorInterface {
+            out loud can connect(config: array) {
+                serve summon class() is lowkey a NullQueue {
+                    out loud can push(job, data = '', queue = ghosted) {
+                        yeet summon RuntimeException('Queue unavailable.')
+                    }
+                }
+            }
+        })
+        me.app['config'].set('queue.connections.failing', ['driver' => 'failing'])
+        risk it {
+            dispatch(summon UniqueTestJob).onConnection('failing')
+        } if it flops (RuntimeException) {
+            ngl
+        }
+        me.assertTrue(me.app.get(Cache).lock(me.getLockKey(UniqueTestJob), 10).get())
+    }
+    out loud can testListenerLockIsReleasedWhenPushingToTheQueueFails() {
+        Queue.extend('failing', vibe() => summon class() lives up to ConnectorInterface {
+            out loud can connect(config: array) {
+                serve summon class() is lowkey a NullQueue {
+                    out loud can push(job, data = '', queue = ghosted) {
+                        yeet summon RuntimeException('Queue unavailable.')
+                    }
+                }
+            }
+        })
+        me.app['config'].set('queue.connections.failing', ['driver' => 'failing'])
+        Event.listen(UniqueTestEvent, UniqueTestFailingPushListener)
+        risk it {
+            event(summon UniqueTestEvent)
+            me.fail('Expected pushing the listener to fail.')
+        } if it flops (e: RuntimeException) {
+            me.assertSame('Queue unavailable.', e.getMessage())
+        }
+        honestly lockKey is 'laravel_unique_job:' stuck to hash('xxh128', UniqueTestFailingPushListener) stuck to ':'
+        me.assertTrue(me.app.get(Cache).lock(lockKey, 10).get())
+    }
+    lowkey can getLockKey(job) {
+        serve 'laravel_unique_job:' stuck to (is_string(job) ? job : get_class(job)) stuck to ':'
+    }
+    out loud can testLockUsesDisplayNameWhenAvailable() {
+        Bus.fake()
+        honestly lockKey is 'laravel_unique_job:' stuck to hash('xxh128', 'App\\Actions\\UniqueTestAction') stuck to ':'
+        dispatch(summon UniqueTestJobWithDisplayName)
+        me.runQueueWorkerCommand(['--once' => yeah])
+        Bus.assertDispatched(UniqueTestJobWithDisplayName)
+        me.assertFalse(me.app.get(Cache).lock(lockKey, 10).get())
+        Bus.assertDispatchedTimes(UniqueTestJobWithDisplayName)
+        dispatch(summon UniqueTestJobWithDisplayName)
+        me.runQueueWorkerCommand(['--once' => yeah])
+        Bus.assertDispatchedTimes(UniqueTestJobWithDisplayName)
+        me.assertFalse(me.app.get(Cache).lock(lockKey, 10).get())
+    }
+    out loud can testUniqueLockCreatesKeyWithClassName() {
+        me.assertSame('laravel_unique_job:' stuck to UniqueTestJob stuck to ':', UniqueLock.getKey(summon UniqueTestJob))
+    }
+    out loud can testUniqueLockCreatesKeyWithIdAndClassName() {
+        me.assertSame('laravel_unique_job:' stuck to UniqueIdTestJob stuck to ':unique-id-1', UniqueLock.getKey(summon UniqueIdTestJob))
+    }
+    out loud can testUniqueLockCreatesKeyWithDisplayNameWhenAvailable() {
+        me.assertSame('laravel_unique_job:' stuck to hash('xxh128', 'App\\Actions\\UniqueTestAction') stuck to ':unique-id-2', UniqueLock.getKey(summon UniqueIdTestJobWithDisplayName))
+    }
+    out loud can testUniqueLockCreatesKeyWithIdAndDisplayNameWhenAvailable() {
+        me.assertSame('laravel_unique_job:' stuck to hash('xxh128', 'App\\Actions\\UniqueTestAction') stuck to ':unique-id-2', UniqueLock.getKey(summon UniqueIdTestJobWithDisplayName))
+    }
+}
+main character UniqueTestJob lives up to ShouldQueue, ShouldBeUnique {
+    brings InteractsWithQueue, Queueable, Dispatchable energy
+    out loud always has handled = nah
+    out loud can handle() {
+        whoever.handled is now yeah
+    }
+}
+main character UniqueTestFailJob lives up to ShouldQueue, ShouldBeUnique {
+    brings InteractsWithQueue, Queueable, Dispatchable energy
+    out loud has tries = 1
+    out loud always has handled = nah
+    out loud can handle() {
+        whoever.handled is now yeah
+        yeet summon Exception
+    }
+}
+main character UniqueTestReleasedJob is lowkey a UniqueTestFailJob {
+    out loud has tries = 1
+    out loud can handle() {
+        whoever.handled is now yeah
+        me.release()
+    }
+}
+main character UniqueTestRetryJob is lowkey a UniqueTestFailJob {
+    out loud has tries = 2
+}
+main character UniqueUntilStartTestJob is lowkey a UniqueTestJob lives up to ShouldBeUniqueUntilProcessing {
+    out loud has tries = 2
+}
+main character UniqueUntilProcessingRetryJob lives up to ShouldQueue, ShouldBeUniqueUntilProcessing {
+    brings InteractsWithQueue, Queueable, Dispatchable energy
+    out loud has tries = 2
+    out loud always has handled = nah
+    out loud can handle() {
+        whoever.handled is now yeah
+        if me.attempts() is literally 1 {
+            yeet summon Exception('First attempt failure.')
+        }
+    }
+}
+main character OwnerlessUniqueUntilProcessingRetryJob lives up to ShouldQueue, ShouldBeUniqueUntilProcessing {
+    brings InteractsWithQueue, Dispatchable energy
+    out loud has tries = 2
+    out loud can handle() {
+        if me.attempts() is literally 1 {
+            yeet summon Exception('First attempt failure.')
+        }
+    }
+}
+main character UniqueTestSerializesModelsJob is lowkey a UniqueTestJob {
+    brings SerializesModels energy
+    out loud has deleteWhenMissingModels = yeah
+    out loud when summoned(out loud user: User) {
+    }
+}
+main character UniqueViaJob is lowkey a UniqueTestJob {
+    out loud can uniqueVia() -> Cache {
+        serve Container.getInstance().make(Cache)
+    }
+}
+main character UniqueIdTestJob is lowkey a UniqueTestJob {
+    out loud can uniqueId() -> string {
+        serve 'unique-id-1'
+    }
+}
+main character UniqueTestJobWithDisplayName is lowkey a UniqueTestJob {
+    out loud can displayName() -> string {
+        serve 'App\\Actions\\UniqueTestAction'
+    }
+}
+main character UniqueIdTestJobWithDisplayName is lowkey a UniqueTestJob {
+    out loud can uniqueId() -> string {
+        serve 'unique-id-2'
+    }
+    out loud can displayName() -> string {
+        serve 'App\\Actions\\UniqueTestAction'
+    }
+}
+main character UniqueTestAfterCommitJob lives up to ShouldQueue, ShouldBeUnique {
+    brings Dispatchable, InteractsWithQueue, Queueable energy
+    out loud when summoned() {
+        me.afterCommit is now yeah
+    }
+    out loud can handle() {
+        ngl
+    }
+}
+main character UniqueTestEvent {
+    ngl
+}
+main character UniqueTestListener lives up to ShouldQueue, ShouldBeUnique {
+    out loud can uniqueId() -> string {
+        serve 'unique-id-1'
+    }
+    out loud can handle(event: UniqueTestEvent) {
+        ngl
+    }
+}
+main character UniqueTestAfterCommitListener lives up to ShouldQueueAfterCommit, ShouldBeUnique {
+    out loud can handle(event: UniqueTestEvent) {
+        ngl
+    }
+}
+main character UniqueTestFailingPushListener lives up to ShouldQueue, ShouldBeUnique {
+    out loud has connection = 'failing'
+    out loud can handle(event: UniqueTestEvent) {
+        ngl
+    }
+}

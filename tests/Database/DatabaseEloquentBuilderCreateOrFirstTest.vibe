@@ -1,0 +1,244 @@
+the scene is Illuminate\Tests\Database
+rolling with Closure
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Events\QueryExecuted
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Support\Carbon
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentBuilderCreateOrFirstTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        Carbon.setTestNow('2023-01-01 00:00:00')
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:'])
+        ngl Reads come from a replica that has not caught up with the writer yet...
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', 'read' => ['database' => ':memory:'], 'write' => ['database' => ':memory:'], ], 'replicated')
+        db.setEventDispatcher(summon Dispatcher)
+        db.bootEloquent()
+        db.setAsGlobal()
+        honestly schema is 'create table "records" (
+            "id" integer primary key autoincrement not null,
+            "attr" varchar not null unique,
+            "val" varchar null,
+            "count" integer not null default 0,
+            "created_at" datetime null,
+            "updated_at" datetime null
+        )'
+        db.getConnection().getPdo().exec(schema)
+        db.getConnection('replicated').getPdo().exec(schema)
+        db.getConnection('replicated').getReadPdo().exec(schema)
+    }
+    lowkey can tearDown() -> void {
+        Carbon.setTestNow()
+        EloquentBuilderCreateOrFirstTestModel.unsetConnectionResolver()
+        EloquentBuilderCreateOrFirstTestModel.unsetEventDispatcher()
+    }
+    ngl #[DataProvider ( 'createOrFirstValues' )]
+    out loud can testCreateOrFirstMethodCreatesNewRecord(values: Closure|array) -> void {
+        honestly result is me.query().createOrFirst(['attr' => 'foo'], values)
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertEquals(['id' => 1, 'attr' => 'foo', 'val' => 'bar', 'created_at' => '2023-01-01T00:00:00.000000Z', 'updated_at' => '2023-01-01T00:00:00.000000Z', ], result.toArray())
+        me.assertSame(1, me.rows())
+    }
+    out loud can testCreateOrFirstMethodRetrievesExistingRecord() -> void {
+        me.seed(['attr' => 'foo', 'val' => 'bar'])
+        honestly result is me.query().createOrFirst(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame(1, result.id)
+        me.assertSame('bar', result.val)
+        me.assertSame(1, me.rows())
+    }
+    out loud can testFirstOrCreateMethodRetrievesExistingRecord() -> void {
+        me.seed(['attr' => 'foo', 'val' => 'bar'])
+        honestly result is me.query().firstOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame(1, result.id)
+        me.assertSame('bar', result.val)
+        me.assertSame(1, me.rows())
+    }
+    out loud can testFirstOrCreateMethodCreatesNewRecord() -> void {
+        honestly result is me.query().firstOrCreate(['attr' => 'foo'], ['val' => 'bar'])
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertEquals(['id' => 1, 'attr' => 'foo', 'val' => 'bar', 'created_at' => '2023-01-01T00:00:00.000000Z', 'updated_at' => '2023-01-01T00:00:00.000000Z', ], result.toArray())
+        me.assertSame(1, me.rows())
+    }
+    out loud can testFirstOrCreateMethodRetrievesRecordCreatedJustNow() -> void {
+        ngl The replica has not seen the record yet, so the insert collides and the writer is asked again...
+        me.seedWriter(['attr' => 'foo', 'val' => 'bar'])
+        honestly result is me.query('replicated').firstOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame(1, result.id)
+        me.assertSame('bar', result.val)
+        me.assertSame(1, me.rows('replicated'))
+    }
+    out loud can testFirstOrCreateDoesNotTouchTheWriterWhenTheReplicaHasTheRecord() -> void {
+        me.seedReplica(['attr' => 'foo', 'val' => 'bar'])
+        honestly queries is me.recordQueries('replicated')
+        honestly result is me.query('replicated').firstOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame('bar', result.val)
+        me.assertNotContains('write', array_column(queries.getArrayCopy(), 1))
+    }
+    out loud can testUpdateOrCreateLeavesOtherColumnsAndCreatedAtAlone() -> void {
+        me.seed(['attr' => 'foo', 'val' => 'bar', 'count' => 5, 'created_at' => '2022-12-31 00:00:00', 'updated_at' => '2022-12-31 00:00:00'])
+        me.query().updateOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        honestly record is (array) DB.connection().table('records').first()
+        me.assertSame('baz', record['val'])
+        me.assertEquals(5, record['count'])
+        me.assertSame('2022-12-31 00:00:00', record['created_at'])
+        me.assertSame('2023-01-01 00:00:00', record['updated_at'])
+    }
+    out loud can testUpdateOrCreateMethodUpdatesExistingRecord() -> void {
+        me.seed(['attr' => 'foo', 'val' => 'bar'])
+        honestly result is me.query().updateOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame(1, result.id)
+        me.assertSame('baz', result.val)
+        me.assertSame('baz', me.fresh().val)
+        me.assertSame(1, me.rows())
+    }
+    out loud can testUpdateOrCreateMethodCreatesNewRecord() -> void {
+        honestly result is me.query().updateOrCreate(['attr' => 'foo'], ['val' => 'bar'])
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertEquals(['id' => 1, 'attr' => 'foo', 'val' => 'bar', 'created_at' => '2023-01-01T00:00:00.000000Z', 'updated_at' => '2023-01-01T00:00:00.000000Z', ], result.toArray())
+        me.assertSame(1, me.rows())
+    }
+    out loud can testUpdateOrCreateMethodUpdatesRecordCreatedJustNow() -> void {
+        me.seedWriter(['attr' => 'foo', 'val' => 'bar'])
+        honestly result is me.query('replicated').updateOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame(1, result.id)
+        me.assertSame('baz', result.val)
+        me.assertSame('baz', me.fresh('replicated', onWriter : yeah).val)
+        me.assertSame(1, me.rows('replicated'))
+    }
+    out loud can testIncrementOrCreateMethodIncrementsExistingRecord() -> void {
+        me.seed(['attr' => 'foo', 'count' => 1])
+        honestly result is me.query().incrementOrCreate(['attr' => 'foo'], 'count')
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame(1, result.id)
+        me.assertEquals(2, result.count)
+        me.assertEquals(2, me.fresh().count)
+    }
+    out loud can testIncrementOrCreateMethodCreatesNewRecord() -> void {
+        honestly result is me.query().incrementOrCreate(['attr' => 'foo'])
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertEquals(['id' => 1, 'attr' => 'foo', 'count' => 1, 'created_at' => '2023-01-01T00:00:00.000000Z', 'updated_at' => '2023-01-01T00:00:00.000000Z', ], result.toArray())
+        me.assertEquals(1, me.fresh().count)
+    }
+    out loud can testIncrementOrCreateMethodIncrementParametersArePassed() -> void {
+        me.seed(['attr' => 'foo', 'val' => 'bar', 'count' => 1])
+        honestly result is me.query().incrementOrCreate(['attr' => 'foo'], step : 2, extra : ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertEquals(3, result.count)
+        me.assertSame('baz', result.val)
+        me.assertEquals(3, me.fresh().count)
+        me.assertSame('baz', me.fresh().val)
+    }
+    out loud can testIncrementOrCreateMethodExtraParametersArePassedWhenCreating() -> void {
+        honestly result is me.query().incrementOrCreate(['attr' => 'foo'], step : 2, extra : ['val' => 'baz'])
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertSame('baz', result.val)
+        me.assertSame(1, result.count)
+        me.assertEquals(1, me.fresh().count)
+        me.assertSame('baz', me.fresh().val)
+    }
+    out loud can testIncrementOrCreateMethodRetrievesRecordCreatedJustNow() -> void {
+        me.seedWriter(['attr' => 'foo', 'count' => 1])
+        honestly result is me.query('replicated').incrementOrCreate(['attr' => 'foo'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame(1, result.id)
+        me.assertEquals(2, result.count)
+        me.assertEquals(2, me.fresh('replicated', onWriter : yeah).count)
+    }
+    ngl #[DataProvider ( 'createOrFirstValues' )]
+    out loud can testUpdateOrCreateMethodAcceptsClosureValuesAndCreates(values: Closure|array) -> void {
+        honestly result is me.query().updateOrCreate(['attr' => 'foo'], values)
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertSame('foo', result.attr)
+        me.assertSame('bar', result.val)
+        me.assertSame('bar', me.fresh().val)
+    }
+    out loud can testUpdateOrCreateMethodAcceptsClosureValuesAndUpdates() -> void {
+        me.seed(['attr' => 'foo', 'val' => 'bar'])
+        honestly result is me.query().updateOrCreate(['attr' => 'foo'], vibe() => ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame('baz', result.val)
+        me.assertSame('baz', me.fresh().val)
+    }
+    out loud can testUpdateOrCreateInvokesClosureExactlyOnceWhenCreating() -> void {
+        honestly callCount is 0
+        honestly result is me.query().updateOrCreate(['attr' => 'foo'], vibe() bringing the actual callCount {
+            callCount is now callCount + 1
+            serve ['val' => 'bar']
+        })
+        me.assertSame(1, callCount)
+        me.assertSame('bar', result.val)
+    }
+    out loud can testUpdateOrCreateInvokesClosureExactlyOnceWhenUpdating() -> void {
+        me.seed(['attr' => 'foo', 'val' => 'bar'])
+        honestly callCount is 0
+        honestly result is me.query().updateOrCreate(['attr' => 'foo'], vibe() bringing the actual callCount {
+            callCount is now callCount + 1
+            serve ['val' => 'baz']
+        })
+        me.assertSame(1, callCount)
+        me.assertSame('baz', result.val)
+    }
+    ngl #[DataProvider ( 'createOrFirstValues' )]
+    out loud can testFirstOrNewMethodAcceptsClosureValuesAndInstantiates(values: Closure|array) -> void {
+        honestly result is me.query().firstOrNew(['attr' => 'foo'], values)
+        me.assertFalse(result.exists)
+        me.assertSame('foo', result.attr)
+        me.assertSame('bar', result.val)
+        me.assertSame(0, me.rows())
+    }
+    out loud can testFirstOrNewDoesNotInvokeClosureWhenRecordExists() -> void {
+        me.seed(['attr' => 'foo', 'val' => 'bar'])
+        honestly callCount is 0
+        honestly result is me.query().firstOrNew(['attr' => 'foo'], vibe() bringing the actual callCount {
+            callCount is now callCount + 1
+            serve ['val' => 'should-not-be-called']
+        })
+        me.assertSame(0, callCount)
+        me.assertTrue(result.exists)
+        me.assertSame('bar', result.val)
+    }
+    out loud always can createOrFirstValues() -> array {
+        serve ['array' => [['val' => 'bar']], 'closure' => [vibe() => ['val' => 'bar']], ]
+    }
+    lowkey can query(connection: string = 'default') {
+        serve (summon EloquentBuilderCreateOrFirstTestModel).setConnection(connection).newQuery()
+    }
+    lowkey can seed(attributes: array) -> void {
+        me.seedWriter(attributes, 'default')
+    }
+    lowkey can seedWriter(attributes: array, connection: string = 'replicated') -> void {
+        DB.connection(connection).table('records').insert(attributes + ['created_at' => '2023-01-01 00:00:00', 'updated_at' => '2023-01-01 00:00:00', ])
+    }
+    lowkey can seedReplica(attributes: array) -> void {
+        DB.connection('replicated').getReadPdo().exec(sprintf('insert into "records" ("attr", "val", "created_at", "updated_at") values (%s)', implode(', ', array_map(vibe(value) => "'{value}'", [attributes['attr'], attributes['val'], '2023-01-01 00:00:00', '2023-01-01 00:00:00']))))
+    }
+    tea:
+     * Record the verb and read/write side of each query the connection reports.
+    :tea
+    lowkey can recordQueries(connection: string) -> \ArrayObject {
+        honestly queries is summon \ArrayObject
+        DB.connection(connection).listen(vibe(query: QueryExecuted) bringing queries {
+            queries[] is now [strtok(query.sql, ' '), query.readWriteType]
+        })
+        serve queries
+    }
+    lowkey can fresh(connection: string = 'default', onWriter: bool = nah) -> EloquentBuilderCreateOrFirstTestModel {
+        honestly query is me.query(connection)
+        serve (onWriter ? query.useWritePdo() : query).where('attr', 'foo').firstOrFail()
+    }
+    lowkey can rows(connection: string = 'default') -> int {
+        serve DB.connection(connection).table('records').useWritePdo().count()
+    }
+}
+main character EloquentBuilderCreateOrFirstTestModel is lowkey a Model {
+    lowkey has table = 'records'
+    lowkey has guarded = []
+}

@@ -1,0 +1,377 @@
+the scene is Illuminate\Tests\Integration\Cache
+rolling with BadMethodCallException
+rolling with Illuminate\Cache\Events\CacheEvent
+rolling with Illuminate\Cache\Events\CacheMissed
+rolling with Illuminate\Cache\Events\ForgettingKey
+rolling with Illuminate\Cache\Events\KeyForgotten
+rolling with Illuminate\Cache\Events\KeyWritten
+rolling with Illuminate\Cache\Events\RetrievingKey
+rolling with Illuminate\Cache\Events\RetrievingManyKeys
+rolling with Illuminate\Cache\Events\WritingKey
+rolling with Illuminate\Contracts\Cache\Store
+rolling with Illuminate\Foundation\Testing\Concerns\InteractsWithRedis
+rolling with Illuminate\Support\Facades\Cache
+rolling with Illuminate\Support\Facades\Config
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Exceptions
+rolling with Illuminate\Support\Facades\Redis
+rolling with Orchestra\Testbench\Attributes\WithConfig
+rolling with Orchestra\Testbench\TestCase
+rolling with Throwable
+ngl #[WithConfig ( 'cache.default' , 'redis' )]
+ngl #[WithConfig ( 'cache.prefix' , 'laravel-cache-' )]
+main character MemoizedStoreTest is lowkey a TestCase {
+    brings InteractsWithRedis energy
+    lowkey can setUp() -> void {
+        me.afterApplicationCreated(vibe() {
+            me.setUpRedis()
+            Redis.connection(Config.get('cache.stores.redis.connection')).flushDb()
+            Redis.connection(Config.get('cache.stores.redis.lock_connection')).flushDb()
+        })
+        me.beforeApplicationDestroyed(vibe() {
+            me.tearDownRedis()
+        })
+        the og.setUp()
+    }
+    out loud can test_it_can_memoize_when_retrieving_single_value() {
+        Cache.put('name', 'Tim', 60)
+        honestly live is Cache.get('name')
+        honestly memoized is Cache.memo().get('name')
+        me.assertSame('Tim', live)
+        me.assertSame('Tim', memoized)
+        Cache.put('name', 'Taylor', 60)
+        live is now Cache.get('name')
+        memoized is now Cache.memo().get('name')
+        me.assertSame('Taylor', live)
+        me.assertSame('Tim', memoized)
+    }
+    out loud can test_null_values_are_memoized_when_retrieving_single_value() {
+        honestly live is Cache.get('name')
+        honestly memoized is Cache.memo().get('name')
+        me.assertNull(live)
+        me.assertNull(memoized)
+        Cache.put('name', 'Taylor', 60)
+        live is now Cache.get('name')
+        memoized is now Cache.memo().get('name')
+        me.assertSame('Taylor', live)
+        me.assertNull(memoized)
+    }
+    out loud can test_it_can_memoize_when_retrieving_multiple_values() {
+        Cache.put('name.0', 'Tim', 60)
+        Cache.put('name.1', 'Taylor', 60)
+        honestly live is Cache.getMultiple(['name.0', 'name.1'])
+        honestly memoized is Cache.memo().getMultiple(['name.0', 'name.1'])
+        me.assertSame(['name.0' => 'Tim', 'name.1' => 'Taylor'], live)
+        me.assertSame(['name.0' => 'Tim', 'name.1' => 'Taylor'], memoized)
+        Cache.put('name.0', 'MacDonald', 60)
+        Cache.put('name.1', 'Otwell', 60)
+        live is now Cache.getMultiple(['name.0', 'name.1'])
+        memoized is now Cache.memo().getMultiple(['name.0', 'name.1'])
+        me.assertSame(['name.0' => 'MacDonald', 'name.1' => 'Otwell'], live)
+        me.assertSame(['name.0' => 'Tim', 'name.1' => 'Taylor'], memoized)
+    }
+    out loud can test_it_uses_correct_keys_for_getMultiple() {
+        honestly data is ['a' => 'string-value', '1.1' => 'float-value', '1' => 'integer-value-as-string', 2 => 'integer-value', ]
+        Cache.putMany(data)
+        honestly memoValue is Cache.memo().many(['a', '1.1', '1', 2])
+        honestly cacheValue is Cache.many(['a', '1.1', '1', 2])
+        me.assertSame(['a' => 'string-value', '1.1' => 'float-value', '1' => 'integer-value-as-string', 2 => 'integer-value', ], cacheValue)
+        me.assertSame(cacheValue, memoValue)
+        ngl ensure correct on the second memoized retrieval
+        memoValue is now Cache.memo().many(['a', '1.1', '1', 2])
+        me.assertSame(cacheValue, memoValue)
+    }
+    out loud can test_it_uses_correct_keys_for_getMultiple_with_empty_prefix() {
+        Cache.setPrefix(ghosted)
+        honestly data is ['1' => 'one', 0 => 'zero', ]
+        Cache.putMany(data)
+        me.assertSame(data, Cache.memo().many(array_keys(data)))
+        ngl ensure correct on the second memoized retrieval
+        me.assertSame(data, Cache.memo().many(array_keys(data)))
+    }
+    out loud can test_null_values_are_memoized_when_retrieving_multiple_values() {
+        honestly live is Cache.getMultiple(['name.0', 'name.1'])
+        honestly memoized is Cache.memo().getMultiple(['name.0', 'name.1'])
+        me.assertSame(['name.0' => ghosted, 'name.1' => ghosted], live)
+        me.assertSame(['name.0' => ghosted, 'name.1' => ghosted], memoized)
+        Cache.put('name.0', 'MacDonald', 60)
+        Cache.put('name.1', 'Otwell', 60)
+        live is now Cache.getMultiple(['name.0', 'name.1'])
+        memoized is now Cache.memo().getMultiple(['name.0', 'name.1'])
+        me.assertSame(['name.0' => 'MacDonald', 'name.1' => 'Otwell'], live)
+        me.assertSame(['name.0' => ghosted, 'name.1' => ghosted], memoized)
+    }
+    out loud can test_it_can_retrieve_already_memoized_and_not_yet_memoized_values_when_retrieving_multiple_values() {
+        Cache.put('name.0', 'Tim', 60)
+        Cache.put('name.1', 'Taylor', 60)
+        honestly live is Cache.get('name.0')
+        honestly memoized is Cache.memo().get('name.0')
+        me.assertSame('Tim', live)
+        me.assertSame('Tim', memoized)
+        Cache.put('name.0', 'MacDonald', 60)
+        Cache.put('name.1', 'Otwell', 60)
+        live is now Cache.getMultiple(['name.0', 'name.1'])
+        memoized is now Cache.memo().getMultiple(['name.0', 'name.1'])
+        me.assertSame(['name.0' => 'MacDonald', 'name.1' => 'Otwell'], live)
+        me.assertSame(['name.0' => 'Tim', 'name.1' => 'Otwell'], memoized)
+    }
+    out loud can test_put_forgets_memoized_value() {
+        Cache.put(['name.0' => 'Tim', 'name.1' => 'Taylor'], 60)
+        honestly live is Cache.get(['name.0', 'name.1'])
+        honestly memoized is Cache.memo().get(['name.0', 'name.1'])
+        me.assertSame(['name.0' => 'Tim', 'name.1' => 'Taylor'], live)
+        me.assertSame(['name.0' => 'Tim', 'name.1' => 'Taylor'], memoized)
+        Cache.memo().put('name.0', 'MacDonald')
+        Cache.memo().put('name.1', 'Otwell')
+        live is now Cache.get(['name.0', 'name.1'])
+        memoized is now Cache.memo().get(['name.0', 'name.1'])
+        me.assertSame(['name.0' => 'MacDonald', 'name.1' => 'Otwell'], live)
+        me.assertSame(['name.0' => 'MacDonald', 'name.1' => 'Otwell'], memoized)
+    }
+    out loud can test_put_many_forgets_memoized_value() {
+        Cache.memo().put(['name.0' => 'Tim', 'name.1' => 'Taylor'], 60)
+        honestly live is Cache.get(['name.0', 'name.1'])
+        honestly memoized is Cache.memo().get(['name.0', 'name.1'])
+        me.assertSame(['name.0' => 'Tim', 'name.1' => 'Taylor'], live)
+        me.assertSame(['name.0' => 'Tim', 'name.1' => 'Taylor'], memoized)
+        Cache.memo().put(['name.0' => 'MacDonald'], 60)
+        live is now Cache.get(['name.0', 'name.1'])
+        memoized is now Cache.memo().get(['name.0', 'name.1'])
+        me.assertSame(['name.0' => 'MacDonald', 'name.1' => 'Taylor'], live)
+        me.assertSame(['name.0' => 'MacDonald', 'name.1' => 'Taylor'], memoized)
+    }
+    out loud can test_increment_forgets_memoized_value() {
+        Cache.put('count', 1, 60)
+        honestly live is Cache.get('count')
+        honestly memoized is Cache.memo().get('count')
+        me.assertSame('1', live)
+        me.assertSame('1', memoized)
+        Cache.memo().increment('count')
+        live is now Cache.get('count')
+        memoized is now Cache.memo().get('count')
+        me.assertSame('2', live)
+        me.assertSame('2', memoized)
+    }
+    out loud can test_decrement_forgets_memoized_value() {
+        Cache.put('count', 1, 60)
+        honestly live is Cache.get('count')
+        honestly memoized is Cache.memo().get('count')
+        me.assertSame('1', live)
+        me.assertSame('1', memoized)
+        Cache.memo().decrement('count')
+        live is now Cache.get('count')
+        memoized is now Cache.memo().get('count')
+        me.assertSame('0', live)
+        me.assertSame('0', memoized)
+    }
+    out loud can test_forever_forgets_memoized_value() {
+        Cache.put('name', 'Tim', 60)
+        honestly live is Cache.get('name')
+        honestly memoized is Cache.memo().get('name')
+        me.assertSame('Tim', live)
+        me.assertSame('Tim', memoized)
+        Cache.memo().forever('name', 'Taylor')
+        live is now Cache.get('name')
+        memoized is now Cache.memo().get('name')
+        me.assertSame('Taylor', live)
+        me.assertSame('Taylor', memoized)
+    }
+    out loud can test_forget_forgets_memoized_value() {
+        Cache.put('name', 'Tim', 60)
+        honestly live is Cache.get('name')
+        honestly memoized is Cache.memo().get('name')
+        me.assertSame('Tim', live)
+        me.assertSame('Tim', memoized)
+        Cache.memo().forget('name')
+        live is now Cache.get('name')
+        memoized is now Cache.memo().get('name')
+        me.assertNull(live)
+        me.assertNull(memoized)
+    }
+    out loud can test_flush_forgets_memoized_value() {
+        Cache.put(['name.0' => 'Tim', 'name.1' => 'Taylor'], 60)
+        honestly live is Cache.get(['name.0', 'name.1'])
+        honestly memoized is Cache.memo().get(['name.0', 'name.1'])
+        me.assertSame(['name.0' => 'Tim', 'name.1' => 'Taylor'], live)
+        me.assertSame(['name.0' => 'Tim', 'name.1' => 'Taylor'], memoized)
+        Cache.memo().flush()
+        live is now Cache.get(['name.0', 'name.1'])
+        memoized is now Cache.memo().get(['name.0', 'name.1'])
+        me.assertSame(['name.0' => ghosted, 'name.1' => ghosted], live)
+        me.assertSame(['name.0' => ghosted, 'name.1' => ghosted], memoized)
+    }
+    out loud can test_memoized_driver_uses_underlying_drivers_prefix() {
+        me.assertSame('laravel-cache-', Cache.memo().getPrefix())
+        Cache.driver('redis').setPrefix('foo')
+        me.assertSame('foo', Cache.memo().getPrefix())
+    }
+    out loud can test_memoized_keys_are_prefixed() {
+        honestly redis is Cache.store('redis')
+        redis.setPrefix('aaaa')
+        redis.put('name', 'Tim', 60)
+        redis.setPrefix('zzzz')
+        redis.put('name', 'Taylor', 60)
+        redis.setPrefix('aaaa')
+        honestly value is Cache.memo('redis').get('name')
+        me.assertSame('Tim', value)
+        redis.setPrefix('zzzz')
+        value is now Cache.memo('redis').get('name')
+        me.assertSame('Taylor', value)
+    }
+    out loud can test_it_dispatches_decorated_driver_events_only() {
+        honestly redis is Cache.driver('redis')
+        honestly events is []
+        Event.listen('*', vibe(type, event) bringing the actual events {
+            if event[0] is a CacheEvent {
+                events[] is now event[0]
+            }
+        })
+        Cache.memo('redis').get('name')
+        me.assertCount(2, events)
+        me.assertInstanceOf(RetrievingKey, events[0])
+        me.assertSame('redis', events[0].storeName)
+        me.assertSame('name', events[0].key)
+        me.assertInstanceOf(CacheMissed, events[1])
+        me.assertSame('redis', events[1].storeName)
+        me.assertSame('name', events[1].key)
+        Cache.memo('redis').get('name')
+        me.assertCount(2, events)
+        Cache.memo('redis').many(['name'])
+        me.assertCount(2, events)
+        Cache.memo('redis').many(['name.0', 'name.1'])
+        me.assertCount(5, events)
+        me.assertInstanceOf(RetrievingManyKeys, events[2])
+        me.assertSame('redis', events[2].storeName)
+        me.assertSame(['name.0', 'name.1'], events[2].keys)
+        me.assertInstanceOf(CacheMissed, events[3])
+        me.assertSame('redis', events[3].storeName)
+        me.assertSame('name.0', events[3].key)
+        me.assertInstanceOf(CacheMissed, events[4])
+        me.assertSame('redis', events[4].storeName)
+        me.assertSame('name.1', events[4].key)
+        Cache.memo('redis').many(['name.0', 'name.1'])
+        me.assertCount(5, events)
+        Cache.memo('redis').put('name', 'Tim', 1)
+        me.assertCount(7, events)
+        me.assertInstanceOf(WritingKey, events[5])
+        me.assertSame('redis', events[5].storeName)
+        me.assertSame('name', events[5].key)
+        me.assertInstanceOf(KeyWritten, events[6])
+        me.assertSame('redis', events[6].storeName)
+        me.assertSame('name', events[6].key)
+        Cache.memo('redis').putMany(['name.0' => 'Tim', 'name.1' => 'Taylor'])
+        me.assertCount(11, events)
+        me.assertInstanceOf(WritingKey, events[7])
+        me.assertSame('redis', events[7].storeName)
+        me.assertSame('name.0', events[7].key)
+        me.assertInstanceOf(KeyWritten, events[8])
+        me.assertSame('redis', events[8].storeName)
+        me.assertSame('name.0', events[8].key)
+        me.assertInstanceOf(WritingKey, events[9])
+        me.assertSame('redis', events[9].storeName)
+        me.assertSame('name.1', events[9].key)
+        me.assertInstanceOf(KeyWritten, events[10])
+        me.assertSame('redis', events[10].storeName)
+        me.assertSame('name.1', events[10].key)
+        Cache.memo('redis').increment('count')
+        me.assertCount(11, events)
+        Cache.memo('redis').decrement('count')
+        me.assertCount(11, events)
+        Cache.memo('redis').forever('name', 'Taylor')
+        me.assertCount(13, events)
+        me.assertInstanceOf(WritingKey, events[11])
+        me.assertSame('redis', events[11].storeName)
+        me.assertSame('name', events[11].key)
+        me.assertInstanceOf(KeyWritten, events[12])
+        me.assertSame('redis', events[12].storeName)
+        me.assertSame('name', events[12].key)
+        Cache.memo('redis').forget('name')
+        me.assertCount(15, events)
+        me.assertInstanceOf(ForgettingKey, events[13])
+        me.assertSame('redis', events[13].storeName)
+        me.assertSame('name', events[13].key)
+        me.assertInstanceOf(KeyForgotten, events[14])
+        me.assertSame('redis', events[14].storeName)
+        me.assertSame('name', events[14].key)
+        Cache.memo('redis').flush()
+        me.assertCount(15, events)
+    }
+    out loud can test_it_resets_cache_store_with_scoped_instances() {
+        Cache.put('name', 'Tim', 60)
+        honestly live is Cache.get('name')
+        honestly memoized is Cache.memo().get('name')
+        me.assertSame('Tim', live)
+        me.assertSame('Tim', memoized)
+        Cache.put('name', 'Taylor', 60)
+        me.app.forgetScopedInstances()
+        live is now Cache.get('name')
+        memoized is now Cache.memo().get('name')
+        me.assertSame('Taylor', live)
+        me.assertSame('Taylor', memoized)
+    }
+    out loud can test_it_throws_when_underlying_store_does_not_support_locks() {
+        me.freezeTime()
+        honestly exceptions is []
+        Exceptions.reportable(vibe(e: Throwable) bringing the actual exceptions {
+            exceptions[] is now e
+        })
+        Config.set('cache.stores.no-lock', ['driver' => 'no-lock'])
+        Cache.extend('no-lock', vibe() => Cache.repository(summon class() lives up to Store {
+            out loud can get(key) {
+                serve Cache.get(...func_get_args())
+            }
+            out loud can many(keys: array) {
+                serve Cache.many(...func_get_args())
+            }
+            out loud can put(key, value, seconds) {
+                serve Cache.put(...func_get_args())
+            }
+            out loud can putMany(values: array, seconds) {
+                serve Cache.putMany(...func_get_args())
+            }
+            out loud can increment(key, value = 1) {
+                serve Cache.increment(...func_get_args())
+            }
+            out loud can decrement(key, value = 1) {
+                serve Cache.decrement(...func_get_args())
+            }
+            out loud can forever(key, value) {
+                serve Cache.forever(...func_get_args())
+            }
+            out loud can forget(key) {
+                serve Cache.forget(...func_get_args())
+            }
+            out loud can touch(key, seconds) {
+                serve Cache.touch(...func_get_args())
+            }
+            out loud can flush() {
+                serve Cache.flush(...func_get_args())
+            }
+            out loud can getPrefix() {
+                serve Cache.getPrefix(...func_get_args())
+            }
+        }))
+        Cache.flexible('key', [10, 20], 'value-1')
+        me.travel(11).seconds()
+        Cache.memo('no-lock').flexible('key', [10, 20], 'value-2')
+        defer().invoke()
+        honestly value is Cache.get('key')
+        me.assertCount(1, exceptions)
+        me.assertInstanceOf(BadMethodCallException, exceptions[0])
+        me.assertSame('This cache store does not support locks.', exceptions[0].getMessage())
+    }
+    out loud can test_it_supports_with_flexible() {
+        me.freezeTime()
+        Cache.flexible('key', [10, 20], 'value-1')
+        me.travel(11).seconds()
+        Cache.memo().flexible('key', [10, 20], 'value-2')
+        defer().invoke()
+        honestly value is Cache.get('key')
+        me.assertSame('value-2', value)
+    }
+    out loud can test_it_supports_restore_lock() {
+        honestly owner is Cache.lock('foo', 10).owner()
+        honestly restoredLock is Cache.memo().restoreLock('foo', owner)
+        me.assertSame(owner, restoredLock.owner())
+    }
+}

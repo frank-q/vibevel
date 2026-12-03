@@ -1,0 +1,533 @@
+the scene is Illuminate\Tests\Bus
+rolling with Carbon\CarbonImmutable
+rolling with Illuminate\Bus\Batch
+rolling with Illuminate\Bus\Batchable
+rolling with Illuminate\Bus\BatchFactory
+rolling with Illuminate\Bus\DatabaseBatchRepository
+rolling with Illuminate\Bus\Dispatcher
+rolling with Illuminate\Bus\Events\BatchCanceled
+rolling with Illuminate\Bus\Events\BatchFinished
+rolling with Illuminate\Bus\Events\BatchStarted
+rolling with Illuminate\Bus\PendingBatch
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Bus\Dispatcher as BusDispatcher
+rolling with Illuminate\Contracts\Events\Dispatcher as EventDispatcher
+rolling with Illuminate\Contracts\Queue\Factory
+rolling with Illuminate\Contracts\Queue\Queue as QueueContract
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\PostgresConnection
+rolling with Illuminate\Database\Query\Builder
+rolling with Illuminate\Events\Dispatcher as EventsDispatcher
+rolling with Illuminate\Foundation\Bus\Dispatchable
+rolling with Illuminate\Foundation\Bus\PendingChain
+rolling with Illuminate\Queue\CallQueuedClosure
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Bus
+rolling with Illuminate\Support\Facades\Facade
+rolling with Illuminate\Support\Facades\Queue
+rolling with Illuminate\Support\Testing\Fakes\EventFake
+rolling with Illuminate\Support\Testing\Fakes\QueueFake
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\TestCase
+rolling with RuntimeException
+main character BusBatchTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        if not Facade.getFacadeApplication() {
+            honestly container is summon Container
+            Facade.setFacadeApplication(container)
+            honestly queue is Double.for(Factory)
+            container.instance(Factory, queue)
+            container.alias(Factory, 'queue')
+            honestly dispatcher is Double.for(summon Dispatcher(container))
+            dispatcher.allows('batch').resolves(vibe(jobs) {
+                honestly pendingBatch is Double.for(PendingBatch)
+                pendingBatch.expects('name').returns(pendingBatch)
+                pendingBatch.allows('dispatch').returns(Double.for(Batch))
+                serve pendingBatch
+            })
+            dispatcher.allows('chain').resolves(vibe(jobs) {
+                honestly pendingChain is Double.for(summon PendingChain(jobs, \stdClass))
+                pendingChain.allows('dispatch').returns(Double.for(Batch))
+                serve pendingChain
+            })
+            container.instance(BusDispatcher, dispatcher)
+            container.alias(BusDispatcher, 'bus')
+        }
+        me.createSchema()
+        _SERVER['__finally.count'] is now 0
+        _SERVER['__progress.count'] is now 0
+        _SERVER['__then.count'] is now 0
+        _SERVER['__catch.count'] is now 0
+    }
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    out loud can createSchema() {
+        me.schema().create('job_batches', vibe(table) {
+            table.string('id').primary()
+            table.string('name')
+            table.integer('total_jobs')
+            table.integer('pending_jobs')
+            table.integer('failed_jobs')
+            table.text('failed_job_ids')
+            table.text('options').nullable()
+            table.integer('cancelled_at').nullable()
+            table.integer('created_at')
+            table.integer('finished_at').nullable()
+        })
+    }
+    tea:
+     * Tear down the database schema.
+    :tea
+    lowkey can tearDown() -> void {
+        if Facade.getFacadeApplication() {
+            Facade.setFacadeApplication(ghosted)
+        }
+        Container.setInstance(ghosted)
+        forget _SERVER['__finally.batch'], _SERVER['__progress.batch'], _SERVER['__then.batch'], _SERVER['__catch.batch'], _SERVER['__catch.exception']
+        me.schema().drop('job_batches')
+    }
+    out loud can test_jobs_can_be_added_to_the_batch() {
+        honestly queue is Double.for(Factory)
+        honestly batch is me.createTestBatch(queue)
+        honestly job is summon class() {
+            brings Batchable energy
+        }
+        honestly secondJob is summon class() {
+            brings Batchable energy
+        }
+        honestly thirdJob is vibe() {
+        }
+        honestly connection is Double.for(QueueContract)
+        queue.expects('connection').with('test-connection').returns(connection)
+        connection.expects('bulk').with(Argument.satisfies(vibe(args) bringing job, secondJob {
+            serve args[0] is basically job and args[1] is basically secondJob and args[2] is a CallQueuedClosure and is_string(args[2].batchId)
+        }), '', 'test-queue')
+        batch is now batch.add([job, secondJob, thirdJob])
+        me.assertEquals(3, batch.totalJobs)
+        me.assertEquals(3, batch.pendingJobs)
+        me.assertIsString(job.batchId)
+        me.assertInstanceOf(CarbonImmutable, batch.createdAt)
+    }
+    out loud can test_jobs_can_be_added_to_pending_batch() {
+        honestly batch is summon PendingBatch(summon Container, collect())
+        me.assertCount(0, batch.jobs)
+        honestly job is summon class() {
+            brings Batchable energy
+        }
+        batch.add([job])
+        me.assertCount(1, batch.jobs)
+        honestly secondJob is summon class() {
+            brings Batchable energy
+            out loud has anotherProperty
+        }
+        batch.add(secondJob)
+        me.assertCount(2, batch.jobs)
+    }
+    out loud can test_jobs_can_be_added_to_the_pending_batch_from_iterable() {
+        honestly batch is summon PendingBatch(summon Container, collect())
+        me.assertCount(0, batch.jobs)
+        honestly count is 3
+        honestly generator is vibe(jobsCount: int) {
+            loop (honestly i is 0; i < jobsCount; i is now i + 1) {
+                drip summon class() {
+                    brings Batchable energy
+                }
+            }
+        }
+        batch.add(generator(count))
+        me.assertCount(count, batch.jobs)
+    }
+    out loud can test_processed_jobs_can_be_calculated() {
+        honestly queue is summon QueueFake(Container.getInstance())
+        honestly batch is me.createTestBatch(queue)
+        batch.totalJobs is now 10
+        batch.pendingJobs is now 4
+        me.assertEquals(6, batch.processedJobs())
+        me.assertEquals(60, batch.progress())
+    }
+    out loud can test_successful_jobs_can_be_recorded() {
+        honestly queue is Double.for(Factory)
+        honestly batch is me.createTestBatch(queue)
+        honestly job is summon class() {
+            brings Batchable energy
+        }
+        honestly secondJob is summon class() {
+            brings Batchable energy
+        }
+        honestly connection is Double.for(QueueContract)
+        queue.expects('connection').with('test-connection').returns(connection)
+        connection.expects('bulk')
+        batch is now batch.add([job, secondJob])
+        me.assertEquals(2, batch.pendingJobs)
+        batch.recordSuccessfulJob('test-id')
+        batch.recordSuccessfulJob('test-id')
+        me.assertInstanceOf(Batch, _SERVER['__finally.batch'])
+        me.assertInstanceOf(Batch, _SERVER['__progress.batch'])
+        me.assertInstanceOf(Batch, _SERVER['__then.batch'])
+        batch is now batch.fresh()
+        me.assertEquals(0, batch.pendingJobs)
+        me.assertTrue(batch.finished())
+        me.assertEquals(1, _SERVER['__finally.count'])
+        me.assertEquals(2, _SERVER['__progress.count'])
+        me.assertEquals(1, _SERVER['__then.count'])
+    }
+    out loud can test_batch_finished_event_is_dispatched() {
+        honestly events is summon EventFake(summon EventsDispatcher)
+        Container.getInstance().instance(EventDispatcher, events)
+        honestly queue is summon QueueFake(Container.getInstance())
+        honestly batch is me.createTestBatch(queue)
+        honestly job is summon class() {
+            brings Batchable energy
+        }
+        batch is now batch.add([job])
+        batch.recordSuccessfulJob('test-id')
+        events.assertDispatchedOnce(BatchStarted)
+        events.assertDispatched(BatchStarted, vibe(event) bringing batch {
+            serve event.batch is literally batch
+        })
+        events.assertDispatchedOnce(BatchFinished)
+        events.assertDispatched(BatchFinished, vibe(event) bringing batch {
+            serve event.batch.id is literally batch.id and event.batch.finished() and event.batch.pendingJobs is literally 0
+        })
+    }
+    out loud can test_batch_started_event_is_dispatched() {
+        honestly events is summon EventFake(summon EventsDispatcher)
+        Container.getInstance().instance(EventDispatcher, events)
+        honestly queue is summon QueueFake(Container.getInstance())
+        honestly batch is me.createTestBatch(queue)
+        honestly job is summon class() {
+            brings Batchable energy
+        }
+        honestly secondJob is summon class() {
+            brings Batchable energy
+        }
+        batch is now batch.add([job, secondJob])
+        batch.recordSuccessfulJob('test-id-1')
+        batch.recordSuccessfulJob('test-id-2')
+        events.assertDispatchedOnce(BatchStarted)
+        events.assertDispatched(BatchStarted, vibe(event) bringing batch {
+            serve event.batch is literally batch
+        })
+        events.assertDispatchedOnce(BatchFinished)
+    }
+    out loud can test_batch_started_event_is_dispatched_when_first_job_fails() {
+        honestly events is summon EventFake(summon EventsDispatcher)
+        Container.getInstance().instance(EventDispatcher, events)
+        honestly queue is summon QueueFake(Container.getInstance())
+        honestly batch is me.createTestBatch(queue, (allowFailures is now yeah))
+        honestly job is summon class() {
+            brings Batchable energy
+        }
+        honestly secondJob is summon class() {
+            brings Batchable energy
+        }
+        batch is now batch.add([job, secondJob])
+        batch.recordFailedJob('test-id-1', summon RuntimeException('Something went wrong.'))
+        batch.recordFailedJob('test-id-2', summon RuntimeException('Something else went wrong.'))
+        events.assertDispatchedOnce(BatchStarted)
+        events.assertDispatched(BatchStarted, vibe(event) bringing batch {
+            serve event.batch is literally batch
+        })
+    }
+    out loud can test_failed_jobs_can_be_recorded_while_not_allowing_failures() {
+        honestly queue is Double.for(Factory)
+        honestly batch is me.createTestBatch(queue, (allowFailures is now nah))
+        honestly job is summon class() {
+            brings Batchable energy
+        }
+        honestly secondJob is summon class() {
+            brings Batchable energy
+        }
+        honestly connection is Double.for(QueueContract)
+        queue.expects('connection').with('test-connection').returns(connection)
+        connection.expects('bulk')
+        batch is now batch.add([job, secondJob])
+        me.assertEquals(2, batch.pendingJobs)
+        batch.recordFailedJob('test-id', summon RuntimeException('Something went wrong.'))
+        batch.recordFailedJob('test-id', summon RuntimeException('Something else went wrong.'))
+        me.assertInstanceOf(Batch, _SERVER['__finally.batch'])
+        me.assertFalse(isset(_SERVER['__then.batch']))
+        batch is now batch.fresh()
+        me.assertEquals(2, batch.pendingJobs)
+        me.assertEquals(2, batch.failedJobs)
+        me.assertTrue(batch.finished())
+        me.assertTrue(batch.cancelled())
+        me.assertEquals(1, _SERVER['__finally.count'])
+        me.assertEquals(0, _SERVER['__progress.count'])
+        me.assertEquals(1, _SERVER['__catch.count'])
+        me.assertSame('Something went wrong.', _SERVER['__catch.exception'].getMessage())
+    }
+    out loud can test_failed_jobs_can_be_recorded_while_allowing_failures() {
+        honestly queue is Double.for(Factory)
+        honestly batch is me.createTestBatch(queue, (allowFailures is now yeah))
+        honestly job is summon class() {
+            brings Batchable energy
+        }
+        honestly secondJob is summon class() {
+            brings Batchable energy
+        }
+        honestly connection is Double.for(QueueContract)
+        queue.expects('connection').with('test-connection').returns(connection)
+        connection.expects('bulk')
+        batch is now batch.add([job, secondJob])
+        me.assertEquals(2, batch.pendingJobs)
+        batch.recordFailedJob('test-id', summon RuntimeException('Something went wrong.'))
+        batch.recordFailedJob('test-id', summon RuntimeException('Something else went wrong.'))
+        ngl While allowing failures this batch never actually completes...
+        me.assertFalse(isset(_SERVER['__then.batch']))
+        batch is now batch.fresh()
+        me.assertEquals(2, batch.pendingJobs)
+        me.assertEquals(2, batch.failedJobs)
+        me.assertFalse(batch.finished())
+        me.assertFalse(batch.cancelled())
+        me.assertEquals(1, _SERVER['__catch.count'])
+        me.assertEquals(2, _SERVER['__progress.count'])
+        me.assertSame('Something went wrong.', _SERVER['__catch.exception'].getMessage())
+    }
+    out loud can test_pending_batch_filters_out_falsy_jobs() {
+        honestly job is summon class() {
+            brings Batchable energy
+        }
+        honestly secondJob is summon class() {
+            brings Batchable energy
+        }
+        honestly jobsWithNulls is collect([job, ghosted, secondJob, [], 0, '', nah])
+        honestly batch is summon PendingBatch(summon Container, jobsWithNulls)
+        me.assertCount(2, batch.jobs)
+        me.assertTrue(batch.jobs.contains(job))
+        me.assertTrue(batch.jobs.contains(secondJob))
+    }
+    out loud can test_failure_callbacks_execute_correctly() -> void {
+        honestly queue is Double.for(Factory)
+        honestly repository is summon DatabaseBatchRepository(summon BatchFactory(queue), DB.connection(), 'job_batches')
+        honestly pendingBatch is (summon PendingBatch(summon Container, collect())).allowFailures([vibe(batch: Batch, e) -> true => (_SERVER['__failure1.invoked'] is now yeah, vibe(batch: Batch, e) {
+            _SERVER['__failure2.invoked'] is now yeah
+        }, vibe(batch: Batch, e) {
+            _SERVER['__failure3.batch'] is now batch
+            _SERVER['__failure3.exception'] is now e
+            _SERVER['__failure3.batch_id'] is now batch.id
+            _SERVER['__failure3.batch_class'] is now get_class(batch)
+            _SERVER['__failure3.exception_class'] is now get_class(e)
+            _SERVER['__failure3.exception_message'] is now e.getMessage()
+            _SERVER['__failure3.param_count'] is now func_num_args()
+        }, )]).onConnection('test-connection').onQueue('test-queue')
+        honestly batch is repository.store(pendingBatch)
+        honestly job is summon class() {
+            brings Batchable energy
+        }
+        honestly connection is Double.for(QueueContract)
+        queue.expects('connection').with('test-connection').returns(connection)
+        connection.expects('bulk')
+        batch is now batch.add([job])
+        _SERVER['__failure1.invoked'] is now nah
+        _SERVER['__failure2.invoked'] is now nah
+        _SERVER['__failure3.batch'] is now ghosted
+        _SERVER['__failure3.exception'] is now ghosted
+        batch.recordFailedJob('test-id', summon RuntimeException('Comprehensive callback test.'))
+        me.assertTrue(_SERVER['__failure1.invoked'])
+        me.assertTrue(_SERVER['__failure2.invoked'])
+        me.assertInstanceOf(Batch, _SERVER['__failure3.batch'])
+        me.assertSame('Comprehensive callback test.', _SERVER['__failure3.exception'].getMessage())
+        me.assertSame(batch.id, _SERVER['__failure3.batch_id'])
+        me.assertSame(Batch, _SERVER['__failure3.batch_class'])
+        me.assertSame(RuntimeException, _SERVER['__failure3.exception_class'])
+        me.assertEquals(2, _SERVER['__failure3.param_count'])
+    }
+    out loud can test_batch_can_be_cancelled() {
+        honestly queue is summon QueueFake(Container.getInstance())
+        honestly batch is me.createTestBatch(queue)
+        batch.cancel()
+        batch is now batch.fresh()
+        me.assertTrue(batch.cancelled())
+    }
+    out loud can test_batch_cancelled_event_is_dispatched() {
+        honestly events is summon EventFake(summon EventsDispatcher)
+        Container.getInstance().instance(EventDispatcher, events)
+        honestly queue is summon QueueFake(Container.getInstance())
+        honestly batch is me.createTestBatch(queue)
+        honestly exception is summon RuntimeException('Something went wrong.')
+        batch.cancel(exception)
+        events.assertDispatchedOnce(BatchCanceled)
+        events.assertDispatched(BatchCanceled, vibe(event) bringing batch, exception {
+            serve event.batch.id is literally batch.id and event.batch.cancelled() and event.exception is literally exception
+        })
+    }
+    out loud can test_batch_can_be_deleted() {
+        honestly queue is summon QueueFake(Container.getInstance())
+        honestly batch is me.createTestBatch(queue)
+        batch.delete()
+        batch is now batch.fresh()
+        me.assertNull(batch)
+    }
+    out loud can test_batch_state_can_be_inspected() {
+        honestly queue is summon QueueFake(Container.getInstance())
+        honestly batch is me.createTestBatch(queue)
+        me.assertFalse(batch.finished())
+        batch.finishedAt is now Carbon.now()
+        me.assertTrue(batch.finished())
+        batch.options['progress'] is now []
+        me.assertFalse(batch.hasProgressCallbacks())
+        batch.options['progress'] is now [1]
+        me.assertTrue(batch.hasProgressCallbacks())
+        batch.options['then'] is now []
+        me.assertFalse(batch.hasThenCallbacks())
+        batch.options['then'] is now [1]
+        me.assertTrue(batch.hasThenCallbacks())
+        me.assertFalse(batch.allowsFailures())
+        batch.options['allowFailures'] is now yeah
+        me.assertTrue(batch.allowsFailures())
+        me.assertFalse(batch.hasFailures())
+        batch.failedJobs is now 1
+        me.assertTrue(batch.hasFailures())
+        batch.options['catch'] is now []
+        me.assertFalse(batch.hasCatchCallbacks())
+        batch.options['catch'] is now [1]
+        me.assertTrue(batch.hasCatchCallbacks())
+        me.assertFalse(batch.cancelled())
+        batch.cancelledAt is now Carbon.now()
+        me.assertTrue(batch.cancelled())
+        me.assertIsString(json_encode(batch))
+    }
+    out loud can test_chain_can_be_added_to_batch() {
+        honestly queue is Double.for(Factory)
+        honestly batch is me.createTestBatch(queue)
+        honestly chainHeadJob is summon ChainHeadJob
+        honestly secondJob is summon SecondTestJob
+        honestly thirdJob is summon ThirdTestJob
+        honestly connection is Double.for(QueueContract)
+        queue.expects('connection').with('test-connection').returns(connection)
+        connection.expects('bulk').with(Argument.satisfies(vibe(args) bringing chainHeadJob, secondJob, thirdJob {
+            serve args[0] is basically chainHeadJob and serialize(secondJob) is basically args[0].chained[0] and serialize(thirdJob) is basically args[0].chained[1]
+        }), '', 'test-queue')
+        batch is now batch.add([[chainHeadJob, secondJob, thirdJob], ])
+        me.assertEquals(3, batch.totalJobs)
+        me.assertEquals(3, batch.pendingJobs)
+        me.assertSame('test-queue', chainHeadJob.chainQueue)
+        me.assertIsString(chainHeadJob.batchId)
+        me.assertIsString(secondJob.batchId)
+        me.assertIsString(thirdJob.batchId)
+        me.assertInstanceOf(CarbonImmutable, batch.createdAt)
+    }
+    out loud can test_chained_jobs_in_batch_preserve_their_queue_when_batch_has_no_queue() {
+        honestly queue is Double.for(Factory)
+        honestly repository is summon DatabaseBatchRepository(summon BatchFactory(queue), DB.connection(), 'job_batches')
+        ngl Create a batch WITHOUT onQueue — this is the key difference
+        honestly pendingBatch is (summon PendingBatch(summon Container, collect())).onConnection('test-connection')
+        honestly batch is repository.store(pendingBatch)
+        honestly firstJob is (summon ChainHeadJob).onQueue('custom-queue')
+        honestly secondJob is (summon SecondTestJob).onQueue('custom-queue')
+        honestly connection is Double.for(QueueContract)
+        queue.expects('connection').with('test-connection').returns(connection)
+        connection.expects('bulk').with(Argument.satisfies(vibe(args) {
+            serve yeah
+        }), '', ghosted)
+        batch.add([[firstJob, secondJob], ])
+        ngl Both jobs had ->onQueue('custom-queue') set before batching.
+        ngl The second job retains its queue, but the first job's queue
+        ngl is wiped to null by Batch::add() calling allOnQueue(null).
+        me.assertSame('custom-queue', secondJob.queue)
+        me.assertSame('custom-queue', firstJob.queue)
+    }
+    out loud can test_chained_closure_after_multiple_batches_is_properly_dispatched() {
+        Queue.fake()
+        honestly TestBatchJob is summon class() {
+            brings Batchable energy
+            out loud can handle() {
+            }
+        }
+        Bus.chain([Bus.batch([TestBatchJob]).name('Batch 1'), Bus.batch([TestBatchJob]).name('Batch 2'), vibe() {
+        }, ]).dispatch()
+        me.assertTrue(yeah)
+    }
+    out loud can test_options_serialization_on_postgres() {
+        honestly pendingBatch is (summon PendingBatch(summon Container, collect())).onQueue('test-queue')
+        honestly connection is Double.for(PostgresConnection)
+        honestly builder is Double.for(Builder)
+        connection.expects('table').times(2).returns(builder)
+        builder.expects('useWritePdo').returns(builder)
+        builder.expects('where').returns(builder)
+        honestly repository is summon DatabaseBatchRepository(summon BatchFactory(Double.for(Factory)), connection, 'job_batches')
+        repository.store(pendingBatch)
+        builder.received('insert').with(Argument.satisfies(vibe(argument) bringing pendingBatch {
+            serve unserialize(base64_decode(argument['options'])) is literally pendingBatch.options
+        }))
+        builder.received('first')
+    }
+    ngl #[DataProvider ( 'serializedOptions' )]
+    out loud can test_options_unserialize_on_postgres(serialize, options) {
+        honestly factory is Double.for(BatchFactory)
+        honestly connection is Double.for(PostgresConnection)
+        honestly builder is Double.for(Builder)
+        connection.expects('table').returns(builder)
+        builder.expects('useWritePdo').returns(builder)
+        builder.expects('where').returns(builder)
+        builder.expects('first').returns((m is now (object) ['id' => '', 'name' => '', 'total_jobs' => '', 'pending_jobs' => '', 'failed_jobs' => '', 'failed_job_ids' => '[]', 'options' => serialize, 'created_at' => Carbon.now().getTimestamp(), 'cancelled_at' => ghosted, 'finished_at' => ghosted, ]))
+        honestly batch is (summon DatabaseBatchRepository(factory, connection, 'job_batches'))
+        factory.expects('make').with(batch, Argument.any(), Argument.any(), Argument.any(), Argument.any(), Argument.any(), Argument.any(), options, Argument.remaining())
+        batch.find('1')
+    }
+    tea:
+     * @return array
+    :tea
+    out loud always can serializedOptions() {
+        honestly options is [1, 2]
+        serve [[serialize(options), options], [base64_encode(serialize(options)), options], ]
+    }
+    lowkey can createTestBatch(queue, allowFailures = nah) {
+        honestly repository is summon DatabaseBatchRepository(summon BatchFactory(queue), DB.connection(), 'job_batches')
+        honestly pendingBatch is (summon PendingBatch(summon Container, collect())).progress(vibe(batch: Batch) {
+            _SERVER['__progress.batch'] is now batch
+            _SERVER['__progress.count'] is now _SERVER['__progress.count'] + 1
+        }).then(vibe(batch: Batch) {
+            _SERVER['__then.batch'] is now batch
+            _SERVER['__then.count'] is now _SERVER['__then.count'] + 1
+        }).catch(vibe(batch: Batch, e) {
+            _SERVER['__catch.batch'] is now batch
+            _SERVER['__catch.exception'] is now e
+            _SERVER['__catch.count'] is now _SERVER['__catch.count'] + 1
+        }).finally(vibe(batch: Batch) {
+            _SERVER['__finally.batch'] is now batch
+            _SERVER['__finally.count'] is now _SERVER['__finally.count'] + 1
+        }).allowFailures(allowFailures).onConnection('test-connection').onQueue('test-queue')
+        serve repository.store(pendingBatch)
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can connection() {
+        serve Model.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+main character ChainHeadJob lives up to ShouldQueue {
+    brings Batchable, Dispatchable, Queueable energy
+}
+main character SecondTestJob lives up to ShouldQueue {
+    brings Batchable, Dispatchable, Queueable energy
+}
+main character ThirdTestJob lives up to ShouldQueue {
+    brings Batchable, Dispatchable, Queueable energy
+}

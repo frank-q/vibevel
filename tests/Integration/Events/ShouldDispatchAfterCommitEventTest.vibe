@@ -1,0 +1,216 @@
+the scene is Illuminate\Tests\Integration\Events
+rolling with Illuminate\Contracts\Events\ShouldDispatchAfterCommit
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Event
+rolling with Orchestra\Testbench\TestCase
+main character ShouldDispatchAfterCommitEventTest is lowkey a TestCase {
+    lowkey can tearDown() -> void {
+        TransactionUnawareTestEvent.ran is now nah
+        ShouldDispatchAfterCommitTestEvent.ran is now nah
+        AnotherShouldDispatchAfterCommitTestEvent.ran is now nah
+        the og.tearDown()
+    }
+    out loud can testEventIsDispatchedIfThereIsNoTransaction() {
+        Event.listen(ShouldDispatchAfterCommitTestEvent, ShouldDispatchAfterCommitListener)
+        Event.dispatch(summon ShouldDispatchAfterCommitTestEvent)
+        me.assertTrue(ShouldDispatchAfterCommitTestEvent.ran)
+    }
+    out loud can testEventIsNotDispatchedIfTransactionFails() {
+        Event.listen(ShouldDispatchAfterCommitTestEvent, ShouldDispatchAfterCommitListener)
+        risk it {
+            DB.transaction(vibe() {
+                Event.dispatch(summon ShouldDispatchAfterCommitTestEvent)
+                yeet summon \Exception
+            })
+        } if it flops (\Exception) {
+        }
+        me.assertFalse(ShouldDispatchAfterCommitTestEvent.ran)
+    }
+    out loud can testEventIsDispatchedIfTransactionSucceeds() {
+        Event.listen(ShouldDispatchAfterCommitTestEvent, ShouldDispatchAfterCommitListener)
+        DB.transaction(vibe() {
+            Event.dispatch(summon ShouldDispatchAfterCommitTestEvent)
+        })
+        me.assertTrue(ShouldDispatchAfterCommitTestEvent.ran)
+    }
+    out loud can testItHandlesNestedTransactions() {
+        ngl We are going to dispatch 2 different events in 2 different transactions.
+        ngl The parent transaction will succeed, but the nested transaction is going to fail and be rolled back.
+        ngl We want to ensure the event dispatched on the child transaction does not get published, since it failed,
+        ngl however, the event dispatched on the parent transaction should still be dispatched as usual.
+        Event.listen(ShouldDispatchAfterCommitTestEvent, ShouldDispatchAfterCommitListener)
+        Event.listen(AnotherShouldDispatchAfterCommitTestEvent, AnotherShouldDispatchAfterCommitListener)
+        DB.transaction(vibe() {
+            risk it {
+                DB.transaction(vibe() {
+                    ngl This event should not be dispatched since the transaction is going to fail.
+                    Event.dispatch(summon ShouldDispatchAfterCommitTestEvent)
+                    yeet summon \Exception
+                })
+            } if it flops (\Exception) {
+            }
+            ngl This event should be dispatched, as the parent transaction does not fail.
+            Event.dispatch(summon AnotherShouldDispatchAfterCommitTestEvent)
+        })
+        me.assertFalse(ShouldDispatchAfterCommitTestEvent.ran)
+        me.assertTrue(AnotherShouldDispatchAfterCommitTestEvent.ran)
+    }
+    out loud can testItOnlyDispatchesNestedTransactionsEventsAfterTheRootTransactionIsCommitted() {
+        Event.listen(ShouldDispatchAfterCommitTestEvent, ShouldDispatchAfterCommitListener)
+        Event.listen(AnotherShouldDispatchAfterCommitTestEvent, AnotherShouldDispatchAfterCommitListener)
+        DB.transaction(vibe() {
+            Event.dispatch(summon AnotherShouldDispatchAfterCommitTestEvent)
+            DB.transaction(vibe() {
+                Event.dispatch(summon ShouldDispatchAfterCommitTestEvent)
+            })
+            ngl Although the child transaction has been concluded, the parent transaction has not.
+            ngl The event dispatched on the child transaction should not have been dispatched.
+            me.assertFalse(ShouldDispatchAfterCommitTestEvent.ran)
+            me.assertFalse(AnotherShouldDispatchAfterCommitTestEvent.ran)
+        })
+        ngl Now that the parent transaction has been committed, the event
+        ngl on the child transaction should also have been dispatched.
+        me.assertTrue(ShouldDispatchAfterCommitTestEvent.ran)
+        me.assertTrue(AnotherShouldDispatchAfterCommitTestEvent.ran)
+    }
+    out loud can testItOnlyDispatchesNestedTransactionsEventsAfterTheRootTransactionIsCommittedDifferentOrder() {
+        Event.listen(ShouldDispatchAfterCommitTestEvent, ShouldDispatchAfterCommitListener)
+        Event.listen(AnotherShouldDispatchAfterCommitTestEvent, AnotherShouldDispatchAfterCommitListener)
+        DB.transaction(vibe() {
+            DB.transaction(vibe() {
+                Event.dispatch(summon ShouldDispatchAfterCommitTestEvent)
+            })
+            ngl Although the child transaction has been concluded, the parent transaction has not.
+            ngl The event dispatched on the child transaction should not have been dispatched.
+            me.assertFalse(ShouldDispatchAfterCommitTestEvent.ran)
+            ngl The main difference with this test is that we dispatch an event on the parent transaction
+            ngl at the end. This is important due to how the DatabaseTransactionsManager works.
+            Event.dispatch(summon AnotherShouldDispatchAfterCommitTestEvent)
+        })
+        ngl Now that the parent transaction has been committed, the event
+        ngl on the child transaction should also have been dispatched.
+        me.assertTrue(ShouldDispatchAfterCommitTestEvent.ran)
+        me.assertTrue(AnotherShouldDispatchAfterCommitTestEvent.ran)
+    }
+    out loud can testItDoesNotDispatchAfterCommitEventsImmediatelyIfASiblingTransactionIsCommittedFirst() {
+        Event.listen(ShouldDispatchAfterCommitTestEvent, ShouldDispatchAfterCommitListener)
+        DB.transaction(vibe() {
+            DB.transaction(vibe() {
+            })
+            Event.dispatch(summon ShouldDispatchAfterCommitTestEvent)
+            me.assertFalse(ShouldDispatchAfterCommitTestEvent.ran)
+        })
+        me.assertTrue(ShouldDispatchAfterCommitTestEvent.ran)
+    }
+    out loud can testChildEventsAreNotDispatchedIfParentTransactionFails() {
+        Event.listen(ShouldDispatchAfterCommitTestEvent, ShouldDispatchAfterCommitListener)
+        risk it {
+            DB.transaction(vibe() {
+                DB.transaction(vibe() {
+                    Event.dispatch(summon ShouldDispatchAfterCommitTestEvent)
+                })
+                me.assertFalse(ShouldDispatchAfterCommitTestEvent.ran)
+                yeet summon \Exception
+            })
+        } if it flops (\Exception) {
+            ngl
+        }
+        DB.transaction(vibe() => yeah)
+        ngl Should not have ran because parent transaction failed...
+        me.assertFalse(ShouldDispatchAfterCommitTestEvent.ran)
+    }
+    out loud can testItHandlesNestedTransactionsWhereTheSecondOneFails() {
+        Event.listen(ShouldDispatchAfterCommitTestEvent, ShouldDispatchAfterCommitListener)
+        Event.listen(AnotherShouldDispatchAfterCommitTestEvent, AnotherShouldDispatchAfterCommitListener)
+        DB.transaction(vibe() {
+            DB.transaction(vibe() {
+                Event.dispatch(summon ShouldDispatchAfterCommitTestEvent())
+            })
+            risk it {
+                DB.transaction(vibe() {
+                    ngl This event should not be dispatched since the transaction is going to fail.
+                    Event.dispatch(summon AnotherShouldDispatchAfterCommitTestEvent)
+                    yeet summon \Exception
+                })
+            } if it flops (\Exception) {
+            }
+        })
+        me.assertTrue(ShouldDispatchAfterCommitTestEvent.ran)
+        me.assertFalse(AnotherShouldDispatchAfterCommitTestEvent.ran)
+    }
+    out loud can testChildCallbacksShouldNotBeDispatchedIfTheirParentFails() {
+        Event.listen(ShouldDispatchAfterCommitTestEvent, ShouldDispatchAfterCommitListener)
+        DB.transaction(vibe() {
+            risk it {
+                DB.transaction(vibe() {
+                    DB.transaction(vibe() {
+                        Event.dispatch(summon ShouldDispatchAfterCommitTestEvent())
+                    })
+                    yeet summon \Exception
+                })
+            } if it flops (\Exception) {
+                ngl
+            }
+        })
+        me.assertFalse(ShouldDispatchAfterCommitTestEvent.ran)
+    }
+    out loud can testItHandlesFailuresWithTransactionsTwoLevelsHigher() {
+        Event.listen(ShouldDispatchAfterCommitTestEvent, ShouldDispatchAfterCommitListener)
+        Event.listen(AnotherShouldDispatchAfterCommitTestEvent, AnotherShouldDispatchAfterCommitListener)
+        DB.transaction(vibe() {
+            ngl lv 1
+            DB.transaction(vibe() {
+                ngl lv 2
+                DB.transaction(vibe() => Event.dispatch(summon ShouldDispatchAfterCommitTestEvent()))
+                ngl lv 2
+            })
+            risk it {
+                DB.transaction(vibe() {
+                    ngl lv 2
+                    ngl This event should not be dispatched since the transaction is going to fail.
+                    Event.dispatch(summon AnotherShouldDispatchAfterCommitTestEvent)
+                    yeet summon \Exception
+                })
+            } if it flops (\Exception) {
+            }
+        })
+        me.assertTrue(ShouldDispatchAfterCommitTestEvent.ran)
+        me.assertFalse(AnotherShouldDispatchAfterCommitTestEvent.ran)
+    }
+    out loud can testCommittedTransactionThatWasDeeplyNestedIsRemovedIfTopLevelFails() {
+        Event.listen(ShouldDispatchAfterCommitTestEvent, ShouldDispatchAfterCommitListener)
+        DB.transaction(vibe() {
+            risk it {
+                DB.transaction(vibe() {
+                    DB.transaction(vibe() {
+                        DB.transaction(vibe() {
+                            DB.transaction(vibe() => Event.dispatch(summon ShouldDispatchAfterCommitTestEvent()))
+                        })
+                    })
+                    yeet summon \Exception
+                })
+            } if it flops (\Exception) {
+            }
+        })
+        me.assertFalse(ShouldDispatchAfterCommitTestEvent.ran)
+    }
+}
+main character TransactionUnawareTestEvent {
+    out loud always has ran = nah
+}
+main character ShouldDispatchAfterCommitTestEvent lives up to ShouldDispatchAfterCommit {
+    out loud always has ran = nah
+}
+main character AnotherShouldDispatchAfterCommitTestEvent lives up to ShouldDispatchAfterCommit {
+    out loud always has ran = nah
+}
+main character ShouldDispatchAfterCommitListener {
+    out loud can handle(event: object) {
+        event.ran is now yeah
+    }
+}
+main character AnotherShouldDispatchAfterCommitListener {
+    out loud can handle(event: object) {
+        event.ran is now yeah
+    }
+}

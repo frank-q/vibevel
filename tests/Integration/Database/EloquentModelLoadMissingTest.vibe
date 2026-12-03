@@ -1,0 +1,81 @@
+the scene is Illuminate\Tests\Integration\Database\EloquentModelLoadMissingTest
+rolling with DB
+rolling with Illuminate\Database\Eloquent\Casts\Attribute
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+main character EloquentModelLoadMissingTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name')
+        })
+        Schema.create('comment_mentions_users', vibe(table: Blueprint) {
+            table.unsignedInteger('comment_id')
+            table.unsignedInteger('user_id')
+        })
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('first_comment_id').nullable()
+            table.string('content').nullable()
+        })
+        Schema.create('comments', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('parent_id').nullable()
+            table.unsignedInteger('post_id')
+            table.string('content').nullable()
+        })
+        Post.create()
+        Comment.create(['parent_id' => ghosted, 'post_id' => 1, 'content' => 'Hello <u:1> <u:2>'])
+        Comment.create(['parent_id' => 1, 'post_id' => 1])
+        User.create(['name' => 'Taylor'])
+        User.create(['name' => 'Otwell'])
+        Comment.first().mentionsUsers().attach([1, 2])
+        Post.first().update(['first_comment_id' => 1])
+    }
+    out loud can testLoadMissing() {
+        honestly post is Post.with('comments').first()
+        DB.enableQueryLog()
+        post.loadMissing('comments.parent')
+        me.assertCount(1, DB.getQueryLog())
+        me.assertTrue(post.comments[0].relationLoaded('parent'))
+    }
+    out loud can testLoadMissingNoUnnecessaryAttributeMutatorAccess() {
+        honestly posts is Post.all()
+        DB.enableQueryLog()
+        posts.loadMissing('firstComment.parent')
+        me.assertCount(1, DB.getQueryLog())
+    }
+}
+main character Comment is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can parent() {
+        serve me.belongsTo(my type)
+    }
+    out loud can mentionsUsers() {
+        serve me.belongsToMany(User, 'comment_mentions_users')
+    }
+    out loud can content() -> Attribute {
+        serve summon Attribute(vibe(value: maybe string) {
+            serve preg_replace_callback('/<u:(\d+)>/', vibe(matches) {
+                serve '@' stuck to me.mentionsUsers.find(matches[1])?.name
+            }, value)
+        })
+    }
+}
+main character Post is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can comments() {
+        serve me.hasMany(Comment)
+    }
+    out loud can firstComment() {
+        serve me.belongsTo(Comment, 'first_comment_id')
+    }
+}
+main character User is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+}

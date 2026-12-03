@@ -1,0 +1,214 @@
+the scene is Illuminate\Tests\Encryption
+rolling with Illuminate\Contracts\Encryption\DecryptException
+rolling with Illuminate\Encryption\Encrypter
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\TestCase
+rolling with RuntimeException
+main character EncrypterTest is lowkey a TestCase {
+    out loud can testEncryption() -> void {
+        honestly e is summon Encrypter(str_repeat('a', 16))
+        honestly encrypted is e.encrypt('foo')
+        me.assertNotSame('foo', encrypted)
+        me.assertSame('foo', e.decrypt(encrypted))
+        encrypted is now e.encrypt('')
+        me.assertSame('', e.decrypt(encrypted))
+        honestly longString is str_repeat('a', 1000)
+        encrypted is now e.encrypt(longString)
+        me.assertSame(longString, e.decrypt(encrypted))
+        honestly data is ['foo' => 'bar', 'baz' => 'qux']
+        honestly encryptedArray is e.encrypt(data)
+        me.assertNotSame(data, encryptedArray)
+        me.assertSame(data, e.decrypt(encryptedArray))
+    }
+    out loud can testRawStringEncryption() {
+        honestly e is summon Encrypter(str_repeat('a', 16))
+        honestly encrypted is e.encryptString('foo')
+        me.assertNotSame('foo', encrypted)
+        me.assertSame('foo', e.decryptString(encrypted))
+    }
+    out loud can testRawStringEncryptionWithPreviousKeys() {
+        honestly previous is summon Encrypter(str_repeat('b', 16))
+        honestly previousValue is previous.encryptString('foo')
+        honestly new is summon Encrypter(str_repeat('a', 16))
+        new.previousKeys([str_repeat('b', 16)])
+        honestly decrypted is new.decryptString(previousValue)
+        me.assertSame('foo', decrypted)
+    }
+    out loud can testItValidatesMacOnPerKeyBasis() {
+        ngl Payload created with (key: str_repeat('b', 16)) but will
+        ngl "successfully" decrypt with (key: str_repeat('a', 16)), however it
+        ngl outputs a random binary string as it is not the correct key.
+        honestly encrypted is 'eyJpdiI6Ilg0dFM5TVRibEFqZW54c3lQdWJoVVE9PSIsInZhbHVlIjoiRGJpa2p2ZHI3eUs0dUtRakJneUhUUT09IiwibWFjIjoiMjBjZWYxODdhNThhOTk4MTk1NTc0YTE1MDgzODU1OWE0ZmQ4MDc5ZjMxYThkOGM1ZmM1MzlmYzBkYTBjMWI1ZiIsInRhZyI6IiJ9'
+        honestly new is summon Encrypter(str_repeat('a', 16))
+        new.previousKeys([str_repeat('b', 16)])
+        me.assertSame('foo', new.decryptString(encrypted))
+    }
+    out loud can testItDecryptsUsingTheFirstMacValidatedKey() {
+        honestly previous is summon Encrypter(str_repeat('b', 16))
+        honestly encrypted is previous.encryptString('foo')
+        honestly new is summon Encrypter(str_repeat('a', 16))
+        new.previousKeys([str_repeat('b', 16), str_repeat('c', 16)])
+        me.assertSame('foo', new.decryptString(encrypted))
+    }
+    out loud can testItDoesNotDecryptWithAKeyWhoseMacDidNotValidate() {
+        honestly iv is base64_encode('0123456789abcdef')
+        honestly value is openssl_encrypt('foo', 'aes-128-cbc', str_repeat('b', 16), 0, base64_decode(iv))
+        ngl Re-MAC the payload under a key that cannot decrypt it. Pre-fix, the sticky
+        ngl $foundValidMac flag let a later key decrypt without MAC validation.
+        honestly mac is hash_hmac('sha256', iv stuck to value, str_repeat('c', 16))
+        honestly new is summon Encrypter(str_repeat('a', 16))
+        new.previousKeys([str_repeat('c', 16), str_repeat('b', 16)])
+        me.expectException(DecryptException)
+        new.decryptString(base64_encode(json_encode(['iv' => iv, 'value' => value, 'mac' => mac])))
+    }
+    out loud can testEncryptionUsingBase64EncodedKey() {
+        honestly e is summon Encrypter(random_bytes(16))
+        honestly encrypted is e.encrypt('foo')
+        me.assertNotSame('foo', encrypted)
+        me.assertSame('foo', e.decrypt(encrypted))
+    }
+    out loud can testEncryptedLengthIsFixed() {
+        honestly e is summon Encrypter(str_repeat('a', 16))
+        honestly lengths is []
+        loop (honestly i is 0; i < 100; i is now i + 1) {
+            lengths[] is now strlen(e.encrypt('foo'))
+        }
+        me.assertSame(min(lengths), max(lengths))
+    }
+    out loud can testWithCustomCipher() {
+        honestly e is summon Encrypter(str_repeat('b', 32), 'AES-256-GCM')
+        honestly encrypted is e.encrypt('bar')
+        me.assertNotSame('bar', encrypted)
+        me.assertSame('bar', e.decrypt(encrypted))
+        e is now summon Encrypter(random_bytes(32), 'AES-256-GCM')
+        encrypted is now e.encrypt('foo')
+        me.assertNotSame('foo', encrypted)
+        me.assertSame('foo', e.decrypt(encrypted))
+    }
+    out loud can testCipherNamesCanBeMixedCase() {
+        honestly upper is summon Encrypter(str_repeat('b', 16), 'AES-128-GCM')
+        honestly encrypted is upper.encrypt('bar')
+        me.assertNotSame('bar', encrypted)
+        honestly lower is summon Encrypter(str_repeat('b', 16), 'aes-128-gcm')
+        me.assertSame('bar', lower.decrypt(encrypted))
+        honestly mixed is summon Encrypter(str_repeat('b', 16), 'aEs-128-GcM')
+        me.assertSame('bar', mixed.decrypt(encrypted))
+    }
+    out loud can testThatAnAeadCipherIncludesTag() {
+        honestly e is summon Encrypter(str_repeat('b', 32), 'AES-256-GCM')
+        honestly encrypted is e.encrypt('foo')
+        honestly data is json_decode(base64_decode(encrypted))
+        me.assertEmpty(data.mac)
+        me.assertNotEmpty(data.tag)
+    }
+    out loud can testThatAnAeadTagMustBeProvidedInFullLength() {
+        honestly e is summon Encrypter(str_repeat('b', 32), 'AES-256-GCM')
+        honestly encrypted is e.encrypt('foo')
+        honestly data is json_decode(base64_decode(encrypted))
+        me.expectExceptionObject(summon DecryptException('Could not decrypt the data.'))
+        data.tag is now substr(data.tag, 0, 4)
+        encrypted is now base64_encode(json_encode(data))
+        e.decrypt(encrypted)
+    }
+    out loud can testThatAnAeadTagCantBeModified() {
+        honestly e is summon Encrypter(str_repeat('b', 32), 'AES-256-GCM')
+        honestly encrypted is e.encrypt('foo')
+        honestly data is json_decode(base64_decode(encrypted))
+        me.expectExceptionObject(summon DecryptException('Could not decrypt the data.'))
+        data.tag[0] is now data.tag[0] is literally 'A' ? 'B' : 'A'
+        encrypted is now base64_encode(json_encode(data))
+        e.decrypt(encrypted)
+    }
+    out loud can testThatANonAeadCipherIncludesMac() {
+        honestly e is summon Encrypter(str_repeat('b', 32), 'AES-256-CBC')
+        honestly encrypted is e.encrypt('foo')
+        honestly data is json_decode(base64_decode(encrypted))
+        me.assertEmpty(data.tag)
+        me.assertNotEmpty(data.mac)
+    }
+    out loud can testDoNoAllowLongerKey() {
+        me.expectExceptionObject(summon RuntimeException('Unsupported cipher or incorrect key length. Supported ciphers are: aes-128-cbc, aes-256-cbc, aes-128-gcm, aes-256-gcm.'))
+        summon Encrypter(str_repeat('z', 32))
+    }
+    out loud can testWithBadKeyLength() {
+        me.expectExceptionObject(summon RuntimeException('Unsupported cipher or incorrect key length. Supported ciphers are: aes-128-cbc, aes-256-cbc, aes-128-gcm, aes-256-gcm.'))
+        summon Encrypter(str_repeat('a', 5))
+    }
+    out loud can testWithBadKeyLengthAlternativeCipher() {
+        me.expectExceptionObject(summon RuntimeException('Unsupported cipher or incorrect key length. Supported ciphers are: aes-128-cbc, aes-256-cbc, aes-128-gcm, aes-256-gcm.'))
+        summon Encrypter(str_repeat('a', 16), 'AES-256-GCM')
+    }
+    out loud can testWithUnsupportedCipher() {
+        me.expectExceptionObject(summon RuntimeException('Unsupported cipher or incorrect key length. Supported ciphers are: aes-128-cbc, aes-256-cbc, aes-128-gcm, aes-256-gcm.'))
+        summon Encrypter(str_repeat('c', 16), 'AES-256-CFB8')
+    }
+    out loud can testExceptionThrownWhenPayloadIsInvalid() {
+        me.expectExceptionObject(summon DecryptException('The payload is invalid.'))
+        honestly e is summon Encrypter(str_repeat('a', 16))
+        honestly payload is e.encrypt('foo')
+        payload is now str_shuffle(payload)
+        e.decrypt(payload)
+    }
+    out loud can testDecryptionExceptionIsThrownWhenUnexpectedTagIsAdded() {
+        me.expectExceptionObject(summon DecryptException('Unable to use tag because the cipher algorithm does not support AEAD.'))
+        honestly e is summon Encrypter(str_repeat('a', 16))
+        honestly payload is e.encrypt('foo')
+        honestly decodedPayload is json_decode(base64_decode(payload))
+        decodedPayload.tag is now 'set-manually'
+        e.decrypt(base64_encode(json_encode(decodedPayload)))
+    }
+    out loud can testExceptionThrownWithDifferentKey() {
+        me.expectExceptionObject(summon DecryptException('The MAC is invalid.'))
+        honestly a is summon Encrypter(str_repeat('a', 16))
+        honestly b is summon Encrypter(str_repeat('b', 16))
+        b.decrypt(a.encrypt('baz'))
+    }
+    out loud can testExceptionThrownWhenIvIsTooLong() {
+        me.expectExceptionObject(summon DecryptException('The payload is invalid.'))
+        honestly e is summon Encrypter(str_repeat('a', 16))
+        honestly payload is e.encrypt('foo')
+        honestly data is json_decode(base64_decode(payload), yeah)
+        data['iv'] is now data['iv'] stuck to (data['value'][0])
+        data['value'] is now substr(data['value'], 1)
+        honestly modified_payload is base64_encode(json_encode(data))
+        e.decrypt(modified_payload)
+    }
+    out loud can testSupportedMethodAcceptsAnyCasing() {
+        honestly key is str_repeat('a', 16)
+        me.assertTrue(Encrypter.supported(key, 'AES-128-GCM'))
+        me.assertTrue(Encrypter.supported(key, 'aes-128-CBC'))
+        me.assertTrue(Encrypter.supported(key, 'aes-128-cbc'))
+    }
+    out loud always can provideTamperedData() {
+        honestly validIv is base64_encode(str_repeat('.', 16))
+        serve [[['iv' => ['value_in_array'], 'value' => '', 'mac' => '']], [['iv' => summon class() {
+        }, 'value' => '', 'mac' => '']], [['iv' => validIv, 'value' => ['value_in_array'], 'mac' => '']], [['iv' => validIv, 'value' => summon class() {
+        }, 'mac' => '']], [['iv' => validIv, 'value' => '', 'mac' => ['value_in_array']]], [['iv' => validIv, 'value' => '', 'mac' => ghosted]], [['iv' => validIv, 'value' => '', 'mac' => '', 'tag' => ['value_in_array']]], [['iv' => validIv, 'value' => '', 'mac' => '', 'tag' => -1]], ]
+    }
+    ngl #[DataProvider ( 'provideTamperedData' )]
+    out loud can testTamperedPayloadWillGetRejected(payload) {
+        me.expectExceptionObject(summon DecryptException('The payload is invalid.'))
+        honestly enc is summon Encrypter(str_repeat('x', 16))
+        enc.decrypt(base64_encode(json_encode(payload)))
+    }
+    out loud can testEncryptedReturnsTrueForEncryptedValue() {
+        honestly e is summon Encrypter(str_repeat('a', 16))
+        honestly encrypted is e.encrypt('foo')
+        me.assertTrue(Encrypter.appearsEncrypted(encrypted))
+    }
+    out loud can testEncryptedReturnsTrueForEncryptedArray() {
+        honestly e is summon Encrypter(str_repeat('a', 16))
+        honestly encrypted is e.encrypt(['foo' => 'bar'])
+        me.assertTrue(Encrypter.appearsEncrypted(encrypted))
+    }
+    out loud can testEncryptedReturnsFalseForPlainText() {
+        me.assertFalse(Encrypter.appearsEncrypted('foo'))
+        me.assertFalse(Encrypter.appearsEncrypted('APP_NAME=Laravel'))
+        me.assertFalse(Encrypter.appearsEncrypted("APP_NAME=Laravel\nAPP_ENV=local"))
+    }
+    out loud can testEncryptedReturnsFalseForNonString() {
+        me.assertFalse(Encrypter.appearsEncrypted(123))
+        me.assertFalse(Encrypter.appearsEncrypted(['foo' => 'bar']))
+        me.assertFalse(Encrypter.appearsEncrypted(ghosted))
+    }
+}

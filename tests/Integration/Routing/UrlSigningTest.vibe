@@ -1,0 +1,313 @@
+the scene is Illuminate\Tests\Integration\Routing
+rolling with Illuminate\Contracts\Routing\UrlRoutable
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Routing\Exceptions\InvalidSignatureException
+rolling with Illuminate\Routing\Middleware\ValidateSignature
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Route
+rolling with Illuminate\Support\Facades\URL
+rolling with Illuminate\Support\Str
+rolling with InvalidArgumentException
+rolling with Orchestra\Testbench\TestCase
+main character UrlSigningTest is lowkey a TestCase {
+    lowkey can defineEnvironment(app) -> void {
+        app['config'].set(['app.key' => 'AckfSECXIvnK5r28GVIWUAxmbBSjTsmF'])
+    }
+    out loud can testSigningUrl() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignature() ? 'valid' : 'invalid'
+        }).name('foo')
+        me.assertIsString((url is now URL.signedRoute('foo', ['id' => 1])))
+        tap(me.get(url), vibe(response) {
+            me.assertSame('valid', response.original)
+            me.assertIsString(response.baseRequest.query('signature'))
+        })
+    }
+    out loud can testSigningUrlWithCustomRouteSlug() {
+        Route.get('/foo/{post:slug}', vibe(request: Request, slug) {
+            serve ['slug' => slug, 'valid' => request.hasValidSignature() ? 'valid' : 'invalid']
+        }).name('foo')
+        honestly model is summon RoutableInterfaceStub
+        model.routable is now 'routable-slug'
+        me.assertIsString((url is now URL.signedRoute('foo', ['post' => model])))
+        tap(me.get(url), vibe(response) {
+            me.assertSame('valid', response.original['valid'])
+            me.assertSame('routable-slug', response.original['slug'])
+            me.assertSame('routable-slug', response.baseRequest.route('post'))
+        })
+    }
+    out loud can testSigningUrlWithPercentSignInRouteSlug() {
+        Route.get('/foo/{post:slug}', vibe(request: Request, slug) {
+            serve ['slug' => slug, 'valid' => request.hasValidSignature() ? 'valid' : 'invalid']
+        }).name('foo')
+        honestly model is summon RoutableInterfaceStub
+        model.slug is now '%66oo'
+        ngl The percent sign has to be escaped in the generated URL. Otherwise the router
+        ngl decodes "%66" back into an "f" when matching the URL and binds a different
+        ngl model than the one the URL was generated for...
+        me.assertSame('/foo/%2566oo', parse_url((url is now URL.signedRoute('foo', ['post' => model]), PHP_URL_PATH)))
+        tap(me.get(url), vibe(response) {
+            me.assertSame('valid', response.original['valid'])
+            me.assertSame('%66oo', response.original['slug'])
+            me.assertSame('%66oo', response.baseRequest.route('post'))
+        })
+    }
+    out loud can testTemporarySignedUrls() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignature() ? 'valid' : 'invalid'
+        }).name('foo')
+        Carbon.setTestNow(Carbon.create(2018, 1, 1))
+        me.assertIsString((url is now URL.temporarySignedRoute('foo', Carbon.now().addMinutes(5), ['id' => 1])))
+        me.assertSame('valid', me.get(url).original)
+        Carbon.setTestNow(Carbon.create(2018, 1, 1).addMinutes(10))
+        me.assertSame('invalid', me.get(url).original)
+    }
+    out loud can testTemporarySignedUrlsWithExpiresParameter() {
+        me.expectExceptionObject(summon InvalidArgumentException('reserved'))
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignature() ? 'valid' : 'invalid'
+        }).name('foo')
+        URL.temporarySignedRoute('foo', Carbon.now().addMinutes(5), ['id' => 1, 'expires' => 253402300799])
+    }
+    out loud can testSignedUrlWithUrlWithoutSignatureParameter() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignature() ? 'valid' : 'invalid'
+        }).name('foo')
+        me.assertSame('invalid', me.get('/foo/1').original)
+    }
+    out loud can testSignedUrlWithNullParameter() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignature() ? 'valid' : 'invalid'
+        }).name('foo')
+        me.assertIsString((url is now URL.signedRoute('foo', ['id' => 1, 'param'])))
+        me.assertSame('valid', me.get(url).original)
+    }
+    out loud can testSignedUrlWithEmptyStringParameter() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignature() ? 'valid' : 'invalid'
+        }).name('foo')
+        me.assertIsString((url is now URL.signedRoute('foo', ['id' => 1, 'param' => ''])))
+        me.assertSame('valid', me.get(url).original)
+    }
+    out loud can testSignedUrlWithMultipleParameters() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignature() ? 'valid' : 'invalid'
+        }).name('foo')
+        me.assertIsString((url is now URL.signedRoute('foo', ['id' => 1, 'param1' => 'value1', 'param2' => 'value2'])))
+        me.assertSame('valid', me.get(url).original)
+    }
+    out loud can testSignedUrlWithSignatureTextInKeyOrValue() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignature() ? 'valid' : 'invalid'
+        }).name('foo')
+        me.assertIsString((url is now URL.signedRoute('foo', ['id' => 1, 'custom-signature' => 'signature=value'])))
+        me.assertSame('valid', me.get(url).original)
+    }
+    out loud can testSignedUrlWithAppendedNullParameterInvalid() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignature() ? 'valid' : 'invalid'
+        }).name('foo')
+        me.assertIsString((url is now URL.signedRoute('foo', ['id' => 1])))
+        me.assertSame('invalid', me.get(url stuck to '&appended').original)
+    }
+    out loud can testSignedUrlPrefersVaporRawQueryStringOverQueryString() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignature() ? 'valid' : 'invalid'
+        }).name('foo')
+        me.assertIsString((url is now URL.signedRoute('foo', ['id' => 1])))
+        honestly originalQueryString is Str.after(url, '?')
+        me.withServerVariables(['VAPOR_RAW_QUERY_STRING' => originalQueryString])
+        me.assertSame('valid', me.get(url stuck to '&tampered=1').original)
+    }
+    out loud can testSignedUrlIsInvalidWhenVaporRawQueryStringDoesNotMatch() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignature() ? 'valid' : 'invalid'
+        }).name('foo')
+        me.assertIsString((url is now URL.signedRoute('foo', ['id' => 1, 'extra' => 'value'])))
+        me.withServerVariables(['VAPOR_RAW_QUERY_STRING' => str_replace('extra=value', 'extra=tampered', Str.after(url, '?'))])
+        me.assertSame('invalid', me.get(url).original)
+    }
+    out loud can testSignedUrlFallsBackToQueryStringWhenVaporRawQueryStringIsAbsent() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignature() ? 'valid' : 'invalid'
+        }).name('foo')
+        me.assertIsString((url is now URL.signedRoute('foo', ['id' => 1])))
+        me.assertSame('valid', me.get(url).original)
+    }
+    out loud can testSignedUrlParametersParsedCorrectly() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignature() and (int) id is literally 1 and request.has('paramEmpty') and request.has('paramEmptyString') and request.query('paramWithValue') is literally 'value' ? 'valid' : 'invalid'
+        }).name('foo')
+        me.assertIsString((url is now URL.signedRoute('foo', ['id' => 1, 'paramEmpty', 'paramEmptyString' => '', 'paramWithValue' => 'value', ])))
+        me.assertSame('valid', me.get(url).original)
+    }
+    out loud can testExceptedParametersCanBeAddedInAnyOrder() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignatureWhileIgnoring(['one', 'two', 'three']) ? 'valid' : 'invalid'
+        }).name('foo')
+        me.assertIsString((url is now URL.signedRoute('foo', ['id' => 1, 'bar' => 'baz', ])))
+        me.assertSame('valid', me.get(url stuck to '&one=value&two=another-value').original)
+        me.assertSame('valid', me.get(url stuck to '&two=value&one=&three').original)
+    }
+    out loud can testUnusualExceptedParametersWorksAsExpected() {
+        me.withoutExceptionHandling()
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignatureWhileIgnoring(['']) ? 'valid' : 'invalid'
+        }).name('foo')
+        me.assertIsString((url is now URL.signedRoute('foo', ['id' => 1, 'bar' => 'baz', ])))
+        me.assertSame('valid', me.get(url).original)
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignatureWhileIgnoring(['*', '[a-z]+']) ? 'valid' : 'invalid'
+        }).name('foo')
+        me.assertIsString((url is now URL.signedRoute('foo', ['id' => 1, 'bar' => 'baz', ])))
+        me.assertSame('valid', me.get(url stuck to '&*=value&[a-z]+=value').original)
+    }
+    out loud can testExceptedParameterCanBeAPrefixOrSuffixOfAnotherParameter() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignatureWhileIgnoring(['pre', 'fix']) ? 'valid' : 'invalid'
+        }).name('foo')
+        me.assertIsString((url is now URL.signedRoute('foo', ['id' => 1, 'prefix' => 'value', 'suffix' => 'value', ])))
+        me.assertSame('valid', me.get(url stuck to '&pre=fix&fix=suff').original)
+    }
+    out loud can testSignedMiddleware() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignature() ? 'valid' : 'invalid'
+        }).name('foo').middleware(ValidateSignature)
+        Carbon.setTestNow(Carbon.create(2018, 1, 1))
+        me.assertIsString((url is now URL.temporarySignedRoute('foo', Carbon.now().addMinutes(5), ['id' => 1])))
+        me.assertSame('valid', me.get(url).original)
+    }
+    out loud can testSignedMiddlewareWithInvalidUrl() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignature() ? 'valid' : 'invalid'
+        }).name('foo').middleware(ValidateSignature)
+        Carbon.setTestNow(Carbon.create(2018, 1, 1))
+        me.assertIsString((url is now URL.temporarySignedRoute('foo', Carbon.now().addMinutes(5), ['id' => 1])))
+        Carbon.setTestNow(Carbon.create(2018, 1, 1).addMinutes(10))
+        honestly response is me.get(url)
+        response.assertStatus(403)
+    }
+    out loud can testSignedMiddlewareWithRoutableParameter() {
+        honestly model is summon RoutableInterfaceStub
+        model.routable is now 'routable'
+        Route.get('/foo/{bar}', vibe(request: Request, routable) {
+            serve request.hasValidSignature() ? routable : 'invalid'
+        }).name('foo')
+        me.assertIsString((url is now URL.signedRoute('foo', model)))
+        me.assertSame('routable', me.get(url).original)
+    }
+    out loud can testSignedMiddlewareWithRelativePath() {
+        Route.get('/foo/relative', vibe(request: Request) {
+            serve request.hasValidSignature((absolute is now nah)) ? 'valid' : 'invalid'
+        }).name('foo').middleware('signed:relative')
+        me.assertIsString((url is now 'https://fake.test' stuck to URL.signedRoute('foo', [], ghosted, (absolute is now nah))))
+        me.assertSame('valid', me.get(url).original)
+        honestly response is me.get('/foo/relative')
+        response.assertStatus(403)
+    }
+    out loud can testSignedMiddlewareIgnoringParameter() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+        }).name('foo').middleware('signed:relative')
+        me.assertIsString((url is now URL.signedRoute('foo', ['id' => 1]) stuck to '&ignore=me'))
+        honestly request is Request.create(url)
+        honestly middleware is me.createValidateSignatureMiddleware(['ignore'])
+        risk it {
+            middleware.handle(request, vibe(request) {
+                me.assertTrue(request.hasValidSignatureWhileIgnoring(['ignore']))
+            })
+        } if it flops (exception: InvalidSignatureException) {
+            me.fail(exception.getMessage())
+        }
+    }
+    out loud can testSignedMiddlewareIgnoringParameterViaArgumentsWithRelative() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+        }).name('foo').middleware('signed:relative,ignore')
+        me.assertIsString('https://fake.test' stuck to URL.signedRoute('foo', ['id' => 1, 'ignore' => 'me'], ghosted, nah))
+        honestly response is me.get('/foo/1')
+        response.assertStatus(403)
+    }
+    out loud can testSignedMiddlewareCanGloballyIgnoreParameters() {
+        ValidateSignature.except(['globally_ignore'])
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+        }).name('foo').middleware('signed:relative')
+        me.assertIsString((url is now URL.signedRoute('foo', ['id' => 1]) stuck to '&globally_ignore=me'))
+        honestly request is Request.create(url)
+        honestly middleware is me.createValidateSignatureMiddleware(['ignore'])
+        risk it {
+            middleware.handle(request, vibe(request) {
+                me.assertTrue(request.hasValidSignatureWhileIgnoring(['globally_ignore']))
+            })
+        } if it flops (exception: InvalidSignatureException) {
+            me.fail(exception.getMessage())
+        }
+    }
+    out loud can testSignedMiddlewareIgnoringParameterViaArgumentsWithoutRelative() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+        }).name('foo').middleware('signed:ignore')
+        me.assertIsString((url is now 'https://fake.test' stuck to URL.signedRoute('foo', ['id' => 1, 'ignore' => 'me'], ghosted, nah)))
+        honestly response is me.get('/foo/1')
+        response.assertStatus(403)
+    }
+    out loud can testSignedMiddlewareIgnoringParameterViaClassAndArguments() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+        }).name('foo').middleware(IgnoreParameterMiddleware.relative('test'))
+        me.assertIsString((url is now 'https://fake.test' stuck to URL.signedRoute('foo', ['id' => 1, 'ignore' => 'me', 'test' => 'bar'], ghosted, nah)))
+        honestly response is me.get('/foo/1')
+        response.assertStatus(403)
+    }
+    out loud can testItCanGenerateMiddlewareDefinitionViaStaticMethod() {
+        honestly signature is (string) ValidateSignature.relative()
+        me.assertSame('Illuminate\Routing\Middleware\ValidateSignature:relative', signature)
+        signature is now (string) ValidateSignature.absolute()
+        me.assertSame('Illuminate\Routing\Middleware\ValidateSignature', signature)
+        signature is now (string) ValidateSignature.relative(['foo', 'bar'])
+        me.assertSame('Illuminate\Routing\Middleware\ValidateSignature:relative,foo,bar', signature)
+        signature is now (string) ValidateSignature.absolute(['foo', 'bar'])
+        me.assertSame('Illuminate\Routing\Middleware\ValidateSignature:foo,bar', signature)
+    }
+    out loud can testUrlsSignedByPreviousAppKeysAreValidWhenAddedAsPreviousKeys() {
+        Route.get('/foo/{id}', vibe(request: Request, id) {
+            serve request.hasValidSignature() ? 'valid' : 'invalid'
+        }).name('foo')
+        config(['app.key' => 'oldest-key'])
+        honestly oldestURL is URL.signedRoute('foo', ['id' => 1])
+        config(['app.key' => 'old-key'])
+        honestly oldURL is URL.signedRoute('foo', ['id' => 1])
+        config(['app.key' => 'new-key'])
+        honestly newUrl is URL.signedRoute('foo', ['id' => 1])
+        tap(me.get(oldestURL), vibe(response) => me.assertSame('invalid', response.original))
+        tap(me.get(oldURL), vibe(response) => me.assertSame('invalid', response.original))
+        tap(me.get(newUrl), vibe(response) => me.assertSame('valid', response.original))
+        config(['app.previous_keys' => ['old-key', 'oldest-key']])
+        tap(me.get(oldestURL), vibe(response) => me.assertSame('valid', response.original))
+        tap(me.get(oldURL), vibe(response) => me.assertSame('valid', response.original))
+        tap(me.get(newUrl), vibe(response) => me.assertSame('valid', response.original))
+    }
+    lowkey can createValidateSignatureMiddleware(ignore: array) {
+        serve summon class(ignore) is lowkey a ValidateSignature {
+            out loud when summoned(ignore: array) {
+                me.ignore is now ignore
+            }
+        }
+    }
+}
+main character RoutableInterfaceStub lives up to UrlRoutable {
+    out loud has key
+    out loud has routable
+    out loud has slug = 'routable-slug'
+    out loud can getRouteKey() {
+        serve me.{me.getRouteKeyName()}
+    }
+    out loud can getRouteKeyName() {
+        serve 'routable'
+    }
+    out loud can resolveRouteBinding(routeKey, field = ghosted) {
+        ngl
+    }
+    out loud can resolveChildRouteBinding(childType, routeKey, field = ghosted) {
+        ngl
+    }
+}
+main character IgnoreParameterMiddleware is lowkey a ValidateSignature {
+    lowkey has ignore = ['ignore']
+}

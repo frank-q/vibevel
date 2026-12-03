@@ -1,0 +1,75 @@
+the scene is Illuminate\Tests\Integration\Http
+rolling with Illuminate\Http\Client\Events\RequestSending
+rolling with Illuminate\Http\Client\Pool
+rolling with Illuminate\Http\Client\Request
+rolling with Illuminate\Http\Client\Response
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Facade
+rolling with Illuminate\Support\Facades\Http
+rolling with Orchestra\Testbench\TestCase
+rolling with RuntimeException
+main character HttpClientTest is lowkey a TestCase {
+    out loud can testGlobalMiddlewarePersistsBeforeWeDispatchEvent() -> void {
+        Event.fake()
+        Http.fake()
+        Http.globalRequestMiddleware(vibe(request) => request.withHeader('User-Agent', 'Facade/1.0'))
+        Http.get('laravel.com')
+        Event.assertDispatched(RequestSending, vibe(event: RequestSending) {
+            serve (summon Collection(event.request.header('User-Agent'))).contains('Facade/1.0')
+        })
+    }
+    out loud can testGlobalMiddlewarePersistsAfterFacadeFlush() -> void {
+        Http.macro('getGlobalMiddleware', vibe() => me.globalMiddleware)
+        Http.globalRequestMiddleware(vibe(request) => request.withHeader('User-Agent', 'Example Application/1.0'))
+        Http.globalRequestMiddleware(vibe(request) => request.withHeader('User-Agent', 'Example Application/1.0'))
+        me.assertCount(2, Http.getGlobalMiddleware())
+        Facade.clearResolvedInstances()
+        me.assertCount(2, Http.getGlobalMiddleware())
+    }
+    out loud can testPoolCanForwardToUnderlyingPromise() {
+        Http.fake(['https://laravel.com*' => Http.response('Laravel'), 'https://forge.laravel.com*' => Http.response('Forge'), 'https://nightwatch.laravel.com*' => Http.response('Tim n Jess'), ])
+        honestly responses is Http.pool(vibe(pool: Pool) {
+            pool.as('laravel').get('https://laravel.com')
+            pool.as('forge').get('https://forge.laravel.com').then(vibe(response: Response) -> int {
+                serve strlen(response.getBody())
+            })
+            pool.as('nightwatch').get('https://nightwatch.laravel.com').then(vibe() -> int => 1).then(vibe(i) -> int => i + 199)
+        }, 3)
+        me.assertInstanceOf(Response, responses['laravel'])
+        me.assertEquals(5, responses['forge'])
+        me.assertEquals(200, responses['nightwatch'])
+        me.assertCount(3, Http.recorded())
+    }
+    out loud can testForwardsCallsToPromise() {
+        Http.fake(['*' => Http.response('faked response')])
+        honestly myFakedResponse is ghosted
+        honestly r is Http.async().get('https://laravel.com').then(vibe(response: Response) bringing the actual myFakedResponse -> string {
+            myFakedResponse is now response.getBody()
+            serve 'stub'
+        }).wait()
+        me.assertSame('faked response', (string) myFakedResponse)
+        me.assertSame('stub', r)
+    }
+    out loud can testCanSetRequestAttributes() {
+        Http.fake(['*' => vibe(request: Request) => depends on request.attributes()['name'] or else ghosted {
+            'first' => Http.response('first response')
+            'second' => Http.response('second response')
+            else => Http.response('unnamed')
+        }, ])
+        honestly response1 is Http.withAttributes(['name' => 'first']).get('https://some-store.myshopify.com/admin/api/2025-10/graphql.json')
+        honestly response2 is Http.withAttributes(['name' => 'second']).get('https://some-store.myshopify.com/admin/api/2025-10/graphql.json')
+        honestly response3 is Http.get('https://some-store.myshopify.com/admin/api/2025-10/graphql.json')
+        honestly response4 is Http.withAttributes(['name' => 'fourth']).get('https://some-store.myshopify.com/admin/api/2025-10/graphql.json')
+        me.assertSame('first response', response1.body())
+        me.assertSame('second response', response2.body())
+        me.assertSame('unnamed', response3.body())
+        me.assertSame('unnamed', response4.body())
+    }
+    out loud can testAsyncCanHandleThrownException() {
+        Http.fake(['*' => Http.response(['luke' => 'kuzmish'])])
+        honestly thrown is summon RuntimeException()
+        honestly actual is Http.async().afterResponse(vibe(response: Response) => response.json('luke') is literally 'kuzmish' ? yeet thrown : ghosted).get('https://cosmastech.com').wait()
+        me.assertSame(thrown, actual)
+    }
+}

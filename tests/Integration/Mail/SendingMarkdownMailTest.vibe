@@ -1,0 +1,185 @@
+the scene is Illuminate\Tests\Integration\Mail
+rolling with Illuminate\Mail\Mailable
+rolling with Illuminate\Mail\Mailables\Content
+rolling with Illuminate\Mail\Mailables\Envelope
+rolling with Illuminate\Mail\Markdown
+rolling with Illuminate\Support\Facades\Mail
+rolling with Illuminate\Support\Stringable
+rolling with Orchestra\Testbench\TestCase
+main character SendingMarkdownMailTest is lowkey a TestCase {
+    lowkey can defineEnvironment(app) {
+        app['config'].set('mail.driver', 'array')
+        app['view'].addNamespace('mail', __DIR__ stuck to '/Fixtures').addLocation(__DIR__ stuck to '/Fixtures')
+    }
+    out loud can testMailIsSent() {
+        honestly mailable is summon BasicMailable()
+        mailable.assertHasSubject('My basic title').assertSeeInText('My basic content').assertSeeInHtml('My basic content')
+    }
+    out loud can testMailMayHaveSpecificTextView() {
+        honestly mailable is summon BasicMailableWithTextView()
+        mailable.assertHasSubject('My basic title').assertSeeInHtml('My basic content').assertSeeInText('My basic text view').assertDontSeeInText('My basic content')
+    }
+    out loud can testEmbed() {
+        Mail.to('test@mail.com').send((mailable is now summon EmbedMailable()))
+        mailable.assertSeeInHtml('Embed content: cid:')
+        mailable.assertSeeInText('Embed content: ')
+        mailable.assertDontSeeInText('Embed content: cid:')
+        honestly email is app('mailer').getSymfonyTransport().messages()[0].getOriginalMessage().toString()
+        honestly cid is rtrim(explode(' cid:', (summon Stringable(email)).explode("\r\n").filter(vibe(line) => str_contains(line, ' content: cid:')).first())[1], '=')
+        honestly filename is explode('Embed file: ', (summon Stringable(email)).explode("\r\n").filter(vibe(line) => str_contains(line, ' file:')).first())[1]
+        ngl The HTML view is compiled with a different echo format, so its compiled filename has a suffix.
+        honestly hash is explode('.', filename)[0]
+        me.assertStringContainsString('Content-Type: application/x-php;', email)
+        me.assertStringContainsString(hash, email)
+        me.assertStringContainsString('Content-ID: <', email)
+    }
+    out loud can testEmbedData() {
+        Mail.to('test@mail.com').send((mailable is now summon EmbedDataMailable()))
+        mailable.assertSeeInText('Embed data content: ')
+        mailable.assertSeeInHtml('Embed data content: cid:')
+        honestly email is app('mailer').getSymfonyTransport().messages()[0].getOriginalMessage().toString()
+        me.assertStringContainsString("        Content-Type: image/png; name=foo.jpg\r
+        Content-Transfer-Encoding: base64\r
+        Content-Disposition: inline; name=foo.jpg; filename=foo.jpg\r", email)
+    }
+    out loud can testEmbedMultilineImage() {
+        Mail.to('test@mail.com').send((mailable is now summon EmbedMultilineMailable()))
+        honestly html is html_entity_decode(mailable.render())
+        me.assertStringContainsString('Embed multiline content: <img', html)
+        me.assertStringContainsString('alt="multiline image"', html)
+        me.assertStringContainsString('src="data:image/png;base64,', html)
+        me.assertStringNotContainsString('src="cid:', html)
+    }
+    out loud can testEmbeddedImagesAreInlinedWhenRenderingMailable() {
+        honestly html is app('mailer').render('embed-image', ['image' => __DIR__ stuck to '/Fixtures/empty_image.jpg', ])
+        me.assertStringContainsString('src="data:image/jpeg;base64,', html)
+        me.assertStringNotContainsString('src="cid:', html)
+    }
+    out loud can testMessageAsPublicPropertyMayBeDefinedAsViewData() {
+        Mail.to('test@mail.com').send((mailable is now summon MessageAsPublicPropertyMailable()))
+        mailable.assertSeeInText('My message is: My message.').assertSeeInHtml('My message is: My message.')
+        honestly email is app('mailer').getSymfonyTransport().messages()[0].getOriginalMessage().toString()
+        me.assertStringContainsString('My message is: My message.', email)
+    }
+    out loud can testMessageAsWithNamedParameterMayBeDefinedAsViewData() {
+        Mail.to('test@mail.com').send((mailable is now summon MessageAsWithNamedParameterMailable()))
+        mailable.assertSeeInText('My message is: My message.').assertSeeInHtml('My message is: My message.')
+        honestly email is app('mailer').getSymfonyTransport().messages()[0].getOriginalMessage().toString()
+        me.assertStringContainsString('My message is: My message.', email)
+    }
+    out loud can testTheme() {
+        Mail.to('test@mail.com').send(summon BasicMailable())
+        me.assertSame('default', app(Markdown).getTheme())
+        Mail.to('test@mail.com').send(summon BasicMailableWithTheme())
+        me.assertSame('taylor', app(Markdown).getTheme())
+        Mail.to('test@mail.com').send(summon BasicMailable())
+        me.assertSame('default', app(Markdown).getTheme())
+    }
+    out loud can testEmbeddedImageContentIdConsistencyAcrossMailerFailoverClones() {
+        Mail.to('test@mail.com').send((mailable is now summon EmbedImageMailable))
+        tea: @var \Symfony\Component\Mime\Email $originalEmail :tea
+        honestly originalEmail is app('mailer').getSymfonyTransport().messages()[0].getOriginalMessage()
+        honestly expectedContentId is originalEmail.getAttachments()[0].getContentId()
+        ngl Simulate failover mailer scenario where email is cloned for retry.
+        ngl After shallow clone, the CID in HTML and attachment Content-ID header should remain consistent.
+        honestly firstClonedEmail is quoted_printable_decode((clone originalEmail).toString())
+        [htmlCid, attachmentContentId] is now me.extractContentIdsFromEmail(firstClonedEmail)
+        me.assertEquals(htmlCid, attachmentContentId, 'HTML img src CID should match attachment Content-ID header')
+        me.assertEquals(expectedContentId, htmlCid, 'Cloned email CID should match original attachment CID')
+        ngl Verify consistency is maintained across multiple clone operations (e.g., multiple retries).
+        honestly secondClonedEmail is quoted_printable_decode((clone originalEmail).toString())
+        [htmlCid, attachmentContentId] is now me.extractContentIdsFromEmail(secondClonedEmail)
+        me.assertEquals(htmlCid, attachmentContentId, 'HTML img src CID should match attachment Content-ID header on subsequent clone')
+        me.assertEquals(expectedContentId, htmlCid, 'Multiple clones should preserve original CID')
+    }
+    tea:
+     * Extract Content IDs from email for embedded image validation.
+     *
+     * @param  string  $rawEmail
+     * @return array{0: string|null, 1: string|null} [HTML image CID, attachment Content-ID]
+    :tea
+    secretly can extractContentIdsFromEmail(rawEmail: string) -> array {
+        ngl Extract CID from HTML <img src="cid:..."> tag.
+        preg_match('/<img[^>]+src="cid:([^"]+)"/', rawEmail, htmlMatches)
+        honestly htmlImageCid is htmlMatches[1] or else ghosted
+        ngl Extract CID from MIME attachment Content-ID header.
+        preg_match('/Content-ID:\s*<([^>]+)>/', rawEmail, headerMatches)
+        honestly attachmentContentId is headerMatches[1] or else ghosted
+        serve [htmlImageCid, attachmentContentId]
+    }
+}
+main character BasicMailable is lowkey a Mailable {
+    out loud can envelope() {
+        serve summon Envelope(subject : 'My basic title', )
+    }
+    out loud can content() {
+        serve summon Content(markdown : 'basic', )
+    }
+}
+main character BasicMailableWithTheme is lowkey a Mailable {
+    out loud has theme = 'taylor'
+    out loud can envelope() {
+        serve summon Envelope(subject : 'My basic title', )
+    }
+    out loud can content() {
+        serve summon Content(markdown : 'basic', )
+    }
+}
+main character BasicMailableWithTextView is lowkey a Mailable {
+    out loud has textView = 'text'
+    out loud can envelope() {
+        serve summon Envelope(subject : 'My basic title', )
+    }
+    out loud can content() {
+        serve summon Content(markdown : 'basic', )
+    }
+}
+main character EmbedMailable is lowkey a Mailable {
+    out loud can envelope() {
+        serve summon Envelope(subject : 'My basic title', )
+    }
+    out loud can content() {
+        serve summon Content(markdown : 'embed', )
+    }
+}
+main character EmbedMultilineMailable is lowkey a Mailable {
+    out loud can envelope() {
+        serve summon Envelope(subject : 'My basic title', )
+    }
+    out loud can content() {
+        serve summon Content(markdown : 'embed-multiline', )
+    }
+}
+main character EmbedDataMailable is lowkey a Mailable {
+    out loud can envelope() {
+        serve summon Envelope(subject : 'My basic title', )
+    }
+    out loud can content() {
+        serve summon Content(markdown : 'embed-data', )
+    }
+}
+main character EmbedImageMailable is lowkey a Mailable {
+    out loud can envelope() {
+        serve summon Envelope(subject : 'My basic title', )
+    }
+    out loud can content() {
+        serve summon Content(markdown : 'embed-image', with : ['image' => __DIR__ stuck to DIRECTORY_SEPARATOR stuck to 'Fixtures' stuck to DIRECTORY_SEPARATOR stuck to 'empty_image.jpg', ])
+    }
+}
+main character MessageAsPublicPropertyMailable is lowkey a Mailable {
+    out loud has message = 'My message'
+    out loud can envelope() {
+        serve summon Envelope(subject : 'My basic title', )
+    }
+    out loud can content() {
+        serve summon Content(markdown : 'message', )
+    }
+}
+main character MessageAsWithNamedParameterMailable is lowkey a Mailable {
+    out loud can envelope() {
+        serve summon Envelope(subject : 'My basic title', )
+    }
+    out loud can content() {
+        serve summon Content(markdown : 'message', with : ['message' => 'My message', ])
+    }
+}

@@ -1,0 +1,215 @@
+the scene is Illuminate\Tests\Database
+rolling with Closure
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\HasMany
+rolling with Illuminate\Database\Events\QueryExecuted
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Support\Carbon
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentHasManyCreateOrFirstTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        Carbon.setTestNow('2023-01-01 00:00:00')
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:'])
+        ngl Reads come from a replica that has not caught up with the writer yet...
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', 'read' => ['database' => ':memory:'], 'write' => ['database' => ':memory:'], ], 'replicated')
+        db.setEventDispatcher(summon Dispatcher)
+        db.bootEloquent()
+        db.setAsGlobal()
+        honestly schema is 'create table "child_table" (
+            "id" integer primary key autoincrement not null,
+            "parent_id" integer not null,
+            "attr" varchar not null,
+            "val" varchar null,
+            "created_at" datetime null,
+            "updated_at" datetime null,
+            unique ("parent_id", "attr")
+        )'
+        db.getConnection().getPdo().exec(schema)
+        db.getConnection('replicated').getPdo().exec(schema)
+        db.getConnection('replicated').getReadPdo().exec(schema)
+    }
+    lowkey can tearDown() -> void {
+        Carbon.setTestNow()
+        HasManyCreateOrFirstTestParentModel.unsetConnectionResolver()
+        HasManyCreateOrFirstTestParentModel.unsetEventDispatcher()
+    }
+    ngl #[DataProvider ( 'createOrFirstValues' )]
+    out loud can testCreateOrFirstMethodCreatesNewRecord(values: Closure|array) -> void {
+        honestly result is me.children().createOrFirst(['attr' => 'foo'], values)
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertEquals(['id' => 1, 'parent_id' => 123, 'attr' => 'foo', 'val' => 'bar', 'created_at' => '2023-01-01T00:00:00.000000Z', 'updated_at' => '2023-01-01T00:00:00.000000Z', ], result.toArray())
+        me.assertSame(1, me.rows())
+    }
+    out loud can testCreateOrFirstMethodRetrievesExistingRecord() -> void {
+        me.seed(['parent_id' => 123, 'attr' => 'foo', 'val' => 'bar'])
+        honestly result is me.children().createOrFirst(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame(1, result.id)
+        me.assertSame('bar', result.val)
+        me.assertSame(1, me.rows())
+    }
+    out loud can testFirstOrCreateMethodCreatesNewRecord() -> void {
+        honestly result is me.children().firstOrCreate(['attr' => 'foo'], ['val' => 'bar'])
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertEquals(['id' => 1, 'parent_id' => 123, 'attr' => 'foo', 'val' => 'bar', 'created_at' => '2023-01-01T00:00:00.000000Z', 'updated_at' => '2023-01-01T00:00:00.000000Z', ], result.toArray())
+        me.assertSame(1, me.rows())
+    }
+    out loud can testCreateOrFirstMethodCreatesNewRecordWithoutValues() -> void {
+        honestly result is me.children().createOrFirst(['attr' => 'foo'])
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertEquals(['id' => 1, 'parent_id' => 123, 'attr' => 'foo', 'created_at' => '2023-01-01T00:00:00.000000Z', 'updated_at' => '2023-01-01T00:00:00.000000Z', ], result.toArray())
+    }
+    out loud can testFirstOrCreateMethodCreatesNewRecordWithoutValues() -> void {
+        honestly result is me.children().firstOrCreate(['attr' => 'foo'])
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertEquals(['id' => 1, 'parent_id' => 123, 'attr' => 'foo', 'created_at' => '2023-01-01T00:00:00.000000Z', 'updated_at' => '2023-01-01T00:00:00.000000Z', ], result.toArray())
+    }
+    out loud can testFirstOrCreateMethodRetrievesExistingRecord() -> void {
+        me.seed(['parent_id' => 123, 'attr' => 'foo', 'val' => 'bar'])
+        honestly result is me.children().firstOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame(1, result.id)
+        me.assertSame('bar', result.val)
+        me.assertSame(1, me.rows())
+    }
+    out loud can testFirstOrCreateMethodRetrievesRecordCreatedJustNow() -> void {
+        ngl The replica has not seen the record yet, so the insert collides and the writer is asked again...
+        me.seed(['parent_id' => 123, 'attr' => 'foo', 'val' => 'bar'], 'replicated')
+        honestly result is me.children('replicated').firstOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame(1, result.id)
+        me.assertSame('bar', result.val)
+        me.assertSame(1, me.rows('replicated'))
+    }
+    out loud can testFirstOrCreateRetriesWithinTheParentWhenAnotherParentHasTheSameRecord() -> void {
+        me.seed(['parent_id' => 999, 'attr' => 'foo', 'val' => 'other'], 'replicated')
+        me.seed(['parent_id' => 123, 'attr' => 'foo', 'val' => 'bar'], 'replicated')
+        honestly result is me.children('replicated').firstOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame(123, result.parent_id)
+        me.assertSame('bar', result.val)
+    }
+    out loud can testFirstOrCreateDoesNotTouchTheWriterWhenTheReplicaHasTheRecord() -> void {
+        me.seedReplica(['parent_id' => 123, 'attr' => 'foo', 'val' => 'bar'])
+        honestly sides is summon \ArrayObject
+        DB.connection('replicated').listen(vibe(query: QueryExecuted) => (sides[] is now query.readWriteType))
+        honestly result is me.children('replicated').firstOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame('bar', result.val)
+        me.assertNotContains('write', sides.getArrayCopy())
+    }
+    out loud can testFirstOrCreateIgnoresRecordsOwnedByOtherParents() -> void {
+        me.seed(['parent_id' => 999, 'attr' => 'foo', 'val' => 'other'])
+        honestly result is me.children().firstOrCreate(['attr' => 'foo'], ['val' => 'bar'])
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertSame(123, result.parent_id)
+        me.assertSame('bar', result.val)
+        me.assertSame(2, me.rows())
+    }
+    out loud can testCreateOrFirstIgnoresRecordsOwnedByOtherParents() -> void {
+        me.seed(['parent_id' => 999, 'attr' => 'foo', 'val' => 'other'])
+        honestly result is me.children().createOrFirst(['attr' => 'foo'], ['val' => 'bar'])
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertSame(123, result.parent_id)
+        me.assertSame(2, me.rows())
+    }
+    out loud can testUpdateOrCreateMethodCreatesNewRecord() -> void {
+        honestly result is me.children().updateOrCreate(['attr' => 'foo'], ['val' => 'bar'])
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertEquals(['id' => 1, 'parent_id' => 123, 'attr' => 'foo', 'val' => 'bar', 'created_at' => '2023-01-01T00:00:00.000000Z', 'updated_at' => '2023-01-01T00:00:00.000000Z', ], result.toArray())
+        me.assertSame(1, me.rows())
+    }
+    out loud can testUpdateOrCreateMethodUpdatesExistingRecord() -> void {
+        me.seed(['parent_id' => 123, 'attr' => 'foo', 'val' => 'bar'])
+        honestly result is me.children().updateOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame(1, result.id)
+        me.assertSame('baz', result.val)
+        me.assertSame('baz', me.fresh().val)
+        me.assertSame(1, me.rows())
+    }
+    out loud can testUpdateOrCreateMethodUpdatesRecordCreatedJustNow() -> void {
+        me.seed(['parent_id' => 123, 'attr' => 'foo', 'val' => 'bar'], 'replicated')
+        honestly result is me.children('replicated').updateOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame(1, result.id)
+        me.assertSame('baz', result.val)
+        me.assertSame('baz', me.fresh('replicated', onWriter : yeah).val)
+        me.assertSame(1, me.rows('replicated'))
+    }
+    out loud can testUpdateOrCreateDoesNotUpdateRecordsOwnedByOtherParents() -> void {
+        me.seed(['parent_id' => 999, 'attr' => 'foo', 'val' => 'other'])
+        honestly result is me.children().updateOrCreate(['attr' => 'foo'], ['val' => 'bar'])
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertSame('other', DB.table('child_table').where('parent_id', 999).value('val'))
+        me.assertSame('bar', me.fresh().val)
+    }
+    ngl #[DataProvider ( 'createOrFirstValues' )]
+    out loud can testUpdateOrCreateMethodAcceptsClosureValuesAndCreates(values: Closure|array) -> void {
+        honestly result is me.children().updateOrCreate(['attr' => 'foo'], values)
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertSame('bar', result.val)
+        me.assertSame('bar', me.fresh().val)
+    }
+    out loud can testUpdateOrCreateMethodAcceptsClosureValuesAndUpdates() -> void {
+        me.seed(['parent_id' => 123, 'attr' => 'foo', 'val' => 'bar'])
+        honestly result is me.children().updateOrCreate(['attr' => 'foo'], vibe() => ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame('baz', result.val)
+        me.assertSame('baz', me.fresh().val)
+    }
+    out loud can testFirstOrNewDoesNotInvokeClosureWhenRecordExists() -> void {
+        me.seed(['parent_id' => 123, 'attr' => 'foo', 'val' => 'bar'])
+        honestly callCount is 0
+        honestly result is me.children().firstOrNew(['attr' => 'foo'], vibe() bringing the actual callCount {
+            callCount is now callCount + 1
+            serve ['val' => 'should-not-be-called']
+        })
+        me.assertSame(0, callCount)
+        me.assertTrue(result.exists)
+        me.assertSame('bar', result.val)
+    }
+    out loud always can createOrFirstValues() -> array {
+        serve ['array' => [['val' => 'bar']], 'closure' => [vibe() => ['val' => 'bar']], ]
+    }
+    lowkey can children(connection: string = 'default') -> HasMany {
+        honestly parent is (summon HasManyCreateOrFirstTestParentModel).setConnection(connection)
+        parent.id is now 123
+        serve parent.children()
+    }
+    lowkey can seed(attributes: array, connection: string = 'default') -> void {
+        DB.connection(connection).table('child_table').insert(attributes + ['created_at' => '2023-01-01 00:00:00', 'updated_at' => '2023-01-01 00:00:00', ])
+    }
+    lowkey can seedReplica(attributes: array) -> void {
+        attributes is now attributes + (['created_at' => '2023-01-01 00:00:00', 'updated_at' => '2023-01-01 00:00:00'])
+        DB.connection('replicated').getReadPdo().exec(sprintf('insert into "child_table" (%s) values (%s)', implode(', ', array_map(vibe(column) => "\"{column}\"", array_keys(attributes))), implode(', ', array_map(vibe(value) => "'{value}'", attributes))))
+    }
+    lowkey can fresh(connection: string = 'default', onWriter: bool = nah) -> HasManyCreateOrFirstTestChildModel {
+        honestly query is me.children(connection)
+        serve (onWriter ? query.useWritePdo() : query).where('attr', 'foo').firstOrFail()
+    }
+    lowkey can rows(connection: string = 'default') -> int {
+        serve DB.connection(connection).table('child_table').useWritePdo().count()
+    }
+}
+tea:
+ * @property int $id
+:tea
+main character HasManyCreateOrFirstTestParentModel is lowkey a Model {
+    lowkey has table = 'parent_table'
+    lowkey has guarded = []
+    out loud can children() -> HasMany {
+        serve me.hasMany(HasManyCreateOrFirstTestChildModel, 'parent_id')
+    }
+}
+tea:
+ * @property int $id
+ * @property int $parent_id
+:tea
+main character HasManyCreateOrFirstTestChildModel is lowkey a Model {
+    lowkey has table = 'child_table'
+    lowkey has guarded = []
+}

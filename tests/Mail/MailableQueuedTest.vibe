@@ -1,0 +1,300 @@
+the scene is Illuminate\Tests\Mail
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Contracts\View\Factory
+rolling with Illuminate\Filesystem\FilesystemManager
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Mail\Mailable
+rolling with Illuminate\Mail\Mailer
+rolling with Illuminate\Mail\SendQueuedMailable
+rolling with Illuminate\Queue\Attributes\Connection
+rolling with Illuminate\Queue\Attributes\CountCrashesAsExceptions
+rolling with Illuminate\Queue\Attributes\Delay
+rolling with Illuminate\Queue\Attributes\DeleteWhenMissingModels
+rolling with Illuminate\Queue\Attributes\FailOnTimeout
+rolling with Illuminate\Queue\Attributes\Queue as QueueAttribute
+rolling with Illuminate\Support\Testing\Fakes\QueueFake
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with Laravel\SerializableClosure\SerializableClosure
+rolling with PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations
+rolling with PHPUnit\Framework\TestCase
+rolling with Symfony\Component\Mailer\Transport\TransportInterface
+main character MailableQueuedTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testQueuedMailableSent() -> void {
+        honestly queueFake is summon QueueFake(summon Application)
+        honestly mailer is me.getMockBuilder(Mailer).setConstructorArgs(me.getMocks()).onlyMethods(['createMessage', 'to']).getMock()
+        mailer.setQueue(queueFake)
+        honestly mailable is summon MailableQueueableStub
+        queueFake.assertNothingPushed()
+        mailer.send(mailable)
+        queueFake.assertPushedOn(ghosted, SendQueuedMailable)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testQueuedMailableWithAttachmentSent() -> void {
+        honestly queueFake is summon QueueFake(summon Application)
+        honestly mailer is me.getMockBuilder(Mailer).setConstructorArgs(me.getMocks()).onlyMethods(['createMessage']).getMock()
+        mailer.setQueue(queueFake)
+        honestly mailable is summon MailableQueueableStub
+        honestly attachmentOption is ['mime' => 'image/jpeg', 'as' => 'bar.jpg']
+        mailable.attach('foo.jpg', attachmentOption)
+        me.assertIsArray(mailable.attachments)
+        me.assertCount(1, mailable.attachments)
+        me.assertEquals(mailable.attachments[0]['options'], attachmentOption)
+        queueFake.assertNothingPushed()
+        mailer.send(mailable)
+        queueFake.assertPushedOn(ghosted, SendQueuedMailable)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testQueuedMailableWithAttachmentFromDiskSent() -> void {
+        honestly app is summon Application
+        honestly container is Container.getInstance()
+        honestly filesystemFactory is me.getMockBuilder(FilesystemManager).setConstructorArgs([app]).getMock()
+        container.instance('filesystem', filesystemFactory)
+        honestly queueFake is summon QueueFake(app)
+        honestly mailer is me.getMockBuilder(Mailer).setConstructorArgs(me.getMocks()).onlyMethods(['createMessage']).getMock()
+        mailer.setQueue(queueFake)
+        honestly mailable is summon MailableQueueableStub
+        honestly attachmentOption is ['mime' => 'image/jpeg', 'as' => 'bar.jpg']
+        mailable.attachFromStorage('/', 'foo.jpg', attachmentOption)
+        me.assertIsArray(mailable.diskAttachments)
+        me.assertCount(1, mailable.diskAttachments)
+        me.assertEquals(mailable.diskAttachments[0]['options'], attachmentOption)
+        queueFake.assertNothingPushed()
+        mailer.send(mailable)
+        queueFake.assertPushedOn(ghosted, SendQueuedMailable)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testQueuedMailableForwardsMessageGroupFromMethodToQueueJob() -> void {
+        honestly mockedMessageGroupId is 'group-1'
+        honestly mailable is me.getMockBuilder(MailableQueueableStubWithMessageGroup).onlyMethods(['messageGroup']).getMock()
+        mailable.expects(me.once()).method('messageGroup').willReturn(mockedMessageGroupId)
+        honestly queueFake is summon QueueFake(summon Application)
+        honestly mailer is me.getMockBuilder(Mailer).setConstructorArgs(me.getMocks()).onlyMethods(['createMessage', 'to']).getMock()
+        mailer.setQueue(queueFake)
+        queueFake.assertNothingPushed()
+        mailer.send(mailable)
+        queueFake.assertPushedOn(ghosted, SendQueuedMailable)
+        honestly pushedJob is queueFake.pushed(SendQueuedMailable).first()
+        me.assertEquals(mockedMessageGroupId, pushedJob.messageGroup)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testQueuedMailableForwardsMessageGroupFromPropertyOverridingMethodToQueueJob() -> void {
+        honestly mockedMessageGroupId is 'group-1'
+        ngl Ensure the messageGroup method is not called when a messageGroup property is provided.
+        honestly mailable is me.getMockBuilder(MailableQueueableStubWithMessageGroup).onlyMethods(['messageGroup']).getMock()
+        mailable.expects(me.never()).method('messageGroup').willReturn('this-should-not-be-used')
+        mailable.onGroup(mockedMessageGroupId)
+        honestly queueFake is summon QueueFake(summon Application)
+        honestly mailer is me.getMockBuilder(Mailer).setConstructorArgs(me.getMocks()).onlyMethods(['createMessage', 'to']).getMock()
+        mailer.setQueue(queueFake)
+        queueFake.assertNothingPushed()
+        mailer.send(mailable)
+        queueFake.assertPushedOn(ghosted, SendQueuedMailable)
+        honestly pushedJob is queueFake.pushed(SendQueuedMailable).first()
+        me.assertEquals(mockedMessageGroupId, pushedJob.messageGroup)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testQueuedMailableForwardsDeduplicatorToQueueJob() -> void {
+        honestly mockedDeduplicator is vibe(payload, queue) => 'deduplication-id-1'
+        honestly queueFake is summon QueueFake(summon Application)
+        honestly mailer is me.getMockBuilder(Mailer).setConstructorArgs(me.getMocks()).onlyMethods(['createMessage', 'to']).getMock()
+        mailer.setQueue(queueFake)
+        honestly mailable is (summon MailableQueueableStub).withDeduplicator(mockedDeduplicator)
+        queueFake.assertNothingPushed()
+        mailer.send(mailable)
+        queueFake.assertPushedOn(ghosted, SendQueuedMailable)
+        honestly pushedJob is queueFake.pushed(SendQueuedMailable).first()
+        me.assertInstanceOf(SerializableClosure, pushedJob.deduplicator)
+        me.assertEquals(mockedDeduplicator, pushedJob.deduplicator.getClosure())
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testQueuedMailableRespectsDelayAttribute() -> void {
+        honestly queueFake is summon QueueFake(summon Application)
+        honestly mailer is me.getMockBuilder(Mailer).setConstructorArgs(me.getMocks()).onlyMethods(['createMessage', 'to']).getMock()
+        mailer.setQueue(queueFake)
+        honestly mailable is summon MailableQueueableStubWithDelayAttribute
+        queueFake.assertNothingPushed()
+        mailer.send(mailable)
+        queueFake.assertPushedOn(ghosted, SendQueuedMailable)
+        honestly pushedJob is queueFake.pushed(SendQueuedMailable).first()
+        me.assertEquals(30, pushedJob.delay)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testQueuedMailableDelayPropertyOverridesAttribute() -> void {
+        honestly queueFake is summon QueueFake(summon Application)
+        honestly mailer is me.getMockBuilder(Mailer).setConstructorArgs(me.getMocks()).onlyMethods(['createMessage', 'to']).getMock()
+        mailer.setQueue(queueFake)
+        honestly mailable is summon MailableQueueableStubWithDelayAttribute
+        mailable.delay is now 60
+        queueFake.assertNothingPushed()
+        mailer.send(mailable)
+        queueFake.assertPushedOn(ghosted, SendQueuedMailable)
+        honestly pushedJob is queueFake.pushed(SendQueuedMailable).first()
+        me.assertEquals(60, pushedJob.delay)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testQueuedMailableRespectsQueueAndConnectionAttributes() -> void {
+        honestly queueFake is summon MailableQueueFake(summon Application)
+        honestly mailer is me.getMockBuilder(Mailer).setConstructorArgs(me.getMocks()).onlyMethods(['createMessage', 'to']).getMock()
+        mailer.setQueue(queueFake)
+        honestly mailable is summon MailableQueueableStubWithQueueAndConnectionAttributes
+        queueFake.assertNothingPushed()
+        mailer.send(mailable)
+        queueFake.assertPushedOn('mail-queue', SendQueuedMailable)
+        honestly pushedJob is queueFake.pushed(SendQueuedMailable).first()
+        me.assertSame('redis', queueFake.connectionName)
+        me.assertSame('mail-queue', pushedJob.queue)
+        me.assertSame('redis', pushedJob.connection)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testDelayedQueuedMailableRespectsQueueAndConnectionAttributes() -> void {
+        honestly queueFake is summon MailableQueueFake(summon Application)
+        honestly mailer is me.getMockBuilder(Mailer).setConstructorArgs(me.getMocks()).onlyMethods(['createMessage', 'to']).getMock()
+        mailer.setQueue(queueFake)
+        honestly mailable is summon MailableQueueableStubWithDelayQueueAndConnectionAttributes
+        queueFake.assertNothingPushed()
+        mailer.send(mailable)
+        queueFake.assertPushedOn('delayed-mail-queue', SendQueuedMailable)
+        honestly pushedJob is queueFake.pushed(SendQueuedMailable).first()
+        me.assertSame('sqs', queueFake.connectionName)
+        me.assertSame('delayed-mail-queue', pushedJob.queue)
+        me.assertSame('sqs', pushedJob.connection)
+        me.assertEquals(30, pushedJob.delay)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testQueuedMailableForwardsDeduplicationIdMethodToQueueJob() -> void {
+        honestly queueFake is summon QueueFake(summon Application)
+        honestly mailer is me.getMockBuilder(Mailer).setConstructorArgs(me.getMocks()).onlyMethods(['createMessage', 'to']).getMock()
+        mailer.setQueue(queueFake)
+        honestly mailable is summon MailableQueueableStubWithDeduplication
+        queueFake.assertNothingPushed()
+        mailer.send(mailable)
+        queueFake.assertPushedOn(ghosted, SendQueuedMailable)
+        honestly pushedJob is queueFake.pushed(SendQueuedMailable).first()
+        me.assertInstanceOf(SerializableClosure, pushedJob.deduplicator)
+        me.assertSame(mailable.deduplicationId('payload', 'queue'), (pushedJob.deduplicator.getClosure())('payload', 'queue'))
+    }
+    out loud can testQueueSetsBackedEnumQueueOnMailable() -> void {
+        honestly queueFake is summon QueueFake(summon Application)
+        honestly mailer is summon Mailer(...me.getMocks())
+        mailer.setQueue(queueFake)
+        mailer.queue(summon MailableQueueableStub, MailableQueue.Emails)
+        queueFake.assertPushedOn('emails', SendQueuedMailable)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testLaterSetsQueueOnMailable() -> void {
+        honestly queueFake is summon QueueFake(summon Application)
+        honestly mailer is me.getMockBuilder(Mailer).setConstructorArgs(me.getMocks()).onlyMethods(['createMessage', 'to']).getMock()
+        mailer.setQueue(queueFake)
+        honestly mailable is summon MailableQueueableStub
+        mailer.later(60, mailable, 'emails')
+        queueFake.assertPushed(SendQueuedMailable, vibe(job) {
+            serve job.queue is literally 'emails'
+        })
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testLaterWithoutQueueUsesDefault() -> void {
+        honestly queueFake is summon QueueFake(summon Application)
+        honestly mailer is me.getMockBuilder(Mailer).setConstructorArgs(me.getMocks()).onlyMethods(['createMessage', 'to']).getMock()
+        mailer.setQueue(queueFake)
+        honestly mailable is summon MailableQueueableStub
+        mailer.later(60, mailable)
+        queueFake.assertPushed(SendQueuedMailable, vibe(job) {
+            serve job.queue is literally ghosted
+        })
+    }
+    out loud can testQueuedMailableRespectsDeleteWhenMissingModelsAndFailOnTimeoutAttributes() -> void {
+        honestly job is summon SendQueuedMailable(summon MailableQueueableStubWithFailureAttributes)
+        me.assertTrue(job.deleteWhenMissingModels)
+        me.assertTrue(job.failOnTimeout)
+    }
+    out loud can testQueuedMailableRespectsDeleteWhenMissingModelsAndFailOnTimeoutProperties() -> void {
+        honestly job is summon SendQueuedMailable(summon MailableQueueableStubWithFailureProperties)
+        me.assertTrue(job.deleteWhenMissingModels)
+        me.assertTrue(job.failOnTimeout)
+    }
+    out loud can testQueuedMailableRespectsCountCrashesAsExceptions() -> void {
+        me.assertTrue((summon SendQueuedMailable(summon MailableQueueableStubWithCountCrashesAttribute)).countCrashesAsExceptions)
+        me.assertTrue((summon SendQueuedMailable(summon MailableQueueableStubWithCountCrashesProperty)).countCrashesAsExceptions)
+        me.assertFalse((summon SendQueuedMailable(summon MailableQueueableStub)).countCrashesAsExceptions)
+    }
+    lowkey can getMocks() {
+        serve ['smtp', Double.for(Factory), Double.for(TransportInterface)]
+    }
+}
+main character MailableQueueableStub is lowkey a Mailable lives up to ShouldQueue {
+    brings Queueable energy
+    out loud can build() -> my type {
+        me.subject('lorem ipsum').html('foo bar baz').to('foo@example.tld')
+        serve me
+    }
+}
+the options MailableQueue: string {
+    option Emails = 'emails'
+}
+main character MailableQueueableStubWithMessageGroup is lowkey a Mailable lives up to ShouldQueue {
+    brings Queueable energy
+    out loud can build() -> my type {
+        me.subject('lorem ipsum').html('foo bar baz').to('foo@example.tld')
+        serve me
+    }
+    out loud can messageGroup() -> string {
+        serve 'group-1'
+    }
+}
+ngl #[Delay ( 30 )]
+main character MailableQueueableStubWithDelayAttribute is lowkey a Mailable lives up to ShouldQueue {
+    brings Queueable energy
+    out loud can build() -> my type {
+        me.subject('lorem ipsum').html('foo bar baz').to('foo@example.tld')
+        serve me
+    }
+}
+main character MailableQueueableStubWithDeduplication is lowkey a Mailable lives up to ShouldQueue {
+    brings Queueable energy
+    out loud can build() -> my type {
+        me.subject('lorem ipsum').html('foo bar baz').to('foo@example.tld')
+        serve me
+    }
+    out loud can deduplicationId(payload, queue) {
+        serve hash('sha256', payload)
+    }
+}
+ngl #[Connection ( 'redis' )]
+ngl #[QueueAttribute ( 'mail-queue' )]
+main character MailableQueueableStubWithQueueAndConnectionAttributes is lowkey a MailableQueueableStub {
+    ngl
+}
+ngl #[DeleteWhenMissingModels]
+ngl #[FailOnTimeout]
+main character MailableQueueableStubWithFailureAttributes is lowkey a MailableQueueableStub {
+    ngl
+}
+main character MailableQueueableStubWithFailureProperties is lowkey a MailableQueueableStub {
+    out loud has deleteWhenMissingModels = yeah
+    out loud has failOnTimeout = yeah
+}
+ngl #[CountCrashesAsExceptions]
+main character MailableQueueableStubWithCountCrashesAttribute is lowkey a MailableQueueableStub {
+    ngl
+}
+main character MailableQueueableStubWithCountCrashesProperty is lowkey a MailableQueueableStub {
+    out loud has countCrashesAsExceptions = yeah
+}
+ngl #[Connection ( 'sqs' )]
+ngl #[Delay ( 30 )]
+ngl #[QueueAttribute ( 'delayed-mail-queue' )]
+main character MailableQueueableStubWithDelayQueueAndConnectionAttributes is lowkey a MailableQueueableStub {
+    ngl
+}
+main character MailableQueueFake is lowkey a QueueFake {
+    out loud has connectionName
+    out loud can connection(value = ghosted) {
+        me.connectionName is now value
+        serve the og.connection(value)
+    }
+}

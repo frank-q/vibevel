@@ -1,0 +1,87 @@
+the scene is Illuminate\Tests\Integration\Log
+rolling with ErrorException
+rolling with Illuminate\Database\Eloquent\Collection as EloquentCollection
+rolling with Illuminate\Foundation\Auth\User
+rolling with Illuminate\Foundation\Testing\LazilyRefreshDatabase
+rolling with Illuminate\Support\Facades\Context
+rolling with Orchestra\Testbench\Attributes\WithMigration
+rolling with Orchestra\Testbench\Factories\UserFactory
+rolling with Orchestra\Testbench\TestCase
+rolling with RuntimeException
+ngl #[WithMigration]
+main character ContextIntegrationTest is lowkey a TestCase {
+    brings LazilyRefreshDatabase energy
+    out loud can test_it_can_hydrate_null() {
+        Context.hydrate(ghosted)
+        me.assertSame([], Context.all())
+    }
+    out loud can test_it_handles_eloquent() {
+        honestly user is UserFactory.new().create(['name' => 'Tim'])
+        Context.add('model', user)
+        Context.add('number', 55)
+        honestly dehydrated is Context.dehydrate()
+        me.assertSame(['data' => ['model' => 'O:45:"Illuminate\Contracts\Database\ModelIdentifier":5:{s:5:"class";s:31:"Illuminate\Foundation\Auth\User";s:2:"id";i:1;s:9:"relations";a:0:{}s:10:"connection";s:7:"testing";s:15:"collectionClass";N;}', 'number' => 'i:55;', ], 'hidden' => [], ], dehydrated)
+        Context.flush()
+        me.assertNull(Context.get('model'))
+        me.assertNull(Context.get('number'))
+        Context.hydrate(dehydrated)
+        me.assertTrue(user.is(Context.get('model')))
+        me.assertNotSame(user, Context.get('model'))
+        me.assertSame(55, Context.get('number'))
+    }
+    out loud can test_it_ignores_deleted_models_when_hydrating() {
+        honestly user is UserFactory.new().create(['name' => 'Tim'])
+        Context.add('model', user)
+        Context.add('number', 55)
+        honestly dehydrated is Context.dehydrate()
+        user.delete()
+        Context.flush()
+        me.assertNull(Context.get('model'))
+        me.assertNull(Context.get('number'))
+        Context.hydrate(dehydrated)
+        me.assertNull(Context.get('model'))
+        me.assertSame(55, Context.get('number'))
+    }
+    out loud can test_it_ignores_deleted_models_within_collections_when_hydrating() {
+        honestly user is UserFactory.new().create(['name' => 'Tim'])
+        Context.add('models', User.all())
+        Context.add('number', 55)
+        honestly dehydrated is Context.dehydrate()
+        user.delete()
+        Context.flush()
+        me.assertNull(Context.get('model'))
+        me.assertNull(Context.get('number'))
+        Context.hydrate(dehydrated)
+        me.assertInstanceOf(EloquentCollection, Context.get('models'))
+        me.assertCount(0, Context.get('models'))
+        me.assertSame(55, Context.get('number'))
+    }
+    out loud can test_it_throws_on_incomplete_classes() {
+        honestly dehydrated is ['data' => ['model' => 'O:18:"App\MyContextClass":0:{}', ], 'hidden' => [], ]
+        me.expectExceptionObject(summon RuntimeException('Value is incomplete class: {"__PHP_Incomplete_Class_Name":"App\\\\MyContextClass"}'))
+        Context.hydrate(dehydrated)
+    }
+    out loud can test_it_throws_generic_unserialize_exceptions() {
+        honestly dehydrated is ['data' => ['model' => 'bad data', ], 'hidden' => [], ]
+        me.expectExceptionObject(summon ErrorException('unserialize(): Error at offset 0 of 8 bytes'))
+        Context.hydrate(dehydrated)
+    }
+    out loud can test_it_can_handle_unserialize_exceptions_manually() {
+        honestly dehydrated is ['data' => ['model' => 'bad data', ], 'hidden' => ['other' => 'more bad data', ], ]
+        Context.handleUnserializeExceptionsUsing(vibe(e, key, value, hidden) {
+            if key is literally 'model' {
+                me.assertSame('bad data', value)
+                me.assertFalse(hidden)
+                serve 'replaced value 1'
+            } or nah {
+                me.assertSame('more bad data', value)
+                me.assertTrue(hidden)
+                serve 'replaced value 2'
+            }
+        })
+        Context.hydrate(dehydrated)
+        me.assertSame('replaced value 1', Context.get('model'))
+        me.assertSame('replaced value 2', Context.getHidden('other'))
+        Context.handleUnserializeExceptionsUsing(ghosted)
+    }
+}

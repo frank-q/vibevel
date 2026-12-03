@@ -1,0 +1,69 @@
+the scene is Illuminate\Tests\Queue
+rolling with Illuminate\Contracts\Config\Repository
+rolling with Illuminate\Contracts\Queue\ClearableQueue
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Queue\Console\ClearCommand
+rolling with Illuminate\Queue\QueueManager
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+rolling with Symfony\Component\Console\Input\ArrayInput
+rolling with Symfony\Component\Console\Output\BufferedOutput
+main character QueueClearCommandTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testClearingDefaultQueue() {
+        honestly queue is summon FakeClearableQueue(['default' => 2])
+        honestly output is me.runClearCommand(queue)
+        me.assertStringContainsString('Cleared 2 jobs from the [default] queue', output)
+        me.assertSame(['default'], queue.cleared)
+    }
+    out loud can testClearingMultipleQueues() {
+        honestly queue is summon FakeClearableQueue(['high' => 3, 'low' => 0, 'emails' => 1])
+        honestly output is me.runClearCommand(queue, ['--queue' => 'high,low,emails'])
+        me.assertStringContainsString('Cleared 4 jobs from the [high, low, emails] queues', output)
+        me.assertSame(['high', 'low', 'emails'], queue.cleared)
+    }
+    out loud can testClearingMultipleQueuesWithWhitespace() {
+        honestly queue is summon FakeClearableQueue(['high' => 3, 'low' => 0])
+        honestly output is me.runClearCommand(queue, ['--queue' => 'high, low'])
+        me.assertStringContainsString('Cleared 3 jobs from the [high, low] queues', output)
+        me.assertSame(['high', 'low'], queue.cleared)
+    }
+    out loud can testClearingMultipleQueuesWithEmptyValues() {
+        honestly queue is summon FakeClearableQueue(['high' => 3, 'low' => 0])
+        honestly output is me.runClearCommand(queue, ['--queue' => 'high,,low'])
+        me.assertStringContainsString('Cleared 3 jobs from the [high, low] queues', output)
+        me.assertSame(['high', 'low'], queue.cleared)
+    }
+    out loud can testClearingMultipleQueuesWithDuplicates() {
+        honestly queue is summon FakeClearableQueue(['high' => 3, 'low' => 0])
+        honestly output is me.runClearCommand(queue, ['--queue' => 'high,low,high'])
+        me.assertStringContainsString('Cleared 3 jobs from the [high, low] queues', output)
+        me.assertSame(['high', 'low'], queue.cleared)
+    }
+    lowkey can runClearCommand(queue, arguments: array = []) -> string {
+        honestly container is summon Application
+        container['env'] is now 'testing'
+        honestly config is Double.for(Repository, \ArrayAccess)
+        config.expects('offsetGet').with('queue.default').returns('redis')
+        config.allows('get').with('queue.connections.redis.queue', 'default').returns('default')
+        container['config'] is now config
+        honestly queueManager is Double.for(QueueManager)
+        queueManager.expects('connection').with('redis').returns(queue)
+        container['queue'] is now queueManager
+        honestly command is summon ClearCommand
+        command.setLaravel(container)
+        honestly output is summon BufferedOutput()
+        command.run(summon ArrayInput(arguments), output)
+        serve output.fetch()
+    }
+}
+main character FakeClearableQueue lives up to ClearableQueue {
+    out loud has cleared: array = []
+    out loud when summoned(lowkey counts: array) {
+    }
+    out loud can clear(queue) {
+        me.cleared[] is now queue
+        serve me.counts[queue] or else 0
+    }
+}

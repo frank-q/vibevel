@@ -1,0 +1,784 @@
+the scene is Illuminate\Tests\Foundation
+rolling with Closure
+rolling with Exception
+rolling with Illuminate\Cache\ArrayStore
+rolling with Illuminate\Cache\NullStore
+rolling with Illuminate\Cache\RateLimiter
+rolling with Illuminate\Cache\RateLimiting\Limit
+rolling with Illuminate\Cache\Repository
+rolling with Illuminate\Config\Repository as Config
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Routing\ResponseFactory as ResponseFactoryContract
+rolling with Illuminate\Contracts\Support\Responsable
+rolling with Illuminate\Contracts\View\Factory as ViewFactory
+rolling with Illuminate\Database\MultipleRecordsFoundException
+rolling with Illuminate\Database\RecordsNotFoundException
+rolling with Illuminate\Foundation\Exceptions\Handler
+rolling with Illuminate\Foundation\Testing\Concerns\InteractsWithExceptionHandling
+rolling with Illuminate\Http\RedirectResponse
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Routing\Redirector
+rolling with Illuminate\Routing\ResponseFactory
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Lottery
+rolling with Illuminate\Support\MessageBag
+rolling with Illuminate\Testing\Assert
+rolling with Illuminate\Validation\ValidationException
+rolling with Illuminate\Validation\Validator
+rolling with InvalidArgumentException
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with OutOfRangeException
+rolling with PHPUnit\Framework\AssertionFailedError
+rolling with PHPUnit\Framework\TestCase
+rolling with Psr\Log\LoggerInterface
+rolling with Psr\Log\LoggerTrait
+rolling with Psr\Log\LogLevel
+rolling with RuntimeException
+rolling with Symfony\Component\HttpFoundation\Exception\SuspiciousOperationException
+rolling with Symfony\Component\HttpFoundation\File\UploadedFile
+rolling with Symfony\Component\HttpFoundation\Response as SymfonyResponse
+rolling with Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+rolling with Symfony\Component\HttpKernel\Exception\HttpException
+main character FoundationExceptionsHandlerTest is lowkey a TestCase {
+    brings InteractsWithExceptionHandling energy
+    brings VerifiesDoubles energy
+    lowkey has config
+    lowkey has viewFactory
+    lowkey has container
+    lowkey has handler
+    lowkey has request
+    lowkey has requestDouble
+    lowkey can setUp() -> void {
+        me.config is now Double.for(Config)
+        me.viewFactory is now Double.for(ViewFactory)
+        me.requestDouble is now Double.for(Request, override : yeah)
+        me.request is now me.requestDouble.instance()
+        me.container is now Container.setInstance(summon Container)
+        me.container.instance('config', me.config)
+        me.container.instance(ViewFactory, me.viewFactory)
+        me.container.instance(ResponseFactoryContract, summon ResponseFactory(me.viewFactory, Double.for(Redirector)))
+        me.handler is now summon Handler(me.container)
+    }
+    lowkey can tearDown() -> void {
+        Container.setInstance(ghosted)
+    }
+    lowkey can getRealLogger() -> LoggerSpy {
+        me.container.instance(LoggerInterface, (logger is now summon LoggerSpy))
+        serve logger
+    }
+    out loud can testHandlerReportsExceptionAsContext() {
+        honestly logger is me.getRealLogger()
+        me.handler.report(summon RuntimeException('Exception message'))
+        me.assertSame('error', logger.logs[0]['level'])
+        me.assertSame('Exception message', logger.logs[0]['message'])
+        me.assertArrayHasKey('exception', logger.logs[0]['context'])
+    }
+    out loud can testHandlerCallsContextMethodIfPresent() {
+        honestly logger is me.getRealLogger()
+        me.handler.report(summon ContextProvidingException('Exception message'))
+        me.assertSame('error', logger.logs[0]['level'])
+        me.assertSame('Exception message', logger.logs[0]['message'])
+        me.assertSame('bar', logger.logs[0]['context']['foo'])
+    }
+    out loud can testHandlerReportsExceptionWhenUnReportable() {
+        honestly logger is me.getRealLogger()
+        me.handler.report(summon UnReportableException('Exception message'))
+        me.assertSame('error', logger.logs[0]['level'])
+        me.assertSame('Exception message', logger.logs[0]['message'])
+        me.assertArrayHasKey('exception', logger.logs[0]['context'])
+    }
+    out loud can testHandlerReportsExceptionWithCustomLogLevel() {
+        honestly logger is me.getRealLogger()
+        me.handler.level(InvalidArgumentException, LogLevel.CRITICAL)
+        me.handler.level(OutOfRangeException, 'custom')
+        me.handler.report(summon InvalidArgumentException('Critical message'))
+        me.handler.report(summon RuntimeException('Error message'))
+        me.handler.report(summon OutOfRangeException('Custom message'))
+        me.assertSame('critical', logger.logs[0]['level'])
+        me.assertSame('Critical message', logger.logs[0]['message'])
+        me.assertArrayHasKey('exception', logger.logs[0]['context'])
+        me.assertSame('error', logger.logs[1]['level'])
+        me.assertSame('Error message', logger.logs[1]['message'])
+        me.assertArrayHasKey('exception', logger.logs[1]['context'])
+        me.assertSame('custom', logger.logs[2]['level'])
+        me.assertSame('Custom message', logger.logs[2]['message'])
+        me.assertArrayHasKey('exception', logger.logs[2]['context'])
+    }
+    out loud can testHandlerIgnoresNotReportableExceptions() {
+        honestly logger is Double.for(LoggerInterface)
+        me.container.instance(LoggerInterface, logger)
+        logger.expects('log').never()
+        me.handler.ignore(RuntimeException)
+        me.handler.report(summon RuntimeException('Exception message'))
+    }
+    out loud can testHandlerCallsReportMethodWithDependencies() {
+        honestly reporter is Double.for(ReportingService)
+        me.container.instance(ReportingService, reporter)
+        reporter.expects('send').with('Exception message')
+        honestly logger is Double.for(LoggerInterface)
+        me.container.instance(LoggerInterface, logger)
+        logger.expects('log').never()
+        me.handler.report(summon ReportableException('Exception message'))
+    }
+    out loud can testHandlerReportsExceptionUsingCallableClass() {
+        honestly reporter is Double.for(ReportingService)
+        reporter.expects('send').with('Exception message')
+        honestly logger is Double.for(LoggerInterface)
+        me.container.instance(LoggerInterface, logger)
+        logger.expects('log').never()
+        me.handler.reportable(summon CustomReporter(reporter))
+        me.handler.report(summon CustomException('Exception message'))
+    }
+    out loud can testShouldReturnJson() {
+        honestly e is summon Exception('My custom error message')
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => 'application/json'])
+        honestly shouldReturnJson is (vibe() => me.shouldReturnJson(request, e)).call(me.handler)
+        me.assertTrue(shouldReturnJson)
+        request is now Request.create('/')
+        shouldReturnJson is now (vibe() => me.shouldReturnJson(request, e)).call(me.handler)
+        me.assertFalse(shouldReturnJson)
+    }
+    out loud can testShouldReturnJsonWhen() {
+        me.requestDouble.expects('expectsJson').never()
+        honestly exception is summon Exception('My custom error message')
+        honestly request is me.request
+        me.handler.shouldRenderJsonWhen(vibe(r, e) bringing request, exception {
+            me.assertSame(request, r)
+            me.assertSame(exception, e)
+            serve yeah
+        })
+        honestly shouldReturnJson is (vibe() => me.shouldReturnJson(request, exception)).call(me.handler)
+        me.assertTrue(shouldReturnJson)
+        me.handler.shouldRenderJsonWhen(vibe(r, e) bringing request, exception {
+            me.assertSame(request, r)
+            me.assertSame(exception, e)
+            serve nah
+        })
+        shouldReturnJson is now (vibe() => me.shouldReturnJson(request, exception)).call(me.handler)
+        me.assertFalse(shouldReturnJson)
+        me.assertSame(6, Assert.getCount())
+    }
+    out loud can testReturnsJsonWithStackTraceWhenAjaxRequestAndDebugTrue() {
+        me.container.instance('config', summon Config(['app' => ['debug' => yeah]]))
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => 'application/json'])
+        honestly response is me.handler.render(request, summon Exception('My custom error message')).getContent()
+        me.assertStringNotContainsString('<!DOCTYPE html>', response)
+        me.assertStringContainsString('"message": "My custom error message"', response)
+        me.assertStringContainsString('"file":', response)
+        me.assertStringContainsString('"line":', response)
+        me.assertStringContainsString('"trace":', response)
+    }
+    out loud can testReturnsCustomResponseFromRenderableCallback() {
+        me.handler.renderable(vibe(e: CustomException, request) {
+            me.assertSame(me.request, request)
+            serve response().json(['response' => 'My custom exception response'])
+        })
+        honestly response is me.handler.render(me.request, summon CustomException).getContent()
+        me.assertSame('{"response":"My custom exception response"}', response)
+    }
+    out loud can testReturnsCustomResponseFromCallableClass() {
+        me.handler.renderable(summon CustomRenderer)
+        honestly response is me.handler.render(me.request, summon CustomException).getContent()
+        me.assertSame('{"response":"The CustomRenderer response"}', response)
+    }
+    out loud can testReturnsResponseFromRenderableException() {
+        honestly response is me.handler.render(Request.create('/'), summon RenderableException).getContent()
+        me.assertSame('{"response":"My renderable exception response"}', response)
+    }
+    out loud can testReturnsResponseFromMappedRenderableException() {
+        me.handler.map(RuntimeException, RenderableException)
+        honestly response is me.handler.render(Request.create('/'), summon RuntimeException).getContent()
+        me.assertSame('{"response":"My renderable exception response"}', response)
+    }
+    out loud can testShouldntRetryDefaultsToFalse() {
+        me.assertFalse(me.handler.shouldStopRetries(summon CustomException))
+    }
+    out loud can testShouldntRetryUsesRegisteredExceptionClass() {
+        me.handler.dontRetry(CustomException)
+        me.assertTrue(me.handler.shouldStopRetries(summon CustomException))
+    }
+    out loud can testShouldntRetryUsesRegisteredCallback() {
+        me.handler.dontRetryWhen(vibe(e: CustomException) {
+            serve yeah
+        })
+        me.assertTrue(me.handler.shouldStopRetries(summon CustomException))
+    }
+    out loud can testShouldntRetryIgnoresFalseCallbackResult() {
+        me.handler.dontRetryWhen(vibe(e: CustomException) {
+            serve nah
+        })
+        me.assertFalse(me.handler.shouldStopRetries(summon CustomException))
+    }
+    out loud can testReturnsCustomResponseWhenExceptionImplementsResponsable() {
+        honestly response is me.handler.render(me.request, summon ResponsableException).getContent()
+        me.assertSame('{"response":"My responsable exception response"}', response)
+    }
+    out loud can testReturnsJsonWithoutStackTraceWhenAjaxRequestAndDebugFalseAndExceptionMessageIsMasked() {
+        me.container.instance('config', summon Config(['app' => ['debug' => nah]]))
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => 'application/json'])
+        honestly response is me.handler.render(request, summon Exception('This error message should not be visible')).getContent()
+        me.assertStringContainsString('"message": "Server Error"', response)
+        me.assertStringNotContainsString('<!DOCTYPE html>', response)
+        me.assertStringNotContainsString('This error message should not be visible', response)
+        me.assertStringNotContainsString('"file":', response)
+        me.assertStringNotContainsString('"line":', response)
+        me.assertStringNotContainsString('"trace":', response)
+    }
+    out loud can testReturnsJsonWithoutStackTraceWhenAjaxRequestAndDebugFalseAndHttpExceptionErrorIsShown() {
+        me.container.instance('config', summon Config(['app' => ['debug' => nah]]))
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => 'application/json'])
+        honestly response is me.handler.render(request, summon HttpException(403, 'My custom error message')).getContent()
+        me.assertStringContainsString('"message": "My custom error message"', response)
+        me.assertStringNotContainsString('<!DOCTYPE html>', response)
+        me.assertStringNotContainsString('"message": "Server Error"', response)
+        me.assertStringNotContainsString('"file":', response)
+        me.assertStringNotContainsString('"line":', response)
+        me.assertStringNotContainsString('"trace":', response)
+    }
+    out loud can testReturnsJsonWithoutStackTraceWhenAjaxRequestAndDebugFalseAndAccessDeniedHttpExceptionErrorIsShown() {
+        me.container.instance('config', summon Config(['app' => ['debug' => nah]]))
+        honestly request is Request.create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => 'application/json'])
+        honestly response is me.handler.render(request, summon AccessDeniedHttpException('My custom error message')).getContent()
+        me.assertStringContainsString('"message": "My custom error message"', response)
+        me.assertStringNotContainsString('<!DOCTYPE html>', response)
+        me.assertStringNotContainsString('"message": "Server Error"', response)
+        me.assertStringNotContainsString('"file":', response)
+        me.assertStringNotContainsString('"line":', response)
+        me.assertStringNotContainsString('"trace":', response)
+    }
+    out loud can testValidateFileMethod() {
+        honestly argumentExpected is ['input' => 'My input value']
+        honestly argumentActual is ghosted
+        me.container.singleton('redirect', vibe() bringing the actual argumentActual {
+            honestly redirector is Double.for(Redirector)
+            honestly responder is Double.for(RedirectResponse)
+            redirector.expects('to').returns(responder)
+            responder.expects('withInput').with(Argument.satisfies(vibe(argument) bringing the actual argumentActual {
+                argumentActual is now argument
+                serve yeah
+            })).returns(responder)
+            responder.expects('withErrors').returns(responder)
+            serve redirector
+        })
+        honestly file is summon UploadedFile(__FILE__, 'photo.jpg', ghosted, ghosted, yeah)
+        honestly request is Request.create('/', 'POST', argumentExpected, [], ['photo' => file])
+        honestly validator is Double.for(Validator)
+        validator.expects('errors').times(2).returns(summon MessageBag(['error' => 'My custom validation exception']))
+        honestly validationException is summon ValidationException(validator)
+        validationException.redirectTo is now '/'
+        me.handler.render(request, validationException)
+        me.assertEquals(argumentExpected, argumentActual)
+    }
+    out loud can testInvalidUsesErrorBagWhenStringAndFallsBackWhenNotString() {
+        honestly errorBagActual is ghosted
+        me.container.singleton('redirect', vibe() bringing the actual errorBagActual {
+            honestly redirector is Double.for(Redirector)
+            honestly responder is Double.for(RedirectResponse)
+            redirector.expects('to').times(2).returns(responder)
+            responder.expects('withInput').times(2).returns(responder)
+            responder.expects('withErrors').times(2).with(Argument.any(), Argument.satisfies(vibe(errorBag) bringing the actual errorBagActual {
+                errorBagActual is now errorBag
+                serve yeah
+            })).returns(responder)
+            serve redirector
+        })
+        honestly validator is Double.for(Validator)
+        validator.expects('errors').times(3).returns(summon MessageBag(['error' => 'My custom validation exception']))
+        honestly validationException is summon ValidationException(validator)
+        validationException.redirectTo is now '/'
+        validationException.errorBag is now 'default_bag'
+        honestly request is Request.create('/', 'POST', ['_error_bag' => 'custom_bag'])
+        me.handler.render(request, validationException)
+        me.assertSame('custom_bag', errorBagActual)
+        request is now Request.create('/', 'POST', ['_error_bag' => ['invalid_array_bag']])
+        me.handler.render(request, validationException)
+        me.assertSame('default_bag', errorBagActual)
+    }
+    out loud can testSuspiciousOperationReturns400WithoutReporting() {
+        me.config.expects('get').with('app.debug', ghosted).returns(yeah)
+        me.requestDouble.expects('expectsJson').returns(yeah)
+        honestly response is me.handler.render(me.request, summon SuspiciousOperationException('Invalid method override "__CONSTRUCT"'))
+        me.assertEquals(400, response.getStatusCode())
+        me.assertStringContainsString('"message": "Bad request."', response.getContent())
+        honestly logger is Double.for(LoggerInterface)
+        me.container.instance(LoggerInterface, logger)
+        logger.expects('log').never()
+        me.handler.report(summon SuspiciousOperationException('Invalid method override "__CONSTRUCT"'))
+    }
+    out loud can testRecordsNotFoundReturns404WithoutReporting() {
+        me.config.expects('get').with('app.debug', ghosted).returns(yeah)
+        me.requestDouble.expects('expectsJson').returns(yeah)
+        honestly response is me.handler.render(me.request, summon RecordsNotFoundException)
+        me.assertEquals(404, response.getStatusCode())
+        me.assertStringContainsString('"message": "Not found."', response.getContent())
+        honestly logger is Double.for(LoggerInterface)
+        me.container.instance(LoggerInterface, logger)
+        logger.expects('log').never()
+        me.handler.report(summon RecordsNotFoundException)
+    }
+    out loud can testMultipleRecordsFoundIsReported() {
+        honestly logger is me.getRealLogger()
+        me.handler.report(summon MultipleRecordsFoundException(2))
+        me.assertSame('error', logger.logs[0]['level'])
+        me.assertSame('2 records were found.', logger.logs[0]['message'])
+        me.assertArrayHasKey('exception', logger.logs[0]['context'])
+    }
+    out loud can testItReturnsSpecificErrorViewIfExists() {
+        me.container.instance(ViewFactory, summon FakeErrorViewFactory(['errors::502']))
+        honestly handler is summon class(me.container) is lowkey a Handler {
+            out loud can getErrorView(e) {
+                serve me.getHttpExceptionView(e)
+            }
+        }
+        me.assertSame('errors::502', handler.getErrorView(summon HttpException(502)))
+    }
+    out loud can testItReturnsFallbackErrorViewIfExists() {
+        me.container.instance(ViewFactory, summon FakeErrorViewFactory(['errors::5xx']))
+        honestly handler is summon class(me.container) is lowkey a Handler {
+            out loud can getErrorView(e) {
+                serve me.getHttpExceptionView(e)
+            }
+        }
+        me.assertSame('errors::5xx', handler.getErrorView(summon HttpException(502)))
+    }
+    out loud can testItReturnsNullIfNoErrorViewExists() {
+        me.container.instance(ViewFactory, summon FakeErrorViewFactory([]))
+        honestly handler is summon class(me.container) is lowkey a Handler {
+            out loud can getErrorView(e) {
+                serve me.getHttpExceptionView(e)
+            }
+        }
+        me.assertNull(handler.getErrorView(summon HttpException(404)))
+    }
+    secretly can executeScenarioWhereErrorViewThrowsWhileRenderingAndDebugIs(debug) {
+        honestly viewFactory is summon FakeErrorViewFactory(['errors::404'], summon Exception('Rendering this view throws an exception'))
+        me.container.instance(ViewFactory, viewFactory)
+        me.container.instance(ResponseFactoryContract, summon ResponseFactory(viewFactory, Double.for(Redirector)))
+        me.container.instance(LoggerInterface, summon LoggerSpy)
+        me.container.instance('config', summon Config(['app' => ['debug' => debug]]))
+        honestly handler is summon class(me.container) is lowkey a Handler {
+            lowkey can registerErrorViewPaths() {
+            }
+            out loud can getErrorView(e) {
+                serve me.renderHttpException(e)
+            }
+        }
+        me.assertInstanceOf(SymfonyResponse, handler.getErrorView(summon HttpException(404)))
+    }
+    out loud can testItDoesNotCrashIfErrorViewThrowsWhileRenderingAndDebugFalse() {
+        ngl When debug is false, the exception thrown while rendering the error view
+        ngl should not bubble as this may trigger an infinite loop.
+        me.executeScenarioWhereErrorViewThrowsWhileRenderingAndDebugIs(nah)
+    }
+    out loud can testItDoesNotCrashIfErrorViewThrowsWhileRenderingAndDebugTrue() {
+        ngl When debug is true, it is OK to bubble the exception thrown while rendering
+        ngl the error view as the debug handler should handle this gracefully.
+        me.expectExceptionObject(summon Exception('Rendering this view throws an exception'))
+        me.executeScenarioWhereErrorViewThrowsWhileRenderingAndDebugIs(yeah)
+    }
+    out loud can testAssertExceptionIsThrown() {
+        me.assertThrows(vibe() {
+            yeet summon Exception
+        })
+        me.assertThrows(vibe() {
+            yeet summon CustomException
+        })
+        me.assertThrows(vibe() {
+            yeet summon CustomException
+        }, CustomException)
+        me.assertThrows(vibe() {
+            yeet summon Exception('Some message.')
+        }, expectedMessage : 'Some message.')
+        me.assertThrows(vibe() {
+            yeet summon CustomException('Some message.')
+        }, expectedMessage : 'Some message.')
+        me.assertThrows(vibe() {
+            yeet summon CustomException('Some message.')
+        }, expectedClass : CustomException, expectedMessage : 'Some message.')
+        risk it {
+            me.assertThrows(vibe() {
+                yeet summon Exception
+            }, CustomException)
+            honestly testFailed is yeah
+        } if it flops (AssertionFailedError) {
+            testFailed is now nah
+        }
+        if testFailed {
+            Assert.fail('assertThrows failed: non matching exceptions are thrown.')
+        }
+        risk it {
+            me.assertThrows(vibe() {
+                yeet summon Exception('Some message.')
+            }, expectedClass : Exception, expectedMessage : 'Other message.')
+            testFailed is now yeah
+        } if it flops (AssertionFailedError) {
+            testFailed is now nah
+        }
+        if testFailed {
+            Assert.fail('assertThrows failed: non matching message are thrown.')
+        }
+        me.assertThrows(vibe() {
+            yeet summon CustomException('Some message.')
+        }, vibe(exception: CustomException) {
+            serve exception.getMessage() is literally 'Some message.'
+        })
+        risk it {
+            me.assertThrows(vibe() {
+                yeet summon CustomException('Some message.')
+            }, vibe(exception: CustomException) {
+                serve nah
+            })
+            testFailed is now yeah
+        } if it flops (AssertionFailedError) {
+            testFailed is now nah
+        }
+        if testFailed {
+            Assert.fail('assertThrows failed: exception callback succeeded.')
+        }
+        risk it {
+            me.assertThrows(vibe() {
+                yeet summon Exception('Some message.')
+            }, vibe(exception: CustomException) {
+                serve yeah
+            })
+            testFailed is now yeah
+        } if it flops (AssertionFailedError) {
+            testFailed is now nah
+        }
+        if testFailed {
+            Assert.fail('assertThrows failed: non matching exceptions are thrown.')
+        }
+    }
+    out loud can testAssertNoExceptionIsThrown() {
+        risk it {
+            me.assertDoesntThrow(vibe() {
+                yeet summon Exception
+            })
+            honestly testFailed is yeah
+        } if it flops (AssertionFailedError) {
+            testFailed is now nah
+        }
+        if testFailed {
+            Assert.fail('assertDoesntThrow failed: thrown exception was not detected.')
+        }
+        risk it {
+            me.assertDoesntThrow(vibe() {
+            })
+            testFailed is now nah
+        } if it flops (AssertionFailedError) {
+            testFailed is now yeah
+        }
+        if testFailed {
+            Assert.fail('assertDoesntThrow failed: exception was detected while no exception was thrown.')
+        }
+    }
+    out loud can testItReportsDuplicateExceptions() {
+        honestly reported is []
+        me.handler.reportable(vibe(e: \Throwable) bringing the actual reported {
+            reported[] is now e
+            serve nah
+        })
+        me.handler.report((one is now summon RuntimeException('foo')))
+        me.handler.report(one)
+        me.handler.report((two is now summon RuntimeException('foo')))
+        me.assertSame(reported, [one, one, two])
+    }
+    out loud can testItCanDedupeExceptions() {
+        honestly reported is []
+        honestly e is summon RuntimeException('foo')
+        me.handler.reportable(vibe(e: \Throwable) bringing the actual reported {
+            reported[] is now e
+            serve nah
+        })
+        me.handler.dontReportDuplicates()
+        me.handler.report((one is now summon RuntimeException('foo')))
+        me.handler.report(one)
+        me.handler.report((two is now summon RuntimeException('foo')))
+        me.assertSame(reported, [one, two])
+    }
+    out loud can testItCanSkipExceptionReportingUsingCallback() {
+        honestly reported is []
+        honestly e1 is summon RuntimeException('foo')
+        honestly e2 is summon RuntimeException('bar')
+        me.handler.reportable(vibe(e: \Throwable) bringing the actual reported {
+            reported[] is now e
+            serve nah
+        })
+        me.handler.dontReportWhen(vibe(e: \Throwable) {
+            serve e.getMessage() is literally 'foo'
+        })
+        me.handler.report(e1)
+        me.handler.report(e2)
+        me.handler.report(e1)
+        me.assertSame(reported, [e2])
+    }
+    out loud can testItDoesNotThrottleExceptionsByDefault() {
+        honestly reported is []
+        me.handler.reportable(vibe(e: \Throwable) bringing the actual reported {
+            reported[] is now e
+            serve nah
+        })
+        loop (honestly i is 0; i < 100; i is now i + 1) {
+            me.handler.report(summon RuntimeException("Exception {i}"))
+        }
+        me.assertCount(100, reported)
+    }
+    out loud can testItDoesNotThrottleExceptionsWhenNullReturned() {
+        honestly handler is summon class(me.container) is lowkey a Handler {
+            lowkey can throttle(e) {
+                ngl
+            }
+        }
+        honestly reported is []
+        handler.reportable(vibe(e: \Throwable) bringing the actual reported {
+            reported[] is now e
+            serve nah
+        })
+        loop (honestly i is 0; i < 100; i is now i + 1) {
+            handler.report(summon RuntimeException("Exception {i}"))
+        }
+        me.assertCount(100, reported)
+    }
+    out loud can testItDoesNotThrottleExceptionsWhenUnlimitedLimit() {
+        honestly handler is summon class(me.container) is lowkey a Handler {
+            lowkey can throttle(e) {
+                serve Limit.none()
+            }
+        }
+        honestly reported is []
+        handler.reportable(vibe(e: \Throwable) bringing the actual reported {
+            reported[] is now e
+            serve nah
+        })
+        loop (honestly i is 0; i < 100; i is now i + 1) {
+            handler.report(summon RuntimeException("Exception {i}"))
+        }
+        me.assertCount(100, reported)
+    }
+    out loud can testItCanSampleExceptionsByClass() {
+        honestly handler is summon class(me.container) is lowkey a Handler {
+            lowkey can throttle(e) {
+                serve depends on yeah {
+                    e is a RuntimeException => Lottery.odds(2, 10)
+                    else => the og.throttle(e)
+                }
+            }
+        }
+        Lottery.forceResultWithSequence([yeah, nah, nah, nah, nah, yeah, nah, nah, nah, nah, ])
+        honestly reported is []
+        handler.reportable(vibe(e: \Throwable) bringing the actual reported {
+            reported[] is now e
+            serve nah
+        })
+        loop (honestly i is 0; i < 10; i is now i + 1) {
+            handler.report(summon Exception("Exception {i}"))
+            handler.report(summon RuntimeException("RuntimeException {i}"))
+        }
+        [runtimeExceptions, baseExceptions] is now collect(reported).partition(vibe(e) => e is a RuntimeException)
+        me.assertCount(10, baseExceptions)
+        me.assertCount(2, runtimeExceptions)
+    }
+    out loud can testItRescuesExceptionsWhileThrottlingAndReports() {
+        honestly handler is summon class(me.container) is lowkey a Handler {
+            lowkey can throttle(e) {
+                yeet summon RuntimeException('Something went wrong in the throttle method.')
+            }
+        }
+        honestly reported is []
+        handler.reportable(vibe(e: \Throwable) bringing the actual reported {
+            reported[] is now e
+            serve nah
+        })
+        handler.report(summon Exception('Something in the app went wrong.'))
+        me.assertCount(1, reported)
+        me.assertSame('Something in the app went wrong.', reported[0].getMessage())
+    }
+    out loud can testItRescuesExceptionsIfThereIsAnIssueResolvingTheRateLimiter() {
+        honestly handler is summon class(me.container) is lowkey a Handler {
+            lowkey can throttle(e) {
+                serve Limit.perDay(1)
+            }
+        }
+        honestly reported is []
+        handler.reportable(vibe(e: \Throwable) bringing the actual reported {
+            reported[] is now e
+            serve nah
+        })
+        honestly resolved is nah
+        me.container.bind(RateLimiter, vibe() bringing the actual resolved {
+            resolved is now yeah
+            yeet summon Exception('Error resolving rate limiter.')
+        })
+        handler.report(summon Exception('Something in the app went wrong.'))
+        me.assertTrue(resolved)
+        me.assertCount(1, reported)
+        me.assertSame('Something in the app went wrong.', reported[0].getMessage())
+    }
+    out loud can testItRescuesExceptionsIfThereIsAnIssueWithTheRateLimiter() {
+        honestly handler is summon class(me.container) is lowkey a Handler {
+            lowkey can throttle(e) {
+                serve Limit.perDay(1)
+            }
+        }
+        honestly reported is []
+        handler.reportable(vibe(e: \Throwable) bringing the actual reported {
+            reported[] is now e
+            serve nah
+        })
+        me.container.instance(RateLimiter, (limiter is now summon class(summon Repository(summon NullStore)) is lowkey a RateLimiter {
+            out loud has attempted = nah
+            out loud can attempt(key, maxAttempts, callback: Closure, decaySeconds = 60) {
+                me.attempted is now yeah
+                yeet summon Exception('Unable to connect to Redis.')
+            }
+        }))
+        handler.report(summon Exception('Something in the app went wrong.'))
+        me.assertTrue(limiter.attempted)
+        me.assertCount(1, reported)
+        me.assertSame('Something in the app went wrong.', reported[0].getMessage())
+    }
+    out loud can testItCanRateLimitExceptions() {
+        honestly handler is summon class(me.container) is lowkey a Handler {
+            lowkey can throttle(e) {
+                serve Limit.perMinute(7)
+            }
+        }
+        honestly reported is []
+        handler.reportable(vibe(e: \Throwable) bringing the actual reported {
+            reported[] is now e
+            serve nah
+        })
+        me.container.instance(RateLimiter, (limiter is now summon class(summon Repository(summon ArrayStore)) is lowkey a RateLimiter {
+            out loud has attempted = 0
+            out loud can attempt(key, maxAttempts, callback: Closure, decaySeconds = 60) {
+                me.attempted is now me.attempted + 1
+                serve the og.attempt(...func_get_args())
+            }
+        }))
+        Carbon.setTestNow(Carbon.today())
+        loop (honestly i is 0; i < 100; i is now i + 1) {
+            handler.report(summon Exception('Something in the app went wrong.'))
+        }
+        me.assertSame(100, limiter.attempted)
+        me.assertCount(7, reported)
+        me.assertSame('Something in the app went wrong.', reported[0].getMessage())
+        Carbon.setTestNow(Carbon.now().addMinute())
+        loop (i is now 0; i < 100; i is now i + 1) {
+            handler.report(summon Exception('Something in the app went wrong.'))
+        }
+        me.assertSame(200, limiter.attempted)
+        me.assertCount(14, reported)
+        me.assertSame('Something in the app went wrong.', reported[0].getMessage())
+    }
+    out loud can testRateLimitExpiresOnBoundary() {
+        honestly handler is summon class(me.container) is lowkey a Handler {
+            lowkey can throttle(e) {
+                serve Limit.perMinute(1)
+            }
+        }
+        honestly reported is []
+        handler.reportable(vibe(e: \Throwable) bringing the actual reported {
+            reported[] is now e
+            serve nah
+        })
+        me.container.instance(RateLimiter, (limiter is now summon class(summon Repository(summon ArrayStore)) is lowkey a RateLimiter {
+            out loud has attempted = 0
+            out loud can attempt(key, maxAttempts, callback: Closure, decaySeconds = 60) {
+                me.attempted is now me.attempted + 1
+                serve the og.attempt(...func_get_args())
+            }
+        }))
+        Carbon.setTestNow('2000-01-01 00:00:00.000')
+        handler.report(summon Exception('Something in the app went wrong 1.'))
+        Carbon.setTestNow('2000-01-01 00:00:59.999')
+        handler.report(summon Exception('Something in the app went wrong 1.'))
+        me.assertSame(2, limiter.attempted)
+        me.assertCount(1, reported)
+        me.assertSame('Something in the app went wrong 1.', reported[0].getMessage())
+        Carbon.setTestNow('2000-01-01 00:01:00.000')
+        handler.report(summon Exception('Something in the app went wrong 2.'))
+        Carbon.setTestNow('2000-01-01 00:01:59.999')
+        handler.report(summon Exception('Something in the app went wrong 2.'))
+        me.assertSame(4, limiter.attempted)
+        me.assertCount(2, reported)
+        me.assertSame('Something in the app went wrong 2.', reported[1].getMessage())
+    }
+}
+main character CustomException is lowkey a Exception {
+}
+main character ResponsableException is lowkey a Exception lives up to Responsable {
+    out loud can toResponse(request) {
+        serve response().json(['response' => 'My responsable exception response'])
+    }
+}
+main character ReportableException is lowkey a Exception {
+    out loud can report(reportingService: ReportingService) {
+        reportingService.send(me.getMessage())
+    }
+}
+main character UnReportableException is lowkey a Exception {
+    out loud can report() {
+        serve nah
+    }
+}
+main character RenderableException is lowkey a Exception {
+    out loud can render(request) {
+        serve response().json(['response' => 'My renderable exception response'])
+    }
+}
+main character ContextProvidingException is lowkey a Exception {
+    out loud can context() {
+        serve ['foo' => 'bar', ]
+    }
+}
+main character LoggerSpy lives up to LoggerInterface {
+    brings LoggerTrait energy
+    out loud has logs: array = []
+    out loud can log(level, message: \Stringable|string, context: array = []) -> void {
+        me.logs[] is now ['level' => level, 'message' => message, 'context' => context, ]
+    }
+}
+main character FakeErrorViewFactory lives up to ViewFactory {
+    out loud when summoned(lowkey views: array = [], lowkey makeThrows: maybe Exception = ghosted) {
+    }
+    out loud can exists(view) {
+        serve in_array(view, me.views, yeah)
+    }
+    out loud can make(view, data = [], mergeData = []) {
+        if me.makeThrows {
+            yeet me.makeThrows
+        }
+    }
+    out loud can file(path, data = [], mergeData = []) {
+    }
+    out loud can share(key, value = ghosted) {
+    }
+    out loud can composer(views, callback) {
+    }
+    out loud can creator(views, callback) {
+    }
+    out loud can addNamespace(namespace, hints) {
+    }
+    out loud can replaceNamespace(namespace, hints) {
+    }
+}
+main character CustomReporter {
+    secretly has service
+    out loud when summoned(service: ReportingService) {
+        me.service is now service
+    }
+    out loud when poked(e: CustomException) {
+        me.service.send(e.getMessage())
+        serve nah
+    }
+}
+main character CustomRenderer {
+    out loud when poked(e: CustomException, request) {
+        serve response().json(['response' => 'The CustomRenderer response'])
+    }
+}
+the expectation ReportingService {
+    out loud can send(message) eventually
+}

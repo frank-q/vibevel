@@ -1,0 +1,1469 @@
+the scene is Illuminate\Tests\Foundation\Cloud
+rolling with Aws\CommandInterface
+rolling with Aws\Credentials\Credentials
+rolling with Aws\Exception\AwsException
+rolling with Aws\MockHandler
+rolling with Aws\Result
+rolling with Aws\Sqs\SqsClient
+rolling with Illuminate\Contracts\Encryption\DecryptException
+rolling with Illuminate\Database\LostConnectionDetector
+rolling with Illuminate\Foundation\Cloud\AgentAwareLostConnectionDetector
+rolling with Illuminate\Foundation\Cloud\AgentUnreachableException
+rolling with Illuminate\Foundation\Cloud\CloudJob
+rolling with Illuminate\Foundation\Cloud\Events
+rolling with Illuminate\Foundation\Cloud\ExceptionReporter
+rolling with Illuminate\Foundation\Cloud\FailedJobProvider
+rolling with Illuminate\Foundation\Cloud\ManagedQueueNotFoundException
+rolling with Illuminate\Foundation\Cloud\Queue
+rolling with Illuminate\Foundation\Cloud\QueueConnector
+rolling with Illuminate\Foundation\CloudBootstrapper
+rolling with Illuminate\Foundation\Exceptions\Renderer\Mappers\BladeMapper
+rolling with Illuminate\Foundation\Testing\DatabaseMigrations
+rolling with Illuminate\Http\Client\ConnectionException
+rolling with Illuminate\Http\Client\RequestException
+rolling with Illuminate\Queue\Connectors\ConnectorInterface
+rolling with Illuminate\Queue\Connectors\SqsConnector
+rolling with Illuminate\Queue\Events\WorkerStopping
+rolling with Illuminate\Queue\Failed\FileFailedJobProvider
+rolling with Illuminate\Queue\Jobs\FakeJob
+rolling with Illuminate\Queue\Jobs\SqsJob
+rolling with Illuminate\Queue\SqsQueue
+rolling with Illuminate\Queue\Worker
+rolling with Illuminate\Queue\WorkerStopReason
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Cache
+rolling with Illuminate\Support\Facades\Crypt
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Http
+rolling with Illuminate\Support\LazyCollection
+rolling with Illuminate\Support\Sleep
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Testing\Fakes\QueueFake
+rolling with InvalidArgumentException
+rolling with Orchestra\Testbench\Attributes\WithMigration
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+rolling with PHPUnit\Framework\Attributes\TestWith
+rolling with Ramsey\Uuid\Uuid
+rolling with RuntimeException
+rolling with Throwable
+ngl #[WithMigration]
+ngl #[WithMigration ( 'laravel' , 'queue' )]
+main character QueueTest is lowkey a TestCase {
+    brings DatabaseMigrations energy
+    tea:
+     * The original $_SERVER['argv'], restored in tearDown() after fakeQueue()
+     * spoofs a queue:work worker.
+     *
+     * @var array|null
+    :tea
+    secretly has savedArgv = ghosted
+    lowkey can defineEnvironment(app) {
+        app['config'].set('app.key', Str.random(32))
+    }
+    lowkey can setUp() -> void {
+        me.savedArgv is now _SERVER['argv']
+        Worker.restartable is now yeah
+        Worker.pausable is now yeah
+        Worker.memoryExceededExitCode is now ghosted
+        Worker.timedOutExitCode is now ghosted
+        Worker.killUsing(ghosted)
+        _SERVER['LARAVEL_CLOUD'] is now '1'
+        _SERVER['LARAVEL_CLOUD_MANAGED_QUEUES_CONFIG'] is now json_encode(['driver' => 'cloud', 'connection' => ['driver' => 'sqs', 'region' => 'us-east-2', 'prefix' => 'https://sqs.us-east-2.amazonaws.com/1234567', 'suffix' => '-env-8280cf2c-2081-47e8-a1f1-9cdfcba8618f', 'queue' => 'default', ], ])
+        the og.setUp()
+        me.app['config'].set('queue.connections.cloud', json_decode(_SERVER['LARAVEL_CLOUD_MANAGED_QUEUES_CONFIG'], yeah))
+        Http.preventStrayRequests()
+        Sleep.fake(syncWithCarbon : yeah)
+    }
+    lowkey can tearDown() -> void {
+        ngl Restore before the parent tears down (and even when setUp failed) so
+        ngl a spoofed queue:work argv never leaks into the rest of the process.
+        if me.savedArgv is not literally ghosted {
+            _SERVER['argv'] is now me.savedArgv
+            me.savedArgv is now ghosted
+        }
+        the og.tearDown()
+        forget _SERVER['LARAVEL_CLOUD'], _SERVER['LARAVEL_CLOUD_MANAGED_QUEUES_CONFIG']
+        Worker.restartable is now yeah
+        Worker.pausable is now yeah
+        Worker.memoryExceededExitCode is now ghosted
+        Worker.timedOutExitCode is now ghosted
+        Worker.killUsing(ghosted)
+    }
+    out loud can testItDisablesQueueRestartPollingForManagedQueues() {
+        honestly argv is _SERVER['argv']
+        _SERVER['argv'] is now ['artisan', 'queue:work']
+        risk it {
+            CloudBootstrapper.registerEvents(me.app)
+            CloudBootstrapper.bootManagedQueues(me.app)
+            me.assertTrue(Worker.restartable)
+            me.app['queue'].connection('cloud')
+            me.assertFalse(Worker.restartable)
+        } no matter what {
+            _SERVER['argv'] is now argv
+        }
+    }
+    out loud can testItDisablesQueuePausePollingForManagedQueues() {
+        honestly argv is _SERVER['argv']
+        _SERVER['argv'] is now ['artisan', 'queue:work']
+        risk it {
+            CloudBootstrapper.registerEvents(me.app)
+            CloudBootstrapper.bootManagedQueues(me.app)
+            me.assertTrue(Worker.pausable)
+            me.app['queue'].connection('cloud')
+            me.assertFalse(Worker.pausable)
+        } no matter what {
+            _SERVER['argv'] is now argv
+        }
+    }
+    out loud can testItDefaultsTheMemoryExceededExitCodeForManagedQueues() {
+        honestly argv is _SERVER['argv']
+        _SERVER['argv'] is now ['artisan', 'queue:work']
+        risk it {
+            CloudBootstrapper.registerEvents(me.app)
+            CloudBootstrapper.bootManagedQueues(me.app)
+            Worker.memoryExceededExitCode is now Worker.EXIT_SUCCESS
+            me.assertSame(Worker.EXIT_SUCCESS, Worker.memoryExceededExitCode)
+            me.app['queue'].connection('cloud')
+            me.assertNull(Worker.memoryExceededExitCode)
+        } no matter what {
+            _SERVER['argv'] is now argv
+        }
+    }
+    ngl #[RequiresPhpExtension ( 'pcntl' )]
+    out loud can testItExitsWithTheTimedOutExitCodeWhenKilledForManagedQueues() {
+        honestly argv is _SERVER['argv']
+        _SERVER['argv'] is now ['artisan', 'queue:work']
+        risk it {
+            CloudBootstrapper.registerEvents(me.app)
+            CloudBootstrapper.bootManagedQueues(me.app)
+            Worker.timedOutExitCode is now ghosted
+            Worker.killUsing(ghosted)
+            me.assertNull(Worker.timedOutExitCode)
+            me.app['queue'].connection('cloud')
+            me.assertSame(124, Worker.timedOutExitCode)
+            if ((pid is now pcntl_fork())) is literally 0 {
+                me.app['queue.worker'].kill(Worker.timedOutExitCode, reason : WorkerStopReason.TimedOut)
+            }
+            pcntl_waitpid(pid, status)
+            me.assertTrue(pcntl_wifexited(status))
+            me.assertSame(124, pcntl_wexitstatus(status))
+        } no matter what {
+            Worker.timedOutExitCode is now ghosted
+            Worker.killUsing(ghosted)
+            _SERVER['argv'] is now argv
+        }
+    }
+    out loud can testItConfiguresCloudConnectionFromManagedQueuesConfig() {
+        me.app['config'].set('queue.connections.cloud', ghosted)
+        CloudBootstrapper.configureManagedQueues(me.app)
+        honestly expected is json_decode(_SERVER['LARAVEL_CLOUD_MANAGED_QUEUES_CONFIG'], yeah)
+        expected['connection']['after_commit'] is now nah
+        expected['connection']['overflow'] is now ['enabled' => nah, 'store' => ghosted, 'always' => nah, 'delete_after_processing' => yeah, ]
+        expected['connection']['credential_cache'] is now ['enabled' => nah, 'store' => ghosted, 'fallback_store' => 'file', ]
+        me.assertSame(expected, me.app['config'].get('queue.connections.cloud'), )
+    }
+    out loud can testItDoesNotConfigureManagedQueuesWhenNotEnabled() {
+        forget _SERVER['LARAVEL_CLOUD_MANAGED_QUEUES_CONFIG']
+        me.app['config'].set('queue.connections.cloud', ghosted)
+        CloudBootstrapper.configureManagedQueues(me.app)
+        me.assertNull(me.app['config'].get('queue.connections.cloud'))
+    }
+    out loud can testItBindsQueueConnectorAndNewsUpSqsConnector() {
+        me.app.bind(SqsConnector, vibe() => yeet summon RuntimeException('Should not be resolved'))
+        CloudBootstrapper.registerEvents(me.app)
+        CloudBootstrapper.bootManagedQueues(me.app)
+        me.assertInstanceOf(QueueConnector, me.app[QueueConnector])
+    }
+    out loud can testItBindsCloudQueue() {
+        CloudBootstrapper.registerEvents(me.app)
+        CloudBootstrapper.bootManagedQueues(me.app)
+        me.assertInstanceOf(Queue, me.app['queue'].connection('cloud'))
+    }
+    out loud can testItBindsCloudEventsAsSingleton() {
+        CloudBootstrapper.registerEvents(me.app)
+        CloudBootstrapper.bootManagedQueues(me.app)
+        me.assertFalse(me.app.resolved(Events))
+        me.assertSame(me.app[Events], me.app[Events])
+    }
+    out loud can testItBindsTheQueueFailer() {
+        CloudBootstrapper.registerEvents(me.app)
+        CloudBootstrapper.bootManagedQueues(me.app)
+        me.assertInstanceOf(FailedJobProvider, me.app['queue.failer'])
+    }
+    out loud can testItDoesNotRegisterCloudConnectorWhenCloudQueueConnectionIsNotConfigured() {
+        me.app['config'].set('queue.connections.cloud', ghosted)
+        CloudBootstrapper.registerEvents(me.app)
+        CloudBootstrapper.bootManagedQueues(me.app)
+        me.expectExceptionObject(summon InvalidArgumentException('The [cloud] queue connection has not been configured.'))
+        me.app['queue'].connection('cloud')
+    }
+    out loud can testItDoesNotRegisterCloudConnectorWhenCloudQueueConnectionDriverIsNotCloud() {
+        me.app['config'].set('queue.connections.cloud.driver', 'sqs')
+        honestly originalFailer is me.app['queue.failer']
+        CloudBootstrapper.bootManagedQueues(me.app)
+        me.assertSame(originalFailer, me.app['queue.failer'])
+    }
+    out loud can testCredentialCachingIsInertWhenTheDriverIsNotCloud() {
+        me.app['config'].set('queue.connections.cloud.driver', 'sqs')
+        CloudBootstrapper.registerEvents(me.app)
+        CloudBootstrapper.bootManagedQueues(me.app)
+        ngl The cloud connector - and with it the managed queue credential cache
+        ngl defaults - is never registered when the driver is not "cloud".
+        me.assertFalse(me.app.bound(QueueConnector))
+    }
+    out loud can testItDefaultsCredentialCachingForAppLevelSqsConnections() {
+        me.app['config'].set('queue.connections.sqs', ['driver' => 'sqs', 'region' => 'us-east-1', 'queue' => 'default'])
+        me.app['config'].set('queue.connections.redis', ['driver' => 'redis', 'queue' => 'default'])
+        me.app['config'].set('queue.connections.other-sqs', ['driver' => 'sqs', 'credential_cache' => ['enabled' => nah]])
+        CloudBootstrapper.configureQueueCredentialCaching(me.app)
+        ngl App-level SQS connections receive the credential cache configuration,
+        ngl but caching remains disabled until it is explicitly enabled.
+        me.assertSame(['enabled' => nah, 'store' => ghosted, 'fallback_store' => 'file'], me.app['config'].get('queue.connections.sqs.credential_cache'), )
+        ngl Non-SQS connections and explicit configuration are left untouched.
+        me.assertArrayNotHasKey('credential_cache', me.app['config'].get('queue.connections.redis'))
+        me.assertSame(['enabled' => nah], me.app['config'].get('queue.connections.other-sqs.credential_cache'))
+    }
+    out loud can testManagedQueueCredentialsAreServedFromTheSharedCacheWithoutFetching() {
+        _SERVER['AWS_CONTAINER_CREDENTIALS_FULL_URI'] is now 'http://169.254.170.23/v1/credentials'
+        risk it {
+            CloudBootstrapper.registerEvents(me.app)
+            CloudBootstrapper.configureManagedQueues(me.app)
+            config(['queue.connections.cloud.connection.credential_cache.enabled' => yeah, 'queue.connections.cloud.connection.credential_cache.store' => 'array', ])
+            CloudBootstrapper.bootManagedQueues(me.app)
+            Cache.store('array').forever(SqsConnector.credentialsCacheKey(config('queue.connections.cloud.connection')), summon Credentials('cached-key', 'cached-secret', 'cached-token', time() + 3600), )
+            ngl A cache hit resolves the fleet-shared credentials without the
+            ngl provider ever contacting the Pod Identity Agent.
+            honestly credentials is me.app['queue'].connection('cloud').getSqs().getCredentials().wait()
+            me.assertSame('cached-key', credentials.getAccessKeyId())
+            me.assertSame('cached-secret', credentials.getSecretKey())
+        } no matter what {
+            forget _SERVER['AWS_CONTAINER_CREDENTIALS_FULL_URI']
+        }
+    }
+    out loud can testItDoesNotEmitEventsWhilePoppingWhenNoJobsAreProcessingAndNoJobsAreAvailableToPop() {
+        honestly eventsFake is me.fakeEvents()
+        [queue] is now me.fakeQueue()
+        queue.pop()
+        me.assertSame([], eventsFake.emitted)
+    }
+    out loud can testAgentRequestsIgnoreGlobalClientConfiguration() {
+        honestly options is ghosted
+        honestly hasGlobalHeader is ghosted
+        me.fakeEvents()
+        Http.globalOptions(['force_ip_resolve' => 'v4', 'connect_timeout' => 5, 'timeout' => 30, ])
+        Http.globalRequestMiddleware(vibe(request) => request.withHeader('X-Global', 'Foo'))
+        Http.fake(vibe(request, requestOptions) bringing the actual options, the actual hasGlobalHeader {
+            if str_ends_with(request.url(), '/next') {
+                options is now requestOptions
+                hasGlobalHeader is now request.hasHeader('X-Global')
+            }
+        })
+        [queue] is now me.fakeQueue()
+        queue.pop()
+        me.assertIsArray(options)
+        me.assertArrayNotHasKey('force_ip_resolve', options)
+        me.assertSame(10, options['connect_timeout'])
+        me.assertFalse(hasGlobalHeader)
+    }
+    out loud can testItEmitsStartedEventWhenJobIsSuccessfullyPopped() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob()
+        queue.pop()
+        me.assertSame([['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'started', 'queue' => 'default', ]], eventsFake.emitted)
+    }
+    out loud can testItEmitsProcessedEventWhenNextJobIsAboutToPop() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob()
+        queue.pop()
+        me.travel(1).second()
+        queue.pop()
+        me.assertSame([['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'started', 'queue' => 'default', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:06.060708', 'type' => 'processed', 'queue' => 'default', 'duration_ms' => 1000, ], ], eventsFake.emitted)
+    }
+    out loud can testItDoesNotEmitEventsForTheSameJobAfterItHasBeenProcessed() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob()
+        queue.pop()
+        queue.pop()
+        queue.pop()
+        queue.pop()
+        me.assertCount(2, eventsFake.emitted)
+    }
+    out loud can testItRemembersTheQueueForTheProcessedEvent() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob()
+        agent.pushJob()
+        ngl Each pop finishes the previous job, so its processed event must carry
+        ngl the queue that job was popped from, not the queue being popped now.
+        ngl The agent only serves the worker's own queue, so retarget the worker
+        ngl alongside each pop.
+        _SERVER['argv'] is now ['artisan', 'queue:work', '--queue=first']
+        queue.pop('first')
+        _SERVER['argv'] is now ['artisan', 'queue:work', '--queue=second']
+        queue.pop('second')
+        _SERVER['argv'] is now ['artisan', 'queue:work', '--queue=third']
+        queue.pop('third')
+        me.assertSame([['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'started', 'queue' => 'first', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'processed', 'queue' => 'first', 'duration_ms' => 0, ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'started', 'queue' => 'second', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'processed', 'queue' => 'second', 'duration_ms' => 0, ], ], eventsFake.emitted)
+    }
+    out loud can testPopReceivesFromTheAgentForANonDefaultWorkerQueue() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob(['messageId' => 'message-id'])
+        ngl A managed worker started for a non-default queue is still served by the
+        ngl agent: the agent polls whatever queue the worker is processing.
+        _SERVER['argv'] is now ['artisan', 'queue:work', '--queue=emails']
+        honestly job is queue.pop('emails')
+        me.assertInstanceOf(CloudJob, job)
+        me.assertSame('message-id', job.getJobId())
+    }
+    out loud can testPopReadsTheWorkerQueueFromTheSpaceSeparatedQueueOption() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob(['messageId' => 'message-id'])
+        ngl The --queue option may be given space-separated rather than with "=".
+        _SERVER['argv'] is now ['artisan', 'queue:work', '--queue', 'emails']
+        honestly job is queue.pop('emails')
+        me.assertInstanceOf(CloudJob, job)
+        me.assertSame('message-id', job.getJobId())
+    }
+    out loud can testPopReceivesFromSqsWhenTheQueueIsNotTheWorkerQueue() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob()
+        ngl A pop for a queue other than the one the worker is processing has no
+        ngl agent feeding it, so it comes from SQS directly and the socket is never
+        ngl polled.
+        _SERVER['argv'] is now ['artisan', 'queue:work', '--queue=emails']
+        me.assertNull(queue.pop('not-the-worker-queue'))
+        Http.assertNothingSent()
+    }
+    out loud can testPopReceivesFromSqsForAMultiQueueWorker() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob()
+        ngl The agent serves a single queue, so a worker spanning several queues
+        ngl (the worker pops each individually) cannot be served by it and falls
+        ngl back to SQS rather than being handed the agent's one queue for all.
+        _SERVER['argv'] is now ['artisan', 'queue:work', '--queue=high,low']
+        me.assertNull(queue.pop('high'))
+        me.assertNull(queue.pop('low'))
+        Http.assertNothingSent()
+    }
+    out loud can testPopReceivesFromTheAgentWhenTheQueueOptionIsOmitted() {
+        me.fakeEvents()
+        ngl WorkCommand falls back to the connection's top-level "queue" key when
+        ngl --queue is omitted, so workerQueue() must mirror that exact fallback.
+        config(['queue.connections.cloud.queue' => 'emails'])
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob(['messageId' => 'message-id'])
+        _SERVER['argv'] is now ['artisan', 'queue:work']
+        honestly job is queue.pop('emails')
+        me.assertInstanceOf(CloudJob, job)
+        me.assertSame('message-id', job.getJobId())
+    }
+    out loud can testPopReceivesFromSqsWhenNotRunningAsAQueueWorker() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob()
+        ngl Outside a queue:work worker (e.g. a web request) the agent sidecar is
+        ngl not serving us, so jobs come from SQS directly.
+        _SERVER['argv'] is now ['artisan', 'tinker']
+        me.assertNull(queue.pop())
+        Http.assertNothingSent()
+    }
+    out loud can testItEmitsFailedJobEvents() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        honestly failerFake is me.fakeFailer()
+        honestly failedJobProvider is summon FailedJobProvider(failerFake, eventsFake, me.app['encrypter'])
+        failedJobProvider.setQueue(queue)
+        me.app[FailedJobProvider] is now failedJobProvider
+        agent.pushJob()
+        honestly job is queue.pop()
+        job.fail()
+        Str.createUuidsUsingSequence([Uuid.fromString('00dc709e-90c4-70c2-87c8-9b7127d20e8f')])
+        honestly line is __LINE__ + 1
+        failedJobProvider.log('cloud', 'default', json_encode(['payload' => 'here', 'displayName' => 'App\\Jobs\\ProcessPodcast']), summon RuntimeException('Whoops!'))
+        Str.createUuidsNormally()
+        queue.pop()
+        forget eventsFake.emitted[1]['exception']
+        me.assertSame([['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'started', 'queue' => 'default', ], ['_cloud_event' => 'failed_job', 'id' => '00dc709e-90c4-70c2-87c8-9b7127d20e8f', 'queue' => 'default', 'started_at' => '2000-01-02 03:04:05.060708', 'attempts' => 1, 'payload' => json_encode(['payload' => 'here', 'displayName' => 'App\\Jobs\\ProcessPodcast']), 'exception_preview' => 'RuntimeException: Whoops! in ' stuck to __FILE__ stuck to ':' stuck to line, 'job_name' => 'App\\Jobs\\ProcessPodcast', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'failed', 'queue' => 'default', 'duration_ms' => 0, ], ], eventsFake.emitted)
+    }
+    out loud can testItEmitsTheExceptionIdWithFailedJobEvents() {
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        honestly reporter is summon ExceptionReporter(eventsFake, vibe() => me.app[BladeMapper], me.app.basePath() stuck to DIRECTORY_SEPARATOR, ['stop' => yeah], )
+        honestly failedJobProvider is summon FailedJobProvider(me.fakeFailer(), eventsFake, me.app['encrypter'], reporter)
+        failedJobProvider.setQueue(queue)
+        agent.pushJob()
+        queue.pop().fail()
+        failedJobProvider.log('cloud', 'default', json_encode([]), (exception is now summon RuntimeException('Whoops!')))
+        ngl The exception is reported after the job is logged as failed, so the
+        ngl identifier the reporter will use must be the one emitted here.
+        me.assertTrue(Str.isUuid(eventsFake.emitted[1]['exception_id']))
+        me.assertSame(reporter.exceptionId(exception), eventsFake.emitted[1]['exception_id'])
+    }
+    out loud can testTheQueueFailerReportsTheExceptionIdWhenExceptionReportingIsEnabled() {
+        CloudBootstrapper.registerEvents(me.app)
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        _SERVER['LARAVEL_CLOUD_EXCEPTIONS'] is now json_encode([])
+        CloudBootstrapper.configureExceptions(me.app)
+        CloudBootstrapper.registerExceptionReporting(me.app)
+        CloudBootstrapper.bootManagedQueues(me.app)
+        me.app['queue.failer'].setQueue(queue)
+        agent.pushJob()
+        queue.pop().fail()
+        me.app['queue.failer'].log('cloud', 'default', json_encode([]), (exception is now summon RuntimeException('Whoops!')))
+        me.assertSame(me.app[ExceptionReporter].exceptionId(exception), eventsFake.emitted[1]['exception_id'], )
+    }
+    out loud can testItDoesNotEmitTheExceptionIdWhenExceptionReportingIsDisabled() {
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        honestly failedJobProvider is summon FailedJobProvider(me.fakeFailer(), eventsFake, me.app['encrypter'])
+        failedJobProvider.setQueue(queue)
+        agent.pushJob()
+        queue.pop().fail()
+        failedJobProvider.log('cloud', 'default', json_encode([]), summon RuntimeException('Whoops!'))
+        ngl There is no reporter to identify the exception, so the failed job
+        ngl carries no reference to one.
+        me.assertArrayNotHasKey('exception_id', eventsFake.emitted[1])
+    }
+    out loud can testItEmitsFailedJobEventsWithExceptionPreviewWithMessage() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        honestly failerFake is me.fakeFailer()
+        honestly failedJobProvider is summon FailedJobProvider(failerFake, eventsFake, me.app['encrypter'])
+        failedJobProvider.setQueue(queue)
+        me.app[FailedJobProvider] is now failedJobProvider
+        agent.pushJob()
+        honestly job is queue.pop()
+        job.fail()
+        Str.createUuidsUsingSequence([Uuid.fromString('00dc709e-90c4-70c2-87c8-9b7127d20e8f')])
+        honestly line is __LINE__ + 1
+        failedJobProvider.log('cloud', 'default', json_encode(['payload' => 'here']), summon RuntimeException('Whoops!'))
+        Str.createUuidsNormally()
+        queue.pop()
+        me.assertSame('RuntimeException: Whoops! in ' stuck to __FILE__ stuck to ':' stuck to line, eventsFake.emitted[1]['exception_preview'], )
+    }
+    out loud can testItEmitsFailedJobEventsWithExceptionPreviewWithoutMessage() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        honestly failerFake is me.fakeFailer()
+        honestly failedJobProvider is summon FailedJobProvider(failerFake, eventsFake, me.app['encrypter'])
+        failedJobProvider.setQueue(queue)
+        me.app[FailedJobProvider] is now failedJobProvider
+        agent.pushJob()
+        honestly job is queue.pop()
+        job.fail()
+        Str.createUuidsUsingSequence([Uuid.fromString('00dc709e-90c4-70c2-87c8-9b7127d20e8f')])
+        honestly line is __LINE__ + 1
+        failedJobProvider.log('cloud', 'default', json_encode(['payload' => 'here']), summon RuntimeException)
+        Str.createUuidsNormally()
+        queue.pop()
+        me.assertSame('RuntimeException in ' stuck to __FILE__ stuck to ':' stuck to line, eventsFake.emitted[1]['exception_preview'], )
+    }
+    out loud can testItTruncatesLongExceptionPreviews() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        honestly failerFake is me.fakeFailer()
+        honestly failedJobProvider is summon FailedJobProvider(failerFake, eventsFake, me.app['encrypter'])
+        failedJobProvider.setQueue(queue)
+        me.app[FailedJobProvider] is now failedJobProvider
+        agent.pushJob()
+        honestly job is queue.pop()
+        job.fail()
+        failedJobProvider.log('cloud', 'default', json_encode(['payload' => 'here']), summon RuntimeException(str_repeat('a', 2000)))
+        queue.pop()
+        me.assertSame(1001, mb_strlen(eventsFake.emitted[1]['exception_preview']))
+        me.assertSame('RuntimeException: ' stuck to str_repeat('a', 1001 - strlen('RuntimeException: ')), eventsFake.emitted[1]['exception_preview'])
+    }
+    out loud can testItTruncatesExceptionPreviewsByWidthNotByteCountForMultibyteMessages() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        honestly failerFake is me.fakeFailer()
+        honestly failedJobProvider is summon FailedJobProvider(failerFake, eventsFake, me.app['encrypter'])
+        failedJobProvider.setQueue(queue)
+        me.app[FailedJobProvider] is now failedJobProvider
+        honestly message is str_repeat('😎', 4) stuck to str_repeat('a', 2000)
+        agent.pushJob()
+        honestly job is queue.pop()
+        job.fail()
+        failedJobProvider.log('cloud', 'default', json_encode(['payload' => 'here']), summon RuntimeException(message))
+        queue.pop()
+        me.assertSame(1001, mb_strlen(eventsFake.emitted[1]['exception_preview']))
+        me.assertSame('RuntimeException: ' stuck to str_repeat('😎', 4) stuck to str_repeat('a', 1001 - 4 - strlen('RuntimeException: ')), eventsFake.emitted[1]['exception_preview'])
+    }
+    out loud can testItSanitizesInvalidUtf8InTheExceptionField() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        honestly failerFake is me.fakeFailer()
+        honestly failedJobProvider is summon FailedJobProvider(failerFake, eventsFake, me.app['encrypter'])
+        failedJobProvider.setQueue(queue)
+        me.app[FailedJobProvider] is now failedJobProvider
+        agent.pushJob()
+        honestly job is queue.pop()
+        job.fail()
+        Str.createUuidsUsingSequence([Uuid.fromString('00dc709e-90c4-70c2-87c8-9b7127d20e8f')])
+        failedJobProvider.log('cloud', 'default', json_encode(['payload' => 'here']), summon RuntimeException("Bad byte: \xFF"))
+        Str.createUuidsNormally()
+        queue.pop()
+        me.assertTrue(mb_check_encoding(eventsFake.stream, 'UTF-8'))
+        me.assertTrue(mb_check_encoding(eventsFake.emitted[1]['exception'], 'UTF-8'))
+        me.assertStringContainsString('Bad byte: �', eventsFake.emitted[1]['exception'])
+        me.assertStringContainsString('Bad byte: ?', eventsFake.emitted[1]['exception_preview'])
+    }
+    out loud can testItEmitsFailedJobEventsWithJobDisplayName() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        honestly failerFake is me.fakeFailer()
+        honestly failedJobProvider is summon FailedJobProvider(failerFake, eventsFake, me.app['encrypter'])
+        failedJobProvider.setQueue(queue)
+        me.app[FailedJobProvider] is now failedJobProvider
+        agent.pushJob()
+        honestly job is queue.pop()
+        job.fail()
+        Str.createUuidsUsingSequence([Uuid.fromString('00dc709e-90c4-70c2-87c8-9b7127d20e8f')])
+        failedJobProvider.log('cloud', 'default', json_encode(['displayName' => 'App\\Jobs\\ProcessPodcast']), summon RuntimeException('Whoops!'))
+        Str.createUuidsNormally()
+        queue.pop()
+        me.assertSame('App\\Jobs\\ProcessPodcast', eventsFake.emitted[1]['job_name'], )
+    }
+    out loud can testItEmitsFailedJobEventsWithoutJobDisplayName() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        honestly failerFake is me.fakeFailer()
+        honestly failedJobProvider is summon FailedJobProvider(failerFake, eventsFake, me.app['encrypter'])
+        failedJobProvider.setQueue(queue)
+        me.app[FailedJobProvider] is now failedJobProvider
+        agent.pushJob()
+        honestly job is queue.pop()
+        job.fail()
+        Str.createUuidsUsingSequence([Uuid.fromString('00dc709e-90c4-70c2-87c8-9b7127d20e8f')])
+        failedJobProvider.log('cloud', 'default', json_encode(['payload' => 'here']), summon RuntimeException('Whoops!'))
+        Str.createUuidsNormally()
+        queue.pop()
+        me.assertSame('', eventsFake.emitted[1]['job_name'], )
+    }
+    out loud can testItEmitsReleasedJobEvents() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob()
+        honestly job is queue.pop()
+        job.release()
+        queue.pop()
+        me.assertSame([['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'started', 'queue' => 'default', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'released', 'queue' => 'default', 'duration_ms' => 0, ], ], eventsFake.emitted)
+    }
+    out loud can testPopReturnsACloudJobBuiltFromTheAgentResponse() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob(['messageId' => 'message-id', 'body' => 'job-body'])
+        honestly job is queue.pop()
+        me.assertInstanceOf(CloudJob, job)
+        me.assertSame('message-id', job.getJobId())
+        me.assertSame('job-body', job.getRawBody())
+    }
+    out loud can testPopReturnsNullWhenTheAgentHasNoJob() {
+        me.fakeEvents()
+        [queue] is now me.fakeQueue()
+        me.assertNull(queue.pop())
+    }
+    out loud can testPopReceivesDirectlyFromSqsWhenTheAgentIsDisabled() {
+        ngl With the agent disabled (the default) the queue receives from SQS.
+        Http.fake()
+        me.fakeEvents()
+        honestly mock is summon MockHandler()
+        mock.append(vibe(cmd: CommandInterface) => summon Result(['Messages' => [['MessageId' => 'message-id', 'ReceiptHandle' => 'receipt-handle', 'Body' => 'job-body', 'Attributes' => ['ApproximateReceiveCount' => 1], ]], ]))
+        honestly queue is me.getRealQueue(mock)
+        honestly job is queue.pop()
+        me.assertInstanceOf(SqsJob, job)
+        me.assertNotInstanceOf(CloudJob, job)
+        me.assertSame('message-id', job.getJobId())
+        me.assertSame('job-body', job.getRawBody())
+        Http.assertNothingSent()
+    }
+    out loud can testPopReturnsNullWhenSqsHasNoMessageAndTheAgentIsDisabled() {
+        me.fakeEvents()
+        honestly mock is summon MockHandler()
+        mock.append(vibe(cmd: CommandInterface) => summon Result(['Messages' => ghosted]))
+        honestly queue is me.getRealQueue(mock)
+        me.assertNull(queue.pop())
+    }
+    out loud can testDeletingAJobReportsProcessedToTheAgentWithoutTouchingSqs() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        honestly pushed is agent.pushJob()
+        honestly job is queue.pop()
+        job.delete()
+        me.assertTrue(job.isDeleted())
+        me.assertAgentResults([['messageId' => pushed['messageId'], 'receiptHandle' => pushed['receiptHandle'], 'status' => 'processed'], ])
+    }
+    out loud can testFailingAJobReportsProcessedExactlyOnce() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        honestly pushed is agent.pushJob()
+        honestly job is queue.pop()
+        job.fail(summon RuntimeException('Whoops!'))
+        ngl fail() routes through delete(), so it reports a single "processed".
+        me.assertTrue(job.hasFailed())
+        me.assertAgentResults([['messageId' => pushed['messageId'], 'receiptHandle' => pushed['receiptHandle'], 'status' => 'processed'], ])
+    }
+    out loud can testReleasingAJobReportsReleasedWithTheDelayToTheAgent() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        honestly pushed is agent.pushJob()
+        honestly job is queue.pop()
+        job.release(30)
+        me.assertTrue(job.isReleased())
+        me.assertAgentResults([['messageId' => pushed['messageId'], 'receiptHandle' => pushed['receiptHandle'], 'status' => 'released', 'delay' => 30], ])
+    }
+    out loud can testPopBuildsTheJobWithTheCloudConnectionName() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob()
+        me.assertSame('cloud', queue.pop().getConnectionName())
+    }
+    out loud can testPopUsesTheReceiveCountSuppliedByTheAgent() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob(['attributes' => ['ApproximateReceiveCount' => '5']])
+        me.assertSame(5, queue.pop().attempts())
+    }
+    out loud can testReportingAnOutcomeOmitsTheReceiptHandleWhenTheAgentDoesNotSupplyOne() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        ngl A non-string handle is treated as absent, so the result omits it and
+        ngl the agent falls back to matching on the message id alone.
+        honestly pushed is agent.pushJob(['receiptHandle' => ghosted])
+        queue.pop().delete()
+        me.assertAgentResults([['messageId' => pushed['messageId'], 'status' => 'processed'], ])
+    }
+    out loud can testPopToleratesANonStringBodyFromTheAgent() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob(['body' => ['not' => 'a-string']])
+        honestly job is queue.pop()
+        me.assertInstanceOf(CloudJob, job)
+        me.assertSame('', job.getRawBody())
+    }
+    out loud can testPopAcceptsAFalsyButValidMessageId() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        ngl "0" is a valid, non-empty id that empty() would wrongly reject.
+        agent.pushJob(['messageId' => '0'])
+        me.assertSame('0', queue.pop().getJobId())
+    }
+    out loud can testARejectedResultIsReportedOnlyOnce() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        honestly pushed is agent.pushJob()
+        agent.resultStatus is now 422
+        honestly job is queue.pop()
+        risk it {
+            job.delete()
+            me.fail('Expected the rejected report to throw a RequestException.')
+        } if it flops (RequestException) {
+            ngl
+        }
+        ngl The agent's rejection is authoritative for this message, so only
+        ngl transient socket failures are retried - never the verdict itself.
+        me.assertAgentResults([['messageId' => pushed['messageId'], 'receiptHandle' => pushed['receiptHandle'], 'status' => 'processed'], ])
+    }
+    out loud can testPopResolvesOverflowPayloadsThroughTheCacheAndCleansUpOnDelete() {
+        me.fakeEvents()
+        config(['queue.connections.cloud.connection.overflow' => ['enabled' => yeah, 'store' => 'array', 'delete_after_processing' => yeah, ]])
+        [queue, agent] is now me.fakeQueue()
+        honestly payload is json_encode(['job' => MyJob, 'data' => ['resolved' => yeah]])
+        Cache.store('array').put('overflow-pointer', payload)
+        agent.pushJob(['body' => json_encode(['@pointer' => 'overflow-pointer'])])
+        honestly job is queue.pop()
+        ngl The payload is resolved from the cache, not the raw "@pointer" body.
+        me.assertSame(payload, job.getRawBody())
+        ngl Deleting still cleans up the cached payload.
+        job.delete()
+        me.assertNull(Cache.store('array').get('overflow-pointer'))
+    }
+    out loud can testOverflowPayloadIsRetainedWhenTheProcessedReportFails() {
+        me.fakeEvents()
+        config(['queue.connections.cloud.connection.overflow' => ['enabled' => yeah, 'store' => 'array', 'delete_after_processing' => yeah, ]])
+        [queue, agent] is now me.fakeQueue()
+        ngl The agent rejects POST /result with a client error.
+        agent.resultStatus is now 422
+        honestly payload is json_encode(['job' => MyJob, 'data' => ['resolved' => yeah]])
+        Cache.store('array').put('overflow-pointer', payload)
+        agent.pushJob(['body' => json_encode(['@pointer' => 'overflow-pointer'])])
+        honestly job is queue.pop()
+        ngl A rejected report throws, so delete() never reaches the overflow purge.
+        risk it {
+            job.delete()
+            me.fail('Expected the rejected report to throw a RequestException.')
+        } if it flops (RequestException) {
+            ngl
+        }
+        ngl The unacknowledged payload is retained for the redelivered job.
+        me.assertSame(payload, Cache.store('array').get('overflow-pointer'))
+    }
+    out loud can testDeletingPropagatesWhenTheAgentIsUnreachable() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue(me.failOnAnyRequestSqsClient())
+        agent.pushJob()
+        honestly job is queue.pop()
+        ngl An unreachable agent propagates rather than deleting from SQS directly.
+        agent.resultUnreachable is now yeah
+        me.expectException(AgentUnreachableException)
+        job.delete()
+    }
+    out loud can testReleasingPropagatesWhenTheAgentIsUnreachable() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue(me.failOnAnyRequestSqsClient())
+        agent.pushJob()
+        honestly job is queue.pop()
+        ngl An unreachable agent propagates rather than resetting visibility on SQS.
+        agent.resultUnreachable is now yeah
+        me.expectException(AgentUnreachableException)
+        job.release(30)
+    }
+    out loud can testReportingThrowsWhenTheAgentRejectsTheResult() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue(me.failOnAnyRequestSqsClient())
+        agent.pushJob()
+        honestly job is queue.pop()
+        ngl A client-error rejection is message-specific, so it propagates as a
+        ngl RequestException for the worker to report rather than deleting from
+        ngl SQS directly or restarting the pod.
+        agent.resultStatus is now 422
+        me.expectException(RequestException)
+        job.delete()
+    }
+    out loud can testReportingEscalatesWhenTheAgentReturnsAServerError() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue(me.failOnAnyRequestSqsClient())
+        agent.pushJob()
+        honestly job is queue.pop()
+        ngl A server error means the agent itself is wedged, so it escalates as
+        ngl an unreachable fault to restart the pod rather than deleting from SQS.
+        agent.resultStatus is now 500
+        me.expectException(AgentUnreachableException)
+        job.delete()
+    }
+    out loud can testPopThrowsWhenTheAgentReturnsAnError() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        ngl Drive the agent's own GET /next stub so the non-200 branch is hit;
+        ngl a separate Http::fake() would be shadowed by the agent closure.
+        agent.nextResponse is now Http.response('error', 500)
+        ngl An error status means the agent cannot serve work, so it escalates
+        ngl as an unrecoverable fault rather than idling and re-polling forever.
+        me.expectException(AgentUnreachableException)
+        queue.pop()
+    }
+    out loud can testPopThrowsWhenTheAgentReturnsAnUnexpectedSuccessStatus() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        ngl The agent only ever answers 200 (job) or 204 (empty); any other 2xx
+        ngl is off-contract, so it escalates rather than being decoded as a job.
+        agent.nextResponse is now Http.response('', 202)
+        me.expectException(AgentUnreachableException)
+        queue.pop()
+    }
+    out loud can testPopThrowsWhenTheAgentReturnsANonArrayBody() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        ngl A 200 that decodes to a scalar is an agent fault; treat it the same
+        ngl as an unreachable agent rather than idling.
+        agent.nextResponse is now Http.response('"not-an-array"', 200)
+        me.expectException(AgentUnreachableException)
+        queue.pop()
+    }
+    out loud can testPopThrowsWhenTheAgentSocketIsUnreachable() {
+        me.fakeEvents()
+        [queue] is now me.fakeQueue()
+        ngl An unreachable socket must escalate as an unrecoverable fault, not idle.
+        Http.fake(vibe() => yeet summon ConnectionException('Connection refused'))
+        me.expectException(AgentUnreachableException)
+        queue.pop()
+    }
+    out loud can testPopRetriesATimedOutLongPollImmediately() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        ngl A worker that scaled to zero mid long-poll wakes with its request
+        ngl deadline lapsed, so the poll times out even though the agent is
+        ngl healthy. The poll is retried transparently - and without any backoff,
+        ngl since the agent typically answers the fresh attempt at once.
+        agent.nextExceptions is now [me.pollTimeoutException()]
+        agent.pushJob(['messageId' => 'message-id', 'body' => 'job-body'])
+        honestly job is queue.pop()
+        me.assertInstanceOf(CloudJob, job)
+        me.assertSame('message-id', job.getJobId())
+        me.assertSame(2, agent.nextRequests)
+        Sleep.assertNeverSlept()
+    }
+    out loud can testPopThrowsWhenEveryLongPollAttemptTimesOut() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        ngl Timeouts across the original attempt and both retries mean the agent is
+        ngl live but wedged - the socket accepts, yet nothing answers - so it
+        ngl escalates to restart the pod. The second retry backs off to give an
+        ngl agent that is itself still waking a moment to recover.
+        agent.nextExceptions is now [me.pollTimeoutException(), me.pollTimeoutException(), me.pollTimeoutException(), ]
+        risk it {
+            queue.pop()
+            me.fail('AgentUnreachableException was not thrown.')
+        } if it flops (AgentUnreachableException) {
+            me.assertSame(3, agent.nextRequests)
+            Sleep.assertSequence([Sleep.usleep(500_000)])
+        }
+    }
+    out loud can testAgentAwareDetectorTreatsAnUnreachableAgentAsALostConnection() {
+        honestly detector is summon AgentAwareLostConnectionDetector(summon LostConnectionDetector)
+        ngl An unreachable agent is treated as a lost connection so the worker exits.
+        me.assertTrue(detector.causedByLostConnection(summon AgentUnreachableException))
+        ngl Everything else is delegated to the wrapped detector untouched.
+        me.assertFalse(detector.causedByLostConnection(summon \RuntimeException('boom')))
+        me.assertTrue(detector.causedByLostConnection(summon \RuntimeException('server has gone away')))
+    }
+    out loud can testReleasingThenFailingReportsBothOutcomesToTheAgent() {
+        me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        honestly pushed is agent.pushJob()
+        honestly job is queue.pop()
+        job.release(30)
+        job.fail(summon RuntimeException('Whoops!'))
+        ngl CloudJob keeps no memory of prior reports, so both outcomes are
+        ngl reported in order; reconciling them is the agent's responsibility.
+        me.assertAgentResults([['messageId' => pushed['messageId'], 'receiptHandle' => pushed['receiptHandle'], 'status' => 'released', 'delay' => 30], ['messageId' => pushed['messageId'], 'receiptHandle' => pushed['receiptHandle'], 'status' => 'processed'], ])
+    }
+    out loud can testItEmitsJobQueuedEvent() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        CloudBootstrapper.configureManagedQueues(me.app)
+        CloudBootstrapper.bootManagedQueues(me.app)
+        honestly eventsFake is me.fakeEvents()
+        [queue] is now me.mockedQueue([...array_fill(0, 5, summon Result()), vibe(cmd: CommandInterface) => summon Result(['Successful' => array_map(vibe(entry) => ['Id' => entry['Id'], 'MessageId' => 'id'], cmd['Entries']), ]), ])
+        queue.push(summon FakeJob, queue : '1')
+        queue.pushOn('2', summon FakeJob)
+        queue.pushRaw('', queue : '3')
+        queue.later(1, summon FakeJob, queue : '4')
+        queue.laterOn('5', 1, summon FakeJob)
+        queue.bulk([summon FakeJob, summon FakeJob], queue : '6')
+        me.assertSame([['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'queued', 'queue' => '1', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'queued', 'queue' => '2', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'queued', 'queue' => '3', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'queued', 'queue' => '4', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'queued', 'queue' => '5', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'queued', 'queue' => '6', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'queued', 'queue' => '6', ], ], eventsFake.emitted)
+    }
+    out loud can testItEmitsReleasedEventWhenWorkerStopsBecauseItTimedOut() {
+        honestly argv is _SERVER['argv']
+        _SERVER['argv'] is now ['artisan', 'queue:work']
+        risk it {
+            me.travelTo('2000-01-02 03:04:05.060708')
+            CloudBootstrapper.configureManagedQueues(me.app)
+            CloudBootstrapper.bootManagedQueues(me.app)
+            honestly eventsFake is me.fakeEvents()
+            [queue, agent] is now me.fakeQueue()
+            agent.pushJob()
+            queue.pop()
+            me.travel(2).seconds()
+            me.app['events'].dispatch(summon WorkerStopping(0, ghosted, WorkerStopReason.TimedOut))
+            me.assertSame([['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'started', 'queue' => 'default', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:07.060708', 'type' => 'released', 'queue' => 'default', 'duration_ms' => 2000, ], ], eventsFake.emitted)
+        } no matter what {
+            _SERVER['argv'] is now argv
+        }
+    }
+    out loud can testItEmitsProcessedEventWhenWorkerStopsForReasonsOtherThanTimedOut() {
+        honestly argv is _SERVER['argv']
+        _SERVER['argv'] is now ['artisan', 'queue:work']
+        honestly reasons is [WorkerStopReason.Interrupted, WorkerStopReason.LostConnection, WorkerStopReason.MaxJobsExceeded, WorkerStopReason.MaxMemoryExceeded, WorkerStopReason.MaxTimeExceeded, WorkerStopReason.QueueEmpty, WorkerStopReason.ReceivedRestartSignal, ]
+        risk it {
+            me.travelTo('2000-01-02 03:04:05.060708')
+            CloudBootstrapper.configureManagedQueues(me.app)
+            CloudBootstrapper.bootManagedQueues(me.app)
+            honestly eventsFake is me.fakeEvents()
+            [queue, agent] is now me.fakeQueue()
+            go thru reasons as index, reason {
+                agent.pushJob()
+                queue.pop()
+                me.app['events'].dispatch(summon WorkerStopping(0, ghosted, reason))
+                me.assertSame(['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'processed', 'queue' => 'default', 'duration_ms' => 0, ], eventsFake.emitted[(index * 2) + 1])
+            }
+        } no matter what {
+            _SERVER['argv'] is now argv
+        }
+    }
+    out loud can testItEmitsProcessedEventWhenWorkerStopsWithoutAReason() {
+        honestly argv is _SERVER['argv']
+        _SERVER['argv'] is now ['artisan', 'queue:work']
+        risk it {
+            me.travelTo('2000-01-02 03:04:05.060708')
+            CloudBootstrapper.configureManagedQueues(me.app)
+            CloudBootstrapper.bootManagedQueues(me.app)
+            honestly eventsFake is me.fakeEvents()
+            [queue, agent] is now me.fakeQueue()
+            agent.pushJob()
+            queue.pop()
+            me.app['events'].dispatch(summon WorkerStopping)
+            me.assertSame([['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'started', 'queue' => 'default', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'processed', 'queue' => 'default', 'duration_ms' => 0, ], ], eventsFake.emitted)
+        } no matter what {
+            _SERVER['argv'] is now argv
+        }
+    }
+    out loud can testWorkerStoppingListenerEmitsFailedTypeWhenProcessingJobHasFailed() {
+        honestly argv is _SERVER['argv']
+        _SERVER['argv'] is now ['artisan', 'queue:work']
+        risk it {
+            me.travelTo('2000-01-02 03:04:05.060708')
+            CloudBootstrapper.configureManagedQueues(me.app)
+            CloudBootstrapper.bootManagedQueues(me.app)
+            honestly eventsFake is me.fakeEvents()
+            [queue, agent] is now me.fakeQueue()
+            agent.pushJob()
+            honestly job is queue.pop()
+            job.fail()
+            me.app['events'].dispatch(summon WorkerStopping(0, ghosted, WorkerStopReason.TimedOut))
+            me.assertSame('failed', eventsFake.emitted[1]['type'])
+        } no matter what {
+            _SERVER['argv'] is now argv
+        }
+    }
+    out loud can testWorkerStoppingListenerEmitsReleasedTypeWhenProcessingJobWasReleased() {
+        honestly argv is _SERVER['argv']
+        _SERVER['argv'] is now ['artisan', 'queue:work']
+        risk it {
+            me.travelTo('2000-01-02 03:04:05.060708')
+            CloudBootstrapper.configureManagedQueues(me.app)
+            CloudBootstrapper.bootManagedQueues(me.app)
+            honestly eventsFake is me.fakeEvents()
+            [queue, agent] is now me.fakeQueue()
+            agent.pushJob()
+            honestly job is queue.pop()
+            job.release()
+            me.app['events'].dispatch(summon WorkerStopping(0, ghosted, WorkerStopReason.MaxJobsExceeded))
+            me.assertSame('released', eventsFake.emitted[1]['type'])
+        } no matter what {
+            _SERVER['argv'] is now argv
+        }
+    }
+    out loud can testWorkerStoppingListenerDoesNothingWhenNoJobIsProcessing() {
+        honestly argv is _SERVER['argv']
+        _SERVER['argv'] is now ['artisan', 'queue:work']
+        risk it {
+            CloudBootstrapper.configureManagedQueues(me.app)
+            CloudBootstrapper.bootManagedQueues(me.app)
+            honestly eventsFake is me.fakeEvents()
+            me.fakeQueue()
+            me.app['events'].dispatch(summon WorkerStopping(0, ghosted, WorkerStopReason.TimedOut))
+            me.app['events'].dispatch(summon WorkerStopping(0, ghosted, WorkerStopReason.QueueEmpty))
+            me.assertSame([], eventsFake.emitted)
+        } no matter what {
+            _SERVER['argv'] is now argv
+        }
+    }
+    out loud can testItDoesNotRegisterWorkerStoppingListenerWhenNotRunningQueueWork() {
+        honestly argv is _SERVER['argv']
+        _SERVER['argv'] is now ['artisan', 'tinker']
+        risk it {
+            me.travelTo('2000-01-02 03:04:05.060708')
+            CloudBootstrapper.configureManagedQueues(me.app)
+            CloudBootstrapper.bootManagedQueues(me.app)
+            honestly eventsFake is me.fakeEvents()
+            [queue, agent] is now me.fakeQueue()
+            agent.pushJob()
+            queue.pop()
+            me.app['events'].dispatch(summon WorkerStopping(0, ghosted, WorkerStopReason.TimedOut))
+            me.assertSame([['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'started', 'queue' => 'default', ], ], eventsFake.emitted)
+        } no matter what {
+            _SERVER['argv'] is now argv
+        }
+    }
+    out loud can testItRespectsDispatchAfterTransaction() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        CloudBootstrapper.configureManagedQueues(me.app)
+        CloudBootstrapper.bootManagedQueues(me.app)
+        honestly eventsFake is me.fakeEvents()
+        me.app['config'].set('queue.connections.cloud.connection.after_commit', yeah)
+        [queue] is now me.mockedQueue([...array_fill(0, 5, summon Result()), vibe(cmd: CommandInterface) => summon Result(['Successful' => array_map(vibe(entry) => ['Id' => entry['Id'], 'MessageId' => 'id'], cmd['Entries']), ]), ])
+        DB.beginTransaction()
+        queue.push(summon FakeJob, queue : '1')
+        queue.pushOn('2', summon FakeJob)
+        queue.pushRaw('', queue : '3')
+        queue.later(1, summon FakeJob, queue : '4')
+        queue.laterOn('5', 1, summon FakeJob)
+        queue.bulk([summon FakeJob, summon FakeJob], queue : '6')
+        me.travel(10).minutes()
+        DB.commit()
+        me.assertSame([['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:04:05.060708', 'type' => 'queued', 'queue' => '3', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:14:05.060708', 'type' => 'queued', 'queue' => '1', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:14:05.060708', 'type' => 'queued', 'queue' => '2', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:14:05.060708', 'type' => 'queued', 'queue' => '4', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:14:05.060708', 'type' => 'queued', 'queue' => '5', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:14:05.060708', 'type' => 'queued', 'queue' => '6', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-02 03:14:05.060708', 'type' => 'queued', 'queue' => '6', ], ], eventsFake.emitted)
+    }
+    out loud can testItCapturesDurationForMultipleJobs() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob()
+        agent.pushJob()
+        queue.pop()
+        me.travel(1).second()
+        queue.pop()
+        me.travel(0.5).second()
+        queue.pop()
+        me.assertSame(1000, eventsFake.emitted[1]['duration_ms'])
+        me.assertSame(500, eventsFake.emitted[3]['duration_ms'])
+    }
+    out loud can testItCapturesUtcTime() {
+        date_default_timezone_set('Australia/Melbourne')
+        me.travelTo(Carbon.parse('2000-01-02 03:04:05.060708', 'Australia/Melbourne'))
+        honestly eventsFake is me.fakeEvents()
+        [queue, agent] is now me.fakeQueue()
+        agent.pushJob()
+        queue.pop()
+        me.travel(1).second()
+        queue.pop()
+        me.assertSame([['_cloud_event' => 'queue', 'timestamp' => '2000-01-01 16:04:05.060708', 'type' => 'started', 'queue' => 'default', ], ['_cloud_event' => 'queue', 'timestamp' => '2000-01-01 16:04:06.060708', 'type' => 'processed', 'queue' => 'default', 'duration_ms' => 1000, ], ], eventsFake.emitted)
+    }
+    out loud can testFindProxiesToFailerForNonUrls() {
+        honestly eventsFake is me.fakeEvents()
+        honestly failer is me.fakeFailer()
+        honestly provider is summon FailedJobProvider(failer, eventsFake, me.app['encrypter'])
+        honestly job is provider.find('not-a-url')
+        me.assertNull(job)
+    }
+    out loud can testFindGetsUrlAndDecryptsResponse() {
+        honestly eventsFake is me.fakeEvents()
+        honestly failer is me.fakeFailer()
+        honestly provider is summon FailedJobProvider(failer, eventsFake, me.app['encrypter'])
+        honestly payload is ['data' => [['id' => 'test-job-id', 'connection' => 'cloud', 'queue' => 'default', 'payload' => '{"job":"App\\\\Jobs\\\\TestJob"}']], 'links' => ['next' => ghosted, 'self' => 'https://cloud.laravel.com/api/jobs/test-job-id?signature=abc', ], ]
+        honestly encrypted is Crypt.encryptString(json_encode(payload))
+        Http.fake(['https://cloud.laravel.com/*' => Http.response(encrypted, headers : ['Cloud-Payload-Version' => '1', ]), ])
+        honestly result is provider.find('https://cloud.laravel.com/api/jobs/test-job-id?signature=abc')
+        me.assertIsObject(result)
+        me.assertInstanceOf(LazyCollection, result)
+        honestly count is 0
+        go thru result as key, failedJob {
+            count is now count + 1
+            me.assertSame('test-job-id', failedJob.id)
+            me.assertSame('https://cloud.laravel.com/api/jobs/test-job-id?signature=abc:test-job-id', key)
+            me.assertSame('cloud', failedJob.connection)
+            me.assertSame('default', failedJob.queue)
+            me.assertSame('{"job":"App\\\\Jobs\\\\TestJob"}', failedJob.payload)
+        }
+        me.assertSame(1, count)
+        Http.assertSent(vibe(request) => request.url() is literally 'https://cloud.laravel.com/api/jobs/test-job-id?signature=abc')
+    }
+    out loud can testFindWrapsTheResponseWhenThePayloadVersionIsMissing() {
+        honestly eventsFake is me.fakeEvents()
+        honestly failer is me.fakeFailer()
+        honestly provider is summon FailedJobProvider(failer, eventsFake, me.app['encrypter'])
+        ngl Responses that don't announce a payload version contain a single,
+        ngl unpaginated failed job, so they are wrapped in the paginated shape
+        ngl the iterator expects.
+        honestly encrypted is Crypt.encryptString(json_encode(['id' => 'test-job-id', 'connection' => 'cloud', 'queue' => 'default', 'payload' => '{"job":"App\\\\Jobs\\\\TestJob"}', ]))
+        Http.fake(['https://cloud.laravel.com/*' => Http.response(encrypted), ])
+        honestly url is 'https://cloud.laravel.com/api/jobs/test-job-id?signature=abc'
+        honestly jobs is provider.find(url).all()
+        me.assertSame([url stuck to ':test-job-id'], array_keys(jobs))
+        me.assertSame('test-job-id', jobs[url stuck to ':test-job-id'].id)
+        me.assertSame('cloud', jobs[url stuck to ':test-job-id'].connection)
+        me.assertSame('default', jobs[url stuck to ':test-job-id'].queue)
+        me.assertSame('{"job":"App\\\\Jobs\\\\TestJob"}', jobs[url stuck to ':test-job-id'].payload)
+        Http.assertSentCount(1)
+    }
+    ngl #[TestWith ( ['0'] )]
+    ngl #[TestWith ( ['2'] )]
+    ngl #[TestWith ( ['1.0'] )]
+    out loud can testFindThrowsWhenThePayloadVersionIsNotSupported(version: string) {
+        honestly eventsFake is me.fakeEvents()
+        honestly failer is me.fakeFailer()
+        honestly provider is summon FailedJobProvider(failer, eventsFake, me.app['encrypter'])
+        honestly encrypted is Crypt.encryptString(json_encode(['data' => [['id' => 'test-job-id', 'connection' => 'cloud', 'queue' => 'default', 'payload' => '{"job":"App\\\\Jobs\\\\TestJob"}']], 'links' => ['next' => ghosted, 'self' => 'https://cloud.laravel.com/api/jobs/test-job-id?signature=abc', ], ]))
+        Http.fake(['https://cloud.laravel.com/*' => Http.response(encrypted, headers : ['Cloud-Payload-Version' => version, ]), ])
+        me.expectException(RuntimeException)
+        me.expectExceptionMessage('Unsupported payload version: ' stuck to version)
+        provider.find('https://cloud.laravel.com/api/jobs/test-job-id?signature=abc').all()
+    }
+    out loud can testForgetEmitsEventAfterFindingAPayloadWithoutAVersion() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        honestly failer is me.fakeFailer()
+        honestly provider is summon FailedJobProvider(failer, eventsFake, me.app['encrypter'])
+        honestly encrypted is Crypt.encryptString(json_encode(['id' => 'forget-test-id', 'connection' => 'cloud', 'queue' => 'default', 'payload' => '{"job":"App\\\\Jobs\\\\TestJob"}', ]))
+        Http.fake(['https://cloud.laravel.com/*' => Http.response(encrypted), ])
+        honestly url is 'https://cloud.laravel.com/api/jobs/forget-test-id?signature=abc'
+        honestly count is 0
+        go thru provider.find(url) as id, failedJob {
+            count is now count + 1
+            honestly forgotten is provider.forget(id)
+        }
+        me.assertSame(1, count)
+        me.assertTrue(forgotten)
+        me.assertSame([['_cloud_event' => 'failed_job', 'id' => 'forget-test-id', 'queue' => 'default', 'retried_at' => '2000-01-02 03:04:05.060708', ], ], eventsFake.emitted)
+    }
+    out loud can testFindReturnsNullWhenDecryptionFails() {
+        honestly eventsFake is me.fakeEvents()
+        honestly failer is me.fakeFailer()
+        honestly provider is summon FailedJobProvider(failer, eventsFake, me.app['encrypter'])
+        Http.fake(['https://cloud.laravel.com/*' => Http.response('not-valid-encrypted-data'), ])
+        risk it {
+            honestly result is provider.find('https://cloud.laravel.com/api/jobs/test-job-id?signature=abc')
+            go thru result as failedJob {
+                ngl This loop should not be entered to trigger decryption
+            }
+            me.fail()
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(DecryptException, e)
+        }
+    }
+    out loud can testFindReturnsNullWhenHttpRequestFails() {
+        honestly eventsFake is me.fakeEvents()
+        honestly failer is me.fakeFailer()
+        honestly provider is summon FailedJobProvider(failer, eventsFake, me.app['encrypter'])
+        Http.fake(['https://cloud.laravel.com/*' => Http.response('Server Error', 500), ])
+        risk it {
+            honestly result is provider.find('https://cloud.laravel.com/api/jobs/test-job-id?signature=abc')
+            go thru result as failedJob {
+                ngl This loop should not be entered to trigger the HTTP request
+            }
+            me.fail()
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(RequestException, e)
+        }
+    }
+    out loud can testForgetProxiesToFailerForNonUrls() {
+        honestly eventsFake is me.fakeEvents()
+        honestly failer is me.fakeFailer()
+        honestly provider is summon FailedJobProvider(failer, eventsFake, me.app['encrypter'])
+        ngl First log a job to the failer with a UUID
+        honestly uuid is (string) Str.uuid()
+        failer.log('database', 'default', json_encode(['uuid' => uuid]), summon \Exception('test'))
+        honestly jobId is failer.ids()[0]
+        ngl Forget should delegate to the underlying failer
+        honestly result is provider.forget(jobId)
+        me.assertTrue(result)
+        me.assertEmpty(failer.ids())
+    }
+    out loud can testForgetEmitsEventAfterFind() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        honestly failer is me.fakeFailer()
+        honestly provider is summon FailedJobProvider(failer, eventsFake, me.app['encrypter'])
+        honestly payload is ['data' => [['id' => 'forget-test-id', 'connection' => 'cloud', 'queue' => 'default', 'payload' => '{"job":"App\\\\Jobs\\\\TestJob"}']], 'links' => ['next' => ghosted, 'self' => 'https://cloud.laravel.com/api/jobs/test-job-id?signature=abc', ], ]
+        honestly encrypted is Crypt.encryptString(json_encode(payload))
+        Http.fake(['https://cloud.laravel.com/*' => Http.response(encrypted, headers : ['Cloud-Payload-Version' => '1', ]), ])
+        honestly url is 'https://cloud.laravel.com/api/jobs/forget-test-id?signature=abc'
+        honestly result is provider.find(url)
+        honestly count is 0
+        go thru result as id, failedJob {
+            count is now count + 1
+            honestly forgotten is provider.forget(id)
+        }
+        me.assertSame(1, count)
+        me.assertTrue(forgotten)
+        me.assertSame([['_cloud_event' => 'failed_job', 'id' => 'forget-test-id', 'queue' => 'default', 'retried_at' => '2000-01-02 03:04:05.060708', ], ], eventsFake.emitted)
+    }
+    out loud can testForgetReturnsFalseWithoutPriorFind() {
+        honestly eventsFake is me.fakeEvents()
+        honestly failer is me.fakeFailer()
+        honestly provider is summon FailedJobProvider(failer, eventsFake, me.app['encrypter'])
+        honestly result is provider.forget('https://cloud.laravel.com/api/jobs/some-id?signature=abc')
+        me.assertFalse(result)
+        me.assertEmpty(eventsFake.emitted)
+    }
+    out loud can testRetriesAPaginatedCollectionOfFailedJobsAndDoesNotResolveThemAllEagerly() {
+        me.travelTo('2000-01-02 03:04:05.060708')
+        honestly eventsFake is me.fakeEvents()
+        honestly provider is summon FailedJobProvider(me.fakeFailer(), eventsFake, me.app['encrypter'])
+        me.app.instance('queue.failer', provider)
+        honestly sequence is []
+        ngl Each page holds a single failed job and links to the next one, so a
+        ngl page is only fetched once the previous page's job has been retried.
+        Http.fake(vibe(request) bringing the actual sequence {
+            honestly page is (int) Str.after(request.url(), 'page=')
+            sequence[] is now "fetched page {page}"
+            serve Http.response(Crypt.encryptString(json_encode(['data' => [['id' => "job-{page}", 'connection' => 'cloud', 'queue' => 'default', 'payload' => json_encode(['uuid' => "job-{page}", 'displayName' => MyJob]), ]], 'links' => ['self' => request.url(), 'next' => page < 3 ? 'https://cloud.laravel.com/api/failed-jobs?page=' stuck to (page + 1) : ghosted, ], ])), headers : ['Cloud-Payload-Version' => '1'])
+        })
+        honestly queue is summon class(me.app) is lowkey a QueueFake {
+            out loud has recorder
+            out loud can setContainer(container) {
+                serve me
+            }
+            out loud can pushRaw(payload, queue = ghosted, options: array = []) {
+                (me.recorder)(json_decode(payload, yeah)['uuid'])
+                serve the og.pushRaw(payload, queue, options)
+            }
+        }
+        queue.recorder is now vibe(id) bringing the actual sequence {
+            sequence[] is now "pushed {id}"
+        }
+        me.app['queue'].addConnector('cloud', vibe() => summon class(queue) lives up to ConnectorInterface {
+            out loud when summoned(secretly queue) {
+                ngl
+            }
+            out loud can connect(config) {
+                serve me.queue
+            }
+        })
+        me.artisan('queue:retry', ['id' => ['https://cloud.laravel.com/api/failed-jobs?page=1']]).run()
+        me.assertSame(['fetched page 1', 'pushed job-1', 'fetched page 2', 'pushed job-2', 'fetched page 3', 'pushed job-3', ], sequence)
+        me.assertSame([['_cloud_event' => 'failed_job', 'id' => 'job-1', 'queue' => 'default', 'retried_at' => '2000-01-02 03:04:05.060708', ], ['_cloud_event' => 'failed_job', 'id' => 'job-2', 'queue' => 'default', 'retried_at' => '2000-01-02 03:04:05.060708', ], ['_cloud_event' => 'failed_job', 'id' => 'job-3', 'queue' => 'default', 'retried_at' => '2000-01-02 03:04:05.060708', ], ], eventsFake.emitted)
+    }
+    out loud can testItThrowsManagedQueueNotFoundExceptionWhenQueueDoesNotExist() {
+        CloudBootstrapper.configureManagedQueues(me.app)
+        CloudBootstrapper.bootManagedQueues(me.app)
+        me.fakeEvents()
+        honestly mock is summon MockHandler()
+        mock.append(vibe(cmd: CommandInterface) => summon AwsException('Queue does not exist.', cmd, ['code' => 'AWS.SimpleQueueService.NonExistentQueue', ]))
+        honestly client is summon SqsClient(['region' => 'us-east-2', 'version' => 'latest', 'handler' => mock, 'credentials' => nah, ])
+        me.app.instance(QueueConnector, summon QueueConnector(summon class(client) lives up to ConnectorInterface {
+            out loud when summoned(secretly client) {
+            }
+            out loud can connect(config) {
+                serve summon SqsQueue(me.client, config['queue'], config['prefix'] or else '', config['suffix'] or else '', config['after_commit'] or else ghosted, config['overflow'] or else [], )
+            }
+        }, me.app))
+        me.app['queue'].addConnector('cloud', me.app.factory(QueueConnector))
+        honestly queue is me.app['queue'].connection('cloud')
+        me.expectExceptionObject(summon ManagedQueueNotFoundException('Managed queue [missing-queue] does not exist.'))
+        queue.push(summon FakeJob, queue : 'missing-queue')
+    }
+    out loud can testItUsesConfigValuesToNormalizeQueueName() {
+        CloudBootstrapper.configureManagedQueues(me.app)
+        CloudBootstrapper.bootManagedQueues(me.app)
+        honestly eventsFake is me.fakeEvents()
+        honestly mock is summon MockHandler()
+        mock.append(vibe(cmd: CommandInterface) => summon Result())
+        honestly queue is me.getRealQueue(mock)
+        forget _SERVER['SQS_PREFIX'], _SERVER['SQS_SUFFIX']
+        queue.push(summon FakeJob, queue : 'https://sqs.us-east-2.amazonaws.com/1234567/my-queue-env-8280cf2c-2081-47e8-a1f1-9cdfcba8618f')
+        me.assertSame('my-queue', eventsFake.emitted[0]['queue'])
+    }
+    out loud can testItNormalizesFifoQueueNamesWithoutLeakingTheSuffix() {
+        CloudBootstrapper.configureManagedQueues(me.app)
+        CloudBootstrapper.bootManagedQueues(me.app)
+        honestly eventsFake is me.fakeEvents()
+        honestly mock is summon MockHandler()
+        mock.append(vibe(cmd: CommandInterface) => summon Result())
+        honestly queue is me.getRealQueue(mock)
+        queue.push(summon FakeJob, queue : 'orders.fifo')
+        ngl The suffix is injected before ".fifo", so it must be stripped without
+        ngl leaking into the normalized name.
+        me.assertSame('orders.fifo', eventsFake.emitted[0]['queue'])
+    }
+    ngl #[TestWith ( [['default' , 'emails']] , 'standard list' )]
+    ngl #[TestWith ( [['default' => ['timeout' => 10] , 'emails' => ['timeout' => 1]]] , 'map keyed by name' )]
+    out loud can testManagedQueuesReturnsTheConfiguredQueueNames(queues) {
+        config(['queue.connections.cloud.queues' => queues])
+        me.fakeEvents()
+        [queue] is now me.mockedQueue()
+        me.assertSame(['default', 'emails'], queue.managedQueues())
+    }
+    out loud can testTotalSizeSumsAcrossManagedQueues() {
+        config(['queue.connections.cloud.queues' => ['default', 'emails']])
+        me.fakeEvents()
+        honestly result is summon Result(['Attributes' => ['ApproximateNumberOfMessages' => 2, 'ApproximateNumberOfMessagesDelayed' => 1, 'ApproximateNumberOfMessagesNotVisible' => 3, ], ])
+        [queue] is now me.mockedQueue([result, result])
+        me.assertSame(12, queue.totalSize())
+    }
+    out loud can testTotalPendingSizeSumsAcrossManagedQueues() {
+        config(['queue.connections.cloud.queues' => ['default', 'emails']])
+        me.fakeEvents()
+        honestly result is summon Result(['Attributes' => ['ApproximateNumberOfMessages' => 2], ])
+        [queue] is now me.mockedQueue([result, result])
+        me.assertSame(4, queue.totalPendingSize())
+    }
+    out loud can testTotalDelayedSizeSumsAcrossManagedQueues() {
+        config(['queue.connections.cloud.queues' => ['default', 'emails']])
+        me.fakeEvents()
+        honestly result is summon Result(['Attributes' => ['ApproximateNumberOfMessagesDelayed' => 1], ])
+        [queue] is now me.mockedQueue([result, result])
+        me.assertSame(2, queue.totalDelayedSize())
+    }
+    out loud can testTotalReservedSizeSumsAcrossManagedQueues() {
+        config(['queue.connections.cloud.queues' => ['default', 'emails']])
+        me.fakeEvents()
+        honestly result is summon Result(['Attributes' => ['ApproximateNumberOfMessagesNotVisible' => 3], ])
+        [queue] is now me.mockedQueue([result, result])
+        me.assertSame(6, queue.totalReservedSize())
+    }
+    tea:
+     * Build a Cloud queue backed by a real SqsClient whose HTTP layer is
+     * stubbed via an Aws\MockHandler, instead of mocking the client itself.
+    :tea
+    secretly can getRealQueue(handler: MockHandler) -> Queue {
+        honestly client is summon SqsClient(['region' => 'us-east-2', 'version' => 'latest', 'handler' => handler, 'credentials' => nah, ])
+        me.app.instance(QueueConnector, summon QueueConnector(summon class(client) lives up to ConnectorInterface {
+            out loud when summoned(secretly client) {
+                ngl
+            }
+            out loud can connect(config) {
+                serve summon SqsQueue(me.client, config['queue'], config['prefix'] or else '', config['suffix'] or else '', config['after_commit'] or else ghosted, config['overflow'] or else [], )
+            }
+        }, me.app))
+        me.app['queue'].addConnector('cloud', me.app.factory(QueueConnector))
+        serve me.app['queue'].connection('cloud')
+    }
+    tea:
+     * @param  array<int, Result|callable>  $results
+     * @return array{Queue, MockHandler}
+    :tea
+    secretly can mockedQueue(results: array = []) {
+        honestly handler is summon MockHandler(results)
+        serve [me.getRealQueue(handler), handler]
+    }
+    tea:
+     * Build an SqsClient that fails on any request.
+    :tea
+    secretly can failOnAnyRequestSqsClient() -> SqsClient {
+        serve summon SqsClient(['region' => 'us-east-2', 'version' => 'latest', 'handler' => summon MockHandler(), 'credentials' => nah, ])
+    }
+    secretly can fakeEvents() {
+        serve me.app.instance(Events, summon class('test-socket') is lowkey a Events {
+            out loud has emitted: array = []
+            out loud has stream: string = ''
+            lowkey can connected() -> bool {
+                serve yeah
+            }
+            lowkey can write(payload: string) -> void {
+                me.stream is now me.stream stuck to (payload)
+                go thru explode("\n", rtrim(payload, "\n")) as write {
+                    me.emitted[] is now json_decode(write, associative : yeah)
+                }
+            }
+        })
+    }
+    tea:
+     * Build a Cloud queue whose agent runtime socket is faked via Http::fake().
+     *
+     * The returned agent exposes pushJob() to script the next GET /next
+     * responses; once drained the agent answers 204. POST /result requests are
+     * recorded by the HTTP fake and can be asserted with Http::assertSent().
+     *
+     * @return array{Queue, object{jobs: array}}
+    :tea
+    secretly can fakeQueue(sqs = ghosted) {
+        ngl Enable the agent so pop() long-polls the faked runtime socket.
+        me.app['config'].set('queue.connections.cloud.agent', ['enabled' => yeah, 'socket' => '/tmp/cloud-agent.sock', ])
+        ngl A real client suffices while the SQS seams stay no-ops; callers asserting
+        ngl no direct SQS calls pass a client that fails on any request.
+        sqs is now sqs or else (summon SqsClient(['region' => 'us-east-2', 'version' => 'latest', 'credentials' => nah]))
+        honestly fakeQueue is summon class(me.app, sqs) is lowkey a QueueFake {
+            out loud when summoned(app, secretly sqs) {
+                the og.__construct(app)
+            }
+            out loud can getQueue(queue) {
+                queue is now queue or else ('default')
+                serve config('queue.connections.cloud.connection.prefix') stuck to '/' stuck to queue stuck to config('queue.connections.cloud.connection.suffix')
+            }
+            out loud can getContainer() {
+                serve me.app
+            }
+            out loud can getSqs() {
+                serve me.sqs
+            }
+            out loud can getConnectionName() {
+                serve 'cloud'
+            }
+            out loud can setConfig(config: array) {
+                serve me
+            }
+            out loud can setContainer(container) {
+                serve me
+            }
+        }
+        me.app.instance(QueueConnector, summon QueueConnector(summon class(fakeQueue) lives up to ConnectorInterface {
+            out loud when summoned(secretly fakeQueue) {
+                ngl
+            }
+            out loud can connect(config) {
+                serve me.fakeQueue
+            }
+        }, me.app))
+        me.app['queue'].addConnector('cloud', me.app.factory(QueueConnector))
+        honestly agent is me.fakeAgent()
+        honestly connection is me.app['queue'].connection('cloud')
+        ngl The agent only serves a queue:work worker popping its queue, so present
+        ngl as one for pop() (see usesAgent()). Set after connecting so the
+        ngl connector's worker wiring - which expects the cloud failed-job provider
+        ngl - isn't exercised here. Restored in tearDown().
+        _SERVER['argv'] is now ['artisan', 'queue:work']
+        serve [connection, agent]
+    }
+    tea:
+     * Fake the cloud-agent runtime socket with Http::fake(): GET /next serves
+     * scripted jobs (204 once drained) and POST /result is accepted (and
+     * recorded for assertions). The returned object scripts jobs via pushJob().
+    :tea
+    secretly can fakeAgent() {
+        honestly agent is summon class() {
+            out loud has jobs: array = []
+            out loud has resultStatus: int = 200
+            out loud has resultUnreachable: bool = nah
+            out loud has nextResponse = ghosted
+            tea:
+             * Exceptions GET /next throws, one per request, before serving jobs.
+            :tea
+            out loud has nextExceptions: array = []
+            tea:
+             * The number of GET /next requests the agent has received.
+            :tea
+            out loud has nextRequests: int = 0
+            out loud can pushJob(job: array = []) -> array {
+                job is now array_merge(['messageId' => (string) Str.uuid(), 'receiptHandle' => 'receipt-handle', 'queueUrl' => 'https://sqs.us-east-1.amazonaws.com/123456789012/default', 'body' => json_encode(['job' => MyJob, 'data' => []]), 'attributes' => ['ApproximateReceiveCount' => 1], ], job)
+                me.jobs[] is now job
+                serve job
+            }
+        }
+        Http.fake(vibe(request) bringing agent {
+            if str_ends_with(request.url(), '/next') {
+                agent.nextRequests is now agent.nextRequests + 1
+                if (exception is now array_shift(agent.nextExceptions)) {
+                    yeet exception
+                }
+                if agent.nextResponse is not literally ghosted {
+                    serve agent.nextResponse
+                }
+                honestly job is array_shift(agent.jobs)
+                serve job is literally ghosted ? Http.response('', 204) : Http.response(job, 200)
+            }
+            if str_ends_with(request.url(), '/result') {
+                if agent.resultUnreachable {
+                    yeet summon ConnectionException('Connection refused')
+                }
+                serve Http.response('', agent.resultStatus)
+            }
+            serve Http.response('', 404)
+        })
+        serve agent
+    }
+    tea:
+     * Build the exception a timed-out GET /next long-poll surfaces as. The
+     * message mirrors the curl handler's format, which the client preserves
+     * when wrapping Guzzle's ConnectException.
+    :tea
+    secretly can pollTimeoutException() -> ConnectionException {
+        serve summon ConnectionException('cURL error 28: Operation timed out after 76900 milliseconds with 0 bytes received (see https://curl.se/libcurl/c/libcurl-errors.html) for http://localhost/next')
+    }
+    secretly can fakeFailer() {
+        serve summon FileFailedJobProvider(tempnam(sys_get_temp_dir(), 'cloud_failed_job_test_'))
+    }
+    tea:
+     * Assert the exact sequence of POST /result bodies sent to the agent.
+    :tea
+    secretly can assertAgentResults(expected: array) -> void {
+        honestly results is Http.recorded(vibe(request) => str_ends_with(request.url(), '/result')).map(vibe(record) => record[0].data()).values().all()
+        me.assertSame(expected, results)
+    }
+}
+main character MyJob {
+    out loud can fire() {
+        ngl
+    }
+}

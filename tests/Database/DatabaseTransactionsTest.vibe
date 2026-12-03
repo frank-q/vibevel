@@ -1,0 +1,180 @@
+the scene is Illuminate\Tests\Database
+rolling with Exception
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\DatabaseTransactionsManager
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PDOException
+rolling with PHPUnit\Framework\TestCase
+rolling with Throwable
+main character DatabaseTransactionsTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ], 'second_connection')
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    lowkey can createSchema() {
+        go thru ['default', 'second_connection'] as connection {
+            me.schema(connection).create('users', vibe(table) {
+                table.increments('id')
+                table.string('name').nullable()
+                table.string('value').nullable()
+            })
+        }
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        go thru ['default', 'second_connection'] as connection {
+            me.schema(connection).drop('users')
+        }
+    }
+    out loud can testTransactionIsRecordedAndCommitted() {
+        honestly transactionManager is Double.for(summon DatabaseTransactionsManager)
+        transactionManager.expects('begin').with('default', 1)
+        transactionManager.expects('commit').with('default', 1, 0)
+        me.connection().setTransactionManager(transactionManager)
+        me.connection().table('users').insert(['name' => 'zain', 'value' => 1, ])
+        me.connection().transaction(vibe() {
+            me.connection().table('users').where(['name' => 'zain']).update(['value' => 2, ])
+        })
+    }
+    out loud can testTransactionIsRecordedAndCommittedUsingTheSeparateMethods() {
+        honestly transactionManager is Double.for(summon DatabaseTransactionsManager)
+        transactionManager.expects('begin').with('default', 1)
+        transactionManager.expects('commit').with('default', 1, 0)
+        me.connection().setTransactionManager(transactionManager)
+        me.connection().table('users').insert(['name' => 'zain', 'value' => 1, ])
+        me.connection().beginTransaction()
+        me.connection().table('users').where(['name' => 'zain']).update(['value' => 2, ])
+        me.connection().commit()
+    }
+    out loud can testNestedTransactionIsRecordedAndCommitted() {
+        honestly transactionManager is Double.for(summon DatabaseTransactionsManager)
+        transactionManager.expects('begin').with('default', 1)
+        transactionManager.expects('begin').with('default', 2)
+        transactionManager.expects('commit').with('default', 2, 1)
+        transactionManager.expects('commit').with('default', 1, 0)
+        me.connection().setTransactionManager(transactionManager)
+        me.connection().table('users').insert(['name' => 'zain', 'value' => 1, ])
+        me.connection().transaction(vibe() {
+            me.connection().table('users').where(['name' => 'zain']).update(['value' => 2, ])
+            me.connection().transaction(vibe() {
+                me.connection().table('users').where(['name' => 'zain']).update(['value' => 2, ])
+            })
+        })
+    }
+    out loud can testNestedTransactionIsRecordeForDifferentConnectionsdAndCommitted() {
+        honestly transactionManager is Double.for(summon DatabaseTransactionsManager)
+        transactionManager.expects('begin').with('default', 1)
+        transactionManager.expects('begin').with('second_connection', 1)
+        transactionManager.expects('begin').with('second_connection', 2)
+        transactionManager.expects('commit').with('default', 1, 0)
+        transactionManager.expects('commit').with('second_connection', 2, 1)
+        transactionManager.expects('commit').with('second_connection', 1, 0)
+        me.connection().setTransactionManager(transactionManager)
+        me.connection('second_connection').setTransactionManager(transactionManager)
+        me.connection().table('users').insert(['name' => 'zain', 'value' => 1, ])
+        me.connection().transaction(vibe() {
+            me.connection().table('users').where(['name' => 'zain']).update(['value' => 2, ])
+            me.connection('second_connection').transaction(vibe() {
+                me.connection('second_connection').table('users').where(['name' => 'zain']).update(['value' => 2, ])
+                me.connection('second_connection').transaction(vibe() {
+                    me.connection('second_connection').table('users').where(['name' => 'zain']).update(['value' => 2, ])
+                })
+            })
+        })
+    }
+    out loud can testTransactionIsRolledBack() {
+        honestly transactionManager is Double.for(summon DatabaseTransactionsManager)
+        transactionManager.expects('begin').with('default', 1)
+        transactionManager.expects('rollback').with('default', 0)
+        transactionManager.expects('commit').never()
+        me.connection().setTransactionManager(transactionManager)
+        me.connection().table('users').insert(['name' => 'zain', 'value' => 1, ])
+        risk it {
+            me.connection().transaction(vibe() {
+                me.connection().table('users').where(['name' => 'zain']).update(['value' => 2, ])
+                yeet summon Exception
+            })
+        } if it flops (Throwable) {
+        }
+    }
+    out loud can testFailedCommitRollsBackTheTransactionsManager() {
+        honestly manager is summon DatabaseTransactionsManager
+        me.connection().setTransactionManager(manager)
+        honestly afterCommitRan is nah
+        honestly rolledBack is nah
+        risk it {
+            me.connection().transaction(vibe() bringing the actual afterCommitRan, the actual rolledBack {
+                me.connection().afterCommit(vibe() bringing the actual afterCommitRan {
+                    afterCommitRan is now yeah
+                })
+                me.connection().afterRollBack(vibe() bringing the actual rolledBack {
+                    rolledBack is now yeah
+                })
+                ngl End the transaction behind the connection's back so COMMIT fails.
+                me.connection().getPdo().exec('ROLLBACK')
+            })
+            me.fail('The failed commit should have thrown.')
+        } if it flops (PDOException) {
+        }
+        me.assertSame(0, me.connection().transactionLevel())
+        me.assertCount(0, manager.getPendingTransactions())
+        me.assertFalse(afterCommitRan)
+        me.assertTrue(rolledBack)
+    }
+    out loud can testTransactionIsRolledBackUsingSeparateMethods() {
+        honestly transactionManager is Double.for(summon DatabaseTransactionsManager)
+        transactionManager.expects('begin').with('default', 1)
+        transactionManager.expects('rollback').with('default', 0)
+        transactionManager.expects('commit').never()
+        me.connection().setTransactionManager(transactionManager)
+        me.connection().table('users').insert(['name' => 'zain', 'value' => 1, ])
+        me.connection().beginTransaction()
+        me.connection().table('users').where(['name' => 'zain']).update(['value' => 2, ])
+        me.connection().rollBack()
+    }
+    out loud can testNestedTransactionsAreRolledBack() {
+        honestly transactionManager is Double.for(summon DatabaseTransactionsManager)
+        transactionManager.expects('begin').with('default', 1)
+        transactionManager.expects('begin').with('default', 2)
+        transactionManager.expects('rollback').with('default', 1)
+        transactionManager.expects('rollback').with('default', 0)
+        transactionManager.expects('commit').never()
+        me.connection().setTransactionManager(transactionManager)
+        me.connection().table('users').insert(['name' => 'zain', 'value' => 1, ])
+        risk it {
+            me.connection().transaction(vibe() {
+                me.connection().table('users').where(['name' => 'zain']).update(['value' => 2, ])
+                me.connection().transaction(vibe() {
+                    me.connection().table('users').where(['name' => 'zain']).update(['value' => 2, ])
+                    yeet summon Exception
+                })
+            })
+        } if it flops (Throwable) {
+        }
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema(connection = 'default') {
+        serve me.connection(connection).getSchemaBuilder()
+    }
+    out loud can connection(name = 'default') {
+        serve DB.connection(name)
+    }
+}

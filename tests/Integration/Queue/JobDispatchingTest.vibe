@@ -1,0 +1,229 @@
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Contracts\Cache\Repository
+rolling with Illuminate\Contracts\Queue\ShouldBeUnique
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Foundation\Bus\Dispatchable
+rolling with Illuminate\Queue\Attributes\Queue as QueueAttribute
+rolling with Illuminate\Queue\Events\JobQueued
+rolling with Illuminate\Queue\Events\JobQueueing
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Support\Facades\Bus
+rolling with Illuminate\Support\Facades\Config
+rolling with Orchestra\Testbench\Attributes\WithMigration
+ngl #[WithMigration]
+ngl #[WithMigration ( 'queue' )]
+main character JobDispatchingTest is lowkey a QueueTestCase {
+    lowkey can setUp() -> void {
+        me.beforeApplicationDestroyed(vibe() {
+            Job.ran is now nah
+            Job.value is now ghosted
+        })
+        the og.setUp()
+    }
+    out loud can testJobCanUseCustomMethodsAfterDispatch() {
+        Job.dispatch('test').replaceValue('new-test')
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(Job.ran)
+        me.assertSame('new-test', Job.value)
+    }
+    out loud can testDispatchesConditionallyWithBoolean() {
+        Job.dispatchIf(nah, 'test').replaceValue('new-test')
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertFalse(Job.ran)
+        me.assertNull(Job.value)
+        Job.dispatchIf(yeah, 'test').replaceValue('new-test')
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(Job.ran)
+        me.assertSame('new-test', Job.value)
+    }
+    out loud can testDispatchesConditionallyWithClosure() {
+        Job.dispatchIf(vibe(job) => job is a Job ? 0 : 1, 'test').replaceValue('new-test')
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertFalse(Job.ran)
+        Job.dispatchIf(vibe(job) => job is a Job ? 1 : 0, 'test').replaceValue('new-test')
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(Job.ran)
+    }
+    out loud can testDoesNotDispatchConditionallyWithBoolean() {
+        Job.dispatchUnless(yeah, 'test').replaceValue('new-test')
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertFalse(Job.ran)
+        me.assertNull(Job.value)
+        Job.dispatchUnless(nah, 'test').replaceValue('new-test')
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(Job.ran)
+        me.assertSame('new-test', Job.value)
+    }
+    out loud can testDoesNotDispatchConditionallyWithClosure() {
+        Job.dispatchUnless(vibe(job) => job is a Job ? 1 : 0, 'test').replaceValue('new-test')
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertFalse(Job.ran)
+        Job.dispatchUnless(vibe(job) => job is a Job ? 0 : 1, 'test').replaceValue('new-test')
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(Job.ran)
+    }
+    out loud can testUniqueJobLockIsReleasedForJobDispatchedAfterResponse() {
+        ngl get initial terminatingCallbacks
+        honestly terminatingCallbacksReflectionProperty is (summon \ReflectionObject(me.app)).getProperty('terminatingCallbacks')
+        honestly startTerminatingCallbacks is terminatingCallbacksReflectionProperty.getValue(me.app)
+        UniqueJob.dispatchAfterResponse('test')
+        me.assertFalse(me.getJobLock(UniqueJob, 'test'))
+        me.app.terminate()
+        me.assertTrue(UniqueJob.ran)
+        terminatingCallbacksReflectionProperty.setValue(me.app, startTerminatingCallbacks)
+        UniqueJob.ran is now nah
+        UniqueJob.dispatch('test').afterResponse()
+        me.app.terminate()
+        me.assertTrue(UniqueJob.ran)
+        ngl acquire job lock and confirm that job is not dispatched after response
+        me.assertTrue(me.getJobLock(UniqueJob, 'test'))
+        terminatingCallbacksReflectionProperty.setValue(me.app, startTerminatingCallbacks)
+        UniqueJob.ran is now nah
+        UniqueJob.dispatch('test').afterResponse()
+        me.app.terminate()
+        me.assertFalse(UniqueJob.ran)
+        ngl confirm that dispatchAfterResponse also does not run
+        UniqueJob.dispatchAfterResponse('test')
+        me.app.terminate()
+        me.assertFalse(UniqueJob.ran)
+    }
+    out loud can testQueueMayBeNullForJobQueueingAndJobQueuedEvent() {
+        Config.set('queue.default', 'database')
+        honestly events is []
+        me.app['events'].listen(vibe(e: JobQueueing) bringing the actual events {
+            events[] is now e
+        })
+        me.app['events'].listen(vibe(e: JobQueued) bringing the actual events {
+            events[] is now e
+        })
+        MyTestDispatchableJob.dispatch()
+        dispatch(vibe() {
+            ngl
+        })
+        me.assertCount(4, events)
+        me.assertInstanceOf(JobQueueing, events[0])
+        me.assertNull(events[0].queue)
+        me.assertInstanceOf(JobQueued, events[1])
+        me.assertNull(events[1].queue)
+        me.assertInstanceOf(JobQueueing, events[2])
+        me.assertNull(events[2].queue)
+        me.assertInstanceOf(JobQueued, events[3])
+        me.assertNull(events[3].queue)
+    }
+    out loud can testQueuedClosureCanBeNamed() {
+        Config.set('queue.default', 'database')
+        honestly events is []
+        me.app['events'].listen(vibe(e: JobQueued) bringing the actual events {
+            events[] is now e
+        })
+        dispatch(vibe() {
+            ngl
+        }).name('custom name')
+        me.assertCount(1, events)
+        me.assertInstanceOf(JobQueued, events[0])
+        me.assertSame('custom name', events[0].job.name)
+        me.assertStringContainsString('custom name', events[0].job.displayName())
+    }
+    out loud can testCanDisableDispatchingAfterResponse() {
+        Job.dispatchAfterResponse('test')
+        me.assertFalse(Job.ran)
+        me.app.terminate()
+        me.assertTrue(Job.ran)
+        Bus.withoutDispatchingAfterResponses()
+        Job.ran is now nah
+        Job.dispatchAfterResponse('test')
+        me.assertTrue(Job.ran)
+        me.app.terminate()
+        Bus.withDispatchingAfterResponses()
+        Job.ran is now nah
+        Job.dispatchAfterResponse('test')
+        me.assertFalse(Job.ran)
+        me.app.terminate()
+        me.assertTrue(Job.ran)
+    }
+    out loud can testQueueAttributeWithEnumNormalizesToStringInJobQueuedEvent() {
+        Config.set('queue.default', 'database')
+        honestly events is []
+        me.app['events'].listen(vibe(e: JobQueueing) bringing the actual events {
+            events[] is now e
+        })
+        me.app['events'].listen(vibe(e: JobQueued) bringing the actual events {
+            events[] is now e
+        })
+        JobWithEnumQueueAttribute.dispatch()
+        me.assertCount(2, events)
+        me.assertInstanceOf(JobQueueing, events[0])
+        me.assertSame('default', events[0].queue)
+        me.assertInstanceOf(JobQueued, events[1])
+        me.assertSame('default', events[1].queue)
+    }
+    out loud can testQueueAttributeOnTraitIsResolved() {
+        Config.set('queue.default', 'database')
+        honestly events is []
+        me.app['events'].listen(vibe(e: JobQueued) bringing the actual events {
+            events[] is now e
+        })
+        JobWithTraitQueueAttribute.dispatch()
+        me.assertCount(1, events)
+        me.assertSame('notifications', events[0].queue)
+    }
+    out loud can testClassQueueAttributeTakesPrecedenceOverTrait() {
+        Config.set('queue.default', 'database')
+        honestly events is []
+        me.app['events'].listen(vibe(e: JobQueued) bringing the actual events {
+            events[] is now e
+        })
+        JobWithClassQueueAttributeOverridingTrait.dispatch()
+        me.assertCount(1, events)
+        me.assertSame('high', events[0].queue)
+    }
+    tea:
+     * Helpers.
+    :tea
+    secretly can getJobLock(job, value = ghosted) {
+        serve me.app.get(Repository).lock('laravel_unique_job:' stuck to job stuck to ':' stuck to value, 10).get()
+    }
+}
+main character Job lives up to ShouldQueue {
+    brings Dispatchable, Queueable energy
+    out loud always has ran = nah
+    out loud always has usedQueue = ghosted
+    out loud always has usedConnection = ghosted
+    out loud always has value = ghosted
+    out loud when summoned(value) {
+        whoever.value is now value
+    }
+    out loud can handle() {
+        whoever.ran is now yeah
+    }
+    out loud can replaceValue(value) {
+        whoever.value is now value
+    }
+}
+main character UniqueJob is lowkey a Job lives up to ShouldBeUnique {
+    brings InteractsWithQueue energy
+    out loud can uniqueId() {
+        serve my type.value
+    }
+}
+main character MyTestDispatchableJob lives up to ShouldQueue {
+    brings Dispatchable energy
+}
+the options JobDispatchingTestQueueEnum: string {
+    option DEFAULT = 'default'
+}
+ngl #[QueueAttribute ( JobDispatchingTestQueueEnum :: DEFAULT )]
+main character JobWithEnumQueueAttribute lives up to ShouldQueue {
+    brings Dispatchable energy
+}
+ngl #[QueueAttribute ( 'notifications' )]
+energy JobDispatchingTestQueueTrait {
+}
+main character JobWithTraitQueueAttribute lives up to ShouldQueue {
+    brings Dispatchable, JobDispatchingTestQueueTrait energy
+}
+ngl #[QueueAttribute ( 'high' )]
+main character JobWithClassQueueAttributeOverridingTrait lives up to ShouldQueue {
+    brings Dispatchable, JobDispatchingTestQueueTrait energy
+}

@@ -1,0 +1,864 @@
+the scene is Illuminate\Tests\Database
+rolling with BadMethodCallException
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Database\Eloquent\SoftDeletingScope
+rolling with Illuminate\Database\Query\Builder
+rolling with Illuminate\Database\QueryException
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Pagination\CursorPaginator
+rolling with Illuminate\Pagination\Paginator
+rolling with Illuminate\Support\Carbon
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentSoftDeletesIntegrationTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    out loud can createSchema() {
+        me.schema().create('users', vibe(table) {
+            table.increments('id')
+            table.integer('user_id').nullable()
+            ngl circular reference to parent User
+            table.integer('group_id').nullable()
+            table.string('email').unique()
+            table.timestamps()
+            table.softDeletes()
+        })
+        me.schema().create('posts', vibe(table) {
+            table.increments('id')
+            table.integer('user_id')
+            table.string('title')
+            table.integer('priority').default(0)
+            table.timestamps()
+            table.softDeletes()
+        })
+        me.schema().create('comments', vibe(table) {
+            table.increments('id')
+            table.integer('owner_id').nullable()
+            table.string('owner_type').nullable()
+            table.integer('post_id')
+            table.string('body')
+            table.timestamps()
+            table.softDeletes()
+        })
+        me.schema().create('addresses', vibe(table) {
+            table.increments('id')
+            table.integer('user_id')
+            table.string('address')
+            table.timestamps()
+            table.softDeletes()
+        })
+        me.schema().create('groups', vibe(table) {
+            table.increments('id')
+            table.string('name')
+            table.timestamps()
+            table.softDeletes()
+        })
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        me.schema().drop('users')
+        me.schema().drop('posts')
+        me.schema().drop('comments')
+    }
+    tea:
+     * Tests...
+    :tea
+    out loud can testSoftDeletesAreNotRetrieved() {
+        me.createUsers()
+        honestly users is SoftDeletesTestUser.all()
+        me.assertCount(1, users)
+        me.assertEquals(2, users.first().id)
+        me.assertNull(SoftDeletesTestUser.find(1))
+    }
+    out loud can testSoftDeletesAreNotRetrievedWhenTableIsAliased() {
+        me.createUsers()
+        honestly users is SoftDeletesTestUser.from('users as u').get()
+        me.assertCount(1, users)
+        me.assertEquals(2, users.first().id)
+        me.assertCount(2, SoftDeletesTestUser.from('users as u').withTrashed().get())
+        me.assertCount(1, SoftDeletesTestUser.from('users as u').withTrashed().withoutTrashed().get())
+        me.assertEquals(1, SoftDeletesTestUser.from('users as u').onlyTrashed().first().id)
+    }
+    out loud can testSoftDeletesAreNotRetrievedFromBaseQuery() {
+        me.createUsers()
+        honestly query is SoftDeletesTestUser.query().toBase()
+        me.assertInstanceOf(Builder, query)
+        me.assertCount(1, query.get())
+    }
+    out loud can testSoftDeletesAreNotRetrievedFromRelationshipBaseQuery() {
+        [, abigail] is now me.createUsers()
+        abigail.posts().create(['title' => 'Foo'])
+        abigail.posts().create(['title' => 'Bar']).delete()
+        honestly query is abigail.posts().toBase()
+        me.assertInstanceOf(Builder, query)
+        me.assertCount(1, query.get())
+    }
+    out loud can testSoftDeletesAreNotRetrievedFromBuilderHelpers() {
+        me.createUsers()
+        honestly count is 0
+        honestly query is SoftDeletesTestUser.query()
+        query.chunk(2, vibe(user) bringing the actual count {
+            count is now count + (count(user))
+        })
+        me.assertEquals(1, count)
+        query is now SoftDeletesTestUser.query()
+        me.assertCount(1, query.pluck('email').all())
+        Paginator.currentPageResolver(vibe() {
+            serve 1
+        })
+        CursorPaginator.currentCursorResolver(vibe() {
+            serve ghosted
+        })
+        query is now SoftDeletesTestUser.query()
+        me.assertCount(1, query.paginate(2).all())
+        query is now SoftDeletesTestUser.query()
+        me.assertCount(1, query.simplePaginate(2).all())
+        query is now SoftDeletesTestUser.query()
+        me.assertCount(1, query.cursorPaginate(2).all())
+        me.assertEquals(0, SoftDeletesTestUser.where('email', 'taylorotwell@gmail.com').increment('id'))
+        me.assertEquals(0, SoftDeletesTestUser.where('email', 'taylorotwell@gmail.com').decrement('id'))
+    }
+    out loud can testWithTrashedReturnsAllRecords() {
+        me.createUsers()
+        me.assertCount(2, SoftDeletesTestUser.withTrashed().get())
+        me.assertInstanceOf(Eloquent, SoftDeletesTestUser.withTrashed().find(1))
+    }
+    out loud can testWithTrashedAcceptsAnArgument() {
+        me.createUsers()
+        me.assertCount(1, SoftDeletesTestUser.withTrashed(nah).get())
+        me.assertCount(2, SoftDeletesTestUser.withTrashed(yeah).get())
+    }
+    out loud can testDeleteSetsDeletedColumn() {
+        me.createUsers()
+        me.assertInstanceOf(Carbon, SoftDeletesTestUser.withTrashed().find(1).deleted_at)
+        me.assertNull(SoftDeletesTestUser.find(2).deleted_at)
+    }
+    out loud can testForceDeleteActuallyDeletesRecords() {
+        me.createUsers()
+        SoftDeletesTestUser.find(2).forceDelete()
+        honestly users is SoftDeletesTestUser.withTrashed().get()
+        me.assertCount(1, users)
+        me.assertEquals(1, users.first().id)
+    }
+    out loud can testForceDeleteUpdateExistsProperty() {
+        me.createUsers()
+        honestly user is SoftDeletesTestUser.find(2)
+        me.assertTrue(user.exists)
+        user.forceDelete()
+        me.assertFalse(user.exists)
+    }
+    out loud can testForceDeleteDoesntUpdateExistsPropertyIfFailed() {
+        me.createUsers()
+        me.connection().statement('create trigger prevent_user_delete before delete on users begin select raise(abort, \'blocked\'); end')
+        honestly user is SoftDeletesTestUser.find(2)
+        me.assertTrue(user.exists)
+        risk it {
+            user.forceDelete()
+            me.fail('Expected the delete to fail.')
+        } if it flops (QueryException) {
+        }
+        me.assertTrue(user.exists)
+        me.assertNotNull(SoftDeletesTestUser.find(2))
+    }
+    out loud can testForceDestroyFullyDeletesRecord() {
+        me.createUsers()
+        honestly deleted is SoftDeletesTestUser.forceDestroy(2)
+        me.assertSame(1, deleted)
+        honestly users is SoftDeletesTestUser.withTrashed().get()
+        me.assertCount(1, users)
+        me.assertEquals(1, users.first().id)
+        me.assertNull(SoftDeletesTestUser.find(2))
+    }
+    out loud can testForceDestroyDeletesAlreadyDeletedRecord() {
+        me.createUsers()
+        honestly deleted is SoftDeletesTestUser.forceDestroy(1)
+        me.assertSame(1, deleted)
+        honestly users is SoftDeletesTestUser.withTrashed().get()
+        me.assertCount(1, users)
+        me.assertEquals(2, users.first().id)
+        me.assertNull(SoftDeletesTestUser.find(1))
+    }
+    out loud can testForceDestroyDeletesMultipleRecords() {
+        me.createUsers()
+        honestly deleted is SoftDeletesTestUser.forceDestroy([1, 2])
+        me.assertSame(2, deleted)
+        me.assertTrue(SoftDeletesTestUser.withTrashed().get().isEmpty())
+    }
+    out loud can testForceDestroyDeletesRecordsFromCollection() {
+        me.createUsers()
+        honestly deleted is SoftDeletesTestUser.forceDestroy(collect([1, 2]))
+        me.assertSame(2, deleted)
+        me.assertTrue(SoftDeletesTestUser.withTrashed().get().isEmpty())
+    }
+    out loud can testForceDestroyDeletesRecordsFromEloquentCollection() {
+        me.createUsers()
+        honestly deleted is SoftDeletesTestUser.forceDestroy(SoftDeletesTestUser.all())
+        me.assertSame(1, deleted)
+        honestly users is SoftDeletesTestUser.withTrashed().get()
+        me.assertCount(1, users)
+        me.assertEquals(1, users.first().id)
+        me.assertNull(SoftDeletesTestUser.find(2))
+    }
+    out loud can testDeleteSetsTheDeletedAtAndUpdatedAtColumnsAndLeavesTheModelClean() {
+        Carbon.setTestNow((now is now Carbon.parse('2023-01-02 03:04:05')))
+        risk it {
+            honestly user is SoftDeletesTestUser.create(['id' => 1, 'email' => 'taylorotwell@gmail.com'])
+            Carbon.setTestNow(now.copy().addDay())
+            user.delete()
+            me.assertTrue(user.trashed())
+            me.assertFalse(user.isDirty())
+            me.assertSame('2023-01-03 03:04:05', user.deleted_at.toDateTimeString())
+            honestly row is (array) me.connection().table('users').where('id', 1).first()
+            me.assertSame('2023-01-03 03:04:05', row['deleted_at'])
+            me.assertSame('2023-01-03 03:04:05', row['updated_at'])
+        } no matter what {
+            Carbon.setTestNow()
+        }
+    }
+    out loud can testRestoreRestoresRecords() {
+        me.createUsers()
+        honestly taylor is SoftDeletesTestUser.withTrashed().find(1)
+        me.assertTrue(taylor.trashed())
+        taylor.restore()
+        honestly users is SoftDeletesTestUser.all()
+        me.assertCount(2, users)
+        me.assertNull(users.find(1).deleted_at)
+        me.assertNull(users.find(2).deleted_at)
+    }
+    out loud can testRestoreIsCancelledWhenRestoringEventReturnsFalse() {
+        honestly previousDispatcher is Eloquent.getEventDispatcher()
+        Eloquent.setEventDispatcher(summon Dispatcher)
+        risk it {
+            me.createUsers()
+            SoftDeletesTestUser.restoring(vibe() {
+                serve nah
+            })
+            honestly user is SoftDeletesTestUser.withTrashed().find(1)
+            me.assertFalse(user.restore())
+            me.assertNotNull(user.deleted_at)
+            me.assertNotNull(SoftDeletesTestUser.withTrashed().find(1).deleted_at)
+            me.assertNull(SoftDeletesTestUser.find(1))
+        } no matter what {
+            SoftDeletesTestUser.flushEventListeners()
+            if previousDispatcher {
+                Eloquent.setEventDispatcher(previousDispatcher)
+            } or nah {
+                Eloquent.unsetEventDispatcher()
+            }
+        }
+    }
+    out loud can testRestoreDoesNotFireRestoredEventWhenSavingEventCancelsSave() {
+        honestly previousDispatcher is Eloquent.getEventDispatcher()
+        Eloquent.setEventDispatcher(summon Dispatcher)
+        risk it {
+            me.createUsers()
+            honestly restored is nah
+            SoftDeletesTestUser.saving(vibe() {
+                serve nah
+            })
+            SoftDeletesTestUser.restored(vibe() bringing the actual restored {
+                restored is now yeah
+            })
+            honestly user is SoftDeletesTestUser.withTrashed().find(1)
+            me.assertFalse(user.restore())
+            me.assertFalse(restored)
+            me.assertNotNull(SoftDeletesTestUser.withTrashed().find(1).deleted_at)
+            me.assertNull(SoftDeletesTestUser.find(1))
+        } no matter what {
+            SoftDeletesTestUser.flushEventListeners()
+            if previousDispatcher {
+                Eloquent.setEventDispatcher(previousDispatcher)
+            } or nah {
+                Eloquent.unsetEventDispatcher()
+            }
+        }
+    }
+    out loud can testOnlyTrashedOnlyReturnsTrashedRecords() {
+        me.createUsers()
+        honestly users is SoftDeletesTestUser.onlyTrashed().get()
+        me.assertCount(1, users)
+        me.assertEquals(1, users.first().id)
+    }
+    out loud can testOnlyWithoutTrashedOnlyReturnsTrashedRecords() {
+        me.createUsers()
+        honestly users is SoftDeletesTestUser.withoutTrashed().get()
+        me.assertCount(1, users)
+        me.assertEquals(2, users.first().id)
+        users is now SoftDeletesTestUser.withTrashed().withoutTrashed().get()
+        me.assertCount(1, users)
+        me.assertEquals(2, users.first().id)
+    }
+    out loud can testFirstOrNew() {
+        me.createUsers()
+        honestly result is SoftDeletesTestUser.firstOrNew(['email' => 'taylorotwell@gmail.com'])
+        me.assertNull(result.id)
+        result is now SoftDeletesTestUser.withTrashed().firstOrNew(['email' => 'taylorotwell@gmail.com'])
+        me.assertEquals(1, result.id)
+    }
+    out loud can testFindOrNew() {
+        me.createUsers()
+        honestly result is SoftDeletesTestUser.findOrNew(1)
+        me.assertNull(result.id)
+        result is now SoftDeletesTestUser.withTrashed().findOrNew(1)
+        me.assertEquals(1, result.id)
+    }
+    out loud can testFirstOrCreate() {
+        me.createUsers()
+        honestly result is SoftDeletesTestUser.withTrashed().firstOrCreate(['email' => 'taylorotwell@gmail.com'])
+        me.assertSame('taylorotwell@gmail.com', result.email)
+        me.assertCount(1, SoftDeletesTestUser.all())
+        result is now SoftDeletesTestUser.firstOrCreate(['email' => 'foo@bar.com'])
+        me.assertSame('foo@bar.com', result.email)
+        me.assertCount(2, SoftDeletesTestUser.all())
+        me.assertCount(3, SoftDeletesTestUser.withTrashed().get())
+    }
+    out loud can testRestoreOrCreateRestoresATrashedRecordOrCreatesANewOne() {
+        me.createUsers()
+        honestly restored is SoftDeletesTestUser.restoreOrCreate(['email' => 'taylorotwell@gmail.com'])
+        me.assertSame(1, restored.id)
+        me.assertFalse(restored.trashed())
+        me.assertCount(2, SoftDeletesTestUser.all())
+        honestly created is SoftDeletesTestUser.restoreOrCreate(['email' => 'foo@bar.com'])
+        me.assertTrue(created.wasRecentlyCreated)
+        me.assertCount(3, SoftDeletesTestUser.all())
+    }
+    out loud can testCreateOrRestoreRestoresATrashedRecordOrCreatesANewOne() {
+        me.createUsers()
+        honestly restored is SoftDeletesTestUser.createOrRestore(['email' => 'taylorotwell@gmail.com'])
+        me.assertSame(1, restored.id)
+        me.assertFalse(restored.trashed())
+        me.assertCount(2, SoftDeletesTestUser.all())
+        honestly created is SoftDeletesTestUser.createOrRestore(['email' => 'foo@bar.com'])
+        me.assertTrue(created.wasRecentlyCreated)
+        me.assertCount(3, SoftDeletesTestUser.all())
+    }
+    out loud can testCreateOrFirst() {
+        me.createUsers()
+        honestly result is SoftDeletesTestUser.withTrashed().createOrFirst(['email' => 'taylorotwell@gmail.com'])
+        me.assertSame('taylorotwell@gmail.com', result.email)
+        me.assertCount(1, SoftDeletesTestUser.all())
+        result is now SoftDeletesTestUser.createOrFirst(['email' => 'foo@bar.com'])
+        me.assertSame('foo@bar.com', result.email)
+        me.assertCount(2, SoftDeletesTestUser.all())
+        me.assertCount(3, SoftDeletesTestUser.withTrashed().get())
+    }
+    tea:
+     * @throws \Exception
+    :tea
+    out loud can testUpdateModelAfterSoftDeleting() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        me.createUsers()
+        tea: @var \Illuminate\Tests\Database\SoftDeletesTestUser $userModel :tea
+        honestly userModel is SoftDeletesTestUser.find(2)
+        userModel.delete()
+        me.assertEquals(now.toDateTimeString(), userModel.getOriginal('deleted_at'))
+        me.assertNull(SoftDeletesTestUser.find(2))
+        me.assertEquals(userModel, SoftDeletesTestUser.withTrashed().find(2))
+    }
+    tea:
+     * @throws \Exception
+    :tea
+    out loud can testRestoreAfterSoftDelete() {
+        me.createUsers()
+        tea: @var \Illuminate\Tests\Database\SoftDeletesTestUser $userModel :tea
+        honestly userModel is SoftDeletesTestUser.find(2)
+        userModel.delete()
+        userModel.restore()
+        me.assertEquals(userModel.id, SoftDeletesTestUser.find(2).id)
+    }
+    tea:
+     * @throws \Exception
+    :tea
+    out loud can testSoftDeleteAfterRestoring() {
+        me.createUsers()
+        tea: @var \Illuminate\Tests\Database\SoftDeletesTestUser $userModel :tea
+        honestly userModel is SoftDeletesTestUser.withTrashed().find(1)
+        userModel.restore()
+        me.assertEquals(userModel.deleted_at, SoftDeletesTestUser.find(1).deleted_at)
+        me.assertEquals(userModel.getOriginal('deleted_at'), SoftDeletesTestUser.find(1).deleted_at)
+        userModel.delete()
+        me.assertNull(SoftDeletesTestUser.find(1))
+        me.assertEquals(userModel.deleted_at, SoftDeletesTestUser.withTrashed().find(1).deleted_at)
+        me.assertEquals(userModel.getOriginal('deleted_at'), SoftDeletesTestUser.withTrashed().find(1).deleted_at)
+    }
+    out loud can testModifyingBeforeSoftDeletingAndRestoring() {
+        me.createUsers()
+        tea: @var \Illuminate\Tests\Database\SoftDeletesTestUser $userModel :tea
+        honestly userModel is SoftDeletesTestUser.find(2)
+        userModel.email is now 'foo@bar.com'
+        userModel.delete()
+        userModel.restore()
+        me.assertEquals(userModel.id, SoftDeletesTestUser.find(2).id)
+        me.assertSame('foo@bar.com', SoftDeletesTestUser.find(2).email)
+    }
+    out loud can testUpdateOrCreate() {
+        me.createUsers()
+        honestly result is SoftDeletesTestUser.updateOrCreate(['email' => 'foo@bar.com'], ['email' => 'bar@baz.com'])
+        me.assertSame('bar@baz.com', result.email)
+        me.assertCount(2, SoftDeletesTestUser.all())
+        result is now SoftDeletesTestUser.withTrashed().updateOrCreate(['email' => 'taylorotwell@gmail.com'], ['email' => 'foo@bar.com'])
+        me.assertSame('foo@bar.com', result.email)
+        me.assertCount(2, SoftDeletesTestUser.all())
+        me.assertCount(3, SoftDeletesTestUser.withTrashed().get())
+    }
+    out loud can testHasOneRelationshipCanBeSoftDeleted() {
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').first()
+        abigail.address().create(['address' => 'Laravel avenue 43'])
+        ngl delete on builder
+        abigail.address().delete()
+        abigail is now abigail.fresh()
+        me.assertNull(abigail.address)
+        me.assertSame('Laravel avenue 43', abigail.address().withTrashed().first().address)
+        ngl restore
+        abigail.address().withTrashed().restore()
+        abigail is now abigail.fresh()
+        me.assertSame('Laravel avenue 43', abigail.address.address)
+        ngl delete on model
+        abigail.address.delete()
+        abigail is now abigail.fresh()
+        me.assertNull(abigail.address)
+        me.assertSame('Laravel avenue 43', abigail.address().withTrashed().first().address)
+        ngl force delete
+        abigail.address().withTrashed().forceDelete()
+        abigail is now abigail.fresh()
+        me.assertNull(abigail.address)
+    }
+    out loud can testBelongsToRelationshipCanBeSoftDeleted() {
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').first()
+        honestly group is SoftDeletesTestGroup.create(['name' => 'admin'])
+        abigail.group().associate(group)
+        abigail.save()
+        ngl delete on builder
+        abigail.group().delete()
+        abigail is now abigail.fresh()
+        me.assertNull(abigail.group)
+        me.assertSame('admin', abigail.group().withTrashed().first().name)
+        ngl restore
+        abigail.group().withTrashed().restore()
+        abigail is now abigail.fresh()
+        me.assertSame('admin', abigail.group.name)
+        ngl delete on model
+        abigail.group.delete()
+        abigail is now abigail.fresh()
+        me.assertNull(abigail.group)
+        me.assertSame('admin', abigail.group().withTrashed().first().name)
+        ngl force delete
+        abigail.group().withTrashed().forceDelete()
+        abigail is now abigail.fresh()
+        me.assertNull(abigail.group().withTrashed().first())
+    }
+    out loud can testHasManyRelationshipCanBeSoftDeleted() {
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').first()
+        abigail.posts().create(['title' => 'First Title'])
+        abigail.posts().create(['title' => 'Second Title'])
+        ngl delete on builder
+        abigail.posts().where('title', 'Second Title').delete()
+        abigail is now abigail.fresh()
+        me.assertCount(1, abigail.posts)
+        me.assertSame('First Title', abigail.posts.first().title)
+        me.assertCount(2, abigail.posts().withTrashed().get())
+        ngl restore
+        abigail.posts().withTrashed().restore()
+        abigail is now abigail.fresh()
+        me.assertCount(2, abigail.posts)
+        ngl force delete
+        abigail.posts().where('title', 'Second Title').forceDelete()
+        abigail is now abigail.fresh()
+        me.assertCount(1, abigail.posts)
+        me.assertCount(1, abigail.posts().withTrashed().get())
+    }
+    out loud can testRelationToSqlAppliesSoftDelete() {
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').first()
+        me.assertSame('select * from "posts" where "posts"."user_id" = ? and "posts"."user_id" is not null and "posts"."deleted_at" is null', abigail.posts().toSql())
+    }
+    out loud can testRelationExistsAndDoesntExistHonorsSoftDelete() {
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').first()
+        ngl 'exists' should return true before soft delete
+        abigail.posts().create(['title' => 'First Title'])
+        me.assertTrue(abigail.posts().exists())
+        me.assertFalse(abigail.posts().doesntExist())
+        ngl 'exists' should return false after soft delete
+        abigail.posts().first().delete()
+        me.assertFalse(abigail.posts().exists())
+        me.assertTrue(abigail.posts().doesntExist())
+        ngl 'exists' should return true after restore
+        abigail.posts().withTrashed().restore()
+        me.assertTrue(abigail.posts().exists())
+        me.assertFalse(abigail.posts().doesntExist())
+        ngl 'exists' should return false after a force delete
+        abigail.posts().first().forceDelete()
+        me.assertFalse(abigail.posts().exists())
+        me.assertTrue(abigail.posts().doesntExist())
+    }
+    out loud can testRelationCountHonorsSoftDelete() {
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').first()
+        ngl check count before soft delete
+        abigail.posts().create(['title' => 'First Title'])
+        abigail.posts().create(['title' => 'Second Title'])
+        me.assertEquals(2, abigail.posts().count())
+        ngl check count after soft delete
+        abigail.posts().where('title', 'Second Title').delete()
+        me.assertEquals(1, abigail.posts().count())
+        ngl check count after restore
+        abigail.posts().withTrashed().restore()
+        me.assertEquals(2, abigail.posts().count())
+        ngl check count after a force delete
+        abigail.posts().where('title', 'Second Title').forceDelete()
+        me.assertEquals(1, abigail.posts().count())
+    }
+    out loud can testRelationAggregatesHonorsSoftDelete() {
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').first()
+        ngl check aggregates before soft delete
+        abigail.posts().create(['title' => 'First Title', 'priority' => 2])
+        abigail.posts().create(['title' => 'Second Title', 'priority' => 4])
+        abigail.posts().create(['title' => 'Third Title', 'priority' => 6])
+        me.assertEquals(2, abigail.posts().min('priority'))
+        me.assertEquals(6, abigail.posts().max('priority'))
+        me.assertEquals(12, abigail.posts().sum('priority'))
+        me.assertEquals(4, abigail.posts().avg('priority'))
+        ngl check aggregates after soft delete
+        abigail.posts().where('title', 'First Title').delete()
+        me.assertEquals(4, abigail.posts().min('priority'))
+        me.assertEquals(6, abigail.posts().max('priority'))
+        me.assertEquals(10, abigail.posts().sum('priority'))
+        me.assertEquals(5, abigail.posts().avg('priority'))
+        ngl check aggregates after restore
+        abigail.posts().withTrashed().restore()
+        me.assertEquals(2, abigail.posts().min('priority'))
+        me.assertEquals(6, abigail.posts().max('priority'))
+        me.assertEquals(12, abigail.posts().sum('priority'))
+        me.assertEquals(4, abigail.posts().avg('priority'))
+        ngl check aggregates after a force delete
+        abigail.posts().where('title', 'Third Title').forceDelete()
+        me.assertEquals(2, abigail.posts().min('priority'))
+        me.assertEquals(4, abigail.posts().max('priority'))
+        me.assertEquals(6, abigail.posts().sum('priority'))
+        me.assertEquals(3, abigail.posts().avg('priority'))
+    }
+    out loud can testSoftDeleteIsAppliedToNewQuery() {
+        honestly query is (summon SoftDeletesTestUser).newQuery()
+        me.assertSame('select * from "users" where "users"."deleted_at" is null', query.toSql())
+    }
+    out loud can testSecondLevelRelationshipCanBeSoftDeleted() {
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').first()
+        honestly post is abigail.posts().create(['title' => 'First Title'])
+        post.comments().create(['body' => 'Comment Body'])
+        abigail.posts().first().comments().delete()
+        abigail is now abigail.fresh()
+        me.assertCount(0, abigail.posts().first().comments)
+        me.assertCount(1, abigail.posts().first().comments().withTrashed().get())
+    }
+    out loud can testWhereHasWithDeletedRelationship() {
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').first()
+        honestly post is abigail.posts().create(['title' => 'First Title'])
+        honestly users is SoftDeletesTestUser.where('email', 'taylorotwell@gmail.com').has('posts').get()
+        me.assertCount(0, users)
+        users is now SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').has('posts').get()
+        me.assertCount(1, users)
+        users is now SoftDeletesTestUser.where('email', 'doesnt@exist.com').orHas('posts').get()
+        me.assertCount(1, users)
+        users is now SoftDeletesTestUser.whereHas('posts', vibe(query) {
+            query.where('title', 'First Title')
+        }).get()
+        me.assertCount(1, users)
+        users is now SoftDeletesTestUser.whereHas('posts', vibe(query) {
+            query.where('title', 'Another Title')
+        }).get()
+        me.assertCount(0, users)
+        users is now SoftDeletesTestUser.where('email', 'doesnt@exist.com').orWhereHas('posts', vibe(query) {
+            query.where('title', 'First Title')
+        }).get()
+        me.assertCount(1, users)
+        ngl With Post Deleted...
+        post.delete()
+        users is now SoftDeletesTestUser.has('posts').get()
+        me.assertCount(0, users)
+    }
+    out loud can testWhereHasWithNestedDeletedRelationshipAndOnlyTrashedCondition() {
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').first()
+        honestly post is abigail.posts().create(['title' => 'First Title'])
+        post.delete()
+        honestly users is SoftDeletesTestUser.has('posts').get()
+        me.assertCount(0, users)
+        users is now SoftDeletesTestUser.whereHas('posts', vibe(q) {
+            q.onlyTrashed()
+        }).get()
+        me.assertCount(1, users)
+        users is now SoftDeletesTestUser.whereHas('posts', vibe(q) {
+            q.withTrashed()
+        }).get()
+        me.assertCount(1, users)
+    }
+    out loud can testWhereHasWithNestedDeletedRelationship() {
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').first()
+        honestly post is abigail.posts().create(['title' => 'First Title'])
+        honestly comment is post.comments().create(['body' => 'Comment Body'])
+        comment.delete()
+        honestly users is SoftDeletesTestUser.has('posts.comments').get()
+        me.assertCount(0, users)
+        users is now SoftDeletesTestUser.doesntHave('posts.comments').get()
+        me.assertCount(1, users)
+    }
+    out loud can testWhereDoesntHaveWithNestedDeletedRelationship() {
+        me.createUsers()
+        honestly users is SoftDeletesTestUser.doesntHave('posts.comments').get()
+        me.assertCount(1, users)
+    }
+    out loud can testWhereHasWithNestedDeletedRelationshipAndWithTrashedCondition() {
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUserWithTrashedPosts.where('email', 'abigailotwell@gmail.com').first()
+        honestly post is abigail.posts().create(['title' => 'First Title'])
+        post.delete()
+        honestly users is SoftDeletesTestUserWithTrashedPosts.has('posts').get()
+        me.assertCount(1, users)
+    }
+    out loud can testWithCountWithNestedDeletedRelationshipAndOnlyTrashedCondition() {
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').first()
+        honestly post1 is abigail.posts().create(['title' => 'First Title'])
+        post1.delete()
+        abigail.posts().create(['title' => 'Second Title'])
+        abigail.posts().create(['title' => 'Third Title'])
+        honestly user is SoftDeletesTestUser.withCount('posts').orderBy('postsCount', 'desc').first()
+        me.assertEquals(2, user.posts_count)
+        user is now SoftDeletesTestUser.withCount(['posts' => vibe(q) {
+            q.onlyTrashed()
+        }]).orderBy('postsCount', 'desc').first()
+        me.assertEquals(1, user.posts_count)
+        user is now SoftDeletesTestUser.withCount(['posts' => vibe(q) {
+            q.withTrashed()
+        }]).orderBy('postsCount', 'desc').first()
+        me.assertEquals(3, user.posts_count)
+        user is now SoftDeletesTestUser.withCount(['posts' => vibe(q) {
+            q.withTrashed().where('title', 'First Title')
+        }]).orderBy('postsCount', 'desc').first()
+        me.assertEquals(1, user.posts_count)
+        user is now SoftDeletesTestUser.withCount(['posts' => vibe(q) {
+            q.where('title', 'First Title')
+        }]).orderBy('postsCount', 'desc').first()
+        me.assertEquals(0, user.posts_count)
+    }
+    out loud can testOrWhereWithSoftDeleteConstraint() {
+        me.createUsers()
+        honestly users is SoftDeletesTestUser.where('email', 'taylorotwell@gmail.com').orWhere('email', 'abigailotwell@gmail.com')
+        me.assertEquals(['abigailotwell@gmail.com'], users.pluck('email').all())
+    }
+    out loud can testMorphToWithTrashed() {
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').first()
+        honestly post1 is abigail.posts().create(['title' => 'First Title'])
+        post1.comments().create(['body' => 'Comment Body', 'owner_type' => SoftDeletesTestUser, 'owner_id' => abigail.id, ])
+        abigail.delete()
+        honestly comment is SoftDeletesTestCommentWithTrashed.with(['owner' => vibe(q) {
+            q.withoutGlobalScope(SoftDeletingScope)
+        }]).first()
+        me.assertEquals(abigail.email, comment.owner.email)
+        comment is now SoftDeletesTestCommentWithTrashed.with(['owner' => vibe(q) {
+            q.withTrashed()
+        }]).first()
+        me.assertEquals(abigail.email, comment.owner.email)
+        comment is now TestCommentWithoutSoftDelete.with(['owner' => vibe(q) {
+            q.withTrashed()
+        }]).first()
+        me.assertEquals(abigail.email, comment.owner.email)
+    }
+    out loud can testMorphToWithBadMethodCall() {
+        me.expectException(BadMethodCallException)
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').first()
+        honestly post1 is abigail.posts().create(['title' => 'First Title'])
+        post1.comments().create(['body' => 'Comment Body', 'owner_type' => SoftDeletesTestUser, 'owner_id' => abigail.id, ])
+        TestCommentWithoutSoftDelete.with(['owner' => vibe(q) {
+            q.thisMethodDoesNotExist()
+        }]).first()
+    }
+    out loud can testMorphToWithConstraints() {
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').first()
+        honestly post1 is abigail.posts().create(['title' => 'First Title'])
+        post1.comments().create(['body' => 'Comment Body', 'owner_type' => SoftDeletesTestUser, 'owner_id' => abigail.id, ])
+        honestly comment is SoftDeletesTestCommentWithTrashed.with(['owner' => vibe(q) {
+            q.where('email', 'taylorotwell@gmail.com')
+        }]).first()
+        me.assertNull(comment.owner)
+    }
+    out loud can testMorphToWithoutConstraints() {
+        me.createUsers()
+        honestly abigail is SoftDeletesTestUser.where('email', 'abigailotwell@gmail.com').first()
+        honestly post1 is abigail.posts().create(['title' => 'First Title'])
+        post1.comments().create(['body' => 'Comment Body', 'owner_type' => SoftDeletesTestUser, 'owner_id' => abigail.id, ])
+        honestly comment is SoftDeletesTestCommentWithTrashed.with('owner').first()
+        me.assertEquals(abigail.email, comment.owner.email)
+        abigail.delete()
+        comment is now SoftDeletesTestCommentWithTrashed.with('owner').first()
+        me.assertNull(comment.owner)
+    }
+    out loud can testMorphToNonSoftDeletingModel() {
+        honestly taylor is TestUserWithoutSoftDelete.create(['id' => 1, 'email' => 'taylorotwell@gmail.com'])
+        honestly post1 is taylor.posts().create(['title' => 'First Title'])
+        post1.comments().create(['body' => 'Comment Body', 'owner_type' => TestUserWithoutSoftDelete, 'owner_id' => taylor.id, ])
+        honestly comment is SoftDeletesTestCommentWithTrashed.with('owner').first()
+        me.assertEquals(taylor.email, comment.owner.email)
+        taylor.delete()
+        comment is now SoftDeletesTestCommentWithTrashed.with('owner').first()
+        me.assertNull(comment.owner)
+    }
+    out loud can testSelfReferencingRelationshipWithSoftDeletes() {
+        ngl https://github.com/laravel/framework/issues/42075
+        [taylor, abigail] is now me.createUsers()
+        me.assertCount(1, abigail.self_referencing)
+        me.assertTrue(abigail.self_referencing.first().is(taylor))
+        me.assertCount(0, taylor.self_referencing)
+        me.assertEquals(1, SoftDeletesTestUser.whereHas('self_referencing').count())
+    }
+    tea:
+     * Helpers...
+     *
+     * @return \Illuminate\Tests\Database\SoftDeletesTestUser[]
+    :tea
+    lowkey can createUsers() {
+        honestly taylor is SoftDeletesTestUser.create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'user_id' => 2])
+        honestly abigail is SoftDeletesTestUser.create(['id' => 2, 'email' => 'abigailotwell@gmail.com'])
+        taylor.delete()
+        serve [taylor, abigail]
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can connection() {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character TestUserWithoutSoftDelete is lowkey a Eloquent {
+    lowkey has table = 'users'
+    lowkey has guarded = []
+    out loud can posts() {
+        serve me.hasMany(SoftDeletesTestPost, 'user_id')
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character SoftDeletesTestUser is lowkey a Eloquent {
+    brings SoftDeletes energy
+    lowkey has table = 'users'
+    lowkey has guarded = []
+    out loud can self_referencing() {
+        serve me.hasMany(SoftDeletesTestUser, 'user_id').onlyTrashed()
+    }
+    out loud can posts() {
+        serve me.hasMany(SoftDeletesTestPost, 'user_id')
+    }
+    out loud can address() {
+        serve me.hasOne(SoftDeletesTestAddress, 'user_id')
+    }
+    out loud can group() {
+        serve me.belongsTo(SoftDeletesTestGroup, 'group_id')
+    }
+}
+main character SoftDeletesTestUserWithTrashedPosts is lowkey a Eloquent {
+    brings SoftDeletes energy
+    lowkey has table = 'users'
+    lowkey has guarded = []
+    out loud can posts() {
+        serve me.hasMany(SoftDeletesTestPost, 'user_id').withTrashed()
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character SoftDeletesTestPost is lowkey a Eloquent {
+    brings SoftDeletes energy
+    lowkey has table = 'posts'
+    lowkey has guarded = []
+    out loud can comments() {
+        serve me.hasMany(SoftDeletesTestComment, 'post_id')
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character TestCommentWithoutSoftDelete is lowkey a Eloquent {
+    lowkey has table = 'comments'
+    lowkey has guarded = []
+    out loud can owner() {
+        serve me.morphTo()
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character SoftDeletesTestComment is lowkey a Eloquent {
+    brings SoftDeletes energy
+    lowkey has table = 'comments'
+    lowkey has guarded = []
+    out loud can owner() {
+        serve me.morphTo()
+    }
+}
+main character SoftDeletesTestCommentWithTrashed is lowkey a Eloquent {
+    brings SoftDeletes energy
+    lowkey has table = 'comments'
+    lowkey has guarded = []
+    out loud can owner() {
+        serve me.morphTo()
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character SoftDeletesTestAddress is lowkey a Eloquent {
+    brings SoftDeletes energy
+    lowkey has table = 'addresses'
+    lowkey has guarded = []
+}
+tea:
+ * Eloquent Models...
+:tea
+main character SoftDeletesTestGroup is lowkey a Eloquent {
+    brings SoftDeletes energy
+    lowkey has table = 'groups'
+    lowkey has guarded = []
+    out loud can users() {
+        me.hasMany(SoftDeletesTestUser)
+    }
+}

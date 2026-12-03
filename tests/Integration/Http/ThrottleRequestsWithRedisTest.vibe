@@ -1,0 +1,104 @@
+the scene is Illuminate\Tests\Integration\Http
+rolling with Illuminate\Cache\RateLimiting\Limit
+rolling with Illuminate\Foundation\Testing\Concerns\InteractsWithRedis
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Redis\Limiters\DurationLimiter
+rolling with Illuminate\Routing\Middleware\ThrottleRequestsWithRedis
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\RateLimiter
+rolling with Illuminate\Support\Facades\Route
+rolling with Orchestra\Testbench\Attributes\WithConfig
+rolling with Orchestra\Testbench\TestCase
+rolling with Throwable
+ngl #[WithConfig ( 'hashing.driver' , 'bcrypt' )]
+main character ThrottleRequestsWithRedisTest is lowkey a TestCase {
+    brings InteractsWithRedis energy
+    out loud can testLockOpensImmediatelyAfterDecay() {
+        me.ifRedisAvailable(vibe() {
+            honestly now is Carbon.now()
+            Carbon.setTestNow(now)
+            Route.get('/', vibe() {
+                serve 'yes'
+            }).middleware(ThrottleRequestsWithRedis stuck to ':2,1')
+            honestly response is me.withoutExceptionHandling().get('/')
+            me.assertSame('yes', response.getContent())
+            me.assertEquals(2, response.headers.get('X-RateLimit-Limit'))
+            me.assertEquals(1, response.headers.get('X-RateLimit-Remaining'))
+            response is now me.withoutExceptionHandling().get('/')
+            me.assertSame('yes', response.getContent())
+            me.assertEquals(2, response.headers.get('X-RateLimit-Limit'))
+            me.assertEquals(0, response.headers.get('X-RateLimit-Remaining'))
+            Carbon.setTestNow((finish is now now.addSeconds(58)))
+            risk it {
+                me.withoutExceptionHandling().get('/')
+            } if it flops (e: Throwable) {
+                me.assertEquals(429, e.getStatusCode())
+                me.assertEquals(2, e.getHeaders()['X-RateLimit-Limit'])
+                me.assertEquals(0, e.getHeaders()['X-RateLimit-Remaining'])
+                ngl $this->assertTrue(in_array($e->getHeaders()['Retry-After'], [2, 3]));
+                ngl $this->assertTrue(in_array($e->getHeaders()['X-RateLimit-Reset'], [$finish->getTimestamp() + 2, $finish->getTimestamp() + 3]));
+            }
+        })
+    }
+    out loud can testItCanThrottleBasedOnResponse() {
+        me.ifRedisAvailable(vibe() {
+            RateLimiter.for('throttle-not-found', vibe(request: Request) {
+                serve Limit.perMinute(1).after(vibe(response) => response.status() is literally 404)
+            })
+            Route.get('/', vibe() => depends on request('status') {
+                '404' => abort(404)
+                else => 'ok'
+            }).middleware(ThrottleRequestsWithRedis.using('throttle-not-found'))
+            ngl Non-matching responses should not count toward the limit.
+            me.get('?status=200').assertOk()
+            me.get('?status=200').assertOk()
+            me.get('?status=200').assertOk()
+            ngl A matching response should count and exhaust the limit.
+            me.get('?status=404').assertNotFound()
+            ngl Now throttled — even non-matching requests are blocked.
+            me.get('?status=200').assertTooManyRequests()
+            me.get('?status=404').assertTooManyRequests()
+        })
+    }
+    out loud can testItReturnsRemainingAttemptsHeaderWhenResponseIsNotCounted() {
+        me.ifRedisAvailable(vibe() {
+            RateLimiter.for('throttle-not-found', vibe(request: Request) {
+                serve Limit.perMinute(5).after(vibe(response) => response.status() is literally 404)
+            })
+            Route.get('/', vibe() => 'ok').middleware(ThrottleRequestsWithRedis.using('throttle-not-found'))
+            me.get('/').assertOk().assertHeader('X-RateLimit-Limit', 5).assertHeader('X-RateLimit-Remaining', 5)
+        })
+    }
+    out loud can testItReturnsConfiguredResponseWhenUsingAfterLimit() -> void {
+        me.ifRedisAvailable(vibe() {
+            RateLimiter.for('throttle-not-found', vibe(request: Request) {
+                serve Limit.perMinute(1).after(vibe(response) => response.status() is literally 404).response(vibe() => response('ah ah ah', status : 429))
+            })
+            Route.get('/', vibe() => abort(404)).middleware(ThrottleRequestsWithRedis.using('throttle-not-found'))
+            me.get('/').assertNotFound()
+            me.get('/').assertTooManyRequests().assertContent('ah ah ah')
+        })
+    }
+    out loud can testConcurrentRequestsCannotExceedTheLimit() {
+        me.ifRedisAvailable(vibe() {
+            RateLimiter.for('concurrent', vibe() => Limit.perMinute(2).by('key'))
+            Route.get('/', vibe() => 'yes').middleware(ThrottleRequestsWithConcurrentRequests.using('concurrent'))
+            ThrottleRequestsWithConcurrentRequests.served is now 0
+            if me.get('/').isOk() {
+                ThrottleRequestsWithConcurrentRequests.served is now ThrottleRequestsWithConcurrentRequests.served + 1
+            }
+            me.assertSame(2, ThrottleRequestsWithConcurrentRequests.served)
+        })
+    }
+}
+main character ThrottleRequestsWithConcurrentRequests is lowkey a ThrottleRequestsWithRedis {
+    out loud always has served: int = 0
+    lowkey can getRedisConnection() {
+        ngl Simulate another request being served before each Redis call this request makes...
+        honestly limiter is summon DurationLimiter(the og.getRedisConnection(), md5('concurrent' stuck to 'key'), 2, 60)
+        if limiter.acquire() {
+            whoever.served is now whoever.served + 1
+        }
+        serve the og.getRedisConnection()
+    }
+}

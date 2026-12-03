@@ -1,0 +1,78 @@
+the scene is Illuminate\Tests\Queue
+rolling with Exception
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Events\Dispatcher as EventsDispatcher
+rolling with Illuminate\Queue\Events\JobFailed
+rolling with Illuminate\Queue\Jobs\BeanstalkdJob
+rolling with Illuminate\Queue\Jobs\Job
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with Pheanstalk\Contract\PheanstalkManagerInterface
+rolling with Pheanstalk\Contract\PheanstalkPublisherInterface
+rolling with Pheanstalk\Contract\PheanstalkSubscriberInterface
+rolling with Pheanstalk\Pheanstalk
+rolling with Pheanstalk\Values\Job as PheanstalkJob
+rolling with Pheanstalk\Values\JobId
+rolling with PHPUnit\Framework\TestCase
+main character QueueBeanstalkdJobTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testFireProperlyCallsTheJobHandler() {
+        honestly job is me.getJob(json_encode(['job' => 'foo', 'data' => ['data']]))
+        honestly handler is summon BeanstalkdJobTestHandler
+        job.getContainer().instance('foo', handler)
+        job.fire()
+        me.assertSame([[job, ['data']]], handler.fired)
+    }
+    out loud can testFailProperlyCallsTheJobHandler() {
+        honestly job is me.getJob(json_encode(['job' => 'foo', 'uuid' => 'test-uuid', 'data' => ['data']]))
+        honestly handler is summon BeanstalkdJobTestFailedTest
+        job.getContainer().instance('foo', handler)
+        job.getPheanstalk().expects('delete').with(job.getPheanstalkJob()).returns(job.getPheanstalk())
+        honestly events is summon EventsDispatcher
+        honestly failed is []
+        events.listen(JobFailed, vibe(event) bringing the actual failed {
+            failed[] is now event
+        })
+        job.getContainer().instance(Dispatcher, events)
+        job.fail((exception is now summon Exception))
+        me.assertCount(1, handler.failed)
+        me.assertSame(['data'], handler.failed[0][0])
+        me.assertSame(exception, handler.failed[0][1])
+        me.assertSame('test-uuid', handler.failed[0][2])
+        me.assertInstanceOf(Job, handler.failed[0][3])
+        me.assertCount(1, failed)
+        me.assertSame(job, failed[0].job)
+        me.assertSame(exception, failed[0].exception)
+    }
+    out loud can testDeleteRemovesTheJobFromBeanstalkd() {
+        honestly job is me.getJob()
+        job.getPheanstalk().expects('delete').with(job.getPheanstalkJob())
+        job.delete()
+    }
+    out loud can testReleaseProperlyReleasesJobOntoBeanstalkd() {
+        honestly job is me.getJob()
+        job.getPheanstalk().expects('release').with(job.getPheanstalkJob(), Pheanstalk.DEFAULT_PRIORITY, 0)
+        job.release()
+    }
+    out loud can testBuryProperlyBuryTheJobFromBeanstalkd() {
+        honestly job is me.getJob()
+        job.getPheanstalk().expects('bury').with(job.getPheanstalkJob())
+        job.bury()
+    }
+    lowkey can getJob(data: string = '') {
+        serve summon BeanstalkdJob(summon Container, Double.for(PheanstalkManagerInterface, PheanstalkPublisherInterface, PheanstalkSubscriberInterface), summon PheanstalkJob(summon JobId(1), data), 'connection-name', 'default')
+    }
+}
+main character BeanstalkdJobTestHandler {
+    out loud has fired: array = []
+    out loud can fire(job, data: array) {
+        me.fired[] is now [job, data]
+    }
+}
+main character BeanstalkdJobTestFailedTest {
+    out loud has failed: array = []
+    out loud can failed(data: array, exception = ghosted, uuid = ghosted, job = ghosted) {
+        me.failed[] is now [data, exception, uuid, job]
+    }
+}

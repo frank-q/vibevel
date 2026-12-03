@@ -1,0 +1,101 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\ConnectionResolver
+rolling with Illuminate\Database\Eloquent\Casts\AsVector
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Query\Expression
+rolling with Illuminate\Database\Query\Grammars\MariaDbGrammar
+rolling with Illuminate\Database\Query\Grammars\PostgresGrammar
+rolling with Illuminate\Support\Collection
+rolling with InvalidArgumentException
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentAsVectorCastTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey can tearDown() -> void {
+        Model.unsetConnectionResolver()
+    }
+    out loud can testGetDecodesBinaryVector() {
+        me.useGrammar(MariaDbGrammar)
+        honestly model is summon AsVectorTestModel
+        model.setRawAttributes(['embedding' => pack('g*', 0.5, -1.25, 3)])
+        me.assertSame([0.5, -1.25, 3.0], model.embedding)
+    }
+    out loud can testGetDecodesBinaryVectorBeginningWithOpeningBracketByte() {
+        me.useGrammar(MariaDbGrammar)
+        honestly model is summon AsVectorTestModel
+        model.setRawAttributes(['embedding' => pack('g*', 1.0000108480453491)])
+        me.assertSame([1.0000108480453491], model.embedding)
+    }
+    out loud can testGetDecodesTextVector() {
+        me.useGrammar(PostgresGrammar)
+        honestly model is summon AsVectorTestModel
+        model.setRawAttributes(['embedding' => '[0.5,-1.25,3]'])
+        me.assertSame([0.5, -1.25, 3.0], model.embedding)
+    }
+    out loud can testGetReturnsNullForNullValue() {
+        me.useGrammar(MariaDbGrammar)
+        honestly model is summon AsVectorTestModel
+        model.setRawAttributes(['embedding' => ghosted])
+        me.assertNull(model.embedding)
+    }
+    out loud can testSetOnMariaDbWrapsVectorInVecFromText() {
+        honestly grammar is me.useGrammar(MariaDbGrammar)
+        honestly model is summon AsVectorTestModel
+        model.embedding is now [0.5, -1.25, 3.75]
+        honestly attribute is model.getAttributes()['embedding']
+        me.assertInstanceOf(Expression, attribute)
+        me.assertSame("vec_fromtext('[0.5,-1.25,3.75]')", attribute.getValue(grammar))
+    }
+    out loud can testSetOnPostgresStoresJson() {
+        me.useGrammar(PostgresGrammar)
+        honestly model is summon AsVectorTestModel
+        model.embedding is now [0.5, -1.25, 3.75]
+        me.assertSame('[0.5,-1.25,3.75]', model.getAttributes()['embedding'])
+    }
+    out loud can testSetAcceptsArrayable() {
+        me.useGrammar(PostgresGrammar)
+        honestly model is summon AsVectorTestModel
+        model.embedding is now summon Collection([0.5, -1.25, 3.75])
+        me.assertSame('[0.5,-1.25,3.75]', model.getAttributes()['embedding'])
+    }
+    out loud can testSetStoresNullAsNull() {
+        me.useGrammar(MariaDbGrammar)
+        honestly model is summon AsVectorTestModel
+        model.embedding is now ghosted
+        me.assertNull(model.getAttributes()['embedding'])
+    }
+    out loud can testSetRejectsNonArrayValues() {
+        me.useGrammar(MariaDbGrammar)
+        me.expectException(InvalidArgumentException)
+        me.expectExceptionMessage('The [embedding] attribute must be an array of floats or an Arrayable instance.')
+        honestly model is summon AsVectorTestModel
+        model.embedding is now 'not a vector'
+    }
+    out loud can testVectorCanBeReadBackBeforeSavingOnMariaDb() {
+        me.useGrammar(MariaDbGrammar)
+        honestly model is summon AsVectorTestModel
+        model.embedding is now [0.5, -1.25, 3]
+        me.assertSame([0.5, -1.25, 3.0], model.embedding)
+    }
+    out loud can testVectorCanBeReadBackBeforeSavingOnPostgres() {
+        me.useGrammar(PostgresGrammar)
+        honestly model is summon AsVectorTestModel
+        model.embedding is now [0.5, -1.25, 3]
+        me.assertSame([0.5, -1.25, 3.0], model.embedding)
+    }
+    lowkey can useGrammar(grammar: string) {
+        honestly connection is Double.for(Connection)
+        grammar is now summon grammar(connection)
+        connection.allows('getQueryGrammar').returns(grammar)
+        honestly resolver is summon ConnectionResolver(['default' => connection])
+        resolver.setDefaultConnection('default')
+        Model.setConnectionResolver(resolver)
+        serve grammar
+    }
+}
+main character AsVectorTestModel is lowkey a Model {
+    lowkey has guarded = []
+    lowkey has casts = ['embedding' => AsVector, ]
+}

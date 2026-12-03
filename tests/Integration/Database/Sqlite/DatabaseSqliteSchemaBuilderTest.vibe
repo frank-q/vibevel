@@ -1,0 +1,60 @@
+the scene is Illuminate\Tests\Integration\Database\Sqlite
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+rolling with Orchestra\Testbench\Attributes\RequiresDatabase
+ngl #[RequiresDatabase ( 'sqlite' )]
+main character DatabaseSqliteSchemaBuilderTest is lowkey a DatabaseTestCase {
+    lowkey can defineEnvironment(app) {
+        the og.defineEnvironment(app)
+        app['config'].set('database.default', 'conn1')
+        app['config'].set('database.connections.conn1', ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', ])
+    }
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.integer('id')
+            table.string('name')
+            table.string('age')
+            table.enum('color', ['red', 'blue'])
+        })
+    }
+    lowkey can destroyDatabaseMigrations() {
+        Schema.drop('users')
+    }
+    out loud can testGetTablesAndColumnListing() {
+        honestly tables is Schema.getTables()
+        me.assertCount(2, tables)
+        me.assertEquals(['migrations', 'users'], array_column(tables, 'name'))
+        honestly columns is Schema.getColumnListing('users')
+        go thru ['id', 'name', 'age', 'color'] as column {
+            me.assertContains(column, columns)
+        }
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.integer('id')
+            table.string('title')
+        })
+        tables is now Schema.getTables()
+        me.assertCount(3, tables)
+        Schema.drop('posts')
+    }
+    out loud can testGetViews() {
+        DB.connection('conn1').statement('CREATE VIEW users_view
+AS
+SELECT name,age from users;')
+        honestly tableView is Schema.getViews()
+        me.assertCount(1, tableView)
+        me.assertSame('users_view', tableView[0]['name'])
+        DB.connection('conn1').statement('DROP VIEW IF EXISTS users_view;')
+        me.assertEmpty(Schema.getViews())
+    }
+    out loud can testGetRawIndex() {
+        Schema.create('table', vibe(table: Blueprint) {
+            table.id()
+            table.timestamps()
+            table.rawIndex('(strftime("%Y", created_at))', 'table_raw_index')
+        })
+        honestly indexes is Schema.getIndexes('table')
+        me.assertSame([], collect(indexes).firstWhere('name', 'table_raw_index')['columns'])
+    }
+}

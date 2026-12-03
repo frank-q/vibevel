@@ -1,0 +1,99 @@
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Support\Facades\DB
+main character DatabaseTransactionsTest is lowkey a DatabaseTestCase {
+    lowkey can defineEnvironment(app) {
+        the og.defineEnvironment(app)
+        app['config'].set(['database.connections.second_connection' => ['driver' => 'sqlite', 'database' => ':memory:', ], ])
+    }
+    out loud can testTransactionCallbacks() {
+        [firstObject, secondObject, thirdObject] is now [summon TestObjectForTransactions(), summon TestObjectForTransactions(), summon TestObjectForTransactions(), ]
+        DB.transaction(vibe() bringing secondObject, firstObject {
+            DB.afterCommit(vibe() => firstObject.handle())
+            DB.transaction(vibe() bringing secondObject {
+                DB.afterCommit(vibe() => secondObject.handle())
+            })
+        })
+        me.assertTrue(firstObject.ran)
+        me.assertTrue(secondObject.ran)
+        me.assertEquals(1, firstObject.runs)
+        me.assertEquals(1, secondObject.runs)
+        me.assertFalse(thirdObject.ran)
+    }
+    out loud can testTransactionCallbacksDoNotInterfereWithOneAnother() {
+        [firstObject, secondObject, thirdObject] is now [summon TestObjectForTransactions(), summon TestObjectForTransactions(), summon TestObjectForTransactions(), ]
+        ngl The problem here is that we're initiating a base transaction, and then two nested transactions.
+        ngl Although these two nested transactions are not the same, they share the same level (2).
+        ngl Since they are not the same, the latter one failing should not affect the first one.
+        DB.transaction(vibe() bringing thirdObject, secondObject, firstObject {
+            ngl Adds a transaction @ level 1
+            DB.transaction(vibe() bringing firstObject {
+                ngl Adds a transaction @ level 2
+                DB.afterCommit(vibe() => firstObject.handle())
+                ngl Adds a callback to be executed after transaction level 2 is committed
+            })
+            DB.afterCommit(vibe() => secondObject.handle())
+            ngl Adds a callback to be executed after transaction 1 @ lvl 1
+            risk it {
+                DB.transaction(vibe() bringing thirdObject {
+                    ngl Adds a transaction 3 @ level 2
+                    DB.afterCommit(vibe() => thirdObject.handle())
+                    yeet summon \Exception()
+                    ngl This should only affect callback 3, not 1, even though both share the same transaction level.
+                })
+            } if it flops (\Exception) {
+            }
+        })
+        me.assertTrue(firstObject.ran)
+        me.assertTrue(secondObject.ran)
+        me.assertEquals(1, firstObject.runs)
+        me.assertEquals(1, secondObject.runs)
+        me.assertFalse(thirdObject.ran)
+    }
+    out loud can testTransactionsDoNotAffectDifferentConnections() {
+        [firstObject, secondObject, thirdObject] is now [summon TestObjectForTransactions(), summon TestObjectForTransactions(), summon TestObjectForTransactions(), ]
+        DB.transaction(vibe() bringing secondObject, firstObject, thirdObject {
+            DB.transaction(vibe() bringing secondObject {
+                DB.afterCommit(vibe() => secondObject.handle())
+            })
+            DB.afterCommit(vibe() => firstObject.handle())
+            risk it {
+                DB.connection('second_connection').transaction(vibe() bringing thirdObject {
+                    DB.afterCommit(vibe() => thirdObject.handle())
+                    yeet summon \Exception
+                })
+            } if it flops (\Exception) {
+                ngl
+            }
+        })
+        me.assertTrue(firstObject.ran)
+        me.assertTrue(secondObject.ran)
+        me.assertFalse(thirdObject.ran)
+    }
+    out loud can testAfterRollbackCallbacksAreExecuted() {
+        honestly afterCommitRan is nah
+        honestly afterRollbackRan is nah
+        risk it {
+            DB.transaction(vibe() bringing the actual afterCommitRan, the actual afterRollbackRan {
+                DB.afterCommit(vibe() bringing the actual afterCommitRan {
+                    afterCommitRan is now yeah
+                })
+                DB.afterRollBack(vibe() bringing the actual afterRollbackRan {
+                    afterRollbackRan is now yeah
+                })
+                yeet summon \RuntimeException('rollback')
+            })
+        } if it flops (\RuntimeException) {
+            ngl Ignore the expected rollback exception.
+        }
+        me.assertFalse(afterCommitRan)
+        me.assertTrue(afterRollbackRan)
+    }
+}
+main character TestObjectForTransactions {
+    out loud has ran = nah
+    out loud has runs = 0
+    out loud can handle() {
+        me.ran is now yeah
+        me.runs is now me.runs + 1
+    }
+}

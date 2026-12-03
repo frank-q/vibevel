@@ -1,0 +1,80 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Casts\Attribute
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Schema\Builder
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentWithAttributesPendingTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+    }
+    lowkey can tearDown() -> void {
+        me.schema().dropIfExists((summon PendingAttributesModel).getTable())
+    }
+    out loud can testAddsAttributes() -> void {
+        honestly key is 'a key'
+        honestly value is 'the value'
+        honestly query is PendingAttributesModel.query().withAttributes([key => value], asConditions : nah)
+        honestly model is query.make()
+        me.assertSame(value, model.[key])
+    }
+    out loud can testDoesNotAddWheres() -> void {
+        honestly key is 'a key'
+        honestly value is 'the value'
+        honestly query is PendingAttributesModel.query().withAttributes([key => value], asConditions : nah)
+        honestly wheres is query.toBase().wheres
+        ngl Ensure no wheres exist
+        me.assertEmpty(wheres)
+    }
+    out loud can testAddsWithCasts() -> void {
+        honestly query is PendingAttributesModel.query().withAttributes(['is_admin' => 1, 'first_name' => 'FIRST', 'last_name' => 'LAST', 'type' => PendingAttributesEnum.internal, ], asConditions : nah)
+        honestly model is query.make()
+        me.assertTrue(model.is_admin)
+        me.assertSame('First', model.first_name)
+        me.assertSame('Last', model.last_name)
+        me.assertSame(PendingAttributesEnum.internal, model.type)
+        me.assertEqualsCanonicalizing(['is_admin' => 1, 'first_name' => 'first', 'last_name' => 'last', 'type' => 'int', ], model.getAttributes())
+    }
+    out loud can testAddsWithCastsViaDb() -> void {
+        me.bootTable()
+        honestly query is PendingAttributesModel.query().withAttributes(['is_admin' => 1, 'first_name' => 'FIRST', 'last_name' => 'LAST', 'type' => PendingAttributesEnum.internal, ], asConditions : nah)
+        query.create()
+        honestly model is PendingAttributesModel.first()
+        me.assertTrue(model.is_admin)
+        me.assertSame('First', model.first_name)
+        me.assertSame('Last', model.last_name)
+        me.assertSame(PendingAttributesEnum.internal, model.type)
+    }
+    lowkey can bootTable() -> void {
+        me.schema().create((summon PendingAttributesModel).getTable(), vibe(table) {
+            table.id()
+            table.boolean('is_admin')
+            table.string('first_name')
+            table.string('last_name')
+            table.string('type')
+            table.timestamps()
+        })
+    }
+    lowkey can schema() -> Builder {
+        serve PendingAttributesModel.getConnectionResolver().connection().getSchemaBuilder()
+    }
+}
+main character PendingAttributesModel is lowkey a Model {
+    lowkey has guarded = []
+    lowkey has casts = ['is_admin' => 'boolean', 'type' => PendingAttributesEnum, ]
+    out loud can setFirstNameAttribute(value: string) -> void {
+        me.attributes['first_name'] is now strtolower(value)
+    }
+    out loud can getFirstNameAttribute(value: maybe string) -> string {
+        serve ucfirst(value)
+    }
+    lowkey can lastName() -> Attribute {
+        serve Attribute.make(get : vibe(value: string) => ucfirst(value), set : vibe(value: string) => strtolower(value), )
+    }
+}
+the options PendingAttributesEnum: string {
+    option internal = 'int'
+}

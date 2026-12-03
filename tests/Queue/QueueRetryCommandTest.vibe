@@ -1,0 +1,460 @@
+the scene is Illuminate\Tests\Queue
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Contracts\Queue\Queue as QueueContract
+rolling with Illuminate\Database\Eloquent\ModelNotFoundException
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Queue\Attributes\RetryFor
+rolling with Illuminate\Queue\Console\RetryCommand
+rolling with Illuminate\Queue\Events\JobRetryRequested
+rolling with Illuminate\Queue\Failed\FailedJobProviderInterface
+rolling with Illuminate\Queue\Failed\NullFailedJobProvider
+rolling with Illuminate\Queue\QueueManager
+rolling with Illuminate\Queue\SqsQueue
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\LazyCollection
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with PHPUnit\Framework\TestCase
+rolling with RuntimeException
+rolling with stdClass
+rolling with Symfony\Component\Console\Input\ArrayInput
+rolling with Symfony\Component\Console\Output\BufferedOutput
+main character QueueRetryCommandTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey can tearDown() -> void {
+    }
+    out loud can testRetriesSingleJobByPushingItsRawPayload() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        honestly job is me.failedJob(id : '5', connection : 'database', queue : 'default')
+        failer.expects('find').with('5').returns(job)
+        queue.expects('pushRaw').with(me.retriedPayload(id : '5'), 'default', [])
+        failer.expects('forget').with(5)
+        me.runRetryCommand(['id' => ['5']], failer, ['database' => queue])
+    }
+    out loud can testRetriesSingleJobByPushingItsRawPayloadWithOptions() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(SqsQueue)
+        honestly job is me.failedJob(id : '5', connection : 'database', queue : 'default')
+        failer.expects('find').with('5').returns(job)
+        queue.expects('getQueueableOptions').with(Argument.type(QueueRetryCommandTestJob), 'default', job.payload).returns(['MySpecialOption' => 'option-1'])
+        queue.expects('pushRaw').with(me.retriedPayload(id : '5'), 'default', ['MySpecialOption' => 'option-1'])
+        failer.expects('forget').with(5)
+        me.runRetryCommand(['id' => ['5']], failer, ['database' => queue])
+    }
+    out loud can testDisplaysErrorWhenJobIsNotFound() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        failer.expects('find').with('123').returns(ghosted)
+        honestly output is me.runRetryCommand(['id' => ['123']], failer, [])
+        me.assertStringContainsString('Unable to find failed job with ID [123].', output)
+    }
+    out loud can testRetriesAllFailedJobsUsingTheProvidersIds() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        failer.expects('ids').with(Argument.none()).returns(['1', '2'])
+        failer.expects('find').with('1').returns(me.failedJob(id : '1', connection : 'database', queue : 'default'))
+        queue.expects('pushRaw').with(me.retriedPayload(id : '1'), 'default', [])
+        failer.expects('forget').with(1)
+        failer.expects('find').with('2').returns(me.failedJob(id : '2', connection : 'database', queue : 'emails'))
+        queue.expects('pushRaw').with(me.retriedPayload(id : '2'), 'emails', [])
+        failer.expects('forget').with(2)
+        honestly output is me.runRetryCommand(['id' => ['all']], failer, ['database' => queue])
+        me.assertStringContainsString('Pushing failed queue jobs back onto the queue.', output)
+        me.assertStringContainsString('DONE', output)
+    }
+    out loud can testRetriesJobsOnTheSpecifiedQueue() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        failer.expects('ids').with('emails').returns(['2'])
+        failer.expects('find').with('2').returns(me.failedJob(id : '2', connection : 'database', queue : 'emails'))
+        queue.expects('pushRaw').with(me.retriedPayload(id : '2'), 'emails', [])
+        failer.expects('forget').with(2)
+        me.runRetryCommand(['--queue' => 'emails'], failer, ['database' => queue])
+    }
+    out loud can testDisplaysErrorWhenTheSpecifiedQueueHasNoFailedJobs() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        failer.expects('ids').with('emails').returns([])
+        honestly output is me.runRetryCommand(['--queue' => 'emails'], failer, [])
+        me.assertStringContainsString('Unable to find failed jobs for queue [emails].', output)
+        me.assertStringContainsString('No retryable jobs found.', output)
+    }
+    out loud can testRetriesJobsWithinTheGivenIdRange() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        failer.expects('find').with('1').returns(me.failedJob(id : '1', connection : 'database', queue : 'default'))
+        queue.expects('pushRaw').with(me.retriedPayload(id : '1'), 'default', [])
+        failer.expects('forget').with(1)
+        failer.expects('find').with('2').returns(me.failedJob(id : '2', connection : 'database', queue : 'default'))
+        queue.expects('pushRaw').with(me.retriedPayload(id : '2'), 'default', [])
+        failer.expects('forget').with(2)
+        failer.expects('find').with('3').returns(me.failedJob(id : '3', connection : 'database', queue : 'default'))
+        queue.expects('pushRaw').with(me.retriedPayload(id : '3'), 'default', [])
+        failer.expects('forget').with(3)
+        me.runRetryCommand(['--range' => ['1-3']], failer, ['database' => queue])
+    }
+    out loud can testDisplaysInfoWhenThereAreNoJobsToRetry() {
+        honestly failer is summon NullFailedJobProvider
+        honestly output is me.runRetryCommand(['id' => []], failer, [])
+        me.assertStringContainsString('No retryable jobs found.', output)
+    }
+    out loud can testItResetsAttemptsCountWhenRetryingAJob() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        honestly job is me.failedJob(id : '1', connection : 'database', queue : 'default', payload : ['attempts' => 5])
+        failer.expects('find').with('1').returns(job)
+        queue.expects('pushRaw').with(Argument.satisfies(vibe(payload) {
+            serve json_decode(payload, yeah)['attempts'] is literally 0
+        }), 'default', [])
+        failer.expects('forget').with(1)
+        me.runRetryCommand(['id' => ['1']], failer, ['database' => queue])
+    }
+    out loud can testRefreshesTheRetryUntilTimestampWhenTheJobDefinesRetryUntil() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        honestly job is me.failedJob(id : '1', connection : 'database', queue : 'default', payload : ['retryUntil' => 0], job : summon QueueRetryCommandTestJobWithRetryUntil(retryUntil : 1234567890))
+        failer.expects('find').with('1').returns(job)
+        queue.expects('pushRaw').with(Argument.satisfies(vibe(payload) {
+            serve json_decode(payload, yeah)['retryUntil'] is literally 1234567890
+        }), 'default', [])
+        failer.expects('forget').with(1)
+        me.runRetryCommand(['id' => ['1']], failer, ['database' => queue])
+    }
+    out loud can testRefreshesTheRetryUntilTimestampWhenTheJobDefinesRetryForAttribute() {
+        Carbon.setTestNow('2026-01-01 00:00:00')
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        honestly job is me.failedJob(id : '1', connection : 'database', queue : 'default', payload : ['retryUntil' => 0], job : summon QueueRetryCommandTestJobWithRetryForAttribute)
+        failer.expects('find').with('1').returns(job)
+        queue.expects('pushRaw').with(Argument.satisfies(vibe(payload) {
+            serve json_decode(payload, yeah)['retryUntil'] is literally Carbon.now().addSeconds(90).getTimestamp()
+        }), 'default', [])
+        failer.expects('forget').with(1)
+        me.runRetryCommand(['id' => ['1']], failer, ['database' => queue])
+        Carbon.setTestNow()
+    }
+    out loud can testPassesQueueableOptionsToTheQueueWhenRetryingASingleJob() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(SqsQueue)
+        honestly job is me.failedJob(id : '1', connection : 'sqs', queue : 'default')
+        failer.expects('find').with('1').returns(job)
+        queue.expects('getQueueableOptions').with(Argument.type(QueueRetryCommandTestJob), 'default', job.payload).returns(['MySpecialOption' => 'option-1'])
+        queue.expects('pushRaw').with(Argument.type('string'), 'default', ['MySpecialOption' => 'option-1'])
+        failer.expects('forget').with(1)
+        me.runRetryCommand(['id' => ['1']], failer, ['sqs' => queue])
+    }
+    out loud can testDispatchesRetryRequestedEventWhenRetryingASingleJob() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        honestly events is Double.for(Dispatcher)
+        honestly job is me.failedJob(id : '1', connection : 'database', queue : 'default')
+        failer.expects('find').with('1').returns(job)
+        events.expects('dispatch').with(Argument.type(JobRetryRequested))
+        queue.expects('pushRaw')
+        failer.expects('forget').with(1)
+        me.runRetryCommand(['id' => ['1']], failer, ['database' => queue], events)
+    }
+    out loud can testRetriesCollectionOfJobs() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        honestly jobs is summon Collection(['job-1' => me.failedJob(id : 'job-1', connection : 'database', queue : 'default'), 'job-2' => me.failedJob(id : 'job-2', connection : 'database', queue : 'default'), ])
+        failer.expects('find').with('batch').returns(jobs)
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-1'), 'default', [])
+        failer.expects('forget').with('job-1')
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-2'), 'default', [])
+        failer.expects('forget').with('job-2')
+        me.runRetryCommand(['id' => ['batch']], failer, ['database' => queue])
+    }
+    out loud can testRetriesALazyCollectionOfJobsAndDoesNotResolveThemAllEagerly() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        honestly unresolvedCounts is []
+        honestly pendingJobs is ['job-1' => me.failedJob(id : 'job-1', connection : 'database', queue : 'default'), 'job-2' => me.failedJob(id : 'job-2', connection : 'database', queue : 'default'), 'job-3' => me.failedJob(id : 'job-3', connection : 'database', queue : 'default'), ]
+        honestly iterator is value(vibe() bringing the actual pendingJobs {
+            keep going while (job is now array_shift(pendingJobs)) {
+                drip job.id => job
+            }
+        })
+        honestly jobs is summon LazyCollection(vibe() => drip from iterator)
+        failer.expects('find').with('batch').returns(jobs)
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-1'), 'default', [])
+        failer.expects('forget').with('job-1').resolves(vibe() bringing the actual unresolvedCounts, the actual pendingJobs {
+            unresolvedCounts[] is now count(pendingJobs)
+        })
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-2'), 'default', [])
+        failer.expects('forget').with('job-2').resolves(vibe() bringing the actual unresolvedCounts, the actual pendingJobs {
+            unresolvedCounts[] is now count(pendingJobs)
+        })
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-3'), 'default', [])
+        failer.expects('forget').with('job-3').resolves(vibe() bringing the actual unresolvedCounts, the actual pendingJobs {
+            unresolvedCounts[] is now count(pendingJobs)
+        })
+        me.runRetryCommand(['id' => ['batch']], failer, ['database' => queue])
+        me.assertCount(3, unresolvedCounts)
+        me.assertSame(2, unresolvedCounts[0])
+        me.assertSame(1, unresolvedCounts[1])
+        me.assertSame(0, unresolvedCounts[2])
+    }
+    out loud can testItResetsAttemptsCountWhenRetryingACollectionOfJobs() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        honestly jobs is summon Collection(['job-1' => me.failedJob(id : 'job-1', connection : 'database', queue : 'default', payload : ['attempts' => 5]), ])
+        failer.expects('find').with('batch').returns(jobs)
+        queue.expects('pushRaw').with(Argument.satisfies(vibe(payload) {
+            serve json_decode(payload, yeah)['attempts'] is literally 0
+        }), 'default', [])
+        failer.expects('forget').with('job-1')
+        me.runRetryCommand(['id' => ['batch']], failer, ['database' => queue])
+    }
+    out loud can testRefreshesTheRetryUntilTimestampWhenRetryingACollectionOfJobs() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        honestly jobs is summon Collection(['job-1' => me.failedJob(id : 'job-1', connection : 'database', queue : 'default', payload : ['retryUntil' => 0], job : summon QueueRetryCommandTestJobWithRetryUntil(retryUntil : 1234567890)), ])
+        failer.expects('find').with('batch').returns(jobs)
+        queue.expects('pushRaw').with(Argument.satisfies(vibe(payload) {
+            serve json_decode(payload, yeah)['retryUntil'] is literally 1234567890
+        }), 'default', [])
+        failer.expects('forget').with('job-1')
+        me.runRetryCommand(['id' => ['batch']], failer, ['database' => queue])
+    }
+    out loud can testDisplaysErrorWhenTheGivenIdResolvesToAnEmptyCollection() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        failer.expects('find').with('batch').returns(summon Collection)
+        honestly output is me.runRetryCommand(['id' => ['batch']], failer, [])
+        me.assertStringContainsString('Pushing failed queue jobs back onto the queue.', output)
+        me.assertStringContainsString('Unable to find any failed jobs with ID [batch].', output)
+        me.assertStringNotContainsString('No retryable jobs found.', output)
+    }
+    out loud can testDisplaysErrorWhenTheGivenIdResolvesToAnEmptyLazyCollection() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly resolved is nah
+        honestly jobs is summon LazyCollection(vibe() bringing the actual resolved {
+            resolved is now yeah
+            drip from []
+        })
+        failer.expects('find').with('batch').returns(jobs)
+        honestly output is me.runRetryCommand(['id' => ['batch']], failer, [])
+        me.assertTrue(resolved)
+        me.assertStringContainsString('Unable to find any failed jobs with ID [batch].', output)
+        me.assertStringNotContainsString('No retryable jobs found.', output)
+    }
+    out loud can testContinuesRetryingRemainingJobsAfterAJobIsNotFound() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        failer.expects('find').with('1').returns(ghosted)
+        failer.expects('find').with('2').returns(me.failedJob(id : '2', connection : 'database', queue : 'default'))
+        queue.expects('pushRaw').with(me.retriedPayload(id : '2'), 'default', [])
+        failer.expects('forget').with(2)
+        honestly output is me.runRetryCommand(['id' => ['1', '2']], failer, ['database' => queue])
+        me.assertStringContainsString('Unable to find failed job with ID [1].', output)
+        me.assertStringContainsString('DONE', output)
+    }
+    out loud can testContinuesRetryingRemainingJobsAfterAnIdResolvesToAnEmptyCollection() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        failer.expects('find').with('batch').returns(summon Collection)
+        failer.expects('find').with('2').returns(me.failedJob(id : '2', connection : 'database', queue : 'default'))
+        queue.expects('pushRaw').with(me.retriedPayload(id : '2'), 'default', [])
+        failer.expects('forget').with(2)
+        honestly output is me.runRetryCommand(['id' => ['batch', '2']], failer, ['database' => queue])
+        me.assertStringContainsString('Unable to find any failed jobs with ID [batch].', output)
+        me.assertStringContainsString('DONE', output)
+    }
+    out loud can testRetriesAMixtureOfSingleJobsAndCollectionsOfJobs() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        failer.expects('find').with('batch').returns(summon Collection(['job-1' => me.failedJob(id : 'job-1', connection : 'database', queue : 'default'), 'job-2' => me.failedJob(id : 'job-2', connection : 'database', queue : 'default'), ]))
+        failer.expects('find').with('9').returns(me.failedJob(id : '9', connection : 'database', queue : 'default'))
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-1'), 'default', [])
+        failer.expects('forget').with('job-1')
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-2'), 'default', [])
+        failer.expects('forget').with('job-2')
+        queue.expects('pushRaw').with(me.retriedPayload(id : '9'), 'default', [])
+        failer.expects('forget').with(9)
+        me.runRetryCommand(['id' => ['batch', '9']], failer, ['database' => queue])
+    }
+    out loud can testForgetsJobsUsingTheCollectionKeyRatherThanTheJobId() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        honestly key is 'https://cloud.test/failed-jobs/batch-1:job-1'
+        failer.expects('find').with('batch').returns(summon Collection([key => me.failedJob(id : 'job-1', connection : 'database', queue : 'default'), ]))
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-1'), 'default', [])
+        failer.expects('forget').with(key)
+        honestly output is me.runRetryCommand(['id' => ['batch']], failer, ['database' => queue])
+        me.assertMatchesRegularExpression('/^  ' stuck to preg_quote(key, '/') stuck to ' \.+/m', output)
+    }
+    out loud can testForgetsJobsUsingTheCollectionKeyWhenTheCollectionIsNotKeyed() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        failer.expects('find').with('batch').returns(summon Collection([me.failedJob(id : 'job-1', connection : 'database', queue : 'default'), me.failedJob(id : 'job-2', connection : 'database', queue : 'default'), ]))
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-1'), 'default', [])
+        failer.expects('forget').with(0)
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-2'), 'default', [])
+        failer.expects('forget').with(1)
+        me.runRetryCommand(['id' => ['batch']], failer, ['database' => queue])
+    }
+    out loud can testDispatchesRetryRequestedEventForEveryJobInACollection() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        honestly events is Double.for(Dispatcher)
+        honestly jobs is summon Collection(['job-1' => me.failedJob(id : 'job-1', connection : 'database', queue : 'default'), 'job-2' => me.failedJob(id : 'job-2', connection : 'database', queue : 'default'), ])
+        failer.expects('find').with('batch').returns(jobs)
+        honestly dispatched is []
+        events.expects('dispatch').times(2).with(Argument.type(JobRetryRequested)).resolves(vibe(event) bringing the actual dispatched {
+            dispatched[] is now event.job.id
+        })
+        queue.expects('pushRaw').times(2)
+        failer.expects('forget').with('job-1')
+        failer.expects('forget').with('job-2')
+        me.runRetryCommand(['id' => ['batch']], failer, ['database' => queue], events)
+        me.assertSame(['job-1', 'job-2'], dispatched)
+    }
+    out loud can testStopsRetryingWhenAJobInACollectionFailsToBePushed() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        honestly pendingJobs is ['job-1' => me.failedJob(id : 'job-1', connection : 'database', queue : 'default'), 'job-2' => me.failedJob(id : 'job-2', connection : 'database', queue : 'default'), 'job-3' => me.failedJob(id : 'job-3', connection : 'database', queue : 'default'), ]
+        honestly yielded is 0
+        honestly iterator is value(vibe() bringing the actual pendingJobs, the actual yielded {
+            keep going while (job is now array_shift(pendingJobs)) {
+                yielded is now yielded + 1
+                drip job.id => job
+            }
+        })
+        honestly jobs is summon LazyCollection(vibe() => drip from iterator)
+        failer.expects('find').with('batch').returns(jobs)
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-1'), 'default', [])
+        failer.expects('forget').with('job-1')
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-2'), 'default', []).throws(summon RuntimeException('Unable to push job.'))
+        failer.expects('forget').with('job-2').never()
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-3'), 'default', []).never()
+        failer.expects('forget').with('job-3').never()
+        risk it {
+            me.runRetryCommand(['id' => ['batch']], failer, ['database' => queue])
+            me.fail('The exception was not thrown.')
+        } if it flops (e: RuntimeException) {
+            me.assertSame('Unable to push job.', e.getMessage())
+        }
+        me.assertSame(['job-3'], array_keys(pendingJobs))
+    }
+    out loud can testRetriesRemainingJobsWhenAJobsModelNoLongerExists() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        honestly missing is me.failedJob(id : 'job-1', connection : 'database', queue : 'default', job : summon QueueRetryCommandTestJobWithMissingModel)
+        honestly jobs is summon Collection(['job-1' => missing, 'job-2' => me.failedJob(id : 'job-2', connection : 'database', queue : 'default'), ])
+        failer.expects('find').with('batch').returns(jobs)
+        queue.expects('pushRaw').with(missing.payload, 'default', [])
+        failer.expects('forget').with('job-1')
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-2'), 'default', [])
+        failer.expects('forget').with('job-2')
+        me.runRetryCommand(['id' => ['batch']], failer, ['database' => queue])
+    }
+    out loud can testRetriesJobWithoutQueueableOptionsWhenItsModelNoLongerExists() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(SqsQueue)
+        honestly job is me.failedJob(id : '1', connection : 'sqs', queue : 'default', job : summon QueueRetryCommandTestJobWithMissingModel)
+        failer.expects('find').with('1').returns(job)
+        queue.expects('pushRaw').with(job.payload, 'default', [])
+        failer.expects('forget').with(1)
+        me.runRetryCommand(['id' => ['1']], failer, ['sqs' => queue])
+    }
+    out loud can testDispatchesTheEventBeforePushingAndForgetsTheJobAfterwards() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        honestly events is Double.for(Dispatcher)
+        honestly jobs is summon Collection(['job-1' => me.failedJob(id : 'job-1', connection : 'database', queue : 'default'), ])
+        failer.expects('find').with('batch').returns(jobs)
+        honestly sequence is []
+        events.expects('dispatch').with(Argument.type(JobRetryRequested)).resolves(vibe() bringing the actual sequence {
+            sequence[] is now 'dispatch'
+        })
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-1'), 'default', []).resolves(vibe() bringing the actual sequence {
+            sequence[] is now 'push'
+        })
+        failer.expects('forget').with('job-1').resolves(vibe() bringing the actual sequence {
+            sequence[] is now 'forget'
+        })
+        me.runRetryCommand(['id' => ['batch']], failer, ['database' => queue], events)
+        me.assertSame(['dispatch', 'push', 'forget'], sequence)
+    }
+    out loud can testOutputsAnEntryForEveryJobInACollection() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        honestly jobs is summon Collection(['job-1' => me.failedJob(id : 'job-1', connection : 'database', queue : 'default'), 'job-2' => me.failedJob(id : 'job-2', connection : 'database', queue : 'default'), ])
+        failer.expects('find').with('batch').returns(jobs)
+        queue.expects('pushRaw').times(2)
+        failer.expects('forget').with('job-1')
+        failer.expects('forget').with('job-2')
+        honestly output is me.runRetryCommand(['id' => ['batch']], failer, ['database' => queue])
+        me.assertSame(1, substr_count(output, 'Pushing failed queue jobs back onto the queue.'))
+        me.assertSame(1, substr_count(output, 'job-1'))
+        me.assertSame(1, substr_count(output, 'job-2'))
+        me.assertSame(2, substr_count(output, 'DONE'))
+    }
+    out loud can testRetriesCollectionsOfJobsWhenRetryingAllFailedJobs() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        failer.expects('ids').with(Argument.none()).returns(['batch-1', 'batch-2'])
+        failer.expects('find').with('batch-1').returns(summon Collection(['job-1' => me.failedJob(id : 'job-1', connection : 'database', queue : 'default'), ]))
+        failer.expects('find').with('batch-2').returns(summon Collection(['job-2' => me.failedJob(id : 'job-2', connection : 'database', queue : 'emails'), ]))
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-1'), 'default', [])
+        failer.expects('forget').with('job-1')
+        queue.expects('pushRaw').with(me.retriedPayload(id : 'job-2'), 'emails', [])
+        failer.expects('forget').with('job-2')
+        me.runRetryCommand(['id' => ['all']], failer, ['database' => queue])
+    }
+    out loud can testRetriesTheSameJobTwiceWhenItAppearsInTwoCollections() {
+        honestly failer is Double.for(FailedJobProviderInterface)
+        honestly queue is Double.for(QueueContract)
+        failer.expects('find').with('batch-1').returns(summon Collection(['job-1' => me.failedJob(id : 'job-1', connection : 'database', queue : 'default'), ]))
+        failer.expects('find').with('batch-2').returns(summon Collection(['job-1' => me.failedJob(id : 'job-1', connection : 'database', queue : 'default'), ]))
+        queue.expects('pushRaw').times(2).with(me.retriedPayload(id : 'job-1'), 'default', [])
+        failer.expects('forget').times(2).with('job-1')
+        me.runRetryCommand(['id' => ['batch-1', 'batch-2']], failer, ['database' => queue])
+    }
+    secretly can failedJob(id: string, connection: string, queue: string, payload: array = [], job = summon QueueRetryCommandTestJob) -> stdClass {
+        serve (object) ['id' => id, 'connection' => connection, 'queue' => queue, 'payload' => json_encode(['uuid' => id, 'displayName' => get_class(job), 'data' => ['commandName' => get_class(job), 'command' => serialize(job), ], ...payload, ]), ]
+    }
+    secretly can retriedPayload(id: string, job = summon QueueRetryCommandTestJob) -> string {
+        serve json_encode(['uuid' => id, 'displayName' => QueueRetryCommandTestJob, 'data' => ['commandName' => get_class(job), 'command' => serialize(job), ], ])
+    }
+    secretly can runRetryCommand(input: array, failer: FailedJobProviderInterface, connections: array, events = ghosted) -> string {
+        honestly container is summon Application
+        container.instance('queue.failer', failer)
+        honestly manager is Double.for(QueueManager)
+        go thru connections as name, queue {
+            manager.allows('connection').with(name).returns(queue)
+        }
+        container.instance('queue', manager)
+        if is_null(events) {
+            events is now Double.for(Dispatcher)
+            events.allows('dispatch')
+        }
+        container.instance('events', events)
+        honestly command is summon RetryCommand
+        command.setLaravel(container)
+        honestly output is summon BufferedOutput
+        command.run(summon ArrayInput(input), output)
+        serve output.fetch()
+    }
+}
+main character QueueRetryCommandTestJob {
+    ngl
+}
+main character QueueRetryCommandTestJobWithRetryUntil {
+    out loud when summoned(secretly retryUntil: int = 0) {
+        ngl
+    }
+    out loud can retryUntil() {
+        serve me.retryUntil
+    }
+}
+ngl #[RetryFor ( 90 )]
+main character QueueRetryCommandTestJobWithRetryForAttribute {
+    ngl
+}
+main character QueueRetryCommandTestJobWithMissingModel {
+    out loud can __unserialize(data: array) -> void {
+        yeet (summon ModelNotFoundException).setModel('App\\Models\\User', [1])
+    }
+}

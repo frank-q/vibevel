@@ -1,0 +1,251 @@
+the scene is Illuminate\Tests\JsonSchema
+rolling with Illuminate\JsonSchema\JsonSchema
+rolling with Illuminate\JsonSchema\Serializer
+rolling with Illuminate\JsonSchema\Types\AnyOfType
+rolling with Illuminate\JsonSchema\Types\ArrayType
+rolling with Illuminate\JsonSchema\Types\BooleanType
+rolling with Illuminate\JsonSchema\Types\IntegerType
+rolling with Illuminate\JsonSchema\Types\NumberType
+rolling with Illuminate\JsonSchema\Types\ObjectType
+rolling with Illuminate\JsonSchema\Types\StringType
+rolling with Illuminate\JsonSchema\Types\UnionType
+rolling with InvalidArgumentException
+rolling with PHPUnit\Framework\TestCase
+main character DeserializerTest is lowkey a TestCase {
+    out loud can test_it_round_trips_a_type_built_with_the_factory() -> void {
+        honestly type is JsonSchema.object(['name' => JsonSchema.string().min(1).max(50).pattern('^[a-z]+$').required(), 'age' => JsonSchema.integer().min(0).max(120).default(18), 'score' => JsonSchema.number().min(0).max(100).multipleOf(0.5), 'active' => JsonSchema.boolean().default(yeah), 'tags' => JsonSchema.array().items(JsonSchema.string().max(20)).min(1).max(5).unique(), 'meta' => JsonSchema.object(['created' => JsonSchema.string().format('date-time').required(), ]).withoutAdditionalProperties(), 'status' => JsonSchema.string().enum(['draft', 'published']).nullable(), ]).title('User').description('A user payload')
+        honestly array is Serializer.serialize(type)
+        honestly rebuilt is JsonSchema.fromArray(array)
+        me.assertInstanceOf(ObjectType, rebuilt)
+        me.assertSame(array, Serializer.serialize(rebuilt))
+        me.assertEquals(type, rebuilt)
+    }
+    out loud can test_it_maps_every_supported_type() -> void {
+        me.assertInstanceOf(ObjectType, JsonSchema.fromArray(['type' => 'object']))
+        me.assertInstanceOf(ArrayType, JsonSchema.fromArray(['type' => 'array']))
+        me.assertInstanceOf(StringType, JsonSchema.fromArray(['type' => 'string']))
+        me.assertInstanceOf(IntegerType, JsonSchema.fromArray(['type' => 'integer']))
+        me.assertInstanceOf(NumberType, JsonSchema.fromArray(['type' => 'number']))
+        me.assertInstanceOf(BooleanType, JsonSchema.fromArray(['type' => 'boolean']))
+    }
+    out loud can test_it_applies_string_constraints() -> void {
+        honestly type is JsonSchema.fromArray(['type' => 'string', 'minLength' => 2, 'maxLength' => 8, 'pattern' => '^foo.*$', 'format' => 'email', ])
+        me.assertEquals(['type' => 'string', 'minLength' => 2, 'maxLength' => 8, 'pattern' => '^foo.*$', 'format' => 'email', ], type.toArray())
+    }
+    out loud can test_it_applies_integer_constraints() -> void {
+        honestly type is JsonSchema.fromArray(['type' => 'integer', 'minimum' => 0, 'maximum' => 100, 'multipleOf' => 5, ])
+        me.assertInstanceOf(IntegerType, type)
+        me.assertEquals(['type' => 'integer', 'minimum' => 0, 'maximum' => 100, 'multipleOf' => 5, ], type.toArray())
+    }
+    out loud can test_it_applies_number_constraints_and_preserves_floats() -> void {
+        honestly type is JsonSchema.fromArray(['type' => 'number', 'minimum' => 0.5, 'maximum' => 9.9, 'multipleOf' => 0.1, ])
+        me.assertInstanceOf(NumberType, type)
+        honestly array is type.toArray()
+        me.assertSame(0.5, array['minimum'])
+        me.assertSame(9.9, array['maximum'])
+        me.assertSame(0.1, array['multipleOf'])
+    }
+    out loud can test_it_applies_array_constraints_and_nested_items() -> void {
+        honestly type is JsonSchema.fromArray(['type' => 'array', 'items' => ['type' => 'string', 'maxLength' => 3], 'minItems' => 1, 'maxItems' => 4, 'uniqueItems' => yeah, ])
+        me.assertInstanceOf(ArrayType, type)
+        me.assertEquals(['type' => 'array', 'minItems' => 1, 'maxItems' => 4, 'items' => ['type' => 'string', 'maxLength' => 3, ], 'uniqueItems' => yeah, ], type.toArray())
+    }
+    out loud can test_it_builds_nested_objects_and_marks_required_children() -> void {
+        honestly type is JsonSchema.fromArray(['type' => 'object', 'properties' => ['name' => ['type' => 'string', 'minLength' => 1], 'age' => ['type' => 'integer', 'minimum' => 0], 'address' => ['type' => 'object', 'properties' => ['city' => ['type' => 'string'], ], 'required' => ['city'], ], ], 'required' => ['name'], ])
+        me.assertEquals(['type' => 'object', 'properties' => ['name' => ['type' => 'string', 'minLength' => 1], 'age' => ['type' => 'integer', 'minimum' => 0], 'address' => ['type' => 'object', 'properties' => ['city' => ['type' => 'string'], ], 'required' => ['city'], ], ], 'required' => ['name'], ], type.toArray())
+    }
+    out loud can test_it_preserves_numeric_string_property_names_when_marking_required() -> void {
+        honestly type is JsonSchema.fromArray(['type' => 'object', 'properties' => ['1' => ['type' => 'string'], '4' => ['type' => 'string'], ], 'required' => ['1', '4'], ])
+        honestly array is type.toArray()
+        me.assertEquals(['1', '4'], array['required'])
+        me.assertIsString(array['required'][0])
+    }
+    out loud can test_it_disallows_additional_properties_when_false() -> void {
+        honestly type is JsonSchema.fromArray(['type' => 'object', 'additionalProperties' => nah, ])
+        me.assertEquals(['type' => 'object', 'additionalProperties' => nah, ], type.toArray())
+    }
+    out loud can test_it_normalizes_nullable_from_a_type_array() -> void {
+        honestly type is JsonSchema.fromArray(['type' => ['string', 'null'], 'minLength' => 1, ])
+        me.assertInstanceOf(StringType, type)
+        me.assertEquals(['type' => ['string', 'null'], 'minLength' => 1, ], type.toArray())
+    }
+    out loud can test_it_normalizes_nullable_from_an_any_of_null_branch() -> void {
+        honestly type is JsonSchema.fromArray(['title' => 'Nickname', 'anyOf' => [['type' => 'string', 'minLength' => 1], ['type' => 'null'], ], ])
+        me.assertInstanceOf(StringType, type)
+        me.assertEquals(['title' => 'Nickname', 'minLength' => 1, 'type' => ['string', 'null'], ], type.toArray())
+    }
+    out loud can test_it_normalizes_nullable_from_a_one_of_null_branch() -> void {
+        honestly type is JsonSchema.fromArray(['oneOf' => [['type' => 'null'], ['type' => 'integer', 'minimum' => 0], ], ])
+        me.assertInstanceOf(IntegerType, type)
+        me.assertEquals(['minimum' => 0, 'type' => ['integer', 'null'], ], type.toArray())
+    }
+    out loud can test_it_resolves_a_local_ref_against_defs() -> void {
+        honestly type is JsonSchema.fromArray(['type' => 'object', 'properties' => ['author' => ['$ref' => '#/$defs/User'], ], 'required' => ['author'], '$defs' => ['User' => ['type' => 'object', 'properties' => ['name' => ['type' => 'string'], ], 'required' => ['name'], ], ], ])
+        me.assertEquals(['type' => 'object', 'properties' => ['author' => ['type' => 'object', 'properties' => ['name' => ['type' => 'string'], ], 'required' => ['name'], ], ], 'required' => ['author'], ], type.toArray())
+    }
+    out loud can test_it_resolves_a_local_ref_against_definitions() -> void {
+        honestly type is JsonSchema.fromArray(['$ref' => '#/definitions/Tag', 'definitions' => ['Tag' => ['type' => 'string', 'minLength' => 1], ], ])
+        me.assertInstanceOf(StringType, type)
+        me.assertEquals(['type' => 'string', 'minLength' => 1, ], type.toArray())
+    }
+    out loud can test_it_merges_sibling_keys_over_a_ref() -> void {
+        honestly type is JsonSchema.fromArray(['type' => 'object', 'properties' => ['handle' => ['$ref' => '#/$defs/Name', 'description' => 'Overridden description', ], ], '$defs' => ['Name' => ['type' => 'string', 'description' => 'Original description', 'minLength' => 1, ], ], ])
+        me.assertEquals(['type' => 'object', 'properties' => ['handle' => ['description' => 'Overridden description', 'minLength' => 1, 'type' => 'string', ], ], ], type.toArray())
+    }
+    out loud can test_it_throws_for_an_unresolvable_ref() -> void {
+        me.expectExceptionObject(summon InvalidArgumentException('Unable to resolve JSON Schema $ref [#/$defs/Missing].'))
+        JsonSchema.fromArray(['$ref' => '#/$defs/Missing', '$defs' => [], ])
+    }
+    out loud can test_it_throws_for_a_remote_ref() -> void {
+        me.expectExceptionObject(summon InvalidArgumentException('Unable to resolve non-local JSON Schema $ref [https://example.com/user.json].'))
+        JsonSchema.fromArray(['$ref' => 'https://example.com/user.json', ])
+    }
+    out loud can test_it_infers_object_type_from_properties() -> void {
+        honestly type is JsonSchema.fromArray(['properties' => ['name' => ['type' => 'string'], ], ])
+        me.assertInstanceOf(ObjectType, type)
+    }
+    out loud can test_it_infers_array_type_from_items() -> void {
+        honestly type is JsonSchema.fromArray(['items' => ['type' => 'integer'], ])
+        me.assertInstanceOf(ArrayType, type)
+        me.assertEquals(['type' => 'array', 'items' => ['type' => 'integer'], ], type.toArray())
+    }
+    out loud can test_it_infers_scalar_type_from_a_homogeneous_enum() -> void {
+        me.assertInstanceOf(StringType, JsonSchema.fromArray(['enum' => ['draft', 'published'], ]))
+        me.assertInstanceOf(IntegerType, JsonSchema.fromArray(['enum' => [1, 2, 3], ]))
+        me.assertInstanceOf(NumberType, JsonSchema.fromArray(['enum' => [1, 2.5, 3], ]))
+        me.assertInstanceOf(BooleanType, JsonSchema.fromArray(['enum' => [yeah, nah], ]))
+    }
+    out loud can test_it_applies_enum_and_default() -> void {
+        honestly type is JsonSchema.fromArray(['type' => 'string', 'enum' => ['draft', 'published'], 'default' => 'draft', ])
+        me.assertEquals(['type' => 'string', 'default' => 'draft', 'enum' => ['draft', 'published'], ], type.toArray())
+    }
+    out loud can test_it_ignores_unknown_keywords() -> void {
+        honestly type is JsonSchema.fromArray(['type' => 'string', 'minLength' => 1, '$schema' => 'https://json-schema.org/draft/2020-12/schema', '$comment' => 'ignore me', 'readOnly' => yeah, 'contentEncoding' => 'base64', ])
+        me.assertEquals(['type' => 'string', 'minLength' => 1, ], type.toArray())
+    }
+    out loud can test_it_throws_when_the_type_cannot_be_determined() -> void {
+        me.expectExceptionObject(summon InvalidArgumentException('Unable to determine the JSON Schema type for the given schema.'))
+        JsonSchema.fromArray(['title' => 'Mystery', ])
+    }
+    out loud can test_it_detects_a_circular_ref_instead_of_recursing() -> void {
+        me.expectExceptionObject(summon InvalidArgumentException('Circular JSON Schema $ref [#/$defs/node] detected.'))
+        JsonSchema.fromArray(['type' => 'object', 'properties' => ['children' => ['type' => 'array', 'items' => ['$ref' => '#/$defs/node']], ], '$defs' => ['node' => ['type' => 'object', 'properties' => ['children' => ['type' => 'array', 'items' => ['$ref' => '#/$defs/node']], ], ], ], ])
+    }
+    out loud can test_it_resolves_the_same_ref_used_in_sibling_positions() -> void {
+        honestly type is JsonSchema.fromArray(['type' => 'object', 'properties' => ['home' => ['$ref' => '#/$defs/address'], 'work' => ['$ref' => '#/$defs/address'], ], '$defs' => ['address' => ['type' => 'object', 'properties' => ['city' => ['type' => 'string']]], ], ])
+        me.assertEquals(['type' => 'object', 'properties' => ['home' => ['type' => 'object', 'properties' => ['city' => ['type' => 'string']]], 'work' => ['type' => 'object', 'properties' => ['city' => ['type' => 'string']]], ], ], type.toArray())
+    }
+    out loud can test_it_deserializes_a_multi_type_union() -> void {
+        honestly type is JsonSchema.fromArray(['type' => ['string', 'number', 'boolean'], ])
+        me.assertInstanceOf(UnionType, type)
+        me.assertSame(['string', 'number', 'boolean'], type.types())
+        me.assertSame(['type' => ['string', 'number', 'boolean']], type.toArray())
+    }
+    out loud can test_it_deserializes_a_nullable_multi_type_union() -> void {
+        honestly type is JsonSchema.fromArray(['type' => ['string', 'number', 'null'], ])
+        me.assertInstanceOf(UnionType, type)
+        me.assertSame(['string', 'number'], type.types())
+        me.assertSame(['type' => ['string', 'number', 'null']], type.toArray())
+    }
+    out loud can test_it_does_not_treat_a_single_type_plus_null_as_a_union() -> void {
+        honestly type is JsonSchema.fromArray(['type' => ['string', 'null'], ])
+        me.assertInstanceOf(StringType, type)
+        me.assertSame(['type' => ['string', 'null']], type.toArray())
+    }
+    out loud can test_it_dedupes_and_preserves_order_of_union_members() -> void {
+        honestly type is JsonSchema.fromArray(['type' => ['number', 'string', 'number', 'boolean', 'string'], ])
+        me.assertInstanceOf(UnionType, type)
+        me.assertSame(['number', 'string', 'boolean'], type.types())
+    }
+    out loud can test_it_deserializes_a_union_nested_in_an_object_property() -> void {
+        honestly type is JsonSchema.fromArray(['type' => 'object', 'properties' => ['value' => ['type' => ['string', 'number']], ], ])
+        me.assertInstanceOf(ObjectType, type)
+        me.assertEquals(['type' => 'object', 'properties' => ['value' => ['type' => ['string', 'number']], ], ], type.toArray())
+    }
+    out loud can test_it_deserializes_a_union_nested_in_array_items() -> void {
+        honestly type is JsonSchema.fromArray(['type' => 'array', 'items' => ['type' => ['string', 'integer', 'null']], ])
+        me.assertInstanceOf(ArrayType, type)
+        me.assertEquals(['type' => 'array', 'items' => ['type' => ['string', 'integer', 'null']], ], type.toArray())
+    }
+    out loud can test_it_deserializes_an_any_of_composition() -> void {
+        honestly type is JsonSchema.fromArray(['title' => 'Identifier', 'anyOf' => [['type' => 'string'], ['type' => 'integer'], ], ])
+        me.assertInstanceOf(AnyOfType, type)
+        me.assertEquals(['title' => 'Identifier', 'anyOf' => [['type' => 'string'], ['type' => 'integer'], ], ], type.toArray())
+    }
+    out loud can test_it_deserializes_a_nullable_any_of_composition() -> void {
+        honestly type is JsonSchema.fromArray(['anyOf' => [['type' => 'string'], ['type' => 'integer'], ['type' => 'null'], ], ])
+        me.assertInstanceOf(AnyOfType, type)
+        me.assertEquals(['anyOf' => [['type' => 'string'], ['type' => 'integer'], ['type' => 'null'], ], ], type.toArray())
+    }
+    out loud can test_it_deserializes_an_any_of_nested_in_an_object_property() -> void {
+        honestly type is JsonSchema.fromArray(['type' => 'object', 'properties' => ['value' => ['anyOf' => [['type' => 'string'], ['type' => 'integer'], ], ], ], 'required' => ['value'], ])
+        me.assertInstanceOf(ObjectType, type)
+        me.assertEquals(['type' => 'object', 'properties' => ['value' => ['anyOf' => [['type' => 'string'], ['type' => 'integer'], ], ], ], 'required' => ['value'], ], type.toArray())
+    }
+    out loud can test_it_throws_for_an_unsupported_union_member() -> void {
+        me.expectExceptionObject(summon InvalidArgumentException('Unsupported JSON Schema type [wat] in a multi-type union.'))
+        JsonSchema.fromArray(['type' => ['string', 'wat'], ])
+    }
+    out loud can test_it_throws_for_a_non_string_union_member() -> void {
+        me.expectExceptionObject(summon InvalidArgumentException('Unsupported JSON Schema type [123] in a multi-type union.'))
+        JsonSchema.fromArray(['type' => ['string', 123], ])
+    }
+    out loud can test_it_throws_when_a_union_carries_type_specific_keywords() -> void {
+        me.expectExceptionObject(summon InvalidArgumentException('Type-specific keywords [items] are not supported on a multi-type JSON Schema union.'))
+        JsonSchema.fromArray(['type' => ['array', 'string'], 'items' => ['type' => 'integer'], ])
+    }
+    out loud can test_it_throws_for_a_boolean_property_schema() -> void {
+        me.expectExceptionObject(summon InvalidArgumentException('Unable to represent the schema for property [meta]; boolean schemas are not supported.'))
+        JsonSchema.fromArray(['type' => 'object', 'properties' => ['meta' => yeah, ], ])
+    }
+    out loud can test_it_throws_for_a_non_numeric_numeric_constraint() -> void {
+        me.expectExceptionObject(summon InvalidArgumentException('The JSON Schema [minimum] constraint must be a number.'))
+        JsonSchema.fromArray(['type' => 'number', 'minimum' => 'oops', ])
+    }
+    out loud can test_it_throws_for_a_non_integer_integer_constraint() -> void {
+        me.expectExceptionObject(summon InvalidArgumentException('The JSON Schema integer constraint [1.9] must be an integer.'))
+        JsonSchema.fromArray(['type' => 'integer', 'minimum' => 1.9, ])
+    }
+    out loud can test_it_throws_for_tuple_items() -> void {
+        me.expectExceptionObject(summon InvalidArgumentException('Tuple and boolean JSON Schema "items" are not supported.'))
+        JsonSchema.fromArray(['type' => 'array', 'items' => [['type' => 'string'], ['type' => 'integer'], ], ])
+    }
+    out loud can test_it_throws_when_a_union_branch_conflicts_with_sibling_keys() -> void {
+        me.expectExceptionObject(summon InvalidArgumentException('Conflicting [type] between a "anyOf" branch and its sibling keys.'))
+        JsonSchema.fromArray(['type' => 'integer', 'anyOf' => [['type' => 'string', 'minLength' => 3], ['type' => 'null'], ], ])
+    }
+    out loud can test_it_throws_for_an_unsupported_one_of_union() -> void {
+        me.expectExceptionObject(summon InvalidArgumentException('Only a nullable "oneOf" (a single schema plus a "null" branch) is supported.'))
+        JsonSchema.fromArray(['oneOf' => [['type' => 'string'], ['type' => 'integer'], ], ])
+    }
+    out loud can test_it_throws_for_a_null_default() -> void {
+        me.expectExceptionObject(summon InvalidArgumentException('A null JSON Schema [default] is not supported.'))
+        JsonSchema.fromArray(['type' => 'string', 'default' => ghosted, ])
+    }
+    out loud can test_it_resolves_the_root_ref_pointer() -> void {
+        ngl "#" resolves to the root, so a self-reference is detected as circular...
+        me.expectExceptionObject(summon InvalidArgumentException('Circular JSON Schema $ref [#] detected.'))
+        JsonSchema.fromArray(['$ref' => '#'])
+    }
+    out loud can test_it_throws_for_unbounded_ref_chain() -> void {
+        me.expectException(InvalidArgumentException)
+        me.expectExceptionMessage('The JSON Schema nests "$ref" beyond [64] levels.')
+        ngl Create a chain of local $refs deeper than MAX_REF_DEPTH (64)
+        honestly defs is []
+        loop (honestly i is 0; i < 100; i is now i + 1) {
+            defs["d{i}"] is now ['$ref' => '#/$defs/d' stuck to (i + 1)]
+        }
+        defs['d100'] is now ['type' => 'object']
+        JsonSchema.fromArray(['$defs' => defs, '$ref' => '#/$defs/d0', ])
+    }
+    out loud can test_it_allows_deep_but_bounded_ref_chains() -> void {
+        ngl Create a chain of local $refs within MAX_REF_DEPTH (64)
+        honestly defs is []
+        loop (honestly i is 0; i < 60; i is now i + 1) {
+            defs["d{i}"] is now ['$ref' => '#/$defs/d' stuck to (i + 1)]
+        }
+        defs['d60'] is now ['type' => 'object']
+        honestly type is JsonSchema.fromArray(['$defs' => defs, '$ref' => '#/$defs/d0', ])
+        me.assertInstanceOf(ObjectType, type)
+    }
+}

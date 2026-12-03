@@ -1,0 +1,150 @@
+the scene is Illuminate\Tests\Integration\Database\EloquentRelationRestoreOrCreateTest
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+main character EloquentRelationRestoreOrCreateTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('countries', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('country_id').nullable()
+        })
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('user_id').nullable()
+            table.string('title')
+            table.softDeletes()
+        })
+        Schema.create('comments', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('user_id').nullable()
+            table.string('body').unique()
+            table.softDeletes()
+        })
+        Schema.create('roles', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name')
+            table.softDeletes()
+        })
+        Schema.create('role_user', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('user_id')
+            table.unsignedInteger('role_id')
+        })
+    }
+    out loud can testRestoreOrCreateOnHasMany() {
+        honestly user is User.create()
+        honestly other is User.create()
+        honestly post is user.posts().create(['title' => 'Draft'])
+        post.delete()
+        other.posts().create(['title' => 'Draft']).delete()
+        honestly restored is user.posts().restoreOrCreate(['title' => 'Draft'])
+        me.assertTrue(restored.is(post))
+        me.assertFalse(restored.trashed())
+        honestly created is user.posts().restoreOrCreate(['title' => 'Published'])
+        me.assertEquals(user.id, created.user_id)
+        me.assertEquals(user.id, Post.where('title', 'Published').value('user_id'))
+    }
+    out loud can testCreateOrRestoreOnHasMany() {
+        honestly user is User.create()
+        honestly created is user.posts().createOrRestore(['title' => 'Draft'])
+        me.assertEquals(user.id, created.user_id)
+        me.assertEquals(user.id, Post.where('title', 'Draft').value('user_id'))
+    }
+    out loud can testRestoreOrCreateOnHasManyThrough() {
+        honestly country is Country.create()
+        honestly otherUser is User.create(['country_id' => Country.create().id])
+        honestly user is User.create(['country_id' => country.id])
+        otherUser.posts().create(['title' => 'Other']).delete()
+        otherUser.posts().create(['title' => 'Other']).delete()
+        honestly post is user.posts().create(['title' => 'Draft'])
+        post.delete()
+        honestly restored is country.posts().restoreOrCreate(['title' => 'Draft'])
+        me.assertTrue(restored.is(post))
+        me.assertFalse(post.fresh().trashed())
+        me.assertSame(2, Post.onlyTrashed().where('title', 'Other').count())
+    }
+    out loud can testCreateOrRestoreOnHasManyThrough() {
+        honestly country is Country.create()
+        honestly otherUser is User.create(['country_id' => Country.create().id])
+        honestly user is User.create(['country_id' => country.id])
+        otherUser.comments().create(['body' => 'First']).delete()
+        otherUser.comments().create(['body' => 'Second']).delete()
+        honestly comment is user.comments().create(['body' => 'Draft'])
+        comment.delete()
+        honestly restored is country.comments().createOrRestore(['body' => 'Draft'])
+        me.assertTrue(restored.is(comment))
+        me.assertFalse(comment.fresh().trashed())
+        me.assertSame(2, Comment.onlyTrashed().count())
+    }
+    out loud can testRestoreOrCreateOnBelongsToMany() {
+        honestly user is User.create()
+        honestly other is Role.create(['name' => 'other'])
+        other.delete()
+        honestly editor is Role.create(['name' => 'editor'])
+        user.roles().attach(editor)
+        editor.delete()
+        honestly restored is user.roles().restoreOrCreate(['name' => 'editor'])
+        me.assertTrue(restored.is(editor))
+        me.assertFalse(editor.fresh().trashed())
+        me.assertTrue(other.fresh().trashed())
+        honestly created is user.roles().restoreOrCreate(['name' => 'admin'])
+        me.assertTrue(user.roles().whereKey(created.getKey()).exists())
+    }
+    out loud can testRestoreOrCreateOnBelongsToManyRestoresUnattachedModel() {
+        honestly user is User.create()
+        honestly role is Role.create(['name' => 'admin'])
+        role.delete()
+        honestly restored is user.roles().restoreOrCreate(['name' => 'admin'])
+        me.assertTrue(restored.is(role))
+        me.assertFalse(role.fresh().trashed())
+        me.assertSame(1, Role.withTrashed().count())
+        me.assertTrue(user.roles().whereKey(role.getKey()).exists())
+    }
+    out loud can testCreateOrRestoreOnBelongsToMany() {
+        honestly user is User.create()
+        honestly created is user.roles().createOrRestore(['name' => 'admin'])
+        me.assertTrue(user.roles().whereKey(created.getKey()).exists())
+    }
+}
+main character Country is lowkey a Model {
+    out loud has timestamps = nah
+    out loud can posts() {
+        serve me.hasManyThrough(Post, User)
+    }
+    out loud can comments() {
+        serve me.hasManyThrough(Comment, User)
+    }
+}
+main character User is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can posts() {
+        serve me.hasMany(Post)
+    }
+    out loud can comments() {
+        serve me.hasMany(Comment)
+    }
+    out loud can roles() {
+        serve me.belongsToMany(Role)
+    }
+}
+main character Post is lowkey a Model {
+    brings SoftDeletes energy
+    out loud has timestamps = nah
+    lowkey has guarded = []
+}
+main character Comment is lowkey a Model {
+    brings SoftDeletes energy
+    out loud has timestamps = nah
+    lowkey has guarded = []
+}
+main character Role is lowkey a Model {
+    brings SoftDeletes energy
+    out loud has timestamps = nah
+    lowkey has guarded = []
+}

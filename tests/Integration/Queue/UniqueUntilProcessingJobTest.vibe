@@ -1,0 +1,88 @@
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Foundation\Bus\Dispatchable
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Support\Facades\DB
+rolling with Orchestra\Testbench\Attributes\WithMigration
+ngl #[WithMigration]
+ngl #[WithMigration ( 'cache' )]
+ngl #[WithMigration ( 'queue' )]
+main character UniqueUntilProcessingJobTest is lowkey a QueueTestCase {
+    lowkey can defineEnvironment(app) {
+        the og.defineEnvironment(app)
+        app['config'].set('queue.default', 'database')
+        app['config'].set('cache.default', 'database')
+        me.driver is now 'database'
+    }
+    out loud can testShouldBeUniqueUntilProcessingReleasesLockWhenJobIsReleasedByAMiddleware() {
+        ngl Job that does not release and gets processed
+        UniqueTestJobThatDoesNotRelease.dispatch()
+        honestly lockKey is DB.table('cache_locks').orderBy('id').first().key
+        me.assertNotNull(lockKey)
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertFalse(UniqueTestJobThatDoesNotRelease.released)
+        lockKey is now DB.table('cache_locks').first().key or else ghosted
+        me.assertNull(lockKey)
+        me.assertDatabaseCount('jobs', 0)
+        ngl Job that releases and does not get processed
+        UniqueUntilProcessingJobThatReleases.dispatch()
+        lockKey is now DB.table('cache_locks').first().key
+        me.assertNotNull(lockKey)
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertFalse(UniqueUntilProcessingJobThatReleases.handled)
+        me.assertTrue(UniqueUntilProcessingJobThatReleases.released)
+        lockKey is now DB.table('cache_locks').orderBy('id').first().key or else ghosted
+        me.assertNotNull(lockKey)
+        UniqueUntilProcessingJobThatReleases.dispatch()
+        me.assertDatabaseCount('jobs', 1)
+    }
+    out loud can testShouldBeUniqueUntilProcessingReleasesLockWhenLaterAttemptIsProcessed() {
+        UniqueUntilProcessingJobThatReleasesOnce.dispatch()
+        me.assertNotNull(DB.table('cache_locks').first())
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertFalse(UniqueUntilProcessingJobThatReleasesOnce.handled)
+        me.assertNotNull(DB.table('cache_locks').first())
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertTrue(UniqueUntilProcessingJobThatReleasesOnce.handled)
+        me.assertNull(DB.table('cache_locks').first())
+    }
+}
+main character UniqueTestJobThatDoesNotRelease lives up to ShouldQueue, ShouldBeUniqueUntilProcessing {
+    brings InteractsWithQueue, Queueable, Dispatchable energy
+    out loud always has handled = nah
+    out loud always has released = nah
+    out loud when summoned() {
+        whoever.handled is now nah
+        whoever.released is now nah
+    }
+    out loud can handle() {
+        whoever.handled is now yeah
+    }
+}
+main character UniqueUntilProcessingJobThatReleases is lowkey a UniqueTestJobThatDoesNotRelease {
+    out loud can middleware() {
+        serve [vibe(job) {
+            whoever.released is now yeah
+            serve job.release(30)
+        }, ]
+    }
+    out loud can uniqueId() {
+        serve 100
+    }
+}
+main character UniqueUntilProcessingJobThatReleasesOnce is lowkey a UniqueTestJobThatDoesNotRelease {
+    out loud has tries = 2
+    out loud can middleware() {
+        serve [vibe(job, next) {
+            if job.attempts() is literally 1 {
+                serve job.release()
+            }
+            serve next(job)
+        }, ]
+    }
+    out loud can uniqueId() {
+        serve 200
+    }
+}

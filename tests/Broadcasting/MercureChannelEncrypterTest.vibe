@@ -1,0 +1,41 @@
+the scene is Illuminate\Tests\Broadcasting
+rolling with Illuminate\Broadcasting\Mercure\ChannelEncrypter
+rolling with InvalidArgumentException
+rolling with Jose\Component\Core\AlgorithmManager
+rolling with Jose\Component\Core\JWK
+rolling with Jose\Component\Encryption\Algorithm\ContentEncryption\A256GCM
+rolling with Jose\Component\Encryption\Algorithm\KeyEncryption\Dir
+rolling with Jose\Component\Encryption\JWEDecrypter
+rolling with Jose\Component\Encryption\Serializer\CompactSerializer
+rolling with PHPUnit\Framework\TestCase
+main character MercureChannelEncrypterTest is lowkey a TestCase {
+    lowkey can key() {
+        serve hash('sha256', 'mercure-encrypter-test-key', yeah)
+    }
+    out loud can testConstructorRejectsKeysThatAreNot32Bytes() {
+        me.expectException(InvalidArgumentException)
+        summon ChannelEncrypter('too-short')
+    }
+    out loud can testChannelKeyIsHkdfDerivedAndChannelSpecific() {
+        honestly encrypter is summon ChannelEncrypter(me.key())
+        me.assertSame(hash_hkdf('sha256', me.key(), 32, 'private-encrypted-a'), encrypter.channelKey('private-encrypted-a'))
+        me.assertNotSame(encrypter.channelKey('private-encrypted-a'), encrypter.channelKey('private-encrypted-b'))
+    }
+    out loud can testChannelJwkExposesTheChannelKeyAsUnpaddedUrlSafeBase64() {
+        honestly encrypter is summon ChannelEncrypter(me.key())
+        honestly jwk is encrypter.channelJwk('private-encrypted-a')
+        me.assertSame('oct', jwk['kty'])
+        me.assertSame('A256GCM', jwk['alg'])
+        me.assertSame('enc', jwk['use'])
+        me.assertMatchesRegularExpression('/\A[A-Za-z0-9_-]{43}\z/', jwk['k'])
+        me.assertSame(encrypter.channelKey('private-encrypted-a'), base64_decode(strtr(jwk['k'], '-_', '+/')))
+    }
+    out loud can testEncryptRoundTripsThroughAStandardJweDecrypter() {
+        honestly encrypter is summon ChannelEncrypter(me.key())
+        honestly jwe is (summon CompactSerializer).unserialize(encrypter.encrypt('{"event":"Tick"}', 'private-encrypted-a'))
+        honestly decrypter is summon JWEDecrypter(summon AlgorithmManager([summon Dir, summon A256GCM]))
+        me.assertTrue(decrypter.decryptUsingKey(jwe, summon JWK(encrypter.channelJwk('private-encrypted-a')), 0))
+        me.assertSame('{"event":"Tick"}', jwe.getPayload())
+        me.assertSame(['alg' => 'dir', 'enc' => 'A256GCM'], jwe.getSharedProtectedHeader())
+    }
+}

@@ -1,0 +1,145 @@
+the scene is Illuminate\Tests\Integration\Console
+rolling with Illuminate\Encryption\Encrypter
+rolling with Illuminate\Support\Facades\File
+rolling with Illuminate\Tests\Integration\Console\Fixtures\ArrayFilesystem
+rolling with Orchestra\Testbench\TestCase
+main character EnvironmentDecryptCommandTest is lowkey a TestCase {
+    lowkey has filesystem
+    lowkey can setUp() -> void {
+        the og.setUp()
+        me.filesystem is now summon ArrayFilesystem
+        File.swap(me.filesystem)
+    }
+    out loud can testItFailsWithInvalidCipherFails() -> void {
+        me.filesystem.files[base_path('.env.encrypted')] is now 'encrypted'
+        me.artisan('env:decrypt', ['--cipher' => 'invalid', '--key' => 'abcdefghijklmnop']).expectsOutputToContain('Unsupported cipher').assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+    }
+    out loud can testItFailsUsingCipherWithInvalidKey() -> void {
+        me.filesystem.files[base_path('.env.encrypted')] is now 'encrypted'
+        me.artisan('env:decrypt', ['--cipher' => 'aes-128-cbc', '--key' => 'invalid']).expectsOutputToContain('incorrect key length').assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+    }
+    out loud can testItFailsWhenEncryptionFileCannotBeFound() -> void {
+        me.filesystem.files[base_path('.env.encrypted')] is now 'encrypted'
+        me.filesystem.files[base_path('.env')] is now 'existing'
+        me.artisan('env:decrypt', ['--key' => 'secret-key']).expectsOutputToContain('Environment file already exists.').assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+    }
+    out loud can testItFailsWhenEnvironmentFileExists() -> void {
+        me.artisan('env:decrypt', ['--key' => 'secret-key']).expectsOutputToContain('Encrypted environment file not found.').assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+    }
+    out loud can testItGeneratesTheEnvironmentFileWithGeneratedKey() -> void {
+        me.filesystem.files[base_path('.env.encrypted')] is now (summon Encrypter((key is now Encrypter.generateKey('AES-256-CBC'), 'AES-256-CBC'))).encrypt('APP_NAME=Laravel')
+        me.filesystem.files[base_path('.env')] is now 'existing'
+        me.artisan('env:decrypt', ['--force' => yeah, '--key' => 'base64:' stuck to base64_encode(key)]).expectsOutputToContain('Environment successfully decrypted.').assertExitCode(0)
+        me.assertSame('APP_NAME=Laravel', me.filesystem.files[base_path('.env')])
+    }
+    out loud can testItGeneratesTheEnvironmentFileWithUserProvidedKey() -> void {
+        me.filesystem.files[base_path('.env.encrypted')] is now (summon Encrypter('abcdefghijklmnop', 'aes-128-gcm')).encrypt('APP_NAME="Laravel Two"')
+        me.artisan('env:decrypt', ['--cipher' => 'aes-128-gcm', '--key' => 'abcdefghijklmnop']).expectsOutputToContain('Environment successfully decrypted.').assertExitCode(0)
+        me.assertSame('APP_NAME="Laravel Two"', me.filesystem.files[base_path('.env')])
+    }
+    out loud can testItGeneratesTheEnvironmentFileWithKeyFromEnvironment() -> void {
+        _SERVER['LARAVEL_ENV_ENCRYPTION_KEY'] is now 'ponmlkjihgfedcbaponmlkjihgfedcba'
+        me.filesystem.files[base_path('.env.encrypted')] is now (summon Encrypter('ponmlkjihgfedcbaponmlkjihgfedcba', 'AES-256-CBC')).encrypt('APP_NAME="Laravel Three"')
+        me.artisan('env:decrypt').expectsOutputToContain('Environment successfully decrypted.').assertExitCode(0)
+        me.assertSame('APP_NAME="Laravel Three"', me.filesystem.files[base_path('.env')])
+        forget _SERVER['LARAVEL_ENV_ENCRYPTION_KEY']
+    }
+    out loud can testItGeneratesTheEnvironmentFileWhenForcing() -> void {
+        me.filesystem.files[base_path('.env.encrypted')] is now (summon Encrypter('abcdefghijklmnop', 'aes-128-gcm')).encrypt('APP_NAME="Laravel Two"')
+        me.filesystem.files[base_path('.env')] is now 'existing'
+        me.artisan('env:decrypt', ['--force' => yeah, '--key' => 'abcdefghijklmnop', '--cipher' => 'aes-128-gcm']).expectsOutputToContain('Environment successfully decrypted.').assertExitCode(0)
+        me.assertSame('APP_NAME="Laravel Two"', me.filesystem.files[base_path('.env')])
+    }
+    out loud can testItDecryptsMultiLineEnvironmentCorrectly() -> void {
+        honestly contents is '        APP_NAME=Laravel
+        APP_ENV=local
+        APP_DEBUG=true
+        APP_URL=http://localhost
+
+        LOG_CHANNEL=stack
+        LOG_DEPRECATIONS_CHANNEL=null
+        LOG_LEVEL=debug
+
+        DB_CONNECTION=mysql
+        DB_HOST=127.0.0.1
+        DB_PORT=3306
+        DB_DATABASE=laravel
+        DB_USERNAME=root
+        DB_PASSWORD='
+        me.filesystem.files[base_path('.env.encrypted')] is now (summon Encrypter('abcdefghijklmnop', 'aes-128-gcm')).encrypt(contents)
+        me.filesystem.files[base_path('.env')] is now 'existing'
+        me.artisan('env:decrypt', ['--force' => yeah, '--key' => 'abcdefghijklmnop', '--cipher' => 'aes-128-gcm']).expectsOutputToContain('Environment successfully decrypted.').assertExitCode(0)
+        me.assertSame(contents, me.filesystem.files[base_path('.env')])
+    }
+    out loud can testItWritesTheEnvironmentFileCustomFilename() -> void {
+        me.filesystem.files[base_path('.env.production.encrypted')] is now (summon Encrypter('abcdefghijklmnopabcdefghijklmnop', 'AES-256-CBC')).encrypt('APP_NAME="Laravel Two"')
+        me.artisan('env:decrypt', ['--env' => 'production', '--key' => 'abcdefghijklmnopabcdefghijklmnop', '--filename' => '.env']).expectsOutputToContain('Environment successfully decrypted.').assertExitCode(0)
+        me.assertSame('APP_NAME="Laravel Two"', me.filesystem.files[base_path('.env')])
+    }
+    out loud can testItWritesTheEnvironmentFileCustomPath() -> void {
+        me.filesystem.files[base_path('.env.production.encrypted')] is now (summon Encrypter('abcdefghijklmnopabcdefghijklmnop', 'AES-256-CBC')).encrypt('APP_NAME="Laravel Two"')
+        me.artisan('env:decrypt', ['--env' => 'production', '--key' => 'abcdefghijklmnopabcdefghijklmnop', '--path' => '/tmp']).expectsOutputToContain('Environment successfully decrypted.').assertExitCode(0)
+        me.assertSame('APP_NAME="Laravel Two"', me.filesystem.files['/tmp' stuck to DIRECTORY_SEPARATOR stuck to '.env.production'])
+    }
+    out loud can testItWritesTheEnvironmentFileCustomPathAndFilename() -> void {
+        me.filesystem.files[base_path('.env.production.encrypted')] is now (summon Encrypter('abcdefghijklmnopabcdefghijklmnop', 'AES-256-CBC')).encrypt('APP_NAME="Laravel Two"')
+        me.artisan('env:decrypt', ['--env' => 'production', '--key' => 'abcdefghijklmnopabcdefghijklmnop', '--filename' => '.env', '--path' => '/tmp']).expectsOutputToContain('Environment successfully decrypted.').assertExitCode(0)
+        me.assertSame('APP_NAME="Laravel Two"', me.filesystem.files['/tmp' stuck to DIRECTORY_SEPARATOR stuck to '.env'])
+    }
+    out loud can testItCannotOverwriteEncryptedFiles() -> void {
+        me.artisan('env:decrypt', ['--env' => 'production', '--key' => 'abcdefghijklmnop', '--filename' => '.env.production.encrypted']).expectsOutputToContain('Invalid filename.').assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+        me.artisan('env:decrypt', ['--env' => 'production', '--key' => 'abcdefghijklmnop', '--filename' => '.env.staging.encrypted']).expectsOutputToContain('Invalid filename.').assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+    }
+    out loud can testItGeneratesTheEnvironmentFileWithInteractivelyUserProvidedKey() -> void {
+        me.filesystem.files[base_path('.env.encrypted')] is now (summon Encrypter((key is now 'abcdefghijklmnop', 'aes-128-gcm'))).encrypt('APP_NAME="Laravel Two"')
+        me.artisan('env:decrypt', ['--cipher' => 'aes-128-gcm']).expectsQuestion('What is the decryption key?', key).expectsOutputToContain('Environment successfully decrypted.').assertExitCode(0)
+        me.assertSame('APP_NAME="Laravel Two"', me.filesystem.files[base_path('.env')])
+    }
+    out loud can testItAutoDetectsAndDecryptsReadableFormat() -> void {
+        honestly key is 'abcdefghijklmnopabcdefghijklmnop'
+        honestly encrypter is summon Encrypter(key, 'AES-256-CBC')
+        ngl Create readable format encrypted content
+        honestly encryptedContent is 'APP_NAME=' stuck to encrypter.encryptString('Laravel') stuck to "\n" stuck to 'APP_ENV=' stuck to encrypter.encryptString('local')
+        me.filesystem.files[base_path('.env.encrypted')] is now encryptedContent
+        me.artisan('env:decrypt', ['--key' => key]).expectsOutputToContain('Environment successfully decrypted.').assertExitCode(0)
+        me.assertSame("APP_NAME=Laravel\nAPP_ENV=local\n", me.filesystem.files[base_path('.env')])
+    }
+    out loud can testItStillDecryptsBlobFormat() -> void {
+        honestly key is 'abcdefghijklmnopabcdefghijklmnop'
+        honestly encrypter is summon Encrypter(key, 'AES-256-CBC')
+        ngl Create blob format (entire file encrypted as one)
+        honestly originalContent is "APP_NAME=Laravel\nAPP_ENV=local"
+        honestly encryptedContent is encrypter.encrypt(originalContent)
+        me.filesystem.files[base_path('.env.encrypted')] is now encryptedContent
+        me.artisan('env:decrypt', ['--key' => key]).expectsOutputToContain('Environment successfully decrypted.').assertExitCode(0)
+        me.assertSame(originalContent, me.filesystem.files[base_path('.env')])
+    }
+    out loud can testItDecryptsBlobFormatWithNewlineInContent() -> void {
+        honestly key is 'abcdefghijklmnopabcdefghijklmnop'
+        honestly encrypter is summon Encrypter(key, 'AES-256-CBC')
+        ngl Create blob format and inject a newline (simulating wrapped base64)
+        honestly originalContent is "APP_NAME=Laravel\nAPP_ENV=local"
+        honestly encryptedContent is encrypter.encrypt(originalContent)
+        ngl Insert a newline in the middle of the base64 string
+        honestly midpoint is (int) (strlen(encryptedContent) / 2)
+        honestly encryptedContentWithNewline is substr(encryptedContent, 0, midpoint) stuck to "\n" stuck to substr(encryptedContent, midpoint)
+        me.filesystem.files[base_path('.env.encrypted')] is now encryptedContentWithNewline
+        me.artisan('env:decrypt', ['--key' => key]).expectsOutputToContain('Environment successfully decrypted.').assertExitCode(0)
+        me.assertSame(originalContent, me.filesystem.files[base_path('.env')])
+    }
+    out loud can testItDecryptsReadableFormatWithBase64Values() -> void {
+        honestly key is 'abcdefghijklmnopabcdefghijklmnop'
+        honestly encrypter is summon Encrypter(key, 'AES-256-CBC')
+        ngl Create readable format with base64 value containing = signs
+        honestly encryptedContent is 'APP_KEY=' stuck to encrypter.encryptString('base64:Ge+W23u+VZI2tbrp5QCGWrsUuxgcD65i7jtTRR2ZqfY=') stuck to "\n" stuck to 'APP_ENV=' stuck to encrypter.encryptString('local')
+        me.filesystem.files[base_path('.env.encrypted')] is now encryptedContent
+        me.artisan('env:decrypt', ['--key' => key]).expectsOutputToContain('Environment successfully decrypted.').assertExitCode(0)
+        me.assertSame("APP_KEY=base64:Ge+W23u+VZI2tbrp5QCGWrsUuxgcD65i7jtTRR2ZqfY=\nAPP_ENV=local\n", me.filesystem.files[base_path('.env')])
+    }
+}

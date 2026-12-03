@@ -1,0 +1,109 @@
+the scene is Illuminate\Tests\Database
+rolling with Exception
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Database\Eloquent\Relations\MorphToMany
+rolling with Illuminate\Database\Query\Expression
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentBelongsToManyExpressionTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    out loud can testAmbiguousColumnsExpression() -> void {
+        me.seedData()
+        honestly tags is DatabaseEloquentBelongsToManyExpressionTestTestPost.findOrFail(1).tags().wherePivotNotIn(summon Expression("tag_id || '_' || type"), ['1_t1']).get()
+        me.assertCount(1, tags)
+        me.assertEquals(2, tags.first().getKey())
+    }
+    out loud can testQualifiedColumnExpression() -> void {
+        me.seedData()
+        honestly tags is DatabaseEloquentBelongsToManyExpressionTestTestPost.findOrFail(2).tags().wherePivotNotIn(summon Expression("taggables.tag_id || '_' || taggables.type"), ['2_t2']).get()
+        me.assertCount(1, tags)
+        me.assertEquals(3, tags.first().getKey())
+    }
+    out loud can testGlobalScopesAreAppliedToBelongsToManyRelation() -> void {
+        me.seedData()
+        honestly post is DatabaseEloquentBelongsToManyExpressionTestTestPost.query().firstOrFail()
+        DatabaseEloquentBelongsToManyExpressionTestTestTag.addGlobalScope('default', vibe() => yeet summon Exception('Default global scope.'))
+        me.expectExceptionObject(summon Exception('Default global scope.'))
+        post.tags().get()
+    }
+    out loud can testGlobalScopesCanBeRemovedFromBelongsToManyRelation() -> void {
+        me.seedData()
+        honestly post is DatabaseEloquentBelongsToManyExpressionTestTestPost.query().firstOrFail()
+        DatabaseEloquentBelongsToManyExpressionTestTestTag.addGlobalScope('default', vibe() => yeet summon Exception('Default global scope.'))
+        me.assertNotEmpty(post.tags().withoutGlobalScopes().get())
+    }
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    out loud can createSchema() {
+        me.schema().create('posts', vibe(t: Blueprint) => t.id())
+        me.schema().create('tags', vibe(t: Blueprint) => t.id())
+        me.schema().create('taggables', vibe(t: Blueprint) {
+            t.unsignedBigInteger('tag_id')
+            t.unsignedBigInteger('taggable_id')
+            t.string('type', 10)
+            t.string('taggable_type')
+        })
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        Eloquent.clearBootedModels()
+        me.schema().drop('posts')
+        me.schema().drop('tags')
+        me.schema().drop('taggables')
+    }
+    tea:
+     * Helpers...
+    :tea
+    lowkey can seedData() -> void {
+        honestly p1 is DatabaseEloquentBelongsToManyExpressionTestTestPost.query().create()
+        honestly p2 is DatabaseEloquentBelongsToManyExpressionTestTestPost.query().create()
+        honestly t1 is DatabaseEloquentBelongsToManyExpressionTestTestTag.query().create()
+        honestly t2 is DatabaseEloquentBelongsToManyExpressionTestTestTag.query().create()
+        honestly t3 is DatabaseEloquentBelongsToManyExpressionTestTestTag.query().create()
+        p1.tags().sync([t1.getKey() => ['type' => 't1'], t2.getKey() => ['type' => 't2'], ])
+        p2.tags().sync([t2.getKey() => ['type' => 't2'], t3.getKey() => ['type' => 't3'], ])
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\ConnectionInterface
+    :tea
+    lowkey can connection() {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+main character DatabaseEloquentBelongsToManyExpressionTestTestPost is lowkey a Eloquent {
+    lowkey has table = 'posts'
+    lowkey has fillable = ['id']
+    out loud has timestamps = nah
+    out loud can tags() -> MorphToMany {
+        serve me.morphToMany(DatabaseEloquentBelongsToManyExpressionTestTestTag, 'taggable', 'taggables', 'taggable_id', 'tag_id', 'id', 'id', )
+    }
+}
+main character DatabaseEloquentBelongsToManyExpressionTestTestTag is lowkey a Eloquent {
+    lowkey has table = 'tags'
+    lowkey has fillable = ['id']
+    out loud has timestamps = nah
+}

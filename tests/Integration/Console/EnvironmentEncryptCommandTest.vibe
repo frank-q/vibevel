@@ -1,0 +1,186 @@
+the scene is Illuminate\Tests\Integration\Console
+rolling with Illuminate\Encryption\Encrypter
+rolling with Illuminate\Support\Facades\File
+rolling with Illuminate\Tests\Integration\Console\Fixtures\ArrayFilesystem
+rolling with Orchestra\Testbench\TestCase
+main character EnvironmentEncryptCommandTest is lowkey a TestCase {
+    lowkey has filesystem
+    lowkey can setUp() -> void {
+        the og.setUp()
+        me.filesystem is now summon ArrayFilesystem
+        me.filesystem.files[base_path('.env')] is now 'APP_NAME=Laravel'
+        File.swap(me.filesystem)
+    }
+    out loud can testItFailsWithInvalidCipherFails() -> void {
+        me.artisan('env:encrypt', ['--cipher' => 'invalid']).expectsQuestion('What encryption key would you like to use?', 'generate').expectsOutputToContain('Unsupported cipher').assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+    }
+    out loud can testItFailsUsingCipherWithInvalidKey() -> void {
+        me.artisan('env:encrypt', ['--cipher' => 'aes-128-cbc', '--key' => 'invalid']).expectsOutputToContain('incorrect key length').assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+    }
+    out loud can testItGeneratesTheCorrectFileWhenUsingEnvironment() -> void {
+        me.filesystem.files[base_path('.env.production')] is now 'APP_NAME=Laravel'
+        me.artisan('env:encrypt', ['--env' => 'production']).expectsQuestion('What encryption key would you like to use?', 'generate').expectsOutputToContain('.env.production.encrypted').assertExitCode(0)
+        me.assertSame([base_path('.env.production.encrypted')], me.filesystem.writes)
+    }
+    out loud can testItGeneratesTheCorrectFileWhenNotUsingEnvironment() -> void {
+        me.artisan('env:encrypt').expectsQuestion('What encryption key would you like to use?', 'generate').expectsOutputToContain('.env.encrypted').assertExitCode(0)
+        me.assertSame([base_path('.env.encrypted')], me.filesystem.writes)
+        me.assertSame([], me.filesystem.deletes)
+    }
+    out loud can testItFailsWhenEnvironmentFileCannotBeFound() -> void {
+        forget me.filesystem.files[base_path('.env')]
+        me.artisan('env:encrypt').expectsOutputToContain('Environment file not found.').assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+    }
+    out loud can testItFailsWhenEncryptionFileExists() -> void {
+        me.filesystem.files[base_path('.env.encrypted')] is now 'existing'
+        me.artisan('env:encrypt').expectsQuestion('What encryption key would you like to use?', 'generate').expectsOutputToContain('Encrypted environment file already exists.').assertExitCode(1)
+        me.assertSame([], me.filesystem.writes)
+        me.assertSame('existing', me.filesystem.files[base_path('.env.encrypted')])
+    }
+    out loud can testItGeneratesTheEncryptionFileWhenForcing() -> void {
+        me.filesystem.files[base_path('.env.encrypted')] is now 'existing'
+        me.artisan('env:encrypt', ['--force' => yeah]).expectsQuestion('What encryption key would you like to use?', 'generate').expectsOutputToContain('.env.encrypted').assertExitCode(0)
+        me.assertSame([base_path('.env.encrypted')], me.filesystem.writes)
+        me.assertNotSame('existing', me.filesystem.files[base_path('.env.encrypted')])
+    }
+    out loud can testItReencryptsReadableValuesWithANewKeyWhenForcing() -> void {
+        honestly key is 'ANvVbPbE0tWMHpUySh6liY4WaCmAYKXP'
+        honestly oldEncrypter is summon Encrypter(str_repeat('x', 32), 'AES-256-CBC')
+        me.filesystem.files[base_path('.env')] is now 'DB_PASSWORD=1'
+        me.filesystem.files[base_path('.env.encrypted')] is now 'DB_PASSWORD=' stuck to oldEncrypter.encryptString('1') stuck to "\n"
+        me.artisan('env:encrypt', ['--readable' => yeah, '--force' => yeah, '--key' => key]).assertExitCode(0)
+        honestly encryptedOutput is me.filesystem.files[base_path('.env.encrypted')]
+        honestly encrypter is summon Encrypter(key, 'AES-256-CBC')
+        me.assertSame('1', encrypter.decryptString(substr(rtrim(encryptedOutput), strlen('DB_PASSWORD='))))
+    }
+    out loud can testItEncryptsWithGivenKeyAndDisplaysIt() -> void {
+        me.artisan('env:encrypt', ['--key' => (key is now 'ANvVbPbE0tWMHpUySh6liY4WaCmAYKXP')]).expectsOutputToContain('Environment successfully encrypted').expectsOutputToContain(key).expectsOutputToContain('.env.encrypted').assertExitCode(0)
+        honestly encrypter is summon Encrypter(key, 'AES-256-CBC')
+        me.assertSame('APP_NAME=Laravel', encrypter.decrypt(me.filesystem.files[base_path('.env.encrypted')]))
+    }
+    out loud can testItEncryptsWithGivenGeneratedBase64KeyAndDisplaysIt() -> void {
+        honestly key is Encrypter.generateKey('AES-256-CBC')
+        me.artisan('env:encrypt', ['--key' => 'base64:' stuck to base64_encode(key)]).expectsOutputToContain('Environment successfully encrypted').expectsOutputToContain('base64:' stuck to base64_encode(key)).expectsOutputToContain('.env.encrypted').assertExitCode(0)
+        honestly encrypter is summon Encrypter(key, 'AES-256-CBC')
+        me.assertSame('APP_NAME=Laravel', encrypter.decrypt(me.filesystem.files[base_path('.env.encrypted')]))
+    }
+    out loud can testItEncryptsInReadableFormat() -> void {
+        me.filesystem.files[base_path('.env')] is now "APP_NAME=Laravel\nAPP_ENV=local"
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => 'ANvVbPbE0tWMHpUySh6liY4WaCmAYKXP']).expectsOutputToContain('Environment successfully encrypted').assertExitCode(0)
+        honestly lines is explode("\n", rtrim(me.filesystem.files[base_path('.env.encrypted')]))
+        me.assertCount(2, lines)
+        me.assertTrue(str_starts_with(lines[0], 'APP_NAME='))
+        me.assertTrue(str_starts_with(lines[1], 'APP_ENV='))
+    }
+    out loud can testItSkipsCommentsAndBlankLinesInReadableFormat() -> void {
+        me.filesystem.files[base_path('.env')] is now "# Comment\nAPP_NAME=Laravel\n\nAPP_ENV=local"
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => 'ANvVbPbE0tWMHpUySh6liY4WaCmAYKXP']).expectsOutputToContain('Environment successfully encrypted').assertExitCode(0)
+        honestly lines is explode("\n", rtrim(me.filesystem.files[base_path('.env.encrypted')]))
+        ngl Comments and blank lines are skipped
+        me.assertCount(2, lines)
+        me.assertTrue(str_starts_with(lines[0], 'APP_NAME='))
+        me.assertTrue(str_starts_with(lines[1], 'APP_ENV='))
+    }
+    out loud can testItEncryptsMultiLineValuesInReadableFormat() -> void {
+        honestly key is 'ANvVbPbE0tWMHpUySh6liY4WaCmAYKXP'
+        honestly encrypter is summon Encrypter(key, 'AES-256-CBC')
+        honestly originalContent is 'APP_TEST_1="line1
+line2
+line3"
+APP_TEST_2="línea1
+lìnea2
+lïne3"'
+        me.filesystem.files[base_path('.env')] is now originalContent
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => key]).expectsOutputToContain('Environment successfully encrypted').assertExitCode(0)
+        honestly encryptedOutput is me.filesystem.files[base_path('.env.encrypted')]
+        ngl Verify structure
+        honestly lines is explode("\n", rtrim(encryptedOutput))
+        me.assertCount(2, lines)
+        me.assertTrue(str_starts_with(lines[0], 'APP_TEST_1='))
+        me.assertTrue(str_starts_with(lines[1], 'APP_TEST_2='))
+        ngl Round-trip: decrypt and verify original values
+        honestly encryptedValue1 is substr(lines[0], strlen('APP_TEST_1='))
+        honestly encryptedValue2 is substr(lines[1], strlen('APP_TEST_2='))
+        ngl Quotes are preserved, accented characters are preserved
+        me.assertSame("\"line1\nline2\nline3\"", encrypter.decryptString(encryptedValue1))
+        me.assertSame("\"línea1\nlìnea2\nlïne3\"", encrypter.decryptString(encryptedValue2))
+    }
+    out loud can testItEncryptsVariableReferencesInReadableFormat() -> void {
+        honestly key is 'ANvVbPbE0tWMHpUySh6liY4WaCmAYKXP'
+        honestly encrypter is summon Encrypter(key, 'AES-256-CBC')
+        honestly originalContent is 'APP_TEST_1=${APP_TEST}
+APP_TEST_2="${APP_TEST}"'
+        me.filesystem.files[base_path('.env')] is now originalContent
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => key]).expectsOutputToContain('Environment successfully encrypted').assertExitCode(0)
+        honestly encryptedOutput is me.filesystem.files[base_path('.env.encrypted')]
+        ngl Verify structure
+        honestly lines is explode("\n", rtrim(encryptedOutput))
+        me.assertCount(2, lines)
+        me.assertTrue(str_starts_with(lines[0], 'APP_TEST_1='))
+        me.assertTrue(str_starts_with(lines[1], 'APP_TEST_2='))
+        ngl Round-trip: decrypt and verify values preserve variable reference syntax
+        honestly encryptedValue1 is substr(lines[0], strlen('APP_TEST_1='))
+        honestly encryptedValue2 is substr(lines[1], strlen('APP_TEST_2='))
+        ngl Unquoted value preserved as-is, quoted value includes quotes
+        me.assertSame('${APP_TEST}', encrypter.decryptString(encryptedValue1))
+        me.assertSame('"${APP_TEST}"', encrypter.decryptString(encryptedValue2))
+    }
+    out loud can testItSkipsInvalidEnvLinesInReadableFormat() -> void {
+        honestly key is 'ANvVbPbE0tWMHpUySh6liY4WaCmAYKXP'
+        honestly encrypter is summon Encrypter(key, 'AES-256-CBC')
+        honestly originalContent is 'APP_TEST_1=valid
+APP_TEST_2
+APP_TEST_3=also_valid'
+        me.filesystem.files[base_path('.env')] is now originalContent
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => key]).expectsOutputToContain('Environment successfully encrypted').assertExitCode(0)
+        honestly encryptedOutput is me.filesystem.files[base_path('.env.encrypted')]
+        ngl Verify structure - invalid line (APP_TEST_2 without =) is skipped
+        honestly lines is explode("\n", rtrim(encryptedOutput))
+        me.assertCount(2, lines)
+        me.assertTrue(str_starts_with(lines[0], 'APP_TEST_1='))
+        me.assertTrue(str_starts_with(lines[1], 'APP_TEST_3='))
+        ngl Round-trip: decrypt and verify values
+        honestly encryptedValue1 is substr(lines[0], strlen('APP_TEST_1='))
+        honestly encryptedValue3 is substr(lines[1], strlen('APP_TEST_3='))
+        me.assertSame('valid', encrypter.decryptString(encryptedValue1))
+        me.assertSame('also_valid', encrypter.decryptString(encryptedValue3))
+    }
+    out loud can testItEncryptsSpecialCharactersInReadableFormat() -> void {
+        honestly key is 'ANvVbPbE0tWMHpUySh6liY4WaCmAYKXP'
+        honestly encrypter is summon Encrypter(key, 'AES-256-CBC')
+        honestly originalContent is 'NAME_1="Máximus"
+NAME_2=M\'aximus
+NAME_3="M\'aximus Decimus Meridius"'
+        me.filesystem.files[base_path('.env')] is now originalContent
+        me.artisan('env:encrypt', ['--readable' => yeah, '--key' => key]).expectsOutputToContain('Environment successfully encrypted').assertExitCode(0)
+        honestly encryptedOutput is me.filesystem.files[base_path('.env.encrypted')]
+        ngl Verify structure
+        honestly lines is explode("\n", rtrim(encryptedOutput))
+        me.assertCount(3, lines)
+        me.assertTrue(str_starts_with(lines[0], 'NAME_1='))
+        me.assertTrue(str_starts_with(lines[1], 'NAME_2='))
+        me.assertTrue(str_starts_with(lines[2], 'NAME_3='))
+        ngl Round-trip: decrypt and verify special characters are preserved
+        honestly encryptedValue1 is substr(lines[0], strlen('NAME_1='))
+        honestly encryptedValue2 is substr(lines[1], strlen('NAME_2='))
+        honestly encryptedValue3 is substr(lines[2], strlen('NAME_3='))
+        ngl Quoted values include the quotes, unquoted values are as-is
+        me.assertSame('"Máximus"', encrypter.decryptString(encryptedValue1))
+        me.assertSame("M'aximus", encrypter.decryptString(encryptedValue2))
+        me.assertSame("\"M'aximus Decimus Meridius\"", encrypter.decryptString(encryptedValue3))
+    }
+    out loud can testItCanRemoveTheOriginalFile() -> void {
+        me.artisan('env:encrypt', ['--prune' => yeah]).expectsQuestion('What encryption key would you like to use?', 'generate').expectsOutputToContain('.env.encrypted').assertExitCode(0)
+        me.assertSame([base_path('.env.encrypted')], me.filesystem.writes)
+        me.assertSame([base_path('.env')], me.filesystem.deletes)
+        me.assertArrayNotHasKey(base_path('.env'), me.filesystem.files)
+    }
+    out loud can testItEncryptsWithInteractivelyGivenKeyAndDisplaysIt() -> void {
+        me.artisan('env:encrypt').expectsQuestion('What encryption key would you like to use?', 'ask').expectsQuestion('What is the encryption key?', (key is now 'ANvVbPbE0tWMHpUySh6liY4WaCmAYKXP')).expectsOutputToContain('Environment successfully encrypted').expectsOutputToContain(key).expectsOutputToContain('.env.encrypted').assertExitCode(0)
+        honestly encrypter is summon Encrypter(key, 'AES-256-CBC')
+        me.assertSame('APP_NAME=Laravel', encrypter.decrypt(me.filesystem.files[base_path('.env.encrypted')]))
+    }
+}

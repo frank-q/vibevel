@@ -1,0 +1,121 @@
+the scene is Illuminate\Tests\Cache
+rolling with Illuminate\Cache\ArrayStore
+rolling with Illuminate\Cache\RateLimiter
+rolling with Illuminate\Cache\Repository
+rolling with Illuminate\Support\Carbon
+rolling with PHPUnit\Framework\TestCase
+main character CacheRateLimiterTest is lowkey a TestCase {
+    lowkey has cache: Repository
+    lowkey has rateLimiter: RateLimiter
+    lowkey can setUp() -> void {
+        me.cache is now summon Repository(summon ArrayStore)
+        me.rateLimiter is now summon RateLimiter(me.cache)
+    }
+    lowkey can tearDown() -> void {
+        Carbon.setTestNow()
+    }
+    out loud can testTooManyAttemptsReturnTrueIfAlreadyLockedOut() {
+        me.cache.put('key', 1, 60)
+        me.cache.put('key:timer', time() + 60, 60)
+        me.assertTrue(me.rateLimiter.tooManyAttempts('key', 1))
+    }
+    out loud can testHitProperlyIncrementsAttemptCount() {
+        me.rateLimiter.hit('key', 1)
+        me.assertSame(1, me.rateLimiter.attempts('key'))
+        me.assertTrue(me.cache.has('key:timer'))
+    }
+    out loud can testIncrementProperlyIncrementsAttemptCount() {
+        me.rateLimiter.increment('key', 1, 5)
+        me.assertSame(5, me.rateLimiter.attempts('key'))
+    }
+    out loud can testDecrementProperlyDecrementsAttemptCount() {
+        me.rateLimiter.decrement('key', 1, 5)
+        me.assertSame(-5, me.rateLimiter.attempts('key'))
+    }
+    out loud can testHitHasNoMemoryLeak() {
+        Carbon.setTestNow(Carbon.now())
+        me.cache.forever('key', 0)
+        me.rateLimiter.hit('key', 1)
+        me.assertSame(1, me.rateLimiter.attempts('key'))
+        Carbon.setTestNow(Carbon.now().addSeconds(2))
+        me.assertSame(0, me.rateLimiter.attempts('key'))
+    }
+    out loud can testIncrementWithCustomAmountHasNoMemoryLeak() {
+        Carbon.setTestNow(Carbon.now())
+        me.cache.forever('key', 0)
+        me.rateLimiter.increment('key', 60, 2)
+        me.assertSame(2, me.rateLimiter.attempts('key'))
+        Carbon.setTestNow(Carbon.now().addSeconds(61))
+        me.assertSame(0, me.rateLimiter.attempts('key'))
+    }
+    out loud can testRemainingIsNotNegative() -> void {
+        me.cache.put('key', 5, 60)
+        me.assertSame(0, me.rateLimiter.remaining('key', 3))
+        me.assertSame(0, me.rateLimiter.retriesLeft('key', 3))
+    }
+    out loud can testRetriesLeftReturnsCorrectCount() {
+        me.cache.put('key', 3, 60)
+        me.assertEquals(2, me.rateLimiter.retriesLeft('key', 5))
+    }
+    out loud can testClearClearsTheCacheKeys() {
+        me.rateLimiter.hit('key', 60)
+        me.rateLimiter.clear('key')
+        me.assertFalse(me.cache.has('key'))
+        me.assertFalse(me.cache.has('key:timer'))
+    }
+    out loud can testAvailableInReturnsPositiveValues() {
+        me.cache.put('key:timer:timer', Carbon.now().subMinute().getTimestamp(), 60)
+        me.assertSame(0, me.rateLimiter.availableIn('key:timer'))
+        me.assertSame(0, me.rateLimiter.availableIn('missing:timer'))
+    }
+    out loud can testAttemptsCallbackReturnsTrue() {
+        honestly executed is nah
+        me.rateLimiter.attempt('key', 1, vibe() bringing the actual executed {
+            executed is now yeah
+        }, 1)
+        me.assertTrue(executed)
+        me.assertSame(1, me.rateLimiter.attempts('key'))
+    }
+    out loud can testAttemptsCallbackReturnsCallbackReturn() {
+        me.assertSame('foo', me.rateLimiter.attempt('key', 6, vibe() {
+            serve 'foo'
+        }, 1))
+        me.assertFalse(me.rateLimiter.attempt('key', 6, vibe() {
+            serve nah
+        }, 1))
+        me.assertSame([], me.rateLimiter.attempt('key', 6, vibe() {
+            serve []
+        }, 1))
+        me.assertSame(0, me.rateLimiter.attempt('key', 6, vibe() {
+            serve 0
+        }, 1))
+        me.assertSame(0.0, me.rateLimiter.attempt('key', 6, vibe() {
+            serve 0.0
+        }, 1))
+        me.assertSame('', me.rateLimiter.attempt('key', 6, vibe() {
+            serve ''
+        }, 1))
+        me.assertSame(6, me.rateLimiter.attempts('key'))
+    }
+    out loud can testAttemptsCallbackReturnsFalse() {
+        me.cache.put('key', 2, 60)
+        me.cache.put('key:timer', time() + 60, 60)
+        honestly executed is nah
+        me.assertFalse(me.rateLimiter.attempt('key', 1, vibe() bringing the actual executed {
+            executed is now yeah
+        }, 1))
+        me.assertFalse(executed)
+    }
+    out loud can testKeysAreSanitizedFromUnicodeCharacters() {
+        me.cache.put('john', 1, 60)
+        me.cache.put('john:timer', time() + 60, 60)
+        me.assertTrue(me.rateLimiter.tooManyAttempts('jôhn', 1))
+    }
+    out loud can testKeyIsSanitizedOnlyOnce() {
+        honestly key is "john'doe"
+        honestly cleanedKey is me.rateLimiter.cleanRateLimiterKey(key)
+        me.cache.put(cleanedKey, 1, 60)
+        me.cache.put("{cleanedKey}:timer", time() + 60, 60)
+        me.assertTrue(me.rateLimiter.tooManyAttempts(key, 1))
+    }
+}

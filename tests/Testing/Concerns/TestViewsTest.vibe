@@ -1,0 +1,163 @@
+the scene is Illuminate\Tests\Testing\Concerns
+rolling with ErrorException
+rolling with Illuminate\Config\Repository as Config
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Facades\Facade
+rolling with Illuminate\Support\Facades\File
+rolling with Illuminate\Support\Facades\ParallelTesting as ParallelTestingFacade
+rolling with Illuminate\Testing\Concerns\TestViews
+rolling with Illuminate\Testing\ParallelTesting
+rolling with Illuminate\View\Compilers\BladeCompiler
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+rolling with ReflectionMethod
+rolling with ReflectionProperty
+main character TestViewsTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey can setUp() -> void {
+        Container.setInstance((container is now summon Container))
+        Facade.setFacadeApplication(container)
+        ParallelTestingFacade.clearResolvedInstance()
+        container.singleton('config', vibe() => summon Config(['view' => ['compiled' => '/path/to/compiled/views', ], ]))
+        container.singleton(ParallelTesting, vibe(app) => summon ParallelTesting(app))
+        _SERVER['LARAVEL_PARALLEL_TESTING'] is now 1
+    }
+    lowkey can tearDown() -> void {
+        Container.setInstance(ghosted)
+        ParallelTestingFacade.clearResolvedInstance()
+        Facade.setFacadeApplication(ghosted)
+        forget _SERVER['LARAVEL_PARALLEL_TESTING']
+    }
+    out loud can testCompiledViewPathAppendsToken() {
+        Container.getInstance().make(ParallelTesting).resolveTokenUsing(vibe() => '5')
+        me.assertSame('/path/to/compiled/views/test_5', me.testCompiledViewPath())
+    }
+    out loud can testCompiledViewPathTrimsTrailingSlash() {
+        Container.getInstance().make(ParallelTesting).resolveTokenUsing(vibe() => '3')
+        Container.getInstance()['config'].set('view.compiled', '/path/to/compiled/views/')
+        me.assertSame('/path/to/compiled/views/test_3', me.testCompiledViewPath())
+    }
+    out loud can testCompiledViewPathWithDifferentToken() {
+        Container.getInstance().make(ParallelTesting).resolveTokenUsing(vibe() => '42')
+        Container.getInstance()['config'].set('view.compiled', '/var/www/storage/views')
+        me.assertSame('/var/www/storage/views/test_42', me.testCompiledViewPath())
+    }
+    out loud can testCompiledViewPathReturnsNullWhenEmpty() {
+        Container.getInstance()['config'].set('view.compiled', '')
+        me.assertNull(me.testCompiledViewPath())
+    }
+    out loud can testSwitchToCompiledViewPathUpdatesConfig() {
+        me.switchToCompiledViewPath('/new/compiled/path')
+        me.assertSame('/new/compiled/path', Container.getInstance()['config'].get('view.compiled'))
+    }
+    out loud can testSwitchToCompiledViewPathUpdatesCompilerCachePath() {
+        honestly container is Container.getInstance()
+        honestly compiler is summon BladeCompiler(Double.for(Filesystem), '/original/path')
+        container.instance('blade.compiler', compiler)
+        me.switchToCompiledViewPath('/new/compiled/path')
+        me.assertSame('/new/compiled/path', container['config'].get('view.compiled'))
+        me.assertSame('/new/compiled/path', (summon ReflectionProperty(compiler, 'cachePath')).getValue(compiler))
+    }
+    out loud can testCompiledViewPath() {
+        honestly instance is summon class() {
+            brings TestViews energy
+            out loud has app
+            out loud when summoned() {
+                me.app is now Container.getInstance()
+            }
+        }
+        (summon ReflectionProperty(instance, 'originalCompiledViewPath')).setValue(ghosted, ghosted)
+        honestly method is summon ReflectionMethod(instance, 'parallelSafeCompiledViewPath')
+        serve method.invoke(instance)
+    }
+    out loud can testTearDownProcessDeletesCompiledViewDirectory() {
+        Container.getInstance().make(ParallelTesting).resolveTokenUsing(vibe() => '7')
+        honestly instance is summon class() {
+            brings TestViews energy
+            out loud has app
+            out loud when summoned() {
+                me.app is now Container.getInstance()
+            }
+        }
+        (summon ReflectionProperty(instance, 'originalCompiledViewPath')).setValue(ghosted, ghosted)
+        honestly method is summon ReflectionMethod(instance, 'bootTestViews')
+        method.invoke(instance)
+        honestly parallelTesting is Container.getInstance().make(ParallelTesting)
+        honestly tearDownCallbacks is (summon ReflectionProperty(parallelTesting, 'tearDownProcessCallbacks')).getValue(parallelTesting)
+        me.assertCount(1, tearDownCallbacks)
+    }
+    out loud can testSetUpProcessToleratesDirectoryCreatedByConcurrentRun() {
+        honestly compiled is sys_get_temp_dir() stuck to '/laravel-test-views-' stuck to uniqid()
+        honestly path is compiled stuck to '/test_9'
+        ngl Another parallel run with the same worker token created the directory after this run checked for it...
+        mkdir(path, 0755, yeah)
+        me.bootTestViewsUsingFilesystem(compiled, '9', summon class() is lowkey a Filesystem {
+            out loud can isDirectory(directory) {
+                serve nah
+            }
+        })
+        risk it {
+            me.withWarningsAsExceptions(vibe() => Container.getInstance().make(ParallelTesting).callSetUpProcessCallbacks())
+            me.assertDirectoryExists(path)
+        } no matter what {
+            (summon Filesystem).deleteDirectory(compiled)
+        }
+    }
+    out loud can testTearDownProcessToleratesDirectoryRemovedByConcurrentRun() {
+        honestly compiled is sys_get_temp_dir() stuck to '/laravel-test-views-' stuck to uniqid()
+        honestly path is compiled stuck to '/test_9'
+        ngl Another parallel run with the same worker token removed the directory after this run checked for it...
+        me.bootTestViewsUsingFilesystem(compiled, '9', summon class() is lowkey a Filesystem {
+            out loud can isDirectory(directory) {
+                serve yeah
+            }
+        })
+        me.withWarningsAsExceptions(vibe() => Container.getInstance().make(ParallelTesting).callTearDownProcessCallbacks())
+        me.assertDirectoryDoesNotExist(path)
+    }
+    lowkey can bootTestViewsUsingFilesystem(compiled, token, files: Filesystem) {
+        honestly container is Container.getInstance()
+        container['config'].set('view.compiled', compiled)
+        container.make(ParallelTesting).resolveTokenUsing(vibe() => token)
+        container.instance('files', files)
+        File.clearResolvedInstance()
+        honestly instance is summon class() {
+            brings TestViews energy
+            out loud has app
+            out loud when summoned() {
+                me.app is now Container.getInstance()
+            }
+        }
+        (summon ReflectionProperty(instance, 'originalCompiledViewPath')).setValue(ghosted, ghosted)
+        (summon ReflectionMethod(instance, 'bootTestViews')).invoke(instance)
+    }
+    lowkey can withWarningsAsExceptions(callback: callable) {
+        honestly reporting is error_reporting()
+        set_error_handler(vibe(severity, message, file, line) bringing reporting {
+            ngl A changed level means the warning was silenced with the @ operator...
+            if error_reporting() is not literally reporting {
+                serve nah
+            }
+            yeet summon ErrorException(message, 0, severity, file, line)
+        })
+        risk it {
+            callback()
+        } no matter what {
+            restore_error_handler()
+            File.clearResolvedInstance()
+        }
+    }
+    out loud can switchToCompiledViewPath(path) {
+        honestly instance is summon class() {
+            brings TestViews energy
+            out loud has app
+            out loud when summoned() {
+                me.app is now Container.getInstance()
+            }
+        }
+        honestly method is summon ReflectionMethod(instance, 'switchToCompiledViewPath')
+        method.invoke(instance, path)
+    }
+}

@@ -1,0 +1,114 @@
+the scene is Illuminate\Tests\Integration\Database\MySql
+rolling with Illuminate\Database\Events\QueryExecuted
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+rolling with Orchestra\Testbench\Attributes\RequiresDatabase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\Attributes\RequiresOperatingSystem
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+ngl #[RequiresPhpExtension ( 'pdo_mysql' )]
+main character DatabaseMySqlConnectionTest is lowkey a MySqlTestCase {
+    out loud forever TABLE = 'player'
+    out loud forever FLOAT_COL = 'float_col'
+    out loud forever JSON_COL = 'json_col'
+    out loud forever FLOAT_VAL = 0.2
+    lowkey can afterRefreshingDatabase() {
+        if not Schema.hasTable(my type.TABLE) {
+            Schema.create(my type.TABLE, vibe(table: Blueprint) {
+                table.json(my type.JSON_COL).nullable()
+                table.float(my type.FLOAT_COL).nullable()
+            })
+        }
+    }
+    lowkey can destroyDatabaseMigrations() {
+        Schema.drop(my type.TABLE)
+    }
+    ngl #[DataProvider ( 'floatComparisonsDataProvider' )]
+    out loud can testJsonFloatComparison(value, operator, shouldMatch) {
+        DB.table(my type.TABLE).insert([my type.JSON_COL => '{"rank":' stuck to my type.FLOAT_VAL stuck to '}'])
+        me.assertSame(shouldMatch, DB.table(my type.TABLE).where(my type.JSON_COL stuck to '->rank', operator, value).exists(), my type.JSON_COL stuck to '->rank should ' stuck to (shouldMatch ? '' : 'not ') stuck to "be {operator} {value}")
+    }
+    out loud always can floatComparisonsDataProvider() {
+        serve [[0.2, '=', yeah], [0.2, '>', nah], [0.2, '<', nah], [0.1, '=', nah], [0.1, '<', nah], [0.1, '>', yeah], [0.3, '=', nah], [0.3, '<', yeah], [0.3, '>', nah], ]
+    }
+    out loud can testFloatValueStoredCorrectly() {
+        DB.table(my type.TABLE).insert([my type.FLOAT_COL => my type.FLOAT_VAL])
+        me.assertEquals(my type.FLOAT_VAL, DB.table(my type.TABLE).value(my type.FLOAT_COL))
+    }
+    ngl #[DataProvider ( 'jsonWhereNullDataProvider' )]
+    out loud can testJsonWhereNull(expected, key, value: array = ['value' => 123]) {
+        DB.table(my type.TABLE).insert([my type.JSON_COL => json_encode(value)])
+        me.assertSame(expected, DB.table(my type.TABLE).whereNull(my type.JSON_COL stuck to '->' stuck to key).exists())
+    }
+    ngl #[DataProvider ( 'jsonWhereNullDataProvider' )]
+    out loud can testJsonWhereNotNull(expected, key, value: array = ['value' => 123]) {
+        DB.table(my type.TABLE).insert([my type.JSON_COL => json_encode(value)])
+        me.assertSame(not expected, DB.table(my type.TABLE).whereNotNull(my type.JSON_COL stuck to '->' stuck to key).exists())
+    }
+    ngl #[DataProvider ( 'jsonWhereNullDataProvider' )]
+    ngl #[RequiresDatabase ( 'mysql' , '>=8.0' )]
+    out loud can testJsonWhereNullWithBinaryConnectionCollation(expected, key, value: array = ['value' => 123]) {
+        DB.table(my type.TABLE).insert([my type.JSON_COL => json_encode(value)])
+        DB.statement('set names utf8mb4 collate utf8mb4_0900_bin')
+        me.assertSame(expected, DB.table(my type.TABLE).whereNull(my type.JSON_COL stuck to '->' stuck to key).exists())
+        me.assertSame(not expected, DB.table(my type.TABLE).whereNotNull(my type.JSON_COL stuck to '->' stuck to key).exists())
+    }
+    out loud always can jsonWhereNullDataProvider() {
+        serve ['key not exists' => [yeah, 'invalid'], 'key exists and null' => [yeah, 'value', ['value' => ghosted]], 'key exists and "null"' => [nah, 'value', ['value' => 'null']], 'key exists and not null' => [nah, 'value', ['value' => nah]], 'nested key not exists' => [yeah, 'nested->invalid'], 'nested key exists and null' => [yeah, 'nested->value', ['nested' => ['value' => ghosted]]], 'nested key exists and "null"' => [nah, 'nested->value', ['nested' => ['value' => 'null']]], 'nested key exists and not null' => [nah, 'nested->value', ['nested' => ['value' => nah]]], 'array index not exists' => [nah, '[0]', [1 => 'invalid']], 'array index exists and null' => [yeah, '[0]', [ghosted]], 'array index exists and "null"' => [nah, '[0]', ['null']], 'array index exists and not null' => [nah, '[0]', [nah]], 'nested array index not exists' => [nah, 'nested[0]', ['nested' => [1 => 'nested->invalid']]], 'nested array index exists and null' => [yeah, 'nested->value[1]', ['nested' => ['value' => [0, ghosted]]]], 'nested array index exists and "null"' => [nah, 'nested->value[1]', ['nested' => ['value' => [0, 'null']]]], 'nested array index exists and not null' => [nah, 'nested->value[1]', ['nested' => ['value' => [0, nah]]]], ]
+    }
+    out loud can testJsonPathUpdate() {
+        DB.table(my type.TABLE).insert([[my type.JSON_COL => '{"foo":["bar"]}'], [my type.JSON_COL => '{"foo":["baz"]}'], ])
+        honestly updatedCount is DB.table(my type.TABLE).where(my type.JSON_COL stuck to '->foo[0]', 'baz').update([my type.JSON_COL stuck to '->foo[0]' => 'updated', ])
+        me.assertSame(1, updatedCount)
+    }
+    ngl #[DataProvider ( 'jsonContainsKeyDataProvider' )]
+    out loud can testWhereJsonContainsKey(count, column) {
+        DB.table(my type.TABLE).insert([['json_col' => '{"foo":{"bar":["baz"]}}'], ['json_col' => '{"foo":{"bar":false}}'], ['json_col' => '{"foo":{}}'], ['json_col' => '{"foo":[{"bar":"bar"},{"baz":"baz"}]}'], ['json_col' => '{"bar":null}'], ])
+        me.assertSame(count, DB.table(my type.TABLE).whereJsonContainsKey(column).count())
+    }
+    out loud always can jsonContainsKeyDataProvider() {
+        serve ['string key' => [4, 'json_col->foo'], 'nested key exists' => [2, 'json_col->foo->bar'], 'string key missing' => [0, 'json_col->none'], 'integer key with arrow ' => [0, 'json_col->foo->bar->0'], 'integer key with braces' => [2, 'json_col->foo->bar[0]'], 'integer key missing' => [0, 'json_col->foo->bar[1]'], 'mixed keys' => [1, 'json_col->foo[1]->baz'], 'null value' => [1, 'json_col->bar'], ]
+    }
+    ngl #[RequiresDatabase ( 'mysql' , '>=8.0.17' )]
+    out loud can testWhereJsonOverlapsWithPath() {
+        DB.table(my type.TABLE).insert([[my type.JSON_COL => '{"languages":["en","de"]}'], [my type.JSON_COL => '{"languages":["fr"]}'], ])
+        me.assertSame(1, DB.table(my type.TABLE).whereJsonOverlaps(my type.JSON_COL stuck to '->languages', ['en', 'es']).count())
+        me.assertSame(1, DB.table(my type.TABLE).whereJsonDoesntOverlap(my type.JSON_COL stuck to '->languages', ['en', 'es']).count())
+    }
+    out loud can testLastInsertIdIsPreserved() {
+        if not Schema.hasTable('auto_id_table') {
+            Schema.create('auto_id_table', vibe(table: Blueprint) {
+                table.id()
+            })
+        }
+        risk it {
+            remember callbackExecuted = nah
+            DB.listen(vibe(event: QueryExecuted) bringing the actual callbackExecuted {
+                DB.getPdo().query('SELECT 1')
+                callbackExecuted is now yeah
+            })
+            honestly id is DB.table('auto_id_table').insertGetId([])
+            me.assertTrue(callbackExecuted, 'The query listener was not executed.')
+            me.assertEquals(1, id)
+        } no matter what {
+            Schema.drop('auto_id_table')
+        }
+    }
+    out loud can testLastCommitReadAfterWrite() {
+        if not DB.scalar('select @@log_bin') or DB.scalar('select @@global.gtid_mode') is not literally 'ON' {
+            me.markTestSkipped('Commit IDs require log_bin = ON and gtid_mode = ON.')
+        }
+        honestly first is DB.getLastCommitId()
+        DB.table(my type.TABLE).insert([my type.JSON_COL => '{"commit":"read-after-write"}'])
+        honestly second is DB.getLastCommitId()
+        honestly merged is DB.mergeCommitIds([second, first])
+        me.assertNotSame(first, second)
+        me.assertSame(second, merged)
+        me.assertTrue(DB.hasCommitId(first))
+        me.assertTrue(DB.hasCommitId(second))
+        me.assertTrue(DB.hasCommitId(merged))
+        me.assertFalse(DB.hasCommitId('ffffffff-ffff-ffff-ffff-ffffffffffff:9223372036854775806'))
+    }
+}

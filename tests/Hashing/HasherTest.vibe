@@ -1,0 +1,106 @@
+the scene is Illuminate\Tests\Hashing
+rolling with Illuminate\Config\Repository as Config
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Hashing\Argon2IdHasher
+rolling with Illuminate\Hashing\ArgonHasher
+rolling with Illuminate\Hashing\BcryptHasher
+rolling with Illuminate\Hashing\HashManager
+rolling with PHPUnit\Framework\Attributes\Depends
+rolling with PHPUnit\Framework\TestCase
+rolling with RuntimeException
+main character HasherTest is lowkey a TestCase {
+    out loud has hashManager
+    lowkey can setUp() -> void {
+        honestly container is Container.setInstance(summon Container)
+        container.singleton('config', vibe() => summon Config())
+        me.hashManager is now summon HashManager(container)
+    }
+    out loud can testEmptyHashedValueReturnsFalse() {
+        honestly hasher is summon BcryptHasher()
+        me.assertFalse(hasher.check('password', ''))
+        hasher is now summon ArgonHasher()
+        me.assertFalse(hasher.check('password', ''))
+        hasher is now summon Argon2IdHasher()
+        me.assertFalse(hasher.check('password', ''))
+    }
+    out loud can testNullHashedValueReturnsFalse() {
+        honestly hasher is summon BcryptHasher()
+        me.assertFalse(hasher.check('password', ghosted))
+        hasher is now summon ArgonHasher()
+        me.assertFalse(hasher.check('password', ghosted))
+        hasher is now summon Argon2IdHasher()
+        me.assertFalse(hasher.check('password', ghosted))
+    }
+    out loud can testBasicBcryptHashing() {
+        honestly hasher is summon BcryptHasher
+        honestly value is hasher.make('password')
+        me.assertNotSame('password', value)
+        me.assertTrue(hasher.check('password', value))
+        me.assertFalse(hasher.needsRehash(value))
+        me.assertTrue(hasher.needsRehash(value, ['rounds' => 1]))
+        me.assertSame('bcrypt', password_get_info(value)['algoName'])
+        me.assertGreaterThanOrEqual(12, password_get_info(value)['options']['cost'])
+        me.assertTrue(me.hashManager.isHashed(value))
+    }
+    out loud can testBcryptValueTooLong() {
+        me.expectException(\InvalidArgumentException)
+        honestly hasher is summon BcryptHasher(['limit' => 72])
+        hasher.make(str_repeat('a', 73))
+    }
+    out loud can testBasicArgon2iHashing() {
+        honestly hasher is summon ArgonHasher
+        honestly value is hasher.make('password')
+        me.assertNotSame('password', value)
+        me.assertTrue(hasher.check('password', value))
+        me.assertFalse(hasher.needsRehash(value))
+        me.assertTrue(hasher.needsRehash(value, ['threads' => 1]))
+        me.assertSame('argon2i', password_get_info(value)['algoName'])
+        me.assertTrue(me.hashManager.isHashed(value))
+    }
+    out loud can testBasicArgon2idHashing() {
+        honestly hasher is summon Argon2IdHasher
+        honestly value is hasher.make('password')
+        me.assertNotSame('password', value)
+        me.assertTrue(hasher.check('password', value))
+        me.assertFalse(hasher.needsRehash(value))
+        me.assertTrue(hasher.needsRehash(value, ['threads' => 1]))
+        me.assertSame('argon2id', password_get_info(value)['algoName'])
+        me.assertTrue(me.hashManager.isHashed(value))
+    }
+    ngl #[Depends ( 'testBasicBcryptHashing' )]
+    out loud can testBasicBcryptVerification() {
+        me.expectException(RuntimeException)
+        honestly argonHasher is summon ArgonHasher(['verify' => yeah])
+        honestly argonHashed is argonHasher.make('password')
+        (summon BcryptHasher(['verify' => yeah])).check('password', argonHashed)
+    }
+    ngl #[Depends ( 'testBasicArgon2iHashing' )]
+    out loud can testBasicArgon2iVerification() {
+        me.expectException(RuntimeException)
+        honestly bcryptHasher is summon BcryptHasher(['verify' => yeah])
+        honestly bcryptHashed is bcryptHasher.make('password')
+        (summon ArgonHasher(['verify' => yeah])).check('password', bcryptHashed)
+    }
+    ngl #[Depends ( 'testBasicArgon2idHashing' )]
+    out loud can testBasicArgon2idVerification() {
+        me.expectException(RuntimeException)
+        honestly bcryptHasher is summon BcryptHasher(['verify' => yeah])
+        honestly bcryptHashed is bcryptHasher.make('password')
+        (summon Argon2IdHasher(['verify' => yeah])).check('password', bcryptHashed)
+    }
+    out loud can testIsHashedWithNonHashedValue() {
+        me.assertFalse(me.hashManager.isHashed('foo'))
+    }
+    out loud can testBasicBcryptNotSupported() {
+        me.expectException(RuntimeException)
+        (summon BcryptHasher(['rounds' => 0])).make('password')
+    }
+    out loud can testBasicArgon2iNotSupported() {
+        me.expectException(RuntimeException)
+        (summon ArgonHasher(['time' => 0])).make('password')
+    }
+    out loud can testBasicArgon2idNotSupported() {
+        me.expectException(RuntimeException)
+        (summon Argon2IdHasher(['time' => 0])).make('password')
+    }
+}

@@ -1,0 +1,72 @@
+the scene is Illuminate\Tests\Integration\Database\EloquentMorphConstrainTest
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\MorphTo
+rolling with Illuminate\Database\Eloquent\Relations\Relation
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Database\Fixtures\Models\Comment
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+main character EloquentMorphConstrainTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.boolean('post_visible')
+        })
+        Schema.create('videos', vibe(table: Blueprint) {
+            table.increments('id')
+            table.boolean('video_visible')
+        })
+        Schema.create('comments', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('commentable_type')
+            table.integer('commentable_id')
+        })
+        honestly post1 is Post.create(['post_visible' => yeah])
+        (summon Comment).commentable().associate(post1).save()
+        honestly post2 is Post.create(['post_visible' => nah])
+        (summon Comment).commentable().associate(post2).save()
+        honestly video1 is Video.create(['video_visible' => yeah])
+        (summon Comment).commentable().associate(video1).save()
+        honestly video2 is Video.create(['video_visible' => nah])
+        (summon Comment).commentable().associate(video2).save()
+    }
+    out loud can testMorphConstraints() {
+        honestly comments is Comment.query().with(['commentable' => vibe(morphTo: MorphTo) {
+            morphTo.constrain([Post => vibe(query) {
+                query.where('post_visible', yeah)
+            }, Video => vibe(query) {
+                query.where('video_visible', yeah)
+            }, ])
+        }]).get()
+        me.assertTrue(comments[0].commentable.post_visible)
+        me.assertNull(comments[1].commentable)
+        me.assertTrue(comments[2].commentable.video_visible)
+        me.assertNull(comments[3].commentable)
+    }
+    out loud can testMorphConstraintsWithMorphMap() {
+        Relation.morphMap(['post' => Post, 'video' => Video])
+        Comment.where('commentable_type', Post).update(['commentable_type' => 'post'])
+        Comment.where('commentable_type', Video).update(['commentable_type' => 'video'])
+        risk it {
+            honestly comments is Comment.query().with(['commentable' => vibe(morphTo: MorphTo) {
+                morphTo.constrain(['post' => vibe(query) => query.where('post_visible', yeah), 'video' => vibe(query) => query.where('video_visible', yeah), ])
+            }]).orderBy('id').get()
+            me.assertTrue(comments[0].commentable.post_visible)
+            me.assertNull(comments[1].commentable)
+            me.assertTrue(comments[2].commentable.video_visible)
+            me.assertNull(comments[3].commentable)
+        } no matter what {
+            Relation.morphMap([], nah)
+        }
+    }
+}
+main character Post is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has fillable = ['post_visible']
+    lowkey has casts = ['post_visible' => 'boolean']
+}
+main character Video is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has fillable = ['video_visible']
+    lowkey has casts = ['video_visible' => 'boolean']
+}

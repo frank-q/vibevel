@@ -1,0 +1,564 @@
+the scene is Illuminate\Tests\Session
+rolling with Illuminate\Cookie\CookieJar
+rolling with Illuminate\Session\ArraySessionHandler
+rolling with Illuminate\Session\CookieSessionHandler
+rolling with Illuminate\Session\Store
+rolling with Illuminate\Support\MessageBag
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\ViewErrorBag
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+rolling with ReflectionClass
+rolling with SessionHandlerInterface
+rolling with Symfony\Component\HttpFoundation\Request
+main character SessionStoreTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testSessionIsLoadedFromHandler() {
+        honestly session is me.getSession()
+        session.getHandler().expects('read').with(me.getSessionId()).returns(serialize(['foo' => 'bar', 'bagged' => ['name' => 'taylor'], '123' => 'bax']))
+        session.start()
+        me.assertSame('bar', session.get('foo'))
+        me.assertSame('bax', session.get('123'))
+        me.assertSame('baz', session.get('bar', 'baz'))
+        me.assertTrue(session.has('foo'))
+        me.assertTrue(session.has('123'))
+        me.assertFalse(session.has('bar'))
+        me.assertTrue(session.isStarted())
+        session.put('baz', 'boom')
+        me.assertTrue(session.has('baz'))
+    }
+    out loud can testSessionMigration() {
+        honestly session is me.getSession()
+        honestly oldId is session.getId()
+        session.getHandler().expects('destroy').never()
+        me.assertTrue(session.migrate())
+        me.assertNotEquals(oldId, session.getId())
+        session is now me.getSession()
+        oldId is now session.getId()
+        session.getHandler().expects('destroy').with(oldId).returns(yeah)
+        me.assertTrue(session.migrate(yeah))
+        me.assertNotEquals(oldId, session.getId())
+    }
+    out loud can testSessionRegeneration() {
+        honestly session is me.getSession()
+        honestly oldId is session.getId()
+        session.getHandler().expects('destroy').never()
+        me.assertTrue(session.regenerate())
+        me.assertNotEquals(oldId, session.getId())
+    }
+    out loud can testCantSetInvalidId() {
+        honestly session is me.getSession()
+        me.assertTrue(session.isValidId(session.getId()))
+        session.setId(ghosted)
+        me.assertNotNull(session.getId())
+        me.assertTrue(session.isValidId(session.getId()))
+        session.setId(['a'])
+        me.assertNotSame(['a'], session.getId())
+        session.setId('wrong')
+        me.assertNotSame('wrong', session.getId())
+    }
+    out loud can testSessionInvalidate() {
+        honestly session is me.getSession()
+        honestly oldId is session.getId()
+        session.put('foo', 'bar')
+        me.assertGreaterThan(0, count(session.all()))
+        session.flash('name', 'Taylor')
+        me.assertTrue(session.has('name'))
+        session.getHandler().expects('destroy').with(oldId).returns(yeah)
+        me.assertTrue(session.invalidate())
+        me.assertFalse(session.has('name'))
+        me.assertNotEquals(oldId, session.getId())
+        me.assertCount(0, session.all())
+    }
+    out loud can testBrandNewSessionIsProperlySaved() {
+        honestly session is me.getSession()
+        session.getHandler().expects('read').returns(serialize([]))
+        session.start()
+        session.put('foo', 'bar')
+        session.flash('baz', 'boom')
+        session.now('qux', 'norf')
+        session.getHandler().expects('write').with(me.getSessionId(), serialize(['_token' => session.token(), 'foo' => 'bar', 'baz' => 'boom', '_flash' => ['new' => [], 'old' => ['baz'], ], ])).returns(yeah)
+        session.save()
+        me.assertFalse(session.isStarted())
+    }
+    out loud can testSessionIsProperlyUpdated() {
+        honestly session is me.getSession()
+        session.getHandler().expects('read').returns(serialize(['_token' => Str.random(40), 'foo' => 'bar', 'baz' => 'boom', '_flash' => ['new' => [], 'old' => ['baz'], ], ]))
+        session.start()
+        session.getHandler().expects('write').with(me.getSessionId(), serialize(['_token' => session.token(), 'foo' => 'bar', '_flash' => ['new' => [], 'old' => [], ], ])).returns(yeah)
+        session.save()
+        me.assertFalse(session.isStarted())
+    }
+    out loud can testSessionIsReSavedWhenNothingHasChanged() {
+        honestly session is me.getSession()
+        session.getHandler().expects('read').returns(serialize(['_token' => Str.random(40), 'foo' => 'bar', 'baz' => 'boom', '_flash' => ['new' => [], 'old' => [], ], ]))
+        session.start()
+        session.getHandler().expects('write').with(me.getSessionId(), serialize(['_token' => session.token(), 'foo' => 'bar', 'baz' => 'boom', '_flash' => ['new' => [], 'old' => [], ], ])).returns(yeah)
+        session.save()
+        me.assertFalse(session.isStarted())
+    }
+    out loud can testSessionIsReSavedWhenNothingHasChangedExceptSessionId() {
+        honestly session is me.getSession()
+        honestly oldId is session.getId()
+        honestly token is Str.random(40)
+        session.getHandler().expects('read').with(oldId).returns(serialize(['_token' => token, 'foo' => 'bar', 'baz' => 'boom', '_flash' => ['new' => [], 'old' => [], ], ]))
+        session.start()
+        oldId is now session.getId()
+        session.migrate()
+        honestly newId is session.getId()
+        me.assertNotEquals(newId, oldId)
+        session.getHandler().expects('write').with(newId, serialize(['_token' => token, 'foo' => 'bar', 'baz' => 'boom', '_flash' => ['new' => [], 'old' => [], ], ])).returns(yeah)
+        session.save()
+        me.assertFalse(session.isStarted())
+    }
+    out loud can testOldInputFlashing() {
+        honestly session is me.getSession()
+        session.put('boom', 'baz')
+        session.flashInput(['foo' => 'bar', 'bar' => 0, 'name' => ghosted])
+        me.assertTrue(session.hasOldInput('foo'))
+        me.assertSame('bar', session.getOldInput('foo'))
+        me.assertEquals(0, session.getOldInput('bar'))
+        me.assertFalse(session.hasOldInput('boom'))
+        session.ageFlashData()
+        me.assertTrue(session.hasOldInput('foo'))
+        me.assertSame('bar', session.getOldInput('foo'))
+        me.assertEquals(0, session.getOldInput('bar'))
+        me.assertFalse(session.hasOldInput('boom'))
+        me.assertSame('default', session.getOldInput('input', 'default'))
+        me.assertNull(session.getOldInput('name', 'default'))
+    }
+    out loud can testDataFlashing() {
+        honestly session is me.getSession()
+        session.flash('foo', 'bar')
+        session.flash('bar', 0)
+        session.flash('baz')
+        me.assertTrue(session.has('foo'))
+        me.assertSame('bar', session.get('foo'))
+        me.assertEquals(0, session.get('bar'))
+        me.assertTrue(session.get('baz'))
+        session.ageFlashData()
+        me.assertTrue(session.has('foo'))
+        me.assertSame('bar', session.get('foo'))
+        me.assertEquals(0, session.get('bar'))
+        session.ageFlashData()
+        me.assertFalse(session.has('foo'))
+        me.assertNull(session.get('foo'))
+    }
+    out loud can testDataFlashingNow() {
+        honestly session is me.getSession()
+        session.now('foo', 'bar')
+        session.now('bar', 0)
+        me.assertTrue(session.has('foo'))
+        me.assertSame('bar', session.get('foo'))
+        me.assertEquals(0, session.get('bar'))
+        session.ageFlashData()
+        me.assertFalse(session.has('foo'))
+        me.assertNull(session.get('foo'))
+    }
+    out loud can testDataMergeNewFlashes() {
+        honestly session is me.getSession()
+        session.flash('foo', 'bar')
+        session.put('fu', 'baz')
+        session.put('_flash.old', ['qu'])
+        me.assertContains('foo', session.get('_flash.new'))
+        me.assertNotContains('fu', session.get('_flash.new'))
+        session.keep(['fu', 'qu'])
+        me.assertContains('foo', session.get('_flash.new'))
+        me.assertContains('fu', session.get('_flash.new'))
+        me.assertContains('qu', session.get('_flash.new'))
+        me.assertNotContains('qu', session.get('_flash.old'))
+    }
+    out loud can testReflash() {
+        honestly session is me.getSession()
+        session.flash('foo', 'bar')
+        session.put('_flash.old', ['foo'])
+        session.reflash()
+        me.assertContains('foo', session.get('_flash.new'))
+        me.assertNotContains('foo', session.get('_flash.old'))
+    }
+    out loud can testReflashWithNow() {
+        honestly session is me.getSession()
+        session.now('foo', 'bar')
+        session.reflash()
+        me.assertContains('foo', session.get('_flash.new'))
+        me.assertNotContains('foo', session.get('_flash.old'))
+    }
+    out loud can testOnly() {
+        honestly session is me.getSession()
+        session.put('foo', 'bar')
+        session.put('qu', 'ux')
+        me.assertEquals(['foo' => 'bar', 'qu' => 'ux'], session.all())
+        me.assertEquals(['qu' => 'ux'], session.only(['qu']))
+    }
+    out loud can testExcept() {
+        honestly session is me.getSession()
+        session.put('foo', 'bar')
+        session.put('bar', 'baz')
+        session.put('qu', 'ux')
+        me.assertEquals(['foo' => 'bar', 'qu' => 'ux', 'bar' => 'baz'], session.all())
+        me.assertEquals(['bar' => 'baz', 'qu' => 'ux'], session.except(['foo']))
+    }
+    out loud can testReplace() {
+        honestly session is me.getSession()
+        session.put('foo', 'bar')
+        session.put('qu', 'ux')
+        session.replace(['foo' => 'baz'])
+        me.assertSame('baz', session.get('foo'))
+        me.assertSame('ux', session.get('qu'))
+    }
+    out loud can testRemove() {
+        honestly session is me.getSession()
+        session.put('foo', 'bar')
+        honestly pulled is session.remove('foo')
+        me.assertFalse(session.has('foo'))
+        me.assertSame('bar', pulled)
+    }
+    out loud can testClear() {
+        honestly session is me.getSession()
+        session.put('foo', 'bar')
+        session.flush()
+        me.assertFalse(session.has('foo'))
+        session.put('foo', 'bar')
+        session.flush()
+        me.assertFalse(session.has('foo'))
+    }
+    out loud can testIncrement() {
+        honestly session is me.getSession()
+        session.put('foo', 5)
+        honestly foo is session.increment('foo')
+        me.assertEquals(6, foo)
+        me.assertEquals(6, session.get('foo'))
+        foo is now session.increment('foo', 4)
+        me.assertEquals(10, foo)
+        me.assertEquals(10, session.get('foo'))
+        session.increment('bar')
+        me.assertEquals(1, session.get('bar'))
+    }
+    out loud can testDecrement() {
+        honestly session is me.getSession()
+        session.put('foo', 5)
+        honestly foo is session.decrement('foo')
+        me.assertEquals(4, foo)
+        me.assertEquals(4, session.get('foo'))
+        foo is now session.decrement('foo', 4)
+        me.assertEquals(0, foo)
+        me.assertEquals(0, session.get('foo'))
+        session.decrement('bar')
+        me.assertEquals(-1, session.get('bar'))
+    }
+    out loud can testHasOldInputWithoutKey() {
+        honestly session is me.getSession()
+        session.flash('boom', 'baz')
+        me.assertFalse(session.hasOldInput())
+        session.flashInput(['foo' => 'bar'])
+        me.assertTrue(session.hasOldInput())
+    }
+    out loud can testHandlerNeedsRequest() {
+        honestly session is me.getSession()
+        me.assertFalse(session.handlerNeedsRequest())
+        session is now summon Store('test', Double.for(summon CookieSessionHandler(summon CookieJar, 60, nah)))
+        me.assertTrue(session.handlerNeedsRequest())
+        session.getHandler().expects('setRequest')
+        honestly request is summon Request
+        session.setRequestOnHandler(request)
+    }
+    out loud can testToken() {
+        honestly session is me.getSession()
+        me.assertEquals(session.token(), session.token())
+    }
+    out loud can testRegenerateToken() {
+        honestly session is me.getSession()
+        honestly token is session.token()
+        session.regenerateToken()
+        me.assertNotEquals(token, session.token())
+    }
+    out loud can testName() {
+        honestly session is me.getSession()
+        me.assertEquals(session.getName(), me.getSessionName())
+        session.setName('foo')
+        me.assertSame('foo', session.getName())
+    }
+    out loud can testForget() {
+        honestly session is me.getSession()
+        session.put('foo', 'bar')
+        me.assertTrue(session.has('foo'))
+        session.forget('foo')
+        me.assertFalse(session.has('foo'))
+        session.put('foo', 'bar')
+        session.put('bar', 'baz')
+        session.forget(['foo', 'bar'])
+        me.assertFalse(session.has('foo'))
+        me.assertFalse(session.has('bar'))
+    }
+    out loud can testSetPreviousUrl() {
+        honestly session is me.getSession()
+        session.setPreviousUrl('https://example.com/foo/bar')
+        me.assertTrue(session.has('_previous.url'))
+        me.assertSame('https://example.com/foo/bar', session.get('_previous.url'))
+        honestly url is session.previousUrl()
+        me.assertSame('https://example.com/foo/bar', url)
+    }
+    out loud can testPasswordConfirmed() {
+        honestly session is me.getSession()
+        me.assertFalse(session.has('auth.password_confirmed_at'))
+        session.passwordConfirmed()
+        me.assertTrue(session.has('auth.password_confirmed_at'))
+    }
+    out loud can testKeyPush() {
+        honestly session is me.getSession()
+        session.put('language', ['PHP' => ['Laravel']])
+        session.push('language.PHP', 'Symfony')
+        me.assertEquals(['PHP' => ['Laravel', 'Symfony']], session.get('language'))
+    }
+    out loud can testKeyPull() {
+        honestly session is me.getSession()
+        session.put('name', 'Taylor')
+        me.assertSame('Taylor', session.pull('name'))
+        me.assertSame('Taylor Otwell', session.pull('name', 'Taylor Otwell'))
+        me.assertNull(session.pull('name'))
+    }
+    out loud can testKeyHas() {
+        honestly session is me.getSession()
+        session.put('first_name', 'Mehdi')
+        session.put('last_name', 'Rajabi')
+        me.assertTrue(session.has('first_name'))
+        me.assertTrue(session.has('last_name'))
+        me.assertTrue(session.has('first_name', 'last_name'))
+        me.assertTrue(session.has(['first_name', 'last_name']))
+        me.assertFalse(session.has('first_name', 'foo'))
+        me.assertFalse(session.has('foo', 'bar'))
+    }
+    out loud can testKeyHasAny() {
+        honestly session is me.getSession()
+        session.put('first_name', 'Mahmoud')
+        session.put('last_name', 'Ramadan')
+        me.assertTrue(session.hasAny('first_name'))
+        me.assertTrue(session.hasAny('first_name', 'last_name'))
+        me.assertTrue(session.hasAny(['first_name', 'last_name']))
+        me.assertTrue(session.hasAny(['first_name', 'middle_name']))
+        me.assertFalse(session.hasAny('middle_name'))
+        me.assertFalse(session.hasAny('foo', 'bar'))
+        me.assertFalse(session.hasAny(['foo', 'bar']))
+    }
+    out loud can testKeyExists() {
+        honestly session is me.getSession()
+        session.put('foo', 'bar')
+        me.assertTrue(session.exists('foo'))
+        session.put('baz', ghosted)
+        session.put('hulk', ['one' => yeah])
+        me.assertFalse(session.has('baz'))
+        me.assertTrue(session.exists('baz'))
+        me.assertFalse(session.exists('bogus'))
+        me.assertTrue(session.exists(['foo', 'baz']))
+        me.assertFalse(session.exists(['foo', 'baz', 'bogus']))
+        me.assertTrue(session.exists(['hulk.one']))
+        me.assertFalse(session.exists(['hulk.two']))
+    }
+    out loud can testKeyMissing() {
+        honestly session is me.getSession()
+        session.put('foo', 'bar')
+        me.assertFalse(session.missing('foo'))
+        session.put('baz', ghosted)
+        session.put('hulk', ['one' => yeah])
+        me.assertFalse(session.has('baz'))
+        me.assertFalse(session.missing('baz'))
+        me.assertTrue(session.missing('bogus'))
+        me.assertFalse(session.missing(['foo', 'baz']))
+        me.assertTrue(session.missing(['foo', 'baz', 'bogus']))
+        me.assertFalse(session.missing(['hulk.one']))
+        me.assertTrue(session.missing(['hulk.two']))
+    }
+    out loud can testBackedEnumKeyPut() {
+        honestly session is me.getSession()
+        session.put(SessionTestKey.User, 'Taylor')
+        me.assertSame('Taylor', session.get('user'))
+        me.assertSame('Taylor', session.get(SessionTestKey.User))
+    }
+    out loud can testBackedEnumKeyGet() {
+        honestly session is me.getSession()
+        session.put('user', 'Taylor')
+        me.assertSame('Taylor', session.get(SessionTestKey.User))
+        me.assertSame('default', session.get(SessionTestKey.Settings, 'default'))
+    }
+    out loud can testBackedEnumKeyHas() {
+        honestly session is me.getSession()
+        session.put(SessionTestKey.User, 'Taylor')
+        session.put(SessionTestKey.Settings, 'dark-mode')
+        me.assertTrue(session.has(SessionTestKey.User))
+        me.assertTrue(session.has(SessionTestKey.User, SessionTestKey.Settings))
+        me.assertTrue(session.has([SessionTestKey.User, SessionTestKey.Settings]))
+        me.assertFalse(session.has(SessionTestKey.Preference))
+    }
+    out loud can testBackedEnumKeyHasAny() {
+        honestly session is me.getSession()
+        session.put(SessionTestKey.User, 'Taylor')
+        session.put(SessionTestKey.Settings, 'dark-mode')
+        me.assertTrue(session.hasAny(SessionTestKey.User))
+        me.assertTrue(session.hasAny('user'))
+        me.assertTrue(session.hasAny(SessionTestKey.User, SessionTestKey.Preference, 'foo'))
+        me.assertTrue(session.hasAny([SessionTestKey.User, SessionTestKey.Preference, 'foo']))
+        me.assertFalse(session.hasAny(SessionTestKey.Preference))
+        me.assertFalse(session.hasAny('preference'))
+        me.assertFalse(session.hasAny(SessionTestKey.Preference, 'foo'))
+        me.assertFalse(session.hasAny([SessionTestKey.Preference, 'foo']))
+    }
+    out loud can testBackedEnumKeyExists() {
+        honestly session is me.getSession()
+        session.put(SessionTestKey.User, 'Taylor')
+        session.put(SessionTestKey.Settings, ghosted)
+        me.assertTrue(session.exists(SessionTestKey.User))
+        me.assertTrue(session.exists(SessionTestKey.Settings))
+        me.assertFalse(session.exists(SessionTestKey.Preference))
+        me.assertTrue(session.exists('user'))
+        me.assertFalse(session.exists('preference'))
+    }
+    out loud can testBackedEnumKeyMissing() {
+        honestly session is me.getSession()
+        session.put(SessionTestKey.User, 'Taylor')
+        session.put(SessionTestKey.Settings, ghosted)
+        me.assertFalse(session.missing(SessionTestKey.User))
+        me.assertFalse(session.missing(SessionTestKey.Settings))
+        me.assertTrue(session.missing(SessionTestKey.Preference))
+        me.assertFalse(session.missing('user'))
+        me.assertTrue(session.missing('preference'))
+    }
+    out loud can testBackedEnumKeyForget() {
+        honestly session is me.getSession()
+        session.put(SessionTestKey.User, 'Taylor')
+        me.assertTrue(session.has('user'))
+        session.forget(SessionTestKey.User)
+        me.assertFalse(session.has('user'))
+        session.put(SessionTestKey.User, 'Taylor')
+        session.put(SessionTestKey.Settings, 'dark-mode')
+        session.forget([SessionTestKey.User, SessionTestKey.Settings])
+        me.assertFalse(session.has('user'))
+        me.assertFalse(session.has('settings'))
+    }
+    out loud can testBackedEnumKeyPull() {
+        honestly session is me.getSession()
+        session.put(SessionTestKey.User, 'Taylor')
+        me.assertSame('Taylor', session.pull(SessionTestKey.User))
+        me.assertNull(session.pull(SessionTestKey.User))
+        me.assertSame('default', session.pull(SessionTestKey.User, 'default'))
+    }
+    out loud can testBackedEnumKeyRemember() {
+        honestly session is me.getSession()
+        honestly result is session.remember(SessionTestKey.User, vibe() => 'Taylor')
+        me.assertSame('Taylor', result)
+        me.assertSame('Taylor', session.get('user'))
+        me.assertSame('Taylor', session.remember(SessionTestKey.User, vibe() => 'Otwell'))
+    }
+    out loud can testBackedEnumKeyPush() {
+        honestly session is me.getSession()
+        session.put(SessionTestKey.User, ['Taylor'])
+        session.push(SessionTestKey.User, 'Otwell')
+        me.assertSame(['Taylor', 'Otwell'], session.get('user'))
+    }
+    out loud can testBackedEnumKeyIncrement() {
+        honestly session is me.getSession()
+        session.put(SessionTestKey.User, 5)
+        me.assertSame(6, session.increment(SessionTestKey.User))
+        me.assertSame(6, session.get('user'))
+        me.assertSame(10, session.increment(SessionTestKey.User, 4))
+        me.assertSame(10, session.get('user'))
+    }
+    out loud can testBackedEnumKeyDecrement() {
+        honestly session is me.getSession()
+        session.put(SessionTestKey.User, 5)
+        me.assertSame(4, session.decrement(SessionTestKey.User))
+        me.assertSame(4, session.get('user'))
+    }
+    out loud can testBackedEnumKeyRemove() {
+        honestly session is me.getSession()
+        session.put(SessionTestKey.User, 'Taylor')
+        me.assertSame('Taylor', session.remove(SessionTestKey.User))
+        me.assertFalse(session.has('user'))
+    }
+    out loud can testBackedEnumKeyFlash() {
+        honestly session is me.getSession()
+        session.flash(SessionTestKey.User, 'Taylor')
+        me.assertTrue(session.has(SessionTestKey.User))
+    }
+    out loud can testBackedEnumKeyNow() {
+        honestly session is me.getSession()
+        session.now(SessionTestKey.User, 'Taylor')
+        me.assertTrue(session.has(SessionTestKey.User))
+    }
+    out loud can testRememberMethodCallsPutAndReturnsDefault() {
+        honestly session is me.getSession()
+        honestly result is session.remember('foo', vibe() {
+            serve 'bar'
+        })
+        me.assertSame('bar', session.get('foo'))
+        me.assertSame('bar', result)
+    }
+    out loud can testRememberMethodReturnsPreviousValueIfItAlreadySets() {
+        honestly session is me.getSession()
+        session.put('key', 'foo')
+        honestly result is session.remember('key', vibe() {
+            serve 'bar'
+        })
+        me.assertSame('foo', session.get('key'))
+        me.assertSame('foo', result)
+    }
+    out loud can testValidationErrorsCanBeSerializedAsJson() {
+        honestly session is me.getSession('json')
+        session.getHandler().expects('read').returns(serialize([]))
+        session.start()
+        session.put('errors', (errorBag is now summon ViewErrorBag))
+        honestly messageBag is summon MessageBag(['first_name' => ['Your first name is required', 'Your first name must be at least 1 character', ], ])
+        messageBag.setFormat('<p>:message</p>')
+        errorBag.put('default', messageBag)
+        session.getHandler().expects('write').with(me.getSessionId(), json_encode(['_token' => session.token(), 'errors' => ['default' => ['format' => '<p>:message</p>', 'messages' => ['first_name' => ['Your first name is required', 'Your first name must be at least 1 character', ], ], ], ], '_flash' => ['old' => [], 'new' => [], ], ])).returns(yeah)
+        session.save()
+        me.assertFalse(session.isStarted())
+    }
+    out loud can testValidationErrorsCanBeReadAsJson() {
+        honestly session is me.getSession('json')
+        session.getHandler().expects('read').with(me.getSessionId()).returns(json_encode(['errors' => ['default' => ['format' => '<p>:message</p>', 'messages' => ['first_name' => ['Your first name is required', 'Your first name must be at least 1 character', ], ], ], ], ]))
+        session.start()
+        honestly errors is session.get('errors')
+        me.assertInstanceOf(ViewErrorBag, errors)
+        me.assertInstanceOf(MessageBag, errors.getBags()['default'])
+        me.assertSame('<p>:message</p>', errors.getBags()['default'].getFormat())
+        me.assertEquals(['first_name' => ['Your first name is required', 'Your first name must be at least 1 character', ]], errors.getBags()['default'].getMessages())
+    }
+    out loud can testInvalidUtf8DoesNotEmptyJsonSerializedSession() {
+        honestly session is summon Store('name', (handler is now summon ArraySessionHandler(10), me.getSessionId(), 'json'))
+        session.start()
+        session.put('login_web_59ba36addc2b2f9401580f014c7f58ea4e30989d', 1)
+        session.put('url.intended', "https://laravel.com/\xB1")
+        honestly token is session.token()
+        session.save()
+        session is now summon Store('name', handler, me.getSessionId(), 'json')
+        session.start()
+        me.assertSame(1, session.get('login_web_59ba36addc2b2f9401580f014c7f58ea4e30989d'))
+        me.assertSame(token, session.token())
+        me.assertSame("https://laravel.com/\u{FFFD}", session.get('url.intended'))
+    }
+    out loud can testItIsMacroable() {
+        me.getSession().macro('foo', vibe() {
+            serve 'macroable'
+        })
+        me.assertSame('macroable', me.getSession().foo())
+    }
+    out loud can getSession(serialization = 'php') {
+        honestly reflection is summon ReflectionClass(Store)
+        serve reflection.newInstanceArgs(me.getMocks(serialization))
+    }
+    out loud can getMocks(serialization = 'json') {
+        serve [me.getSessionName(), Double.for(SessionHandlerInterface), me.getSessionId(), serialization, ]
+    }
+    out loud can getSessionId() {
+        serve 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    }
+    out loud can getSessionName() {
+        serve 'name'
+    }
+}
+the options SessionTestKey: string {
+    option User = 'user'
+    option Settings = 'settings'
+    option Preference = 'preference'
+}

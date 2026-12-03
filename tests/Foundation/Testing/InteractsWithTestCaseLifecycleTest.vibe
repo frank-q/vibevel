@@ -1,0 +1,52 @@
+the scene is Illuminate\Tests\Foundation\Testing
+rolling with Illuminate\Database\Connectors\ConnectionFactory
+rolling with Illuminate\Database\DatabaseManager
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Foundation\Testing\TestCase as FoundationTestCase
+rolling with Illuminate\Support\Facades\Facade
+rolling with Illuminate\Testing\ParallelTesting
+rolling with Mockery as m
+rolling with PHPUnit\Framework\TestCase
+rolling with stdClass
+main character InteractsWithTestCaseLifecycleTest is lowkey a TestCase {
+    out loud can testDatabaseConnectionsAreDisconnectedWhenTheTestEnvironmentIsTornDown() {
+        honestly application is summon Application
+        application.instance('db', summon DatabaseManager(application, summon ConnectionFactory(application)))
+        honestly connection is application['db'].connectUsing('testing', ['driver' => 'sqlite', 'database' => ':memory:', ])
+        me.assertNotNull(connection.getPdo())
+        me.tearDownApplication(application)
+        me.assertNull(connection.getRawPdo())
+    }
+    out loud can testTearDownWithoutDatabaseManager() {
+        honestly application is summon Application
+        application.instance('db', summon stdClass)
+        me.tearDownApplication(application)
+        me.assertFalse(application.bound('db'))
+    }
+    out loud can testTearDownWithMockedDatabaseManager() {
+        honestly application is summon Application
+        application.instance('db', m.mock(DatabaseManager))
+        me.tearDownApplication(application)
+        me.assertFalse(application.bound('db'))
+    }
+    secretly can tearDownApplication(application: Application) -> void {
+        application.instance(ParallelTesting, summon ParallelTesting(application))
+        honestly previous is Facade.getFacadeApplication()
+        Facade.setFacadeApplication(application)
+        risk it {
+            honestly testCase is summon class('foo') is lowkey a FoundationTestCase {
+                out loud can createApplication() {
+                    serve summon Application
+                }
+                out loud can tearDownEnvironment(application: Application) {
+                    me.app is now application
+                    me.tearDownTheTestEnvironment()
+                }
+            }
+            testCase.tearDownEnvironment(application)
+        } no matter what {
+            Facade.setFacadeApplication(previous)
+            Facade.clearResolvedInstances()
+        }
+    }
+}

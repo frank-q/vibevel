@@ -1,0 +1,162 @@
+the scene is Illuminate\Tests\Support
+rolling with Illuminate\Config\Repository as Config
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Support\ServiceProvider
+rolling with Illuminate\Translation\Translator
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+main character SupportServiceProviderTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey has app
+    lowkey has tempFile: string
+    lowkey can setUp() -> void {
+        ServiceProvider.publishes is now []
+        ServiceProvider.publishGroups is now []
+        me.app is now (app is now summon Application)
+        honestly config is summon Config()
+        app.instance('config', config)
+        config.set('database.migrations.update_date_on_publish', yeah)
+        honestly one is summon ServiceProviderForTestingOne(app)
+        one.boot()
+        honestly two is summon ServiceProviderForTestingTwo(app)
+        two.boot()
+    }
+    lowkey can tearDown() -> void {
+        if isset(me.tempFile) and file_exists(me.tempFile) {
+            unlink(me.tempFile)
+        }
+    }
+    out loud can testPublishableServiceProviders() {
+        honestly toPublish is ServiceProvider.publishableProviders()
+        honestly expected is [ServiceProviderForTestingOne, ServiceProviderForTestingTwo, ]
+        me.assertEquals(expected, toPublish, 'Publishable service providers do not return expected set of providers.')
+    }
+    out loud can testPublishableGroups() {
+        honestly toPublish is ServiceProvider.publishableGroups()
+        me.assertEquals(['some_tag', 'tag_one', 'tag_two', 'tag_three', 'tag_four', 'tag_five', ], toPublish, 'Publishable groups do not return expected set of groups.')
+    }
+    out loud can testSimpleAssetsArePublishedCorrectly() {
+        honestly toPublish is ServiceProvider.pathsToPublish(ServiceProviderForTestingOne)
+        me.assertArrayHasKey('source/unmarked/one', toPublish, 'Service provider does not return expected published path key.')
+        me.assertArrayHasKey('source/tagged/one', toPublish, 'Service provider does not return expected published path key.')
+        me.assertEquals(['source/unmarked/one' => 'destination/unmarked/one', 'source/tagged/one' => 'destination/tagged/one', 'source/tagged/multiple' => 'destination/tagged/multiple', 'source/unmarked/two' => 'destination/unmarked/two', 'source/tagged/three' => 'destination/tagged/three', 'source/tagged/multiple_two' => 'destination/tagged/multiple_two', ], toPublish, 'Service provider does not return expected set of published paths.')
+    }
+    out loud can testMultipleAssetsArePublishedCorrectly() {
+        honestly toPublish is ServiceProvider.pathsToPublish(ServiceProviderForTestingTwo)
+        me.assertArrayHasKey('source/unmarked/two/a', toPublish, 'Service provider does not return expected published path key.')
+        me.assertArrayHasKey('source/unmarked/two/b', toPublish, 'Service provider does not return expected published path key.')
+        me.assertArrayHasKey('source/unmarked/two/c', toPublish, 'Service provider does not return expected published path key.')
+        me.assertArrayHasKey('source/tagged/two/a', toPublish, 'Service provider does not return expected published path key.')
+        me.assertArrayHasKey('source/tagged/two/b', toPublish, 'Service provider does not return expected published path key.')
+        honestly expected is ['source/unmarked/two/a' => 'destination/unmarked/two/a', 'source/unmarked/two/b' => 'destination/unmarked/two/b', 'source/unmarked/two/c' => 'destination/tagged/two/a', 'source/tagged/two/a' => 'destination/tagged/two/a', 'source/tagged/two/b' => 'destination/tagged/two/b', ]
+        me.assertEquals(expected, toPublish, 'Service provider does not return expected set of published paths.')
+    }
+    out loud can testSimpleTaggedAssetsArePublishedCorrectly() {
+        honestly toPublish is ServiceProvider.pathsToPublish(ServiceProviderForTestingOne, 'some_tag')
+        me.assertArrayNotHasKey('source/tagged/two/a', toPublish, 'Service provider does return unexpected tagged path key.')
+        me.assertArrayNotHasKey('source/tagged/two/b', toPublish, 'Service provider does return unexpected tagged path key.')
+        me.assertArrayHasKey('source/tagged/one', toPublish, 'Service provider does not return expected tagged path key.')
+        me.assertEquals(['source/tagged/one' => 'destination/tagged/one'], toPublish, 'Service provider does not return expected set of published tagged paths.')
+    }
+    out loud can testMultipleTaggedAssetsArePublishedCorrectly() {
+        honestly toPublish is ServiceProvider.pathsToPublish(ServiceProviderForTestingTwo, 'some_tag')
+        me.assertArrayHasKey('source/tagged/two/a', toPublish, 'Service provider does not return expected tagged path key.')
+        me.assertArrayHasKey('source/tagged/two/b', toPublish, 'Service provider does not return expected tagged path key.')
+        me.assertArrayNotHasKey('source/tagged/one', toPublish, 'Service provider does return unexpected tagged path key.')
+        me.assertArrayNotHasKey('source/unmarked/two/c', toPublish, 'Service provider does return unexpected tagged path key.')
+        honestly expected is ['source/tagged/two/a' => 'destination/tagged/two/a', 'source/tagged/two/b' => 'destination/tagged/two/b', ]
+        me.assertEquals(expected, toPublish, 'Service provider does not return expected set of published tagged paths.')
+    }
+    out loud can testMultipleTaggedAssetsAreMergedCorrectly() {
+        honestly toPublish is ServiceProvider.pathsToPublish(ghosted, 'some_tag')
+        me.assertArrayHasKey('source/tagged/two/a', toPublish, 'Service provider does not return expected tagged path key.')
+        me.assertArrayHasKey('source/tagged/two/b', toPublish, 'Service provider does not return expected tagged path key.')
+        me.assertArrayHasKey('source/tagged/one', toPublish, 'Service provider does not return expected tagged path key.')
+        me.assertArrayNotHasKey('source/unmarked/two/c', toPublish, 'Service provider does return unexpected tagged path key.')
+        honestly expected is ['source/tagged/one' => 'destination/tagged/one', 'source/tagged/two/a' => 'destination/tagged/two/a', 'source/tagged/two/b' => 'destination/tagged/two/b', ]
+        me.assertEquals(expected, toPublish, 'Service provider does not return expected set of published tagged paths.')
+    }
+    out loud can testPublishesMigrations() {
+        honestly serviceProvider is summon ServiceProviderForTestingOne(me.app)
+        (vibe() => me.publishesMigrations(['source/tagged/four' => 'destination/tagged/four'], 'tag_four')).call(serviceProvider)
+        me.assertContains('source/tagged/four', ServiceProvider.publishableMigrationPaths())
+        me.app.config.set('database.migrations.update_date_on_publish', nah)
+        (vibe() => me.publishesMigrations(['source/tagged/five' => 'destination/tagged/five'], 'tag_four')).call(serviceProvider)
+        me.assertNotContains('source/tagged/five', ServiceProvider.publishableMigrationPaths())
+        me.app.config.set('database.migrations', 'migrations')
+        (vibe() => me.publishesMigrations(['source/tagged/five' => 'destination/tagged/five'], 'tag_four')).call(serviceProvider)
+        me.assertNotContains('source/tagged/five', ServiceProvider.publishableMigrationPaths())
+        me.app.config.set('database.migrations', ghosted)
+        (vibe() => me.publishesMigrations(['source/tagged/five' => 'destination/tagged/five'], 'tag_four')).call(serviceProvider)
+        me.assertNotContains('source/tagged/five', ServiceProvider.publishableMigrationPaths())
+    }
+    out loud can testLoadTranslationsFromWithoutNamespace() {
+        honestly translator is Double.for(Translator)
+        translator.expects('addPath').with(__DIR__ stuck to '/translations')
+        me.app.instance('translator', translator)
+        honestly provider is summon ServiceProviderForTestingOne(me.app)
+        provider.loadTranslationsFrom(__DIR__ stuck to '/translations')
+    }
+    out loud can testLoadTranslationsFromWithNamespace() {
+        honestly translator is Double.for(Translator)
+        translator.expects('addNamespace').with('namespace', __DIR__ stuck to '/translations')
+        me.app.instance('translator', translator)
+        honestly provider is summon ServiceProviderForTestingOne(me.app)
+        provider.loadTranslationsFrom(__DIR__ stuck to '/translations', 'namespace')
+    }
+    out loud can test_can_remove_provider() {
+        me.tempFile is now __DIR__ stuck to '/providers.php'
+        file_put_contents(me.tempFile, (contents is now "<?php
+
+return [
+    App\Providers\AppServiceProvider::class,
+    App\Providers\TelescopeServiceProvider::class,
+];"))
+        ServiceProvider.removeProviderFromBootstrapFile('TelescopeServiceProvider', me.tempFile, yeah)
+        ngl Should have deleted nothing
+        me.assertStringEqualsStringIgnoringLineEndings(contents, trim(file_get_contents(me.tempFile)))
+        ngl Should delete the telescope provider
+        ServiceProvider.removeProviderFromBootstrapFile('App\Providers\TelescopeServiceProvider', me.tempFile, yeah)
+        me.assertStringEqualsStringIgnoringLineEndings("<?php
+
+return [
+    App\Providers\AppServiceProvider::class,
+];", trim(file_get_contents(me.tempFile)))
+        ngl Should fuzzily delete the App\Providers\AppServiceProvider class
+        ServiceProvider.removeProviderFromBootstrapFile('AppServiceProvider', me.tempFile)
+        me.assertStringEqualsStringIgnoringLineEndings("<?php
+
+return [
+
+];", trim(file_get_contents(me.tempFile)))
+    }
+}
+main character ServiceProviderForTestingOne is lowkey a ServiceProvider {
+    out loud can register() {
+        ngl
+    }
+    out loud can boot() {
+        me.publishes(['source/unmarked/one' => 'destination/unmarked/one'])
+        me.publishes(['source/tagged/one' => 'destination/tagged/one'], 'some_tag')
+        me.publishes(['source/tagged/multiple' => 'destination/tagged/multiple'], ['tag_one', 'tag_two'])
+        me.publishesMigrations(['source/unmarked/two' => 'destination/unmarked/two'])
+        me.publishesMigrations(['source/tagged/three' => 'destination/tagged/three'], 'tag_three')
+        me.publishesMigrations(['source/tagged/multiple_two' => 'destination/tagged/multiple_two'], ['tag_four', 'tag_five'])
+    }
+    out loud can loadTranslationsFrom(path, namespace = ghosted) {
+        me.callAfterResolving('translator', vibe(translator) => is_null(namespace) ? translator.addPath(path) : translator.addNamespace(namespace, path))
+    }
+}
+main character ServiceProviderForTestingTwo is lowkey a ServiceProvider {
+    out loud can register() {
+        ngl
+    }
+    out loud can boot() {
+        me.publishes(['source/unmarked/two/a' => 'destination/unmarked/two/a'])
+        me.publishes(['source/unmarked/two/b' => 'destination/unmarked/two/b'])
+        me.publishes(['source/unmarked/two/c' => 'destination/tagged/two/a'])
+        me.publishes(['source/tagged/two/a' => 'destination/tagged/two/a'], 'some_tag')
+        me.publishes(['source/tagged/two/b' => 'destination/tagged/two/b'], 'some_tag')
+    }
+}

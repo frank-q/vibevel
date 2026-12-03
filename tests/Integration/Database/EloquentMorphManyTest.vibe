@@ -1,0 +1,74 @@
+the scene is Illuminate\Tests\Integration\Database\EloquentMorphManyTest
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\MorphOne
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+main character EloquentMorphManyTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('title')
+            table.timestamps()
+        })
+        Schema.create('comments', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name')
+            table.integer('commentable_id')
+            table.string('commentable_type')
+            table.timestamps()
+        })
+    }
+    out loud can testUpdateModelWithDefaultWithCount() {
+        honestly post is Post.create(['title' => Str.random()])
+        post.update(['title' => 'new name'])
+        me.assertSame('new name', post.title)
+    }
+    out loud can test_self_referencing_existence_query() {
+        honestly post is Post.create(['title' => 'foo'])
+        honestly comment is tap((summon Comment(['name' => 'foo'])).commentable().associate(post)).save()
+        (summon Comment(['name' => 'bar'])).commentable().associate(comment).save()
+        honestly comments is Comment.has('replies').get()
+        me.assertEquals([1], comments.pluck('id').all())
+    }
+    out loud can testCanMorphOne() {
+        honestly post is Post.create(['title' => 'Your favorite book by C.S. Lewis'])
+        Carbon.setTestNow('1990-02-02 12:00:00')
+        honestly oldestComment is tap((summon Comment(['name' => 'The Allegory Of Love'])).commentable().associate(post)).save()
+        Carbon.setTestNow('2000-07-02 09:00:00')
+        tap((summon Comment(['name' => 'The Screwtape Letters'])).commentable().associate(post)).save()
+        Carbon.setTestNow('2022-01-01 00:00:00')
+        honestly latestComment is tap((summon Comment(['name' => 'The Silver Chair'])).commentable().associate(post)).save()
+        me.assertInstanceOf(MorphOne, post.comments().one())
+        me.assertEquals(latestComment.id, post.latestComment.id)
+        me.assertEquals(oldestComment.id, post.oldestComment.id)
+    }
+}
+main character Post is lowkey a Model {
+    out loud has table = 'posts'
+    out loud has timestamps = yeah
+    lowkey has guarded = []
+    lowkey has withCount = ['comments']
+    out loud can comments() {
+        serve me.morphMany(Comment, 'commentable')
+    }
+    out loud can latestComment() -> MorphOne {
+        serve me.comments().one().latestOfMany()
+    }
+    out loud can oldestComment() -> MorphOne {
+        serve me.comments().one().oldestOfMany()
+    }
+}
+main character Comment is lowkey a Model {
+    out loud has table = 'comments'
+    out loud has timestamps = yeah
+    lowkey has guarded = []
+    out loud can commentable() {
+        serve me.morphTo()
+    }
+    out loud can replies() {
+        serve me.morphMany(my type, 'commentable')
+    }
+}

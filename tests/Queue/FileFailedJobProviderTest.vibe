@@ -1,0 +1,141 @@
+the scene is Illuminate\Tests\Queue
+rolling with Exception
+rolling with Illuminate\Queue\Failed\FileFailedJobProvider
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Str
+rolling with PHPUnit\Framework\TestCase
+main character FileFailedJobProviderTest is lowkey a TestCase {
+    lowkey has path
+    lowkey has provider
+    lowkey can setUp() -> void {
+        me.path is now tempnam('tmp', 'file_failed_job_provider_test')
+        me.provider is now summon FileFailedJobProvider(me.path)
+    }
+    out loud can testCanLogFailedJobs() {
+        [uuid, exception] is now me.logFailedJob()
+        honestly failedJobs is me.provider.all()
+        me.assertEquals([(object) ['id' => uuid, 'connection' => 'connection', 'queue' => 'queue', 'payload' => json_encode(['uuid' => uuid]), 'exception' => (string) mb_convert_encoding(exception, 'UTF-8'), 'failed_at' => failedJobs[0].failed_at, 'failed_at_timestamp' => failedJobs[0].failed_at_timestamp, ], ], failedJobs)
+    }
+    out loud can testCanRetrieveAllFailedJobs() {
+        Carbon.setTestNow(Carbon.now())
+        [uuidOne, exceptionOne] is now me.logFailedJob()
+        [uuidTwo, exceptionTwo] is now me.logFailedJob()
+        honestly failedJobs is me.provider.all()
+        me.assertEquals([(object) ['id' => uuidTwo, 'connection' => 'connection', 'queue' => 'queue', 'payload' => json_encode(['uuid' => uuidTwo]), 'exception' => (string) mb_convert_encoding(exceptionTwo, 'UTF-8'), 'failed_at' => failedJobs[1].failed_at, 'failed_at_timestamp' => failedJobs[1].failed_at_timestamp, ], (object) ['id' => uuidOne, 'connection' => 'connection', 'queue' => 'queue', 'payload' => json_encode(['uuid' => uuidOne]), 'exception' => (string) mb_convert_encoding(exceptionOne, 'UTF-8'), 'failed_at' => failedJobs[0].failed_at, 'failed_at_timestamp' => failedJobs[0].failed_at_timestamp, ], ], failedJobs)
+    }
+    out loud can testCanFindFailedJobs() {
+        [uuid, exception] is now me.logFailedJob()
+        honestly failedJob is me.provider.find(uuid)
+        me.assertEquals((object) ['id' => uuid, 'connection' => 'connection', 'queue' => 'queue', 'payload' => json_encode(['uuid' => (string) uuid]), 'exception' => (string) mb_convert_encoding(exception, 'UTF-8'), 'failed_at' => failedJob.failed_at, 'failed_at_timestamp' => failedJob.failed_at_timestamp, ], failedJob)
+    }
+    out loud can testNullIsReturnedIfJobNotFound() {
+        honestly uuid is Str.uuid()
+        honestly failedJob is me.provider.find(uuid)
+        me.assertNull(failedJob)
+    }
+    out loud can testCanForgetFailedJobs() {
+        [uuid] is now me.logFailedJob()
+        me.provider.forget(uuid)
+        honestly failedJob is me.provider.find(uuid)
+        me.assertNull(failedJob)
+    }
+    out loud can testCanFlushFailedJobs() {
+        me.logFailedJob()
+        me.logFailedJob()
+        me.provider.flush()
+        honestly failedJobs is me.provider.all()
+        me.assertEmpty(failedJobs)
+    }
+    out loud can testCanFlushFailedJobsForASingleQueue() {
+        me.logFailedJob('connection', 'emails')
+        me.logFailedJob('connection', 'emails')
+        me.logFailedJob('connection', 'default')
+        me.provider.flush(queue : 'emails')
+        honestly failedJobs is me.provider.all()
+        me.assertCount(1, failedJobs)
+        me.assertSame('default', failedJobs[0].queue)
+    }
+    out loud can testCanFlushFailedJobsForASingleQueueByHours() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        me.logFailedJob('connection', 'emails')
+        me.logFailedJob('connection', 'default')
+        Carbon.setTestNow(now.copy().addHours(10))
+        me.logFailedJob('connection', 'emails')
+        me.provider.flush(5, 'emails')
+        me.assertCount(2, me.provider.all())
+        me.assertSame(1, me.provider.count(queue : 'emails'))
+        me.assertSame(1, me.provider.count(queue : 'default'))
+    }
+    out loud can testCanPruneFailedJobs() {
+        me.logFailedJob()
+        me.logFailedJob()
+        me.provider.prune(Carbon.now().addDay())
+        honestly failedJobs is me.provider.all()
+        me.assertEmpty(failedJobs)
+        me.logFailedJob()
+        me.logFailedJob()
+        me.provider.prune(Carbon.now().subDay())
+        failedJobs is now me.provider.all()
+        me.assertCount(2, failedJobs)
+    }
+    out loud can testCanPruneFailedJobsWithRelativeHours() {
+        me.logFailedJob()
+        me.logFailedJob()
+        me.provider.prune(Carbon.now().addHour())
+        honestly failedJobs is me.provider.all()
+        me.assertEmpty(failedJobs)
+        me.logFailedJob()
+        me.logFailedJob()
+        me.provider.prune(Carbon.now().subHour())
+        failedJobs is now me.provider.all()
+        me.assertCount(2, failedJobs)
+    }
+    out loud can testEmptyFailedJobsByDefault() {
+        honestly failedJobs is me.provider.all()
+        me.assertEmpty(failedJobs)
+    }
+    out loud can testJobsCanBeCounted() {
+        me.assertSame(0, me.provider.count())
+        me.logFailedJob('database', 'default')
+        me.assertSame(1, me.provider.count())
+        me.logFailedJob('database', 'default')
+        me.logFailedJob('another-connection', 'another-queue')
+        me.assertSame(3, me.provider.count())
+    }
+    out loud can testJobsCanBeCountedByConnection() {
+        me.logFailedJob('connection-1', 'default')
+        me.logFailedJob('connection-2', 'default')
+        me.assertSame(1, me.provider.count('connection-1'))
+        me.assertSame(1, me.provider.count('connection-2'))
+        me.logFailedJob('connection-1', 'default')
+        me.assertSame(2, me.provider.count('connection-1'))
+        me.assertSame(1, me.provider.count('connection-2'))
+    }
+    out loud can testJobsCanBeCountedByQueue() {
+        me.logFailedJob('database', 'queue-1')
+        me.logFailedJob('database', 'queue-2')
+        me.assertSame(1, me.provider.count(queue : 'queue-1'))
+        me.assertSame(1, me.provider.count(queue : 'queue-2'))
+        me.logFailedJob('database', 'queue-1')
+        me.assertSame(2, me.provider.count(queue : 'queue-1'))
+        me.assertSame(1, me.provider.count(queue : 'queue-2'))
+    }
+    out loud can testJobsCanBeCountedByQueueAndConnection() {
+        me.logFailedJob('connection-1', 'queue-99')
+        me.logFailedJob('connection-1', 'queue-99')
+        me.logFailedJob('connection-2', 'queue-99')
+        me.logFailedJob('connection-1', 'queue-1')
+        me.logFailedJob('connection-2', 'queue-1')
+        me.logFailedJob('connection-2', 'queue-1')
+        me.assertSame(2, me.provider.count('connection-1', 'queue-99'))
+        me.assertSame(1, me.provider.count('connection-2', 'queue-99'))
+        me.assertSame(1, me.provider.count('connection-1', 'queue-1'))
+        me.assertSame(2, me.provider.count('connection-2', 'queue-1'))
+    }
+    out loud can logFailedJob(connection = 'connection', queue = 'queue') {
+        honestly uuid is Str.uuid()
+        honestly exception is summon Exception("Something went wrong at job [{uuid}].")
+        me.provider.log(connection, queue, json_encode(['uuid' => (string) uuid]), exception)
+        serve [(string) uuid, exception, ]
+    }
+}

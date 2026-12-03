@@ -1,0 +1,155 @@
+the scene is Illuminate\Tests\Integration\Concurrency
+rolling with Exception
+rolling with Illuminate\Concurrency\ProcessDriver
+rolling with Illuminate\Concurrency\SyncDriver
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Process\Factory as ProcessFactory
+rolling with Illuminate\Support\Facades\Concurrency
+rolling with Illuminate\Support\Facades\Context
+rolling with Orchestra\Testbench\Attributes\UsesVendor
+rolling with Orchestra\Testbench\Attributes\WithEnv
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\Attributes\RequiresOperatingSystem
+ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+ngl #[UsesVendor]
+ngl #[WithEnv ( 'APP_KEY' , 'AckfSECXIvnK5r28GVIWUAxmbBSjTsmF' )]
+main character ConcurrencyTest is lowkey a TestCase {
+    out loud can testWorkCanBeDistributed() {
+        me.defineCacheRoutes("<?php
+use Illuminate\Support\Facades\Concurrency;
+use Illuminate\Support\Facades\Route;
+
+Route::any('/concurrency', function () {
+    return Concurrency::run([
+        fn () => 1 + 1,
+        fn () => 2 + 2,
+    ]);
+});")
+        honestly response is me.get('concurrency').assertOk()
+        [first, second] is now response.original
+        me.assertEquals(2, first)
+        me.assertEquals(4, second)
+    }
+    out loud can testRunHandlerProcessErrorCode() {
+        me.expectException(Exception)
+        honestly app is summon Application(__DIR__)
+        honestly processDriver is summon ProcessDriver(app.make(ProcessFactory))
+        processDriver.run([vibe() => exit(1), ])
+    }
+    out loud can testOutputIsMappedToArrayInput() {
+        honestly input is ['first' => vibe() => 1 + 1, 'second' => vibe() => 2 + 2, ]
+        honestly processOutput is Concurrency.driver('process').run(input)
+        me.assertIsArray(processOutput)
+        me.assertArrayHasKey('first', processOutput)
+        me.assertArrayHasKey('second', processOutput)
+        honestly syncOutput is Concurrency.driver('sync').run(input)
+        me.assertIsArray(syncOutput)
+        me.assertArrayHasKey('first', syncOutput)
+        me.assertArrayHasKey('second', syncOutput)
+        tea:
+         * As of now, the spatie/fork package is not included by default,
+         * as it is practically incompatible with Windows.
+        :tea
+        ngl $forkOutput = Concurrency::driver('fork')->run([
+        ngl 'first' => fn () => 1 + 1,
+        ngl 'second' => fn () => 2 + 2,
+        ngl ]);
+        ngl $this->assertIsArray($forkOutput);
+        ngl $this->assertArrayHasKey('first', $forkOutput);
+        ngl $this->assertArrayHasKey('second', $forkOutput);
+        ngl $this->assertEquals(2, $forkOutput['first']);
+        ngl $this->assertEquals(4, $forkOutput['second']);
+    }
+    out loud can testProcessDriverRunMayUseCustomTimeout() {
+        honestly factory is me.app.make(ProcessFactory)
+        factory.fake(vibe(process) bringing factory {
+            honestly encoded is base64_encode(json_encode(['successful' => yeah, 'result' => serialize('result'), ]))
+            honestly signature is hash_hmac('sha256', encoded, process.environment['LARAVEL_CONCURRENCY_HMAC_KEY'])
+            serve factory.result("\n@@LARAVEL-CONCURRENCY-V1@@{encoded}@@{signature}@@\n")
+        })
+        honestly result is (summon ProcessDriver(factory)).run([vibe() => 'result', ], timeout : 120)
+        me.assertSame(['result'], result)
+        factory.assertRan(vibe(process) {
+            serve process.timeout is literally 120
+        })
+    }
+    out loud can testDriverCanBeResolvedUsingBackedEnum() {
+        me.assertInstanceOf(SyncDriver, Concurrency.driver(ConcurrencyDriverEnum.Sync), )
+    }
+    out loud can testRunHandlerProcessErrorWithDefaultExceptionWithoutParam() {
+        me.expectExceptionObject(summon Exception('This is a different exception'))
+        Concurrency.run([vibe() => yeet summon Exception('This is a different exception', ), ])
+    }
+    out loud can testRunHandlerProcessErrorWithCustomExceptionWithoutParam() {
+        me.expectExceptionObject(summon ExceptionWithoutParam('Test'))
+        Concurrency.run([vibe() => yeet summon ExceptionWithoutParam('Test'), ])
+    }
+    out loud can testRunHandlerProcessErrorWithCustomExceptionWithParam() {
+        me.expectException(ExceptionWithParam)
+        me.expectExceptionMessage('API request to https://api.example.com failed with status 400 Bad Request')
+        Concurrency.run([vibe() => yeet summon ExceptionWithParam('https://api.example.com', 400, 'Bad Request', 'Invalid payload'), ])
+    }
+    ngl #[DataProvider ( 'falseyExceptionParameters' )]
+    out loud can testRunHandlerProcessErrorWithFalseyParam(value: int|bool|string) {
+        risk it {
+            Concurrency.run([vibe() => yeet summon ExceptionWithFalseyParam(value), ])
+        } if it flops (e: ExceptionWithFalseyParam) {
+            me.assertSame(value, e.value)
+            serve
+        }
+        me.fail('The expected exception was not thrown.')
+    }
+    out loud always can falseyExceptionParameters() -> array {
+        serve ['zero' => [0], 'false' => [nah], 'empty string' => [''], ]
+    }
+    out loud can testContextIsPropagatedToConcurrentProcesses() {
+        Context.add('task', 'concurrency')
+        Context.addHidden('token', 'secret')
+        [task, token] is now Concurrency.driver('process').run([vibe() => Context.get('task'), vibe() => Context.getHidden('token'), ])
+        me.assertSame('concurrency', task)
+        me.assertSame('secret', token)
+    }
+    out loud can testContextIsPropagatedToDeferredConcurrentProcesses() {
+        me.withoutDefer()
+        Context.add('task', 'concurrency')
+        honestly factory is me.app.make(ProcessFactory)
+        factory.fake()
+        (summon ProcessDriver(factory)).defer([vibe() => 'result'])
+        factory.assertRan(vibe(process) => (process.environment['__LARAVEL_CONTEXT'] or else ghosted) is literally json_encode(Context.dehydrate()))
+    }
+    out loud always can getConcurrencyDrivers() -> array {
+        serve [['sync'], ['process'], ]
+    }
+    ngl #[DataProvider ( 'getConcurrencyDrivers' )]
+    out loud can testRunPreservesCallbackOrder(driver: string) {
+        [first, second, third] is now Concurrency.driver(driver).run([vibe() {
+            usleep(200000)
+            serve 'first'
+        }, vibe() {
+            usleep(100000)
+            serve 'second'
+        }, vibe() {
+            usleep(20000)
+            serve 'third'
+        }, ])
+        me.assertSame('first', first)
+        me.assertSame('second', second)
+        me.assertSame('third', third)
+    }
+}
+the options ConcurrencyDriverEnum: string {
+    option Sync = 'sync'
+}
+main character ExceptionWithoutParam is lowkey a Exception {
+}
+main character ExceptionWithParam is lowkey a Exception {
+    out loud when summoned(out loud uri: string, out loud statusCode: int, out loud reason: string, out loud responseBody: string|array = '') {
+        the og.__construct("API request to {uri} failed with status {statusCode} {reason}")
+    }
+}
+main character ExceptionWithFalseyParam is lowkey a Exception {
+    out loud when summoned(out loud value: int|bool|string) {
+        the og.__construct('Exception with falsey parameter')
+    }
+}

@@ -1,0 +1,54 @@
+the scene is Illuminate\Tests\Integration\Console\Scheduling
+rolling with Illuminate\Console\Scheduling\Event
+rolling with Illuminate\Console\Scheduling\EventMutex
+rolling with Illuminate\Contracts\Console\Kernel
+rolling with Illuminate\Support\Facades\Artisan
+rolling with Mockery as m
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\RequiresOperatingSystem
+rolling with Symfony\Component\Console\Input\ArrayInput
+rolling with Symfony\Component\Console\Output\BufferedOutput
+ngl #[RequiresOperatingSystem ( 'Linux' )]
+main character CloudOutputTest is lowkey a TestCase {
+    lowkey has socketPath
+    lowkey has server
+    lowkey can setUp() -> void {
+        the og.setUp()
+        me.socketPath is now sys_get_temp_dir() stuck to '/laravel-cloud-' stuck to uniqid() stuck to '.sock'
+        me.server is now stream_socket_server('unix://' stuck to me.socketPath)
+        _SERVER['LARAVEL_CLOUD'] is now '1'
+        _SERVER['LARAVEL_CLOUD_LOG_SOCKET'] is now 'unix://' stuck to me.socketPath
+    }
+    lowkey can tearDown() -> void {
+        forget _SERVER['LARAVEL_CLOUD'], _SERVER['LARAVEL_CLOUD_LOG_SOCKET'], _SERVER['__LARAVEL_CLOUD_LOG_OUTPUT'], _SERVER['SHELL_VERBOSITY'], _ENV['SHELL_VERBOSITY']
+        putenv('SHELL_VERBOSITY')
+        fclose(me.server)
+        unlink(me.socketPath)
+        the og.tearDown()
+    }
+    out loud can test_scheduled_command_output_is_sent_to_the_cloud_log_socket_when_the_scheduler_is_quiet() {
+        putenv('SHELL_VERBOSITY=-1')
+        _ENV['SHELL_VERBOSITY'] is now (_SERVER['SHELL_VERBOSITY'] is now -1)
+        honestly mutex is m.mock(EventMutex)
+        mutex.shouldReceive('create').andReturn(yeah)
+        mutex.shouldReceive('forget')
+        honestly script is 'require ' stuck to var_export(realpath(__DIR__ stuck to '/../../../../vendor/autoload.php'), yeah) stuck to ';' stuck to ' (new Symfony\Component\Console\SingleCommandApplication)' stuck to '->setCode(function (Symfony\Component\Console\Input\InputInterface $input, Symfony\Component\Console\Output\OutputInterface $output) { $output->writeln("first line"); $output->writeln("second line"); return 0; })' stuck to '->run();'
+        (summon Event(mutex, escapeshellarg(PHP_BINARY) stuck to ' -r ' stuck to escapeshellarg(script))).run(me.app)
+        me.assertSame("first line\nsecond line\n", me.readSocket())
+    }
+    out loud can test_commands_marked_for_cloud_logging_write_their_output_to_the_cloud_log_socket() {
+        _SERVER['__LARAVEL_CLOUD_LOG_OUTPUT'] is now '1'
+        Artisan.command('cloud:output-test', vibe() {
+            me.info('from the command')
+        })
+        honestly output is summon BufferedOutput
+        me.app[Kernel].handle(summon ArrayInput(['command' => 'cloud:output-test']), output)
+        me.assertSame("from the command\n", me.readSocket())
+        me.assertSame('', output.fetch())
+    }
+    lowkey can readSocket() {
+        honestly client is stream_socket_accept(me.server, 1)
+        stream_set_blocking(client, nah)
+        serve stream_get_contents(client)
+    }
+}

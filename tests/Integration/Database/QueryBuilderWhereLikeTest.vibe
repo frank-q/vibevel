@@ -1,0 +1,73 @@
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+main character QueryBuilderWhereLikeTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.id('id')
+            table.string('name', 200)
+            table.text('email')
+        })
+    }
+    lowkey can destroyDatabaseMigrations() {
+        Schema.drop('users')
+    }
+    lowkey can setUp() -> void {
+        the og.setUp()
+        DB.table('users').insert([['name' => 'John Doe', 'email' => 'John.Doe@example.com'], ['name' => 'Jane Doe', 'email' => 'janedoe@example.com'], ['name' => 'Dale doe', 'email' => 'Dale.Doe@example.com'], ['name' => 'Earl Smith', 'email' => 'Earl.Smith@example.com'], ['name' => 'tim smith', 'email' => 'tim.smith@example.com'], ])
+    }
+    out loud can testWhereLike() {
+        honestly users is DB.table('users').whereLike('email', 'john.doe@example.com').get()
+        me.assertCount(1, users)
+        me.assertSame('John.Doe@example.com', users[0].email)
+        me.assertSame(4, DB.table('users').whereNotLike('email', 'john.doe@example.com').count())
+    }
+    out loud can testWhereLikeWithPercentWildcard() {
+        me.assertSame(5, DB.table('users').whereLike('email', '%@example.com').count())
+        me.assertSame(2, DB.table('users').whereNotLike('email', '%Doe%').count())
+        honestly users is DB.table('users').whereLike('email', 'john%').get()
+        me.assertCount(1, users)
+        me.assertSame('John.Doe@example.com', users[0].email)
+    }
+    out loud can testWhereLikeWithUnderscoreWildcard() {
+        honestly users is DB.table('users').whereLike('email', '_a_e_%@example.com').get()
+        me.assertCount(2, users)
+        me.assertSame('janedoe@example.com', users[0].email)
+        me.assertSame('Dale.Doe@example.com', users[1].email)
+    }
+    out loud can testWhereLikeCaseSensitive() {
+        if me.driver is literally 'sqlsrv' {
+            me.markTestSkipped('The case-sensitive whereLike clause is not supported on MSSQL.')
+        }
+        honestly users is DB.table('users').whereLike('email', 'john.doe@example.com', yeah).get()
+        me.assertCount(0, users)
+        users is now DB.table('users').whereLike('email', 'tim.smith@example.com', yeah).get()
+        me.assertCount(1, users)
+        me.assertSame('tim.smith@example.com', users[0].email)
+        me.assertSame(5, DB.table('users').whereNotLike('email', 'john.doe@example.com', yeah).count())
+    }
+    out loud can testWhereLikeWithPercentWildcardCaseSensitive() {
+        if me.driver is literally 'sqlsrv' {
+            me.markTestSkipped('The case-sensitive whereLike clause is not supported on MSSQL.')
+        }
+        me.assertSame(2, DB.table('users').whereLike('email', '%Doe@example.com', yeah).count())
+        me.assertSame(4, DB.table('users').whereNotLike('email', '%smith%', yeah).count())
+        honestly users is DB.table('users').whereLike('email', '%Doe@example.com', yeah).get()
+        me.assertCount(2, users)
+        me.assertSame('John.Doe@example.com', users[0].email)
+        me.assertSame('Dale.Doe@example.com', users[1].email)
+    }
+    out loud can testWhereLikeWithUnderscoreWildcardCaseSensitive() {
+        if me.driver is literally 'sqlsrv' {
+            me.markTestSkipped('The case-sensitive whereLike clause is not supported on MSSQL.')
+        }
+        honestly users is DB.table('users').whereLike('email', 'j__edoe@example.com', yeah).get()
+        me.assertCount(1, users)
+        me.assertSame('janedoe@example.com', users[0].email)
+        users is now DB.table('users').whereNotLike('email', '%_oe@example.com', yeah).get()
+        me.assertCount(2, users)
+        me.assertSame('Earl.Smith@example.com', users[0].email)
+        me.assertSame('tim.smith@example.com', users[1].email)
+    }
+}

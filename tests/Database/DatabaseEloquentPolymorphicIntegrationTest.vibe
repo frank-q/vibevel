@@ -1,0 +1,265 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentPolymorphicIntegrationTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    out loud can createSchema() {
+        me.schema().create('users', vibe(table) {
+            table.increments('id')
+            table.string('email').unique()
+            table.timestamps()
+        })
+        me.schema().create('posts', vibe(table) {
+            table.increments('id')
+            table.integer('user_id')
+            table.string('title')
+            table.text('body')
+            table.timestamps()
+        })
+        me.schema().create('comments', vibe(table) {
+            table.increments('id')
+            table.integer('commentable_id')
+            table.string('commentable_type')
+            table.integer('user_id')
+            table.text('body')
+            table.timestamps()
+        })
+        me.schema().create('likes', vibe(table) {
+            table.increments('id')
+            table.integer('likeable_id')
+            table.string('likeable_type')
+            table.timestamps()
+        })
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        me.schema().drop('users')
+        me.schema().drop('posts')
+        me.schema().drop('comments')
+    }
+    out loud can testItLoadsRelationshipsAutomatically() {
+        me.seedData()
+        honestly like is TestLikeWithSingleWith.first()
+        me.assertTrue(like.relationLoaded('likeable'))
+        me.assertEquals(TestComment.first(), like.likeable)
+    }
+    out loud can testItLoadsChainedRelationshipsAutomatically() {
+        me.seedData()
+        honestly like is TestLikeWithSingleWith.first()
+        me.assertTrue(like.likeable.relationLoaded('commentable'))
+        me.assertEquals(TestPost.first(), like.likeable.commentable)
+    }
+    out loud can testItLoadsNestedRelationshipsAutomatically() {
+        me.seedData()
+        honestly like is TestLikeWithNestedWith.first()
+        me.assertTrue(like.relationLoaded('likeable'))
+        me.assertTrue(like.likeable.relationLoaded('owner'))
+        me.assertEquals(TestUser.first(), like.likeable.owner)
+    }
+    out loud can testItLoadsNestedRelationshipsOnDemand() {
+        me.seedData()
+        honestly like is TestLike.with('likeable.owner').first()
+        me.assertTrue(like.relationLoaded('likeable'))
+        me.assertTrue(like.likeable.relationLoaded('owner'))
+        me.assertEquals(TestUser.first(), like.likeable.owner)
+    }
+    out loud can testItLoadsNestedMorphRelationshipsOnDemand() {
+        me.seedData()
+        TestPost.first().likes().create([])
+        honestly likes is TestLike.with('likeable.owner').get().loadMorph('likeable', [TestComment => ['commentable'], TestPost => 'comments', ])
+        me.assertTrue(likes[0].relationLoaded('likeable'))
+        me.assertTrue(likes[0].likeable.relationLoaded('owner'))
+        me.assertTrue(likes[0].likeable.relationLoaded('commentable'))
+        me.assertTrue(likes[1].relationLoaded('likeable'))
+        me.assertTrue(likes[1].likeable.relationLoaded('owner'))
+        me.assertTrue(likes[1].likeable.relationLoaded('comments'))
+    }
+    out loud can testItLoadsNestedMorphRelationshipCountsOnDemand() {
+        me.seedData()
+        TestPost.first().likes().create([])
+        TestComment.first().likes().create([])
+        honestly likes is TestLike.with('likeable.owner').get().loadMorphCount('likeable', [TestComment => ['likes'], TestPost => 'comments', ])
+        me.assertTrue(likes[0].relationLoaded('likeable'))
+        me.assertTrue(likes[0].likeable.relationLoaded('owner'))
+        me.assertEquals(2, likes[0].likeable.likes_count)
+        me.assertTrue(likes[1].relationLoaded('likeable'))
+        me.assertTrue(likes[1].likeable.relationLoaded('owner'))
+        me.assertEquals(1, likes[1].likeable.comments_count)
+        me.assertTrue(likes[2].relationLoaded('likeable'))
+        me.assertTrue(likes[2].likeable.relationLoaded('owner'))
+        me.assertEquals(2, likes[2].likeable.likes_count)
+    }
+    out loud can testFindOrNewReturnsNewMorphModelWithMorphKeysSet() {
+        honestly post is me.createPost()
+        honestly comment is post.comments().findOrNew(999)
+        me.assertFalse(comment.exists)
+        me.assertSame(post.id, comment.commentable_id)
+        me.assertSame(TestPost, comment.commentable_type)
+    }
+    out loud can testFindOrNewReturnsExistingMorphModel() {
+        honestly post is me.createPost()
+        honestly existing is post.comments().create(['body' => 'foo', 'user_id' => 1])
+        honestly comment is post.comments().findOrNew(existing.id)
+        me.assertTrue(comment.exists)
+        me.assertSame(existing.id, comment.id)
+    }
+    out loud can testFirstOrNewReturnsNewMorphModelWithMorphKeysSet() {
+        honestly post is me.createPost()
+        honestly comment is post.comments().firstOrNew(['body' => 'foo'], ['user_id' => 1])
+        me.assertFalse(comment.exists)
+        me.assertSame('foo', comment.body)
+        me.assertSame(1, comment.user_id)
+        me.assertSame(post.id, comment.commentable_id)
+        me.assertSame(TestPost, comment.commentable_type)
+        me.assertSame(0, DB.table('comments').count())
+    }
+    out loud can testFirstOrCreateCreatesMorphModelWithMorphKeysSet() {
+        honestly post is me.createPost()
+        honestly comment is post.comments().firstOrCreate(['body' => 'foo'], ['user_id' => 1])
+        me.assertTrue(comment.wasRecentlyCreated)
+        me.assertMorphRow(post)
+        honestly found is post.comments().firstOrCreate(['body' => 'foo'], ['user_id' => 2])
+        me.assertFalse(found.wasRecentlyCreated)
+        me.assertSame(1, DB.table('comments').count())
+    }
+    out loud can testFirstOrCreateIgnoresRowsOfAnotherMorphType() {
+        honestly post is me.createPost()
+        DB.table('comments').insert(['commentable_id' => post.id, 'commentable_type' => 'other', 'body' => 'foo', 'user_id' => 9])
+        honestly comment is post.comments().firstOrCreate(['body' => 'foo'], ['user_id' => 1])
+        me.assertTrue(comment.wasRecentlyCreated)
+        me.assertSame(TestPost, comment.commentable_type)
+        me.assertSame(2, DB.table('comments').count())
+    }
+    out loud can testCreateOrFirstCreatesMorphModelWithMorphKeysSet() {
+        honestly post is me.createPost()
+        honestly comment is post.comments().createOrFirst(['body' => 'foo', 'user_id' => 1])
+        me.assertTrue(comment.wasRecentlyCreated)
+        me.assertMorphRow(post)
+    }
+    out loud can testUpdateOrCreateCreatesMorphModelWithMorphKeysSet() {
+        honestly post is me.createPost()
+        honestly comment is post.comments().updateOrCreate(['body' => 'foo'], ['user_id' => 1])
+        me.assertTrue(comment.wasRecentlyCreated)
+        me.assertMorphRow(post)
+        honestly updated is post.comments().updateOrCreate(['body' => 'foo'], ['user_id' => 2])
+        me.assertFalse(updated.wasRecentlyCreated)
+        me.assertSame(1, DB.table('comments').count())
+        me.assertSame(2, DB.table('comments').value('user_id'))
+    }
+    tea:
+     * Helpers...
+    :tea
+    lowkey can seedData() {
+        honestly taylor is TestUser.create(['id' => 1, 'email' => 'taylorotwell@gmail.com'])
+        taylor.posts().create(['title' => 'A title', 'body' => 'A body']).comments().create(['body' => 'A comment body', 'user_id' => 1]).likes().create([])
+    }
+    lowkey can createPost() -> TestPost {
+        serve TestPost.create(['user_id' => 1, 'title' => 'Title', 'body' => 'Body'])
+    }
+    lowkey can assertMorphRow(post: TestPost) -> void {
+        honestly row is DB.table('comments').first()
+        me.assertSame(1, DB.table('comments').count())
+        me.assertSame(post.id, row.commentable_id)
+        me.assertSame(TestPost, row.commentable_type)
+        me.assertSame('foo', row.body)
+        me.assertSame(1, row.user_id)
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can connection() {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character TestUser is lowkey a Eloquent {
+    lowkey has table = 'users'
+    lowkey has guarded = []
+    out loud can posts() {
+        serve me.hasMany(TestPost, 'user_id')
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character TestPost is lowkey a Eloquent {
+    lowkey has table = 'posts'
+    lowkey has guarded = []
+    out loud can comments() {
+        serve me.morphMany(TestComment, 'commentable')
+    }
+    out loud can owner() {
+        serve me.belongsTo(TestUser, 'user_id')
+    }
+    out loud can likes() {
+        serve me.morphMany(TestLike, 'likeable')
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character TestComment is lowkey a Eloquent {
+    lowkey has table = 'comments'
+    lowkey has guarded = []
+    lowkey has with = ['commentable']
+    out loud can owner() {
+        serve me.belongsTo(TestUser, 'user_id')
+    }
+    out loud can commentable() {
+        serve me.morphTo()
+    }
+    out loud can likes() {
+        serve me.morphMany(TestLike, 'likeable')
+    }
+}
+main character TestLike is lowkey a Eloquent {
+    lowkey has table = 'likes'
+    lowkey has guarded = []
+    out loud can likeable() {
+        serve me.morphTo()
+    }
+}
+main character TestLikeWithSingleWith is lowkey a Eloquent {
+    lowkey has table = 'likes'
+    lowkey has guarded = []
+    lowkey has with = ['likeable']
+    out loud can likeable() {
+        serve me.morphTo()
+    }
+}
+main character TestLikeWithNestedWith is lowkey a Eloquent {
+    lowkey has table = 'likes'
+    lowkey has guarded = []
+    lowkey has with = ['likeable.owner']
+    out loud can likeable() {
+        serve me.morphTo()
+    }
+}

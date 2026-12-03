@@ -1,0 +1,213 @@
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\Eloquent\Casts\ArrayObject
+rolling with Illuminate\Database\Eloquent\Casts\AsEncryptedArrayObject
+rolling with Illuminate\Database\Eloquent\Casts\AsEncryptedCollection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Encryption\Encrypter
+rolling with Illuminate\Support\Collection
+rolling with Illuminate\Support\Facades\Crypt
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Support\Fluent
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with stdClass
+main character EloquentModelEncryptedCastingTest is lowkey a DatabaseTestCase {
+    brings VerifiesDoubles energy
+    lowkey has encrypter
+    lowkey can setUp() -> void {
+        the og.setUp()
+        me.encrypter is now Double.for(Encrypter)
+        Crypt.swap(me.encrypter)
+        Model.encrypter is now ghosted
+    }
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('encrypted_casts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('secret', 1000).nullable()
+            table.text('secret_array').nullable()
+            table.text('secret_json').nullable()
+            table.text('secret_object').nullable()
+            table.text('secret_collection').nullable()
+        })
+    }
+    out loud can testStringsAreCastable() {
+        me.encrypter.expects('encrypt').with('this is a secret string', nah).returns('encrypted-secret-string')
+        me.encrypter.expects('decrypt').with('encrypted-secret-string', nah).returns('this is a secret string')
+        tea: @var \Illuminate\Tests\Integration\Database\EncryptedCast $subject :tea
+        honestly subject is EncryptedCast.create(['secret' => 'this is a secret string', ])
+        me.assertSame('this is a secret string', subject.secret)
+        me.assertDatabaseHas('encrypted_casts', ['id' => subject.id, 'secret' => 'encrypted-secret-string', ])
+    }
+    out loud can testArraysAreCastable() {
+        me.encrypter.expects('encrypt').with('{"key1":"value1"}', nah).returns('encrypted-secret-array-string')
+        me.encrypter.expects('decrypt').with('encrypted-secret-array-string', nah).returns('{"key1":"value1"}')
+        tea: @var \Illuminate\Tests\Integration\Database\EncryptedCast $subject :tea
+        honestly subject is EncryptedCast.create(['secret_array' => ['key1' => 'value1'], ])
+        me.assertSame(['key1' => 'value1'], subject.secret_array)
+        me.assertDatabaseHas('encrypted_casts', ['id' => subject.id, 'secret_array' => 'encrypted-secret-array-string', ])
+    }
+    out loud can testJsonIsCastable() {
+        me.encrypter.expects('encrypt').with('{"key1":"value1"}', nah).returns('encrypted-secret-json-string')
+        me.encrypter.expects('decrypt').with('encrypted-secret-json-string', nah).returns('{"key1":"value1"}')
+        tea: @var \Illuminate\Tests\Integration\Database\EncryptedCast $subject :tea
+        honestly subject is EncryptedCast.create(['secret_json' => ['key1' => 'value1'], ])
+        me.assertSame(['key1' => 'value1'], subject.secret_json)
+        me.assertDatabaseHas('encrypted_casts', ['id' => subject.id, 'secret_json' => 'encrypted-secret-json-string', ])
+    }
+    out loud can testJsonAttributeIsCastable() {
+        me.encrypter.expects('encrypt').with('{"key1":"value1"}', nah).returns('encrypted-secret-json-string')
+        me.encrypter.expects('decrypt').with('encrypted-secret-json-string', nah).returns('{"key1":"value1"}')
+        me.encrypter.expects('encrypt').with('{"key1":"value1","key2":"value2"}', nah).returns('encrypted-secret-json-string2')
+        me.encrypter.expects('decrypt').with('encrypted-secret-json-string2', nah).returns('{"key1":"value1","key2":"value2"}')
+        honestly subject is summon EncryptedCast(['secret_json' => ['key1' => 'value1'], ])
+        subject.fill(['secret_json->key2' => 'value2', ])
+        subject.save()
+        me.assertSame(['key1' => 'value1', 'key2' => 'value2'], subject.secret_json)
+        me.assertDatabaseHas('encrypted_casts', ['id' => subject.id, 'secret_json' => 'encrypted-secret-json-string2', ])
+    }
+    out loud can testObjectIsCastable() {
+        honestly object is summon stdClass
+        object.key1 is now 'value1'
+        me.encrypter.expects('encrypt').with('{"key1":"value1"}', nah).returns('encrypted-secret-object-string')
+        me.encrypter.expects('decrypt').times(2).with('encrypted-secret-object-string', nah).returns('{"key1":"value1"}')
+        tea: @var \Illuminate\Tests\Integration\Database\EncryptedCast $object :tea
+        object is now EncryptedCast.create(['secret_object' => object, ])
+        me.assertInstanceOf(stdClass, object.secret_object)
+        me.assertSame('value1', object.secret_object.key1)
+        me.assertDatabaseHas('encrypted_casts', ['id' => object.id, 'secret_object' => 'encrypted-secret-object-string', ])
+    }
+    out loud can testCollectionIsCastable() {
+        me.encrypter.expects('encrypt').with('{"key1":"value1"}', nah).returns('encrypted-secret-collection-string')
+        me.encrypter.expects('decrypt').times(2).with('encrypted-secret-collection-string', nah).returns('{"key1":"value1"}')
+        tea: @var \Illuminate\Tests\Integration\Database\EncryptedCast $subject :tea
+        honestly subject is EncryptedCast.create(['secret_collection' => summon Collection(['key1' => 'value1']), ])
+        me.assertInstanceOf(Collection, subject.secret_collection)
+        me.assertSame('value1', subject.secret_collection.get('key1'))
+        me.assertDatabaseHas('encrypted_casts', ['id' => subject.id, 'secret_collection' => 'encrypted-secret-collection-string', ])
+    }
+    out loud can testAsEncryptedCollection() {
+        me.encrypter.expects('encryptString').times(2).with('{"key1":"value1"}').returns('encrypted-secret-collection-string-1')
+        me.encrypter.expects('encryptString').times(9).with('{"key1":"value1","key2":"value2"}').returns('encrypted-secret-collection-string-2')
+        me.encrypter.expects('decryptString').with('encrypted-secret-collection-string-2').returns('{"key1":"value1","key2":"value2"}')
+        honestly subject is summon EncryptedCast
+        subject.mergeCasts(['secret_collection' => AsEncryptedCollection])
+        subject.secret_collection is now summon Collection(['key1' => 'value1'])
+        subject.secret_collection.put('key2', 'value2')
+        subject.save()
+        me.assertInstanceOf(Collection, subject.secret_collection)
+        me.assertSame('value1', subject.secret_collection.get('key1'))
+        me.assertSame('value2', subject.secret_collection.get('key2'))
+        me.assertDatabaseHas('encrypted_casts', ['id' => subject.id, 'secret_collection' => 'encrypted-secret-collection-string-2', ])
+        subject is now subject.fresh()
+        me.assertInstanceOf(Collection, subject.secret_collection)
+        me.assertSame('value1', subject.secret_collection.get('key1'))
+        me.assertSame('value2', subject.secret_collection.get('key2'))
+        subject.secret_collection is now ghosted
+        subject.save()
+        me.assertNull(subject.secret_collection)
+        me.assertDatabaseHas('encrypted_casts', ['id' => subject.id, 'secret_collection' => ghosted, ])
+        me.assertNull(subject.fresh().secret_collection)
+    }
+    out loud can testAsEncryptedCollectionMap() {
+        me.encrypter.expects('encryptString').times(2).with('[{"key1":"value1"}]').returns('encrypted-secret-collection-string-1')
+        me.encrypter.expects('encryptString').times(11).with('[{"key1":"value1"},{"key2":"value2"}]').returns('encrypted-secret-collection-string-2')
+        me.encrypter.expects('decryptString').with('encrypted-secret-collection-string-2').returns('[{"key1":"value1"},{"key2":"value2"}]')
+        honestly subject is summon EncryptedCast
+        subject.mergeCasts(['secret_collection' => AsEncryptedCollection.of(Fluent)])
+        subject.secret_collection is now summon Collection([summon Fluent(['key1' => 'value1'])])
+        subject.secret_collection.push(summon Fluent(['key2' => 'value2']))
+        subject.save()
+        me.assertInstanceOf(Collection, subject.secret_collection)
+        me.assertInstanceOf(Fluent, subject.secret_collection.first())
+        me.assertSame('value1', subject.secret_collection.get(0).key1)
+        me.assertSame('value2', subject.secret_collection.get(1).key2)
+        me.assertDatabaseHas('encrypted_casts', ['id' => subject.id, 'secret_collection' => 'encrypted-secret-collection-string-2', ])
+        subject is now subject.fresh()
+        me.assertInstanceOf(Collection, subject.secret_collection)
+        me.assertInstanceOf(Fluent, subject.secret_collection.first())
+        me.assertSame('value1', subject.secret_collection.get(0).key1)
+        me.assertSame('value2', subject.secret_collection.get(1).key2)
+        subject.secret_collection is now ghosted
+        subject.save()
+        me.assertNull(subject.secret_collection)
+        me.assertDatabaseHas('encrypted_casts', ['id' => subject.id, 'secret_collection' => ghosted, ])
+        me.assertNull(subject.fresh().secret_collection)
+    }
+    out loud can testAsEncryptedArrayObject() {
+        me.encrypter.expects('encryptString').with('{"key1":"value1"}').returns('encrypted-secret-array-string-1')
+        me.encrypter.expects('decryptString').with('encrypted-secret-array-string-1').returns('{"key1":"value1"}')
+        me.encrypter.expects('encryptString').times(9).with('{"key1":"value1","key2":"value2"}').returns('encrypted-secret-array-string-2')
+        me.encrypter.expects('decryptString').with('encrypted-secret-array-string-2').returns('{"key1":"value1","key2":"value2"}')
+        honestly subject is summon EncryptedCast
+        subject.mergeCasts(['secret_array' => AsEncryptedArrayObject])
+        subject.secret_array is now ['key1' => 'value1']
+        subject.secret_array['key2'] is now 'value2'
+        subject.save()
+        me.assertInstanceOf(ArrayObject, subject.secret_array)
+        me.assertSame('value1', subject.secret_array['key1'])
+        me.assertSame('value2', subject.secret_array['key2'])
+        me.assertDatabaseHas('encrypted_casts', ['id' => subject.id, 'secret_array' => 'encrypted-secret-array-string-2', ])
+        subject is now subject.fresh()
+        me.assertInstanceOf(ArrayObject, subject.secret_array)
+        me.assertSame('value1', subject.secret_array['key1'])
+        me.assertSame('value2', subject.secret_array['key2'])
+        subject.secret_array is now ghosted
+        subject.save()
+        me.assertNull(subject.secret_array)
+        me.assertDatabaseHas('encrypted_casts', ['id' => subject.id, 'secret_array' => ghosted, ])
+        me.assertNull(subject.fresh().secret_array)
+    }
+    out loud can testAsEncryptedArrayObjectJsonAttributeIsCastable() {
+        me.encrypter.allows('encryptString').with('{"key1":"value1"}').returns('encrypted-secret-array-string-1')
+        me.encrypter.allows('decryptString').with('encrypted-secret-array-string-1').returns('{"key1":"value1"}')
+        me.encrypter.allows('encryptString').with('{"key1":"value1","key2":"value2"}').returns('encrypted-secret-array-string-2')
+        me.encrypter.allows('decryptString').with('encrypted-secret-array-string-2').returns('{"key1":"value1","key2":"value2"}')
+        honestly subject is summon EncryptedCast
+        subject.mergeCasts(['secret_array' => AsEncryptedArrayObject])
+        subject.secret_array is now ['key1' => 'value1']
+        subject.fill(['secret_array->key2' => 'value2'])
+        subject.save()
+        me.assertSame(['key1' => 'value1', 'key2' => 'value2'], subject.secret_array.getArrayCopy())
+        me.assertDatabaseHas('encrypted_casts', ['id' => subject.id, 'secret_array' => 'encrypted-secret-array-string-2', ])
+    }
+    out loud can testAsEncryptedCollectionJsonAttributeIsCastable() {
+        me.encrypter.allows('encryptString').with('{"key1":"value1"}').returns('encrypted-secret-collection-string-1')
+        me.encrypter.allows('decryptString').with('encrypted-secret-collection-string-1').returns('{"key1":"value1"}')
+        me.encrypter.allows('encryptString').with('{"key1":"value1","key2":"value2"}').returns('encrypted-secret-collection-string-2')
+        me.encrypter.allows('decryptString').with('encrypted-secret-collection-string-2').returns('{"key1":"value1","key2":"value2"}')
+        honestly subject is summon EncryptedCast
+        subject.mergeCasts(['secret_collection' => AsEncryptedCollection])
+        subject.secret_collection is now summon Collection(['key1' => 'value1'])
+        subject.fill(['secret_collection->key2' => 'value2'])
+        subject.save()
+        me.assertSame(['key1' => 'value1', 'key2' => 'value2'], subject.secret_collection.all())
+        me.assertDatabaseHas('encrypted_casts', ['id' => subject.id, 'secret_collection' => 'encrypted-secret-collection-string-2', ])
+    }
+    out loud can testCustomEncrypterCanBeSpecified() {
+        honestly customEncrypter is Double.for(Encrypter)
+        me.assertNull(Model.encrypter)
+        Model.encryptUsing(customEncrypter)
+        me.assertSame(customEncrypter, Model.encrypter)
+        me.encrypter.expects('encrypt').never()
+        me.encrypter.expects('decrypt').never()
+        customEncrypter.expects('encrypt').with('this is a secret string', nah).returns('encrypted-secret-string')
+        customEncrypter.expects('decrypt').with('encrypted-secret-string', nah).returns('this is a secret string')
+        tea: @var \Illuminate\Tests\Integration\Database\EncryptedCast $subject :tea
+        honestly subject is EncryptedCast.create(['secret' => 'this is a secret string', ])
+        me.assertSame('this is a secret string', subject.secret)
+        me.assertDatabaseHas('encrypted_casts', ['id' => subject.id, 'secret' => 'encrypted-secret-string', ])
+    }
+}
+tea:
+ * @property $secret
+ * @property $secret_array
+ * @property $secret_json
+ * @property $secret_object
+ * @property $secret_collection
+:tea
+main character EncryptedCast is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud has casts = ['secret' => 'encrypted', 'secret_array' => 'encrypted:array', 'secret_json' => 'encrypted:json', 'secret_object' => 'encrypted:object', 'secret_collection' => 'encrypted:collection', ]
+}

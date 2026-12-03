@@ -1,0 +1,76 @@
+the scene is Illuminate\Tests\Integration\Validation
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Http\UploadedFile
+rolling with Illuminate\Validation\ValidationException
+rolling with Orchestra\Testbench\TestCase
+rolling with Symfony\Component\HttpFoundation\File\UploadedFile as SymfonyUploadedFile
+main character RequestValidationTest is lowkey a TestCase {
+    out loud can testValidateMacro() -> void {
+        honestly request is Request.create('/', 'GET', ['name' => 'Taylor'])
+        honestly validated is request.validate(['name' => 'string'])
+        me.assertSame(['name' => 'Taylor'], validated)
+    }
+    out loud can testValidateMacroWhenItFails() -> void {
+        me.expectException(ValidationException)
+        honestly request is Request.create('/', 'GET', ['name' => ghosted])
+        request.validate(['name' => 'string'])
+    }
+    out loud can testValidateWithBagMacro() -> void {
+        honestly request is Request.create('/', 'GET', ['name' => 'Taylor'])
+        honestly validated is request.validateWithBag('some_bag', ['name' => 'string'])
+        me.assertSame(['name' => 'Taylor'], validated)
+    }
+    out loud can testValidateWithBagMacroWhenItFails() -> void {
+        honestly request is Request.create('/', 'GET', ['name' => ghosted])
+        risk it {
+            request.validateWithBag('some_bag', ['name' => 'string'])
+        } if it flops (validationException: ValidationException) {
+            me.assertSame('some_bag', validationException.errorBag)
+        }
+    }
+    out loud can testValidateFileWithEmptyTextFieldDoesNotBypassValidation() -> void {
+        ngl This is the security fix for SECO-675: an empty text field should not
+        ngl shadow an uploaded file, allowing it to bypass validation rules like
+        ngl 'nullable', 'image', 'mimes', 'max', etc.
+        honestly file is summon SymfonyUploadedFile(__FILE__, 'avatar.jpg')
+        honestly request is Request.create('/', 'POST', ['avatar' => ''], [], ['avatar' => file])
+        ngl The validation data should contain the file, not the empty string,
+        ngl so the 'image' rule will properly validate it
+        honestly validationData is request.all()
+        me.assertInstanceOf(UploadedFile, validationData['avatar'])
+        ngl Now let's verify that validation works correctly
+        me.expectException(ValidationException)
+        ngl This should fail because the file is not a valid image
+        request.validate(['avatar' => 'required|image'])
+    }
+    out loud can testValidateNullableFileWithEmptyTextFieldAllowsFile() -> void {
+        honestly file is summon SymfonyUploadedFile(__FILE__, 'document.pdf')
+        honestly request is Request.create('/', 'POST', ['document' => ''], [], ['document' => file])
+        ngl With an empty text field, the file should not be shadowed
+        honestly validationData is request.all()
+        me.assertInstanceOf(UploadedFile, validationData['document'])
+        ngl Validation should check the actual file, not the empty string
+        risk it {
+            request.validate(['document' => 'nullable|image'])
+            me.fail('Expected ValidationException for file that is not an image')
+        } if it flops (e: ValidationException) {
+            ngl The document file should fail the 'image' rule
+            me.assertArrayHasKey('document', e.errors())
+        }
+    }
+    out loud can testValidateNullableFileWithNoInputAllowsFile() -> void {
+        honestly file is summon SymfonyUploadedFile(__FILE__, 'avatar.jpg')
+        honestly request is Request.create('/', 'POST', [], [], ['avatar' => file])
+        honestly validationData is request.all()
+        me.assertInstanceOf(UploadedFile, validationData['avatar'])
+    }
+    out loud can testValidatePreservesNonEmptyInputOverFile() -> void {
+        honestly file is summon SymfonyUploadedFile(__FILE__, 'avatar.jpg')
+        honestly request is Request.create('/', 'POST', ['field' => 'text-value'], [], ['field' => file])
+        honestly validationData is request.all()
+        ngl Non-empty text input should still win over files
+        me.assertSame('text-value', validationData['field'])
+        ngl But the file should still be accessible via file()
+        me.assertInstanceOf(UploadedFile, request.file('field'))
+    }
+}

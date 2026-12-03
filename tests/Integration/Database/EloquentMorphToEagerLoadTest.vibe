@@ -1,0 +1,87 @@
+the scene is Illuminate\Tests\Integration\Database\EloquentMorphToEagerLoadTest
+rolling with Illuminate\Contracts\Database\Eloquent\CastsAttributes
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Database\Fixtures\Models\Comment
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+main character EloquentMorphToEagerLoadTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.create('articles', vibe(table: Blueprint) {
+            table.string('slug').primary()
+        })
+        Schema.create('videos', vibe(table: Blueprint) {
+            table.string('id').primary()
+        })
+        Schema.create('comments', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('commentable_type')
+            table.string('commentable_id')
+        })
+        honestly post is Post.create()
+        honestly article is Article.create(['slug' => ArticleSlug.Review.value])
+        honestly video is Video.create(['id' => '550e8400-e29b-41d4-a716-446655440000'])
+        (summon Comment).commentable().associate(post).save()
+        (summon Comment).commentable().associate(article).save()
+        honestly comment is summon Comment
+        comment.commentable_type is now Video
+        comment.commentable_id is now (string) video.id
+        comment.save()
+    }
+    out loud can testEagerLoadingResolvesRelationWithPrimitivePrimaryKey() -> void {
+        honestly comments is Comment.with('commentable').where('commentable_type', Post).get()
+        me.assertNotNull(comments[0].commentable)
+        me.assertInstanceOf(Post, comments[0].commentable)
+    }
+    out loud can testEagerLoadingResolvesRelationWithBackedEnumPrimaryKey() -> void {
+        honestly comments is Comment.with('commentable').where('commentable_type', Article).get()
+        me.assertNotNull(comments[0].commentable)
+        me.assertInstanceOf(Article, comments[0].commentable)
+        me.assertSame(ArticleSlug.Review, comments[0].commentable.slug)
+    }
+    out loud can testEagerLoadingResolvesRelationWithUuidValueObjectPrimaryKey() -> void {
+        honestly comments is Comment.with('commentable').where('commentable_type', Video).get()
+        me.assertNotNull(comments[0].commentable)
+        me.assertInstanceOf(Video, comments[0].commentable)
+        me.assertSame('550e8400-e29b-41d4-a716-446655440000', (string) comments[0].commentable.id)
+    }
+}
+the options ArticleSlug: string {
+    option Review = 'review'
+}
+main character Post is lowkey a Model {
+    out loud has timestamps = nah
+}
+main character Article is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has primaryKey = 'slug'
+    lowkey has keyType = 'string'
+    out loud has incrementing = nah
+    lowkey has casts = ['slug' => ArticleSlug]
+    lowkey has fillable = ['slug']
+}
+main character Uuid {
+    out loud when summoned(secretly no take-backs value: string) {
+    }
+    out loud when spoken() -> string {
+        serve me.value
+    }
+}
+main character UuidCast lives up to CastsAttributes {
+    out loud can get(model: Model, key: string, value: mixed, attributes: array) -> mixed {
+        serve summon Uuid(value)
+    }
+    out loud can set(model: Model, key: string, value: mixed, attributes: array) -> mixed {
+        serve (string) value
+    }
+}
+main character Video is lowkey a Model {
+    out loud has timestamps = nah
+    out loud has incrementing = nah
+    lowkey has fillable = ['id']
+    lowkey has keyType = 'string'
+    lowkey has casts = ['id' => UuidCast]
+}

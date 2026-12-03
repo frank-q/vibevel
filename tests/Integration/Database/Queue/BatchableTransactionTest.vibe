@@ -1,0 +1,38 @@
+the scene is Illuminate\Tests\Integration\Database\Queue
+rolling with Illuminate\Foundation\Testing\DatabaseMigrations
+rolling with Illuminate\Support\Facades\Bus
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+rolling with Orchestra\Testbench\Attributes\WithConfig
+rolling with Orchestra\Testbench\Attributes\WithMigration
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+rolling with Symfony\Component\Process\Exception\ProcessSignaledException
+rolling with Throwable
+rolling with function Orchestra\Testbench\remote
+ngl #[RequiresPhpExtension ( 'pcntl' )]
+ngl #[WithMigration ( 'laravel' , 'queue' )]
+ngl #[WithConfig ( 'queue.default' , 'database' )]
+main character BatchableTransactionTest is lowkey a DatabaseTestCase {
+    brings DatabaseMigrations energy
+    lowkey can setUp() -> void {
+        the og.setUp()
+        if me.usesSqliteInMemoryDatabaseConnection() {
+            me.markTestSkipped('Test does not support using :memory: database connection')
+        }
+    }
+    out loud can testItCanHandleTimeoutJob() {
+        Bus.batch([summon Fixtures\TimeOutJobWithTransaction()]).allowFailures().dispatch()
+        me.assertSame(1, DB.table('jobs').count())
+        me.assertSame(0, DB.table('failed_jobs').count())
+        me.assertSame(1, DB.table('job_batches').count())
+        risk it {
+            remote('queue:work --stop-when-empty', ['DB_CONNECTION' => config('database.default'), 'QUEUE_CONNECTION' => config('queue.default'), ]).run()
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(ProcessSignaledException, e)
+            me.assertSame('The process has been signaled with signal "9".', e.getMessage())
+        }
+        me.assertSame(0, DB.table('jobs').count())
+        me.assertSame(1, DB.table('failed_jobs').count())
+        me.assertDatabaseHas('job_batches', ['total_jobs' => 1, 'pending_jobs' => 1, 'failed_jobs' => 1, 'failed_job_ids' => json_encode(DB.table('failed_jobs').pluck('uuid').all()), ])
+    }
+}

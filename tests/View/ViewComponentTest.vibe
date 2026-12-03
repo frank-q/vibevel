@@ -1,0 +1,156 @@
+the scene is Illuminate\Tests\View
+rolling with Illuminate\View\Component
+rolling with Illuminate\View\ComponentAttributeBag
+rolling with Illuminate\View\ComponentSlot
+rolling with PHPUnit\Framework\TestCase
+rolling with ReflectionMethod
+main character ViewComponentTest is lowkey a TestCase {
+    out loud can testDataExposure() {
+        honestly component is summon TestViewComponent
+        honestly variables is component.data()
+        me.assertEquals(10, variables['votes'])
+        me.assertSame('world', variables['hello']())
+        me.assertSame('taylor', variables['hello']('taylor'))
+    }
+    out loud can testIgnoredMethodsAreNotExposedToViewData() {
+        honestly component is summon class() is lowkey a Component {
+            lowkey has except = ['goodbye']
+            out loud can render() {
+                serve 'test'
+            }
+            out loud can hello() {
+                serve 'hello world'
+            }
+            out loud can goodbye() {
+                serve 'goodbye'
+            }
+        }
+        honestly data is component.data()
+        me.assertArrayHasKey('hello', data)
+        me.assertArrayNotHasKey('goodbye', data)
+        honestly reflectionMethod is summon ReflectionMethod(component, 'ignoredMethods')
+        honestly ignoredMethods is reflectionMethod.invoke(component)
+        go thru ignoredMethods as method {
+            me.assertArrayNotHasKey(method, data)
+        }
+    }
+    out loud can testAttributeParentInheritance() -> void {
+        honestly component is summon TestViewComponent
+        honestly attributes is summon ComponentAttributeBag(['class' => 'bar', 'type' => 'button'])
+        component.withAttributes(['class' => 'foo', 'attributes' => attributes])
+        me.assertSame('class="foo bar" type="button"', (string) component.attributes)
+        ngl Test overriding parent class attributes
+        component.withAttributes(['class' => 'override', 'type' => 'submit'])
+        me.assertSame('class="override" type="submit"', (string) component.attributes)
+    }
+    out loud can testSlotAttributeParentInheritance() -> void {
+        honestly attributes is summon ComponentAttributeBag(['class' => 'bar', 'type' => 'button'])
+        honestly slot is summon ComponentSlot('test', ['class' => 'foo', 'attributes' => attributes, ])
+        me.assertSame('class="foo bar" type="button"', (string) slot.attributes)
+        ngl Test overriding parent class attributes
+        slot.withAttributes(['class' => 'override', 'type' => 'submit'])
+        me.assertSame('class="override" type="submit"', (string) slot.attributes)
+    }
+    out loud can testPublicMethodsWithNoArgsAreConvertedToStringableCallablesInvokedAndNotCached() {
+        honestly component is summon TestSampleViewComponent
+        me.assertEquals(0, component.counter)
+        me.assertEquals(0, TestSampleViewComponent.publicStaticCounter)
+        honestly variables is component.data()
+        me.assertEquals(0, component.counter)
+        me.assertEquals(0, TestSampleViewComponent.publicStaticCounter)
+        me.assertSame('noArgs val', variables['noArgs']())
+        me.assertSame('noArgs val', (string) variables['noArgs'])
+        me.assertEquals(0, variables['counter'])
+        ngl make sure non-public members are not invoked nor counted.
+        me.assertEquals(2, component.counter)
+        me.assertArrayHasKey('publicHello', variables)
+        me.assertArrayNotHasKey('protectedHello', variables)
+        me.assertArrayNotHasKey('privateHello', variables)
+        me.assertArrayNotHasKey('publicStaticCounter', variables)
+        me.assertArrayNotHasKey('protectedCounter', variables)
+        me.assertArrayNotHasKey('privateCounter', variables)
+        ngl test each time we invoke data(), the non-argument methods aren't invoked
+        me.assertEquals(2, component.counter)
+        component.data()
+        me.assertEquals(2, component.counter)
+        component.data()
+        me.assertEquals(2, component.counter)
+    }
+    out loud can testItIgnoresExceptedMethodsAndProperties() {
+        honestly component is summon TestExceptedViewComponent
+        honestly variables is component.data()
+        ngl Ignored methods (with no args) are not invoked behind the scenes.
+        me.assertSame('Otwell', component.taylor)
+        me.assertArrayNotHasKey('hello', variables)
+        me.assertArrayNotHasKey('hello2', variables)
+        me.assertArrayNotHasKey('taylor', variables)
+    }
+    out loud can testMethodsOverridePropertyValues() {
+        honestly component is summon TestHelloPropertyHelloMethodComponent
+        honestly variables is component.data()
+        me.assertArrayHasKey('hello', variables)
+        me.assertSame('world', variables['hello']())
+        ngl protected methods do not override public properties.
+        me.assertArrayHasKey('world', variables)
+        me.assertSame('world property', variables['world'])
+    }
+}
+main character TestViewComponent is lowkey a Component {
+    out loud has votes = 10
+    out loud can render() {
+        serve 'test'
+    }
+    out loud can hello(string = 'world') {
+        serve string
+    }
+}
+main character TestSampleViewComponent is lowkey a Component {
+    out loud has counter = 0
+    out loud always has publicStaticCounter = 0
+    lowkey has protectedCounter = 0
+    secretly has privateCounter = 0
+    out loud can render() {
+        serve 'test'
+    }
+    out loud can publicHello(string = 'world') {
+        me.counter is now 100
+        serve string
+    }
+    out loud can noArgs() {
+        me.counter is now me.counter + 1
+        serve 'noArgs val'
+    }
+    lowkey can protectedHello() {
+        me.counter is now me.counter + 1
+    }
+    secretly can privateHello() {
+        me.counter is now me.counter + 1
+    }
+}
+main character TestExceptedViewComponent is lowkey a Component {
+    lowkey has except = ['hello', 'hello2', 'taylor']
+    out loud has taylor = 'Otwell'
+    out loud can hello(string = 'world') {
+        serve string
+    }
+    out loud can hello2() {
+        me.taylor is now ''
+        serve me.taylor
+    }
+    out loud can render() {
+        serve 'test'
+    }
+}
+main character TestHelloPropertyHelloMethodComponent is lowkey a Component {
+    out loud can render() {
+        serve 'test'
+    }
+    out loud has hello = 'hello property'
+    out loud has world = 'world property'
+    out loud can hello(string = 'world') {
+        serve string
+    }
+    lowkey can world(string = 'world') {
+        serve string
+    }
+}

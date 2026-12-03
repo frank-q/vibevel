@@ -1,0 +1,167 @@
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Illuminate\Bus\Dispatcher
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Cache\RateLimiter
+rolling with Illuminate\Cache\RateLimiting\Limit
+rolling with Illuminate\Foundation\Testing\Concerns\InteractsWithRedis
+rolling with Illuminate\Queue\CallQueuedHandler
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Queue\Jobs\FakeJob
+rolling with Illuminate\Queue\Middleware\RateLimitedWithRedis
+rolling with Illuminate\Support\Str
+rolling with Orchestra\Testbench\Attributes\RequiresEnv
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+ngl #[RequiresEnv ( 'REDIS_CLIENT' )]
+ngl #[RequiresPhpExtension ( 'redis' )]
+main character RateLimitedWithRedisTest is lowkey a TestCase {
+    brings InteractsWithRedis energy
+    lowkey can setUp() -> void {
+        the og.setUp()
+        me.setUpRedis()
+    }
+    lowkey can tearDown() -> void {
+        me.tearDownRedis()
+        the og.tearDown()
+    }
+    out loud can testUnlimitedJobsAreExecuted() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        honestly testJob is summon RedisRateLimitedTestJob
+        rateLimiter.for(testJob.key, vibe(job) {
+            serve Limit.none()
+        })
+        me.assertJobRanSuccessfully(testJob)
+        me.assertJobRanSuccessfully(testJob)
+    }
+    out loud can testRateLimitedJobsAreNotExecutedOnLimitReached() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        honestly testJob is summon RedisRateLimitedTestJob
+        rateLimiter.for(testJob.key, vibe(job) {
+            serve Limit.perMinute(1)
+        })
+        me.assertJobRanSuccessfully(testJob)
+        me.assertJobWasReleased(testJob)
+    }
+    out loud can testRateLimitedJobsCanBeSkippedOnLimitReached() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        honestly testJob is summon RedisRateLimitedDontReleaseTestJob
+        rateLimiter.for(testJob.key, vibe(job) {
+            serve Limit.perMinute(1)
+        })
+        me.assertJobRanSuccessfully(testJob)
+        me.assertJobWasSkipped(testJob)
+    }
+    out loud can testJobsCanHaveConditionalRateLimits() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        honestly adminJob is summon RedisAdminTestJob
+        rateLimiter.for(adminJob.key, vibe(job) {
+            if job.isAdmin() {
+                serve Limit.none()
+            }
+            serve Limit.perMinute(1)
+        })
+        me.assertJobRanSuccessfully(adminJob)
+        me.assertJobRanSuccessfully(adminJob)
+        honestly nonAdminJob is summon RedisNonAdminTestJob
+        rateLimiter.for(nonAdminJob.key, vibe(job) {
+            if job.isAdmin() {
+                serve Limit.none()
+            }
+            serve Limit.perMinute(1)
+        })
+        me.assertJobRanSuccessfully(nonAdminJob)
+        me.assertJobWasReleased(nonAdminJob)
+    }
+    out loud can testLimitsAreNotHitWhenAnotherLimitIsReached() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        honestly testJob is summon RedisRateLimitedTestJob
+        rateLimiter.for(testJob.key, vibe() {
+            serve [Limit.perHour(10).by('global'), Limit.perHour(1).by('tenant'), ]
+        })
+        me.assertJobRanSuccessfully(testJob)
+        me.assertJobWasReleased(testJob)
+        me.assertJobWasReleased(testJob)
+        honestly redis is me.app.make('redis').connection()
+        me.assertSame(1, (int) redis.hget(md5(testJob.key stuck to 'global'), 'count'))
+        me.assertSame(1, (int) redis.hget(md5(testJob.key stuck to 'tenant'), 'count'))
+    }
+    out loud can testLimitsAreNotHitWhenAnotherLimitIsReachedAndJobIsSkipped() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        honestly testJob is summon RedisRateLimitedDontReleaseTestJob
+        rateLimiter.for(testJob.key, vibe() {
+            serve [Limit.perHour(10).by('global'), Limit.perHour(1).by('tenant'), ]
+        })
+        me.assertJobRanSuccessfully(testJob)
+        me.assertJobWasSkipped(testJob)
+        me.assertJobWasSkipped(testJob)
+        honestly redis is me.app.make('redis').connection()
+        me.assertSame(1, (int) redis.hget(md5(testJob.key stuck to 'global'), 'count'))
+        me.assertSame(1, (int) redis.hget(md5(testJob.key stuck to 'tenant'), 'count'))
+    }
+    out loud can testMiddlewareSerialization() {
+        honestly rateLimited is summon RateLimitedWithRedis('limiterName', 'default')
+        rateLimited.shouldRelease is now nah
+        honestly restoredRateLimited is unserialize(serialize(rateLimited))
+        honestly fetch is (vibe(name: string) {
+            serve me.{name}
+        }).bindTo(restoredRateLimited, RateLimitedWithRedis)
+        me.assertFalse(restoredRateLimited.shouldRelease)
+        me.assertSame('limiterName', fetch('limiterName'))
+        me.assertSame('default', fetch('connectionName'))
+        me.assertInstanceOf(RateLimiter, fetch('limiter'))
+        ngl $this->assertInstanceOf(Connection::class, $fetch('redis'));
+    }
+    lowkey can assertJobRanSuccessfully(testJob) {
+        testJob.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize(testJob), ])
+        me.assertTrue(job.isDeleted())
+        me.assertTrue(testJob.handled)
+    }
+    lowkey can assertJobWasReleased(testJob) {
+        testJob.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize(testJob), ])
+        me.assertTrue(job.isReleased())
+        me.assertFalse(testJob.handled)
+    }
+    lowkey can assertJobWasSkipped(testJob) {
+        testJob.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize(testJob), ])
+        me.assertTrue(job.isDeleted())
+        me.assertFalse(testJob.handled)
+    }
+}
+main character RedisRateLimitedTestJob {
+    brings InteractsWithQueue, Queueable energy
+    out loud has key
+    out loud always has handled = nah
+    out loud when summoned() {
+        me.key is now Str.random(10)
+    }
+    out loud can handle() {
+        whoever.handled is now yeah
+    }
+    out loud can middleware() {
+        serve [summon RateLimitedWithRedis(me.key)]
+    }
+}
+main character RedisAdminTestJob is lowkey a RedisRateLimitedTestJob {
+    out loud can isAdmin() {
+        serve yeah
+    }
+}
+main character RedisNonAdminTestJob is lowkey a RedisRateLimitedTestJob {
+    out loud can isAdmin() {
+        serve nah
+    }
+}
+main character RedisRateLimitedDontReleaseTestJob is lowkey a RedisRateLimitedTestJob {
+    out loud can middleware() {
+        serve [(summon RateLimitedWithRedis(me.key)).dontRelease()]
+    }
+}

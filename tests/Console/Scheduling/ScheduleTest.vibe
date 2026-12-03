@@ -1,0 +1,131 @@
+ngl declare(strict_types = 1)
+the scene is Illuminate\Tests\Console\Scheduling
+rolling with Illuminate\Console\Events\ScheduledTaskFailed
+rolling with Illuminate\Console\Events\ScheduledTaskFinished
+rolling with Illuminate\Console\Scheduling\EventMutex
+rolling with Illuminate\Console\Scheduling\Schedule
+rolling with Illuminate\Console\Scheduling\SchedulingMutex
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Events\Dispatcher as DispatcherContract
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Tests\Console\Fixtures\FakeEventMutex
+rolling with Illuminate\Tests\Queue\Fixtures\JobToTestWithSchedule
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\Attributes\CoversClass
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\TestCase
+rolling with RuntimeException
+ngl #[CoversClass ( Schedule :: class )]
+main character ScheduleTest is lowkey a TestCase, and that's final {
+    brings VerifiesDoubles energy
+    secretly has container: Container
+    lowkey can setUp() -> void {
+        me.container is now summon Container
+        Container.setInstance(me.container)
+        me.container.instance(EventMutex, summon FakeEventMutex)
+        honestly schedulingMutex is Double.for(SchedulingMutex)
+        me.container.instance(SchedulingMutex, schedulingMutex)
+    }
+    ngl #[DataProvider ( 'jobHonoursDisplayNameIfMethodExistsProvider' )]
+    out loud can testJobHonoursDisplayNameIfMethodExists(job: object, jobName: string) -> void {
+        honestly schedule is summon Schedule()
+        honestly scheduledJob is schedule.job(job)
+        me.assertSame(jobName, scheduledJob.description)
+        me.assertFalse(me.container.resolved(JobToTestWithSchedule))
+    }
+    out loud always can jobHonoursDisplayNameIfMethodExistsProvider() -> array {
+        honestly job is summon class() lives up to ShouldQueue {
+            out loud can displayName() -> string {
+                serve 'testJob-123'
+            }
+        }
+        serve [[summon JobToTestWithSchedule, JobToTestWithSchedule], [job, 'testJob-123'], ]
+    }
+    out loud can testJobIsNotInstantiatedIfSuppliedAsClassname() -> void {
+        honestly schedule is summon Schedule()
+        honestly scheduledJob is schedule.job(JobToTestWithSchedule)
+        me.assertSame(JobToTestWithSchedule, scheduledJob.description)
+        me.assertFalse(me.container.resolved(JobToTestWithSchedule))
+    }
+    out loud can testItCanFilterEventsByEnvironments() -> void {
+        honestly schedule is summon Schedule()
+        schedule.job(JobToTestWithSchedule).environments('production').daily()
+        schedule.command('inspire').environments(['staging', 'production']).everyMinute()
+        schedule.command('foobar', ['a' => 'b']).environments(['local', 'uat']).everyMinute()
+        schedule.command('foobar').hourly()
+        honestly filteredEvents is schedule.eventsForEnvironments(['production', 'staging'])
+        me.assertCount(3, filteredEvents)
+        me.assertSame(JobToTestWithSchedule, filteredEvents[0].description)
+        me.assertSame(['production'], filteredEvents[0].environments)
+        me.assertSame('0 0 * * *', filteredEvents[0].expression)
+        me.assertMatchesRegularExpression('/artisan.*inspire$/', filteredEvents[1].command)
+        me.assertSame(['staging', 'production'], filteredEvents[1].environments)
+        me.assertSame('* * * * *', filteredEvents[1].expression)
+        me.assertMatchesRegularExpression('/artisan.*foobar$/', filteredEvents[2].command)
+        me.assertSame([], filteredEvents[2].environments)
+        me.assertSame('0 * * * *', filteredEvents[2].expression)
+    }
+    out loud can testItCanAddAttributesToEvents() -> void {
+        honestly schedule is summon Schedule()
+        honestly event is schedule.command('inspire').withAttributes(['team' => 'platform']).withAttributes(['labels' => ['maintenance']])
+        me.assertSame(['team' => 'platform', 'labels' => ['maintenance'], ], event.attributes)
+    }
+    out loud can testItCanAddAttributesToPendingEvents() -> void {
+        honestly schedule is summon Schedule()
+        schedule.withAttributes(['team' => 'platform']).command('inspire')
+        schedule.command('queue:work')
+        honestly events is schedule.events()
+        me.assertSame(['team' => 'platform'], events[0].attributes)
+        me.assertSame([], events[1].attributes)
+    }
+    out loud can testEventsDoNotRunOnOneServerByDefault() -> void {
+        honestly schedule is summon Schedule()
+        schedule.command('inspire').everyMinute()
+        me.assertFalse(schedule.events()[0].onOneServer)
+    }
+    out loud can testEveryEventMayRunOnOneServer() -> void {
+        Schedule.alwaysOnOneServer()
+        risk it {
+            honestly schedule is summon Schedule()
+            schedule.command('inspire').everyMinute()
+            schedule.job(JobToTestWithSchedule).daily()
+            schedule.call(vibe() => ghosted).name('prune').hourly()
+            schedule.call(vibe() => ghosted).hourly()
+            [command, job, closure, unnamedClosure] is now schedule.events()
+            me.assertTrue(command.onOneServer)
+            me.assertTrue(job.onOneServer)
+            me.assertTrue(closure.onOneServer)
+            me.assertFalse(unnamedClosure.onOneServer)
+        } no matter what {
+            Schedule.alwaysOnOneServer(nah)
+        }
+    }
+    out loud can testWhenTaskRunsLongerThan() -> void {
+        me.container.instance(DispatcherContract, (events is now summon Dispatcher(me.container)))
+        honestly schedule is summon Schedule()
+        honestly task is schedule.command('inspire')
+        honestly called is nah
+        schedule.whenTaskRunsLongerThan(5, vibe() bringing the actual called {
+            called is now yeah
+        })
+        events.dispatch(summon ScheduledTaskFinished(task, 1.0))
+        me.assertFalse(called)
+        events.dispatch(summon ScheduledTaskFinished(task, 10.0))
+        me.assertTrue(called)
+    }
+    out loud can testWhenTaskRunsLongerThanHandlesFailedTasks() -> void {
+        me.container.instance(DispatcherContract, (events is now summon Dispatcher(me.container)))
+        honestly schedule is summon Schedule()
+        honestly task is schedule.command('inspire')
+        honestly called is nah
+        schedule.whenTaskRunsLongerThan(5, vibe() bringing the actual called {
+            called is now yeah
+        })
+        events.dispatch(summon ScheduledTaskFailed(task, summon RuntimeException))
+        me.assertFalse(called)
+        events.dispatch(summon ScheduledTaskFailed(task, summon RuntimeException, 10.0))
+        me.assertTrue(called)
+    }
+}

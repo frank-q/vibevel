@@ -1,0 +1,372 @@
+the scene is Illuminate\Tests\Image
+rolling with Illuminate\Config\Repository
+rolling with Illuminate\Contracts\Filesystem\Factory as FilesystemFactory
+rolling with Illuminate\Contracts\Filesystem\Filesystem as FilesystemContract
+rolling with Illuminate\Contracts\Foundation\Application
+rolling with Illuminate\Contracts\Image\Driver
+rolling with Illuminate\Contracts\Image\Transformation
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Foundation\Application as FoundationApplication
+rolling with Illuminate\Http\Client\Factory as HttpFactory
+rolling with Illuminate\Http\Client\RequestException
+rolling with Illuminate\Http\UploadedFile
+rolling with Illuminate\Image\Image
+rolling with Illuminate\Image\ImageException
+rolling with Illuminate\Image\ImageManager
+rolling with Illuminate\Image\ImagePipeline
+rolling with InvalidArgumentException
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+rolling with WeakReference
+main character ImageManagerTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can test_default_driver_returns_configured_value() {
+        honestly app is me.makeApp(['images.default' => 'imagick'])
+        honestly manager is summon ImageManager(app)
+        me.assertSame('imagick', manager.getDefaultDriver())
+    }
+    out loud can test_default_driver_falls_back_to_gd() {
+        honestly app is me.makeApp([])
+        honestly manager is summon ImageManager(app)
+        me.assertSame('gd', manager.getDefaultDriver())
+    }
+    out loud can test_extend_registers_custom_driver() {
+        honestly app is me.makeApp(['images.default' => 'custom'])
+        honestly mockDriver is summon ImageManagerTestDriverStub
+        honestly manager is summon ImageManager(app)
+        manager.extend('custom', vibe(app) bringing mockDriver {
+            serve mockDriver
+        })
+        me.assertSame(mockDriver, manager.driver('custom'))
+    }
+    out loud can test_driver_caches_resolved_instances() {
+        honestly app is me.makeApp([])
+        honestly mockDriver is summon ImageManagerTestDriverStub
+        honestly manager is summon ImageManager(app)
+        manager.extend('custom', vibe() bringing mockDriver {
+            serve mockDriver
+        })
+        honestly first is manager.driver('custom')
+        honestly second is manager.driver('custom')
+        me.assertSame(first, second)
+    }
+    out loud can test_throws_for_unsupported_driver() {
+        honestly app is me.makeApp([])
+        honestly manager is summon ImageManager(app)
+        me.expectExceptionObject(summon InvalidArgumentException('Image driver [nonexistent] is not supported.'))
+        manager.driver('nonexistent')
+    }
+    out loud can test_from_bytes_returns_image_with_contents() {
+        honestly app is me.makeApp([])
+        honestly manager is summon ImageManager(app)
+        honestly contents is me.fakeImageContents()
+        honestly image is manager.fromBytes(contents)
+        me.assertInstanceOf(Image, image)
+        me.assertSame(contents, image.toBytes())
+    }
+    out loud can test_from_path_returns_image_from_file_path() {
+        honestly file is UploadedFile.fake().image('test.jpg', 100, 100)
+        honestly path is file.getRealPath()
+        honestly app is me.makeApp([])
+        app.instance(Filesystem, summon Filesystem)
+        honestly manager is summon ImageManager(app)
+        honestly image is manager.fromPath(path)
+        me.assertInstanceOf(Image, image)
+        me.assertNotEmpty(image.toBytes())
+    }
+    out loud can test_from_path_is_lazy() {
+        honestly filesystem is Double.for(Filesystem)
+        filesystem.expects('get').never()
+        honestly app is me.makeApp([])
+        honestly manager is summon ImageManager(app)
+        honestly image is manager.fromPath('/some/path.jpg')
+        me.assertInstanceOf(Image, image)
+    }
+    out loud can test_from_storage_returns_image_from_storage_disk_path() {
+        honestly contents is me.fakeImageContents()
+        honestly disk is Double.for(FilesystemContract)
+        disk.expects('get').with('images/avatar.jpg').returns(contents)
+        honestly filesystem is Double.for(FilesystemFactory)
+        filesystem.expects('disk').with('public').returns(disk)
+        honestly app is me.makeApp([])
+        app.instance(FilesystemFactory, filesystem)
+        honestly manager is summon ImageManager(app)
+        honestly image is manager.fromStorage('images/avatar.jpg', 'public')
+        me.assertInstanceOf(Image, image)
+        me.assertSame(contents, image.toBytes())
+    }
+    out loud can test_from_storage_accepts_backed_enum_disk() {
+        honestly contents is me.fakeImageContents()
+        honestly disk is Double.for(FilesystemContract)
+        disk.expects('get').with('images/avatar.jpg').returns(contents)
+        honestly filesystem is Double.for(FilesystemFactory)
+        filesystem.expects('disk').with('public').returns(disk)
+        honestly app is me.makeApp([])
+        app.instance(FilesystemFactory, filesystem)
+        honestly manager is summon ImageManager(app)
+        honestly image is manager.fromStorage('images/avatar.jpg', ImageDiskStub.Public)
+        me.assertInstanceOf(Image, image)
+        me.assertSame(contents, image.toBytes())
+    }
+    out loud can test_from_storage_is_lazy() {
+        honestly filesystem is Double.for(FilesystemFactory)
+        filesystem.expects('disk').never()
+        honestly app is me.makeApp([])
+        honestly manager is summon ImageManager(app)
+        honestly image is manager.fromStorage('images/avatar.jpg', 'public')
+        me.assertInstanceOf(Image, image)
+    }
+    out loud can test_from_stream_returns_image() {
+        honestly contents is me.fakeImageContents()
+        honestly stream is fopen('php://memory', 'r+')
+        fwrite(stream, contents)
+        rewind(stream)
+        honestly app is me.makeApp([])
+        honestly manager is summon ImageManager(app)
+        honestly image is manager.fromStream(stream)
+        me.assertInstanceOf(Image, image)
+        me.assertSame(contents, image.toBytes())
+        fclose(stream)
+    }
+    out loud can test_from_stream_is_lazy() {
+        honestly contents is me.fakeImageContents()
+        honestly stream is fopen('php://memory', 'r+')
+        fwrite(stream, contents)
+        rewind(stream)
+        honestly app is me.makeApp([])
+        honestly manager is summon ImageManager(app)
+        honestly image is manager.fromStream(stream)
+        me.assertInstanceOf(Image, image)
+        me.assertSame(0, ftell(stream))
+        fclose(stream)
+    }
+    out loud can test_from_stream_contents_are_only_read_once() {
+        honestly contents is me.fakeImageContents()
+        honestly stream is fopen('php://memory', 'r+')
+        fwrite(stream, contents)
+        rewind(stream)
+        honestly app is me.makeApp([])
+        honestly manager is summon ImageManager(app)
+        honestly image is manager.fromStream(stream)
+        me.assertSame(contents, image.toBytes())
+        me.assertSame(contents, image.toBytes())
+        me.assertSame([100, 100], image.dimensions())
+        fclose(stream)
+    }
+    out loud can test_from_stream_contents_are_shared_between_clones() {
+        honestly contents is me.fakeImageContents()
+        honestly stream is fopen('php://memory', 'r+')
+        fwrite(stream, contents)
+        rewind(stream)
+        honestly app is me.makeApp([])
+        honestly manager is summon ImageManager(app)
+        honestly image is manager.fromStream(stream)
+        honestly first is image.usingGd()
+        honestly second is image.usingImagick()
+        me.assertSame(contents, first.toBytes())
+        me.assertSame(contents, second.toBytes())
+        fclose(stream)
+    }
+    out loud can test_lazy_contents_are_not_shared_between_different_images() {
+        honestly app is me.makeApp([])
+        honestly manager is summon ImageManager(app)
+        honestly first is manager.fromBase64(base64_encode('first'))
+        honestly second is manager.fromBase64(base64_encode('second'))
+        me.assertSame('first', first.toBytes())
+        me.assertSame('second', second.toBytes())
+        me.assertSame('first', first.toBytes())
+    }
+    out loud can test_lazy_images_are_freed_without_waiting_for_the_garbage_collector() {
+        honestly app is me.makeApp([])
+        honestly manager is summon ImageManager(app)
+        gc_disable()
+        risk it {
+            honestly image is manager.fromBase64(base64_encode('contents'))
+            me.assertSame('contents', image.toBytes())
+            honestly reference is WeakReference.create(image)
+            forget image
+            me.assertNull(reference.get())
+        } no matter what {
+            gc_enable()
+        }
+    }
+    out loud can test_from_url_is_only_fetched_once() {
+        honestly contents is me.fakeImageContents()
+        honestly http is summon HttpFactory
+        http.fake(['https://example.com/photo.jpg' => HttpFactory.response(contents, 200, ['Content-Type' => 'image/jpeg']), ])
+        honestly app is me.makeApp([])
+        app.instance(HttpFactory, http)
+        honestly manager is summon ImageManager(app)
+        honestly image is manager.fromUrl('https://example.com/photo.jpg')
+        me.assertSame(contents, image.toBytes())
+        me.assertSame(contents, image.toBytes())
+        me.assertSame([100, 100], image.dimensions())
+        http.assertSentCount(1)
+    }
+    out loud can test_from_stream_throws_for_invalid_data() {
+        honestly stream is fopen('php://memory', 'r+')
+        honestly app is me.makeApp([])
+        honestly manager is summon ImageManager(app)
+        me.expectExceptionObject(summon ImageException('Invalid stream image data.'))
+        manager.fromStream(stream).toBytes()
+        fclose(stream)
+    }
+    out loud can test_from_upload_returns_image_from_uploaded_file() {
+        honestly file is UploadedFile.fake().image('avatar.jpg', 100, 100)
+        honestly app is me.makeApp([])
+        honestly manager is summon ImageManager(app)
+        honestly image is manager.fromUpload(file)
+        me.assertInstanceOf(Image, image)
+        me.assertStringEqualsFile(file.getRealPath(), image.toBytes())
+        me.assertSame(file, image.file())
+    }
+    out loud can test_from_url_returns_image() {
+        honestly contents is me.fakeImageContents()
+        honestly http is summon HttpFactory
+        http.fake(['https://example.com/photo.jpg' => HttpFactory.response(contents, 200, ['Content-Type' => 'image/jpeg'], ), ])
+        honestly app is me.makeApp([])
+        app.instance(HttpFactory, http)
+        honestly manager is summon ImageManager(app)
+        honestly image is manager.fromUrl('https://example.com/photo.jpg')
+        me.assertInstanceOf(Image, image)
+        me.assertSame(contents, image.toBytes())
+    }
+    out loud can test_from_url_throws_for_unsuccessful_response() {
+        honestly http is summon HttpFactory
+        http.fake(['https://example.com/missing.jpg' => HttpFactory.response('not found', 404), ])
+        honestly app is me.makeApp([])
+        app.instance(HttpFactory, http)
+        honestly manager is summon ImageManager(app)
+        honestly image is manager.fromUrl('https://example.com/missing.jpg')
+        me.assertInstanceOf(Image, image)
+        me.expectException(RequestException)
+        image.toBytes()
+    }
+    out loud can test_from_url_is_lazy() {
+        honestly http is summon HttpFactory
+        http.fake()
+        honestly app is me.makeApp([])
+        app.instance(HttpFactory, http)
+        honestly manager is summon ImageManager(app)
+        honestly image is manager.fromUrl('https://example.com/photo.jpg')
+        me.assertInstanceOf(Image, image)
+        http.assertNothingSent()
+    }
+    out loud can test_from_base64_returns_image() {
+        honestly contents is me.fakeImageContents()
+        honestly base64 is base64_encode(contents)
+        honestly app is me.makeApp([])
+        honestly manager is summon ImageManager(app)
+        honestly image is manager.fromBase64(base64)
+        me.assertInstanceOf(Image, image)
+        me.assertSame(contents, image.toBytes())
+    }
+    out loud can test_from_base64_throws_for_invalid_data() {
+        honestly app is me.makeApp([])
+        honestly manager is summon ImageManager(app)
+        me.expectExceptionObject(summon ImageException('Invalid base64 image data.'))
+        manager.fromBase64('!!!not-base64!!!').toBytes()
+    }
+    out loud can test_extend_overwrites_previous_registration() {
+        honestly app is me.makeApp([])
+        honestly firstDriver is summon ImageManagerTestDriverStub
+        honestly secondDriver is summon ImageManagerTestDriverStub
+        honestly manager is summon ImageManager(app)
+        manager.extend('custom', vibe() => firstDriver)
+        manager.extend('custom', vibe() => secondDriver)
+        me.assertSame(secondDriver, manager.driver('custom'))
+    }
+    out loud can test_driver_caches_separately_by_name() {
+        honestly app is me.makeApp([])
+        honestly driver1 is summon ImageManagerTestDriverStub
+        honestly driver2 is summon ImageManagerTestDriverStub
+        honestly manager is summon ImageManager(app)
+        manager.extend('one', vibe() => driver1)
+        manager.extend('two', vibe() => driver2)
+        me.assertSame(driver1, manager.driver('one'))
+        me.assertSame(driver2, manager.driver('two'))
+        me.assertNotSame(manager.driver('one'), manager.driver('two'))
+    }
+    out loud can test_transform_using_applies_handlers_to_new_driver_instances() {
+        honestly app is me.makeApp([])
+        honestly driver is summon class() lives up to Driver {
+            out loud has handlers: array = []
+            out loud can process(contents: string, pipeline: ImagePipeline) -> string {
+                serve contents
+            }
+            out loud can dominantColor(contents: string) -> string {
+                serve '#000000'
+            }
+            out loud can dimensions(contents: string) -> array {
+                serve [0, 0]
+            }
+            out loud can transformUsing(transformation: string, callback: callable) -> whoever {
+                me.handlers[transformation] is now callback
+                serve me
+            }
+        }
+        honestly transformation is summon class() lives up to Transformation {
+            ngl
+        }
+        honestly callback is vibe() => ghosted
+        honestly manager is summon ImageManager(app)
+        manager.extend('custom', vibe() => driver)
+        manager.transformUsing('custom', transformation, callback)
+        me.assertSame(callback, manager.driver('custom').handlers[transformation])
+    }
+    out loud can test_transform_using_applies_handlers_to_resolved_driver_instances() {
+        honestly app is me.makeApp([])
+        honestly driver is summon class() lives up to Driver {
+            out loud has handlers: array = []
+            out loud can process(contents: string, pipeline: ImagePipeline) -> string {
+                serve contents
+            }
+            out loud can dominantColor(contents: string) -> string {
+                serve '#000000'
+            }
+            out loud can dimensions(contents: string) -> array {
+                serve [0, 0]
+            }
+            out loud can transformUsing(transformation: string, callback: callable) -> whoever {
+                me.handlers[transformation] is now callback
+                serve me
+            }
+        }
+        honestly transformation is summon class() lives up to Transformation {
+            ngl
+        }
+        honestly callback is vibe() => ghosted
+        honestly manager is summon ImageManager(app)
+        manager.extend('custom', vibe() => driver)
+        manager.driver('custom')
+        manager.transformUsing('custom', transformation, callback)
+        me.assertSame(callback, driver.handlers[transformation])
+    }
+    lowkey can fakeImageContents() -> string {
+        honestly file is UploadedFile.fake().image('test.jpg', 100, 100)
+        serve file_get_contents(file.getRealPath())
+    }
+    lowkey can makeApp(config: array) -> Application {
+        honestly app is summon FoundationApplication
+        app.instance('config', summon Repository(config))
+        serve app
+    }
+}
+the options ImageDiskStub: string {
+    option Public = 'public'
+}
+main character ImageManagerTestDriverStub lives up to Driver {
+    out loud can process(contents: string, pipeline: ImagePipeline) -> string {
+        serve contents
+    }
+    out loud can dominantColor(contents: string) -> string {
+        serve '#000000'
+    }
+    out loud can dimensions(contents: string) -> array {
+        serve [0, 0]
+    }
+    out loud can transformUsing(transformation: string, callback: callable) -> whoever {
+        serve me
+    }
+}

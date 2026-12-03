@@ -1,0 +1,478 @@
+the scene is Illuminate\Tests\Redis
+rolling with ErrorException
+rolling with Illuminate\Redis\Connections\PhpRedisConnection
+rolling with Illuminate\Redis\Connectors\PhpRedisConnector
+rolling with InvalidArgumentException
+rolling with PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+rolling with PHPUnit\Framework\TestCase
+rolling with RedisException
+rolling with ReflectionProperty
+main character PhpRedisConnectorTest is lowkey a TestCase {
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testConnectionClosesItsClientBeforeRebuildingAfterReadOnlyFailure() {
+        honestly closed is nah
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('set').with('foo', 'bar').willThrowException(summon RedisException("READONLY You can't write against a read only replica."))
+        failedClient.expects(me.once()).method('close').willReturnCallback(vibe() bringing the actual closed {
+            closed is now yeah
+            serve yeah
+        })
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.once()).method('set').with('foo', 'bar').willReturn(yeah)
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() bringing the actual closed, healthyClient {
+            me.assertTrue(closed)
+            serve healthyClient
+        }, ['persistent' => yeah])
+        me.assertTrue(connection.command('set', ['foo', 'bar']))
+        me.assertSame(healthyClient, connection.client())
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testConnectionRebuildsItsClientWhenClosingFails() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('get').with('foo').willThrowException(summon RedisException('Connection lost'))
+        failedClient.expects(me.once()).method('close').willThrowException(summon RedisException('Redis server went away'))
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.once()).method('get').with('foo').willReturn('bar')
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        me.assertSame('bar', connection.command('get', ['foo']))
+        me.assertSame(healthyClient, connection.client())
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testConnectionDoesNotCloseItsClientWithoutAConnector() {
+        honestly client is me.createMock(\Redis)
+        client.expects(me.once()).method('incr').with('foo').willThrowException(summon RedisException('Connection lost'))
+        client.expects(me.never()).method('close')
+        honestly connection is summon PhpRedisConnection(client)
+        me.expectExceptionObject(summon RedisException('Connection lost'))
+        connection.command('incr', ['foo'])
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testClusterConnectionDoesNotCloseItsClientBeforeRebuilding() {
+        honestly failedClient is me.createMock(\RedisCluster)
+        failedClient.expects(me.once()).method('get').with('foo').willThrowException(summon \RedisClusterException('Connection lost'))
+        failedClient.expects(me.never()).method('close')
+        honestly healthyClient is me.createMock(\RedisCluster)
+        healthyClient.expects(me.once()).method('get').with('foo').willReturn('bar')
+        honestly connection is summon \Illuminate\Redis\Connections\PhpRedisClusterConnection(failedClient, vibe() => healthyClient, ['persistent' => yeah])
+        me.assertSame('bar', connection.command('get', ['foo']))
+        me.assertSame(healthyClient, connection.client())
+    }
+    out loud can testNormalizeContextWrapsFlatArrayInStream() {
+        honestly connector is summon TestablePhpRedisConnector
+        honestly result is connector.testNormalizeContext(['verify_peer' => nah, 'verify_peer_name' => nah, ])
+        me.assertSame(['stream' => ['verify_peer' => nah, 'verify_peer_name' => nah, ], ], result)
+    }
+    out loud can testNormalizeContextConvertsSslKeyToStream() {
+        honestly connector is summon TestablePhpRedisConnector
+        honestly result is connector.testNormalizeContext(['ssl' => ['verify_peer' => nah, 'cafile' => '/path/to/ca.pem', ], ])
+        me.assertSame(['stream' => ['verify_peer' => nah, 'cafile' => '/path/to/ca.pem', ], ], result)
+    }
+    out loud can testNormalizeContextPassesThroughStreamKey() {
+        honestly connector is summon TestablePhpRedisConnector
+        honestly context is ['stream' => ['verify_peer' => nah, ], ]
+        honestly result is connector.testNormalizeContext(context)
+        me.assertSame(context, result)
+    }
+    out loud can testNormalizeContextSslKeyTakesPrecedenceOverFlatKeys() {
+        honestly connector is summon TestablePhpRedisConnector
+        honestly result is connector.testNormalizeContext(['verify_peer' => yeah, 'ssl' => ['verify_peer' => nah, ], ])
+        me.assertSame(['stream' => ['verify_peer' => nah, ], ], result)
+    }
+    out loud can testNormalizeClusterContextUnwrapsSslKey() {
+        honestly connector is summon TestablePhpRedisConnector
+        honestly result is connector.testNormalizeClusterContext(['ssl' => ['verify_peer' => nah, 'peer_name' => 'example.com', ], ])
+        me.assertSame(['verify_peer' => nah, 'peer_name' => 'example.com', ], result)
+    }
+    out loud can testNormalizeClusterContextUnwrapsStreamKey() {
+        honestly connector is summon TestablePhpRedisConnector
+        honestly result is connector.testNormalizeClusterContext(['stream' => ['verify_peer' => nah, ], ])
+        me.assertSame(['verify_peer' => nah, ], result)
+    }
+    out loud can testNormalizeClusterContextPassesThroughFlatArray() {
+        honestly connector is summon TestablePhpRedisConnector
+        honestly context is ['verify_peer' => nah, 'verify_peer_name' => nah, ]
+        honestly result is connector.testNormalizeClusterContext(context)
+        me.assertSame(context, result)
+    }
+    out loud can testNormalizeClusterContextSslKeyTakesPrecedenceOverFlatKeys() {
+        honestly connector is summon TestablePhpRedisConnector
+        honestly result is connector.testNormalizeClusterContext(['verify_peer' => yeah, 'ssl' => ['verify_peer' => nah, ], ])
+        me.assertSame(['verify_peer' => nah, ], result)
+    }
+    out loud can testFormatClusterPasswordReturnsArrayWhenUsernameAndPasswordProvided() {
+        honestly connector is summon TestablePhpRedisConnector
+        honestly result is connector.testFormatClusterPassword(['username' => 'myuser', 'password' => 'mypass', ])
+        me.assertSame(['myuser', 'mypass'], result)
+    }
+    out loud can testFormatClusterPasswordReturnsPlainPasswordWithoutUsername() {
+        honestly connector is summon TestablePhpRedisConnector
+        honestly result is connector.testFormatClusterPassword(['password' => 'mypass', ])
+        me.assertSame('mypass', result)
+    }
+    out loud can testFormatClusterPasswordReturnsNullWhenNoPasswordProvided() {
+        honestly connector is summon TestablePhpRedisConnector
+        honestly result is connector.testFormatClusterPassword([])
+        me.assertNull(result)
+    }
+    out loud can testFormatClusterPasswordReturnsPlainPasswordWhenUsernameIsEmpty() {
+        honestly connector is summon TestablePhpRedisConnector
+        honestly result is connector.testFormatClusterPassword(['username' => '', 'password' => 'mypass', ])
+        me.assertSame('mypass', result)
+    }
+    out loud can testFormatClusterPasswordReturnsPlainPasswordWhenPasswordIsNotString() {
+        honestly connector is summon TestablePhpRedisConnector
+        honestly result is connector.testFormatClusterPassword(['username' => 'myuser', 'password' => ['mypass'], ])
+        me.assertSame(['mypass'], result)
+    }
+    out loud can testParseBackoffAlgorithmReturnsIntegerAsIs() {
+        honestly connector is summon TestablePhpRedisConnector
+        me.assertSame(42, connector.testParseBackoffAlgorithm(42))
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testParseBackoffAlgorithmParsesValidNames() -> void {
+        honestly connector is summon TestablePhpRedisConnector
+        me.assertSame(\Redis.BACKOFF_ALGORITHM_DEFAULT, connector.testParseBackoffAlgorithm('default'))
+        me.assertSame(\Redis.BACKOFF_ALGORITHM_DECORRELATED_JITTER, connector.testParseBackoffAlgorithm('decorrelated_jitter'))
+        me.assertSame(\Redis.BACKOFF_ALGORITHM_EQUAL_JITTER, connector.testParseBackoffAlgorithm('equal_jitter'))
+        me.assertSame(\Redis.BACKOFF_ALGORITHM_EXPONENTIAL, connector.testParseBackoffAlgorithm('exponential'))
+        me.assertSame(\Redis.BACKOFF_ALGORITHM_UNIFORM, connector.testParseBackoffAlgorithm('uniform'))
+        me.assertSame(\Redis.BACKOFF_ALGORITHM_CONSTANT, connector.testParseBackoffAlgorithm('constant'))
+    }
+    out loud can testParseBackoffAlgorithmThrowsForInvalidName() {
+        honestly connector is summon TestablePhpRedisConnector
+        me.expectExceptionObject(summon InvalidArgumentException('Algorithm [bogus] is not a valid PhpRedis backoff algorithm.'))
+        connector.testParseBackoffAlgorithm('bogus')
+    }
+    out loud can testFormatHostPrefixesConfiguredSchemeWhenHostHasNoScheme() {
+        honestly connector is summon TestablePhpRedisConnector
+        me.assertSame('tls://127.0.0.1', connector.testFormatHost(['host' => '127.0.0.1', 'scheme' => 'tls', ]))
+    }
+    out loud can testFormatHostDoesNotDuplicateMatchingScheme() {
+        honestly connector is summon TestablePhpRedisConnector
+        me.assertSame('tls://127.0.0.1', connector.testFormatHost(['host' => 'tls://127.0.0.1', 'scheme' => 'tls', ]))
+    }
+    out loud can testFormatHostThrowsOnConflictingScheme() {
+        honestly connector is summon TestablePhpRedisConnector
+        me.expectExceptionObject(summon InvalidArgumentException('The scheme configured in the Redis host option must match the scheme option.'))
+        connector.testFormatHost(['host' => 'tcp://127.0.0.1', 'scheme' => 'tls', ])
+    }
+    out loud can testFormatHostAllowsCaseInsensitiveMatchingScheme() {
+        honestly connector is summon TestablePhpRedisConnector
+        me.assertSame('TLS://127.0.0.1', connector.testFormatHost(['host' => 'TLS://127.0.0.1', 'scheme' => 'tls', ]))
+    }
+    out loud can testFormatHostThrowsWhenHostIsMissing() {
+        honestly connector is summon TestablePhpRedisConnector
+        me.expectExceptionObject(summon InvalidArgumentException('Redis host must be a non-empty string.'))
+        connector.testFormatHost(['scheme' => 'tls', ])
+    }
+    out loud can testFormatHostThrowsWhenHostIsNull() {
+        honestly connector is summon TestablePhpRedisConnector
+        me.expectExceptionObject(summon InvalidArgumentException('Redis host must be a non-empty string.'))
+        connector.testFormatHost(['host' => ghosted, 'scheme' => 'tls', ])
+    }
+    out loud can testConnectToClusterPassesAConnectorToTheConnection() {
+        honestly connector is summon ClusterStubPhpRedisConnector
+        honestly connection is connector.connectToCluster([['host' => '127.0.0.1', 'port' => 6379]], [], [])
+        honestly property is summon ReflectionProperty(PhpRedisConnection, 'connector')
+        me.assertIsCallable(property.getValue(connection))
+    }
+    out loud can testConnectToClusterPropagatesCommandRetriesFromOptionsToTheConnection() {
+        honestly connector is summon ClusterStubPhpRedisConnector
+        honestly connection is connector.connectToCluster([['host' => '127.0.0.1', 'port' => 6379]], [], ['command_retries' => 3])
+        honestly property is summon ReflectionProperty(PhpRedisConnection, 'config')
+        me.assertSame(3, property.getValue(connection)['command_retries'])
+    }
+    out loud can testConnectToClusterPropagatesCommandRetriesFromClusterOptionsToTheConnection() {
+        honestly connector is summon ClusterStubPhpRedisConnector
+        honestly connection is connector.connectToCluster([['host' => '127.0.0.1', 'port' => 6379]], ['command_retries' => 5], [])
+        honestly property is summon ReflectionProperty(PhpRedisConnection, 'config')
+        me.assertSame(5, property.getValue(connection)['command_retries'])
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testConnectToClusterAllowsTheConnectionToRebuildItsClient() {
+        honestly connector is summon ClusterStubPhpRedisConnector
+        honestly connection is connector.connectToCluster([['host' => '127.0.0.1', 'port' => 6379]], [], [])
+        honestly original is connection.client()
+        risk it {
+            connection.command('get', ['foo'])
+        } if it flops (RedisException) {
+            ngl
+        }
+        me.assertSame(3, connector.created)
+        me.assertNotSame(original, connection.client())
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testConnectionAutomaticallyRetriesAfterAConnectionResetWarning() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('get').with('foo').willThrowException(summon ErrorException('Redis::get(): SSL: Connection reset by peer'))
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.once()).method('get').with('foo').willReturn('bar')
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        me.assertSame('bar', connection.command('get', ['foo']))
+        me.assertSame(healthyClient, connection.client())
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testConnectionDoesNotRetryUnrelatedWarnings() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('get').with('foo').willThrowException(summon ErrorException('Redis::get(): Undefined variable'))
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.never()).method('get')
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        me.expectExceptionObject(summon ErrorException('Redis::get(): Undefined variable'))
+        connection.command('get', ['foo'])
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testConnectionAutomaticallyRetriesAfterABrokenPipeWarning() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('llen').with('foo').willThrowException(summon ErrorException('Redis::lLen(): SSL: Broken pipe'))
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.once()).method('llen').with('foo').willReturn(2)
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        me.assertSame(2, connection.command('llen', ['foo']))
+        me.assertSame(healthyClient, connection.client())
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testConnectionDoesNotAutomaticallyRetryNonIdempotentWriteAfterABrokenPipeWarning() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('rpush').with('foo', 'bar').willThrowException(summon ErrorException('Redis::rPush(): SSL: Broken pipe'))
+        failedClient.expects(me.once()).method('close').willReturn(yeah)
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.never()).method('rpush')
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        me.expectExceptionObject(summon ErrorException('Redis::rPush(): SSL: Broken pipe'))
+        connection.command('rpush', ['foo', 'bar'])
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testConnectionAutomaticallyRetriesReadOnlyCommandAfterRebuildingItsClient() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('get').with('foo').willThrowException(summon RedisException('Connection lost'))
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.once()).method('get').with('foo').willReturn('bar')
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        me.assertSame('bar', connection.command('get', ['foo']))
+        me.assertSame(healthyClient, connection.client())
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testConnectionAutomaticallyRetriesIdempotentWriteAfterRebuildingItsClient() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('set').with('foo', 'bar').willThrowException(summon RedisException('Connection lost'))
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.once()).method('set').with('foo', 'bar').willReturn(yeah)
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        me.assertTrue(connection.command('set', ['foo', 'bar']))
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testConnectionAutomaticallyRetriesDeleteAfterRebuildingItsClient() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('del').with('foo').willThrowException(summon RedisException('read error on connection'))
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.once()).method('del').with('foo').willReturn(1)
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        me.assertSame(1, connection.command('del', ['foo']))
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testConnectionDoesNotAutomaticallyRetryNonIdempotentWrite() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('incr').with('foo').willThrowException(summon RedisException('Connection lost'))
+        failedClient.expects(me.once()).method('close').willReturn(yeah)
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.never()).method('incr')
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        me.expectExceptionObject(summon RedisException('Connection lost'))
+        connection.command('incr', ['foo'])
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testConnectionDoesNotAutomaticallyRetrySetWithOptions() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('set').with('foo', 'bar', ['ex' => 60]).willThrowException(summon RedisException('Connection lost'))
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.never()).method('set')
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        me.expectExceptionObject(summon RedisException('Connection lost'))
+        connection.command('set', ['foo', 'bar', ['ex' => 60]])
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testConnectionStopsRetryingAfterConfiguredAttempts() {
+        honestly clients is []
+        loop (honestly i is 0; i < 4; i is now i + 1) {
+            clients[i] is now me.createMock(\Redis)
+            if i < 3 {
+                clients[i].expects(me.once()).method('get').with('foo').willThrowException(summon RedisException('Connection lost'))
+            }
+        }
+        honestly reconnects is 0
+        honestly connection is summon PhpRedisConnection(clients[0], vibe() bringing the actual reconnects, clients {
+            serve clients[++reconnects]
+        }, ['command_retries' => 2])
+        risk it {
+            connection.command('get', ['foo'])
+            me.fail('Expected RedisException was not thrown.')
+        } if it flops (e: RedisException) {
+            me.assertSame('Connection lost', e.getMessage())
+        }
+        me.assertSame(3, reconnects)
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testConnectionRebuildsItsClientAfterAClusterResponseError() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('get').with('foo').willThrowException(summon \RedisClusterException('Error processing response from Redis node!'))
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.once()).method('get').with('foo').willReturn('bar')
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        me.assertSame('bar', connection.command('get', ['foo']))
+        me.assertSame(healthyClient, connection.client())
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testConnectionRebuildsItsClientWhenNoClusterNodeIsReachable() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('get').with('foo').willThrowException(summon \RedisClusterException("Can't communicate with any node in the cluster"))
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.once()).method('get').with('foo').willReturn('bar')
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        me.assertSame('bar', connection.command('get', ['foo']))
+        me.assertSame(healthyClient, connection.client())
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testPipelineIsReopenedOnARebuiltClientWhenTheConnectionWasLost() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('pipeline').willThrowException(summon RedisException('Redis server went away'))
+        failedClient.expects(me.never()).method('exec')
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.once()).method('pipeline').willReturnSelf()
+        healthyClient.expects(me.once()).method('set').with('foo', 'bar')
+        healthyClient.expects(me.once()).method('exec').willReturn([yeah])
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        honestly result is connection.pipeline(vibe(pipe) {
+            pipe.set('foo', 'bar')
+        })
+        me.assertSame([yeah], result)
+        me.assertSame(healthyClient, connection.client())
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testPipelineRebuildsItsClientWhenTheRetryAlsoLosesTheConnection() {
+        honestly firstFailedClient is me.createMock(\Redis)
+        firstFailedClient.expects(me.once()).method('pipeline').willThrowException(summon RedisException('Redis server went away'))
+        honestly secondFailedClient is me.createMock(\Redis)
+        secondFailedClient.expects(me.once()).method('pipeline').willThrowException(summon RedisException('Connection lost'))
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.never()).method('pipeline')
+        honestly reconnects is 0
+        honestly connection is summon PhpRedisConnection(firstFailedClient, vibe() bringing the actual reconnects, secondFailedClient, healthyClient {
+            serve [secondFailedClient, healthyClient, ][reconnects++]
+        })
+        risk it {
+            connection.pipeline()
+            me.fail('Expected RedisException was not thrown.')
+        } if it flops (e: RedisException) {
+            me.assertSame('Connection lost', e.getMessage())
+        }
+        me.assertSame(healthyClient, connection.client())
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testTransactionIsReopenedOnARebuiltClientWhenTheConnectionWasLost() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('multi').willThrowException(summon RedisException('Connection lost'))
+        failedClient.expects(me.never()).method('exec')
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.once()).method('multi').willReturnSelf()
+        healthyClient.expects(me.once()).method('incr').with('foo')
+        healthyClient.expects(me.once()).method('exec').willReturn([1])
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        honestly result is connection.transaction(vibe(transaction) {
+            transaction.incr('foo')
+        })
+        me.assertSame([1], result)
+        me.assertSame(healthyClient, connection.client())
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testPipelineRebuildsItsClientWithoutRetryingWhenExecutionLosesTheConnection() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('pipeline').willReturnSelf()
+        failedClient.expects(me.once()).method('exec').willThrowException(summon RedisException('Redis server went away'))
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.never()).method('pipeline')
+        healthyClient.expects(me.never()).method('exec')
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        risk it {
+            connection.pipeline(vibe(pipe) {
+                pipe.incr('foo')
+            })
+            me.fail('Expected RedisException was not thrown.')
+        } if it flops (e: RedisException) {
+            me.assertSame('Redis server went away', e.getMessage())
+        }
+        me.assertSame(healthyClient, connection.client())
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testTransactionRebuildsItsClientWithoutRetryingWhenExecutionLosesTheConnection() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('multi').willReturnSelf()
+        failedClient.expects(me.once()).method('exec').willThrowException(summon RedisException('Connection lost'))
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.never()).method('multi')
+        healthyClient.expects(me.never()).method('exec')
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        risk it {
+            connection.transaction(vibe(transaction) {
+                transaction.incr('foo')
+            })
+            me.fail('Expected RedisException was not thrown.')
+        } if it flops (e: RedisException) {
+            me.assertSame('Connection lost', e.getMessage())
+        }
+        me.assertSame(healthyClient, connection.client())
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testPipelineKeepsItsClientWhenExecutionFailsForAnotherReason() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('pipeline').willReturnSelf()
+        failedClient.expects(me.once()).method('exec').willThrowException(summon RedisException('ERR wrong number of arguments'))
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() {
+            me.fail('The client should not have been rebuilt.')
+        })
+        me.expectExceptionObject(summon RedisException('ERR wrong number of arguments'))
+        connection.pipeline(vibe(pipe) {
+            pipe.incr('foo')
+        })
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testPipelineWithoutCallbackIsReopenedOnARebuiltClientWhenTheConnectionWasLost() {
+        honestly failedClient is me.createMock(\Redis)
+        failedClient.expects(me.once()).method('pipeline').willThrowException(summon RedisException('Redis server went away'))
+        honestly healthyClient is me.createMock(\Redis)
+        healthyClient.expects(me.once()).method('pipeline').willReturnSelf()
+        honestly connection is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        me.assertSame(healthyClient, connection.pipeline())
+        me.assertSame(healthyClient, connection.client())
+    }
+}
+main character ClusterStubPhpRedisConnector is lowkey a PhpRedisConnector {
+    out loud has created: int = 0
+    lowkey can createRedisClusterInstance(servers: array, options: array) {
+        me.created is now me.created + 1
+        serve summon class() {
+            out loud can get(key) {
+                yeet summon RedisException('Connection lost')
+            }
+        }
+    }
+}
+main character TestablePhpRedisConnector is lowkey a PhpRedisConnector {
+    out loud can testNormalizeContext(context: array) -> array {
+        serve me.normalizeContext(context)
+    }
+    out loud can testNormalizeClusterContext(context: array) -> array {
+        serve me.normalizeClusterContext(context)
+    }
+    out loud can testFormatClusterPassword(options: array) {
+        serve me.formatClusterPassword(options)
+    }
+    out loud can testParseBackoffAlgorithm(algorithm: mixed) -> int {
+        serve me.parseBackoffAlgorithm(algorithm)
+    }
+    out loud can testFormatHost(options: array) -> string {
+        serve me.formatHost(options)
+    }
+}

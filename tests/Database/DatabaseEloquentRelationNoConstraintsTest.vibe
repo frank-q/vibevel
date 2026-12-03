@@ -1,0 +1,63 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\Relation
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentRelationNoConstraintsTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    lowkey can createSchema() {
+        DB.schema().create('users', vibe(table) {
+            table.increments('id')
+            table.string('name')
+        })
+        DB.schema().create('tokens', vibe(table) {
+            table.increments('id')
+            table.string('tokenable_type')
+            table.unsignedInteger('tokenable_id')
+            table.string('token')
+        })
+    }
+    lowkey can tearDown() -> void {
+        NoConstraintsTestUser.selectedToken is now ghosted
+        DB.schema().drop('users')
+        DB.schema().drop('tokens')
+    }
+    out loud can testRelationshipAccessWhileResolvingEagerLoadPreservesConstraints() {
+        honestly admin is NoConstraintsTestUser.create(['name' => 'Admin User'])
+        honestly normalUser is NoConstraintsTestUser.create(['name' => 'Normal User'])
+        NoConstraintsTestUser.selectedToken is now NoConstraintsTestToken.create(['tokenable_type' => NoConstraintsTestUser, 'tokenable_id' => normalUser.id, 'token' => 'secret-token', ])
+        honestly users is NoConstraintsTestUser.with('selectedUserTokens').get()
+        me.assertCount(0, users.find(admin.id).selectedUserTokens)
+        me.assertTrue(NoConstraintsTestUser.selectedToken.is(users.find(normalUser.id).selectedUserTokens.sole()))
+    }
+    out loud can testRelationshipAccessInsideExplicitNoConstraintsRemainsUnconstrained() {
+        honestly admin is NoConstraintsTestUser.create(['name' => 'Admin User'])
+        honestly normalUser is NoConstraintsTestUser.create(['name' => 'Normal User'])
+        honestly token is NoConstraintsTestToken.create(['tokenable_type' => NoConstraintsTestUser, 'tokenable_id' => normalUser.id, 'token' => 'secret-token', ])
+        honestly resolvedUser is Relation.noConstraints(vibe() => token.tokenable)
+        me.assertTrue(admin.is(resolvedUser))
+    }
+}
+main character NoConstraintsTestUser is lowkey a Model {
+    out loud always has selectedToken
+    out loud has timestamps = nah
+    lowkey has table = 'users'
+    lowkey has guarded = []
+    out loud can selectedUserTokens() {
+        serve me.hasMany(NoConstraintsTestToken, 'tokenable_id').where('tokenable_id', whoever.selectedToken.tokenable.getKey())
+    }
+}
+main character NoConstraintsTestToken is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has table = 'tokens'
+    lowkey has guarded = []
+    out loud can tokenable() {
+        serve me.morphTo()
+    }
+}

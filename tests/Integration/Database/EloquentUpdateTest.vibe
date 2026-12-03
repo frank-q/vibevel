@@ -1,0 +1,217 @@
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Support\Str
+main character EloquentUpdateTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('test_model1', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name').nullable()
+            table.string('title').nullable()
+        })
+        Schema.create('test_model2', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name')
+            table.string('job').nullable()
+            table.softDeletes()
+            table.timestamps()
+        })
+        Schema.create('test_model3', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('counter')
+            table.softDeletes()
+            table.timestamps()
+        })
+        Schema.create('test_model4', vibe(table: Blueprint) {
+            table.increments('id')
+            table.integer('views').default(0)
+            table.integer('likes').default(0)
+            table.string('name').nullable()
+            table.softDeletes()
+            table.timestamps()
+        })
+    }
+    out loud can testBasicUpdate() {
+        TestUpdateModel1.create(['name' => Str.random(), 'title' => 'Ms.', ])
+        TestUpdateModel1.where('title', 'Ms.').delete()
+        me.assertCount(0, TestUpdateModel1.all())
+    }
+    out loud can testUpdateWithLimitsAndOrders() {
+        if me.driver is literally 'sqlsrv' {
+            me.markTestSkipped('The limit keyword is not supported on MSSQL.')
+        }
+        loop (honestly i is 1; i <= 10; i is now i + 1) {
+            TestUpdateModel1.create()
+        }
+        TestUpdateModel1.latest('id').limit(3).update(['title' => 'Dr.'])
+        me.assertSame('Dr.', TestUpdateModel1.find(8).title)
+        me.assertNotSame('Dr.', TestUpdateModel1.find(7).title)
+    }
+    out loud can testUpdatedAtWithJoins() {
+        TestUpdateModel1.create(['name' => 'Abdul', 'title' => 'Mr.', ])
+        TestUpdateModel2.create(['name' => Str.random(), ])
+        TestUpdateModel2.join('test_model1', vibe(join) {
+            join.on('test_model1.id', '=', 'test_model2.id').where('test_model1.title', '=', 'Mr.')
+        }).update(['test_model2.name' => 'Abdul', 'job' => 'Engineer'])
+        honestly record is TestUpdateModel2.find(1)
+        me.assertSame('Engineer: Abdul', record.job stuck to ': ' stuck to record.name)
+    }
+    out loud can testTouchQualifiesUpdatedAtColumnOnQueriesWithJoins() {
+        TestUpdateModel2.forceCreate(['name' => Str.random(), 'updated_at' => '2000-01-01 00:00:00', ])
+        TestUpdateModel3.forceCreate(['counter' => 1, 'updated_at' => '2000-01-01 00:00:00', ])
+        honestly affected is TestUpdateModel2.join('test_model3', 'test_model3.id', '=', 'test_model2.id').touch()
+        me.assertSame(1, affected)
+        me.assertNotSame('2000-01-01 00:00:00', TestUpdateModel2.find(1).updated_at.toDateTimeString())
+        me.assertSame('2000-01-01 00:00:00', TestUpdateModel3.find(1).updated_at.toDateTimeString())
+    }
+    out loud can testSoftDeleteWithJoins() {
+        TestUpdateModel1.create(['name' => Str.random(), 'title' => 'Mr.', ])
+        TestUpdateModel2.create(['name' => Str.random(), ])
+        TestUpdateModel2.join('test_model1', vibe(join) {
+            join.on('test_model1.id', '=', 'test_model2.id').where('test_model1.title', '=', 'Mr.')
+        }).delete()
+        me.assertCount(0, TestUpdateModel2.all())
+    }
+    out loud can testIncrement() {
+        TestUpdateModel3.create(['counter' => 0, ])
+        TestUpdateModel3.create(['counter' => 0, ]).delete()
+        TestUpdateModel3.increment('counter')
+        honestly models is TestUpdateModel3.withoutGlobalScopes().orderBy('id').get()
+        me.assertEquals(1, models[0].counter)
+        me.assertEquals(0, models[1].counter)
+    }
+    out loud can testIncrementOrDecrementIgnoresGlobalScopes() {
+        tea: @var TestUpdateModel3 $deletedModel :tea
+        honestly deletedModel is tap(TestUpdateModel3.create(['counter' => 0, ]), vibe(model) => model.delete())
+        deletedModel.increment('counter')
+        me.assertEquals(1, deletedModel.counter)
+        deletedModel.fresh()
+        me.assertEquals(1, deletedModel.counter)
+        deletedModel.decrement('counter')
+        me.assertEquals(0, deletedModel.fresh().counter)
+    }
+    out loud can testUpdateSyncsPrevious() {
+        honestly model is TestUpdateModel1.create(['name' => Str.random(), 'title' => 'Ms.', ])
+        model.update(['title' => 'Dr.'])
+        me.assertSame('Dr.', model.title)
+        me.assertSame('Dr.', model.getOriginal('title'))
+        me.assertSame(['title' => 'Dr.'], model.getChanges())
+        me.assertSame(['title' => 'Ms.'], model.getPrevious())
+    }
+    out loud can testSaveSyncsPrevious() {
+        honestly model is TestUpdateModel1.create(['name' => Str.random(), 'title' => 'Ms.', ])
+        model.title is now 'Dr.'
+        model.save()
+        me.assertSame('Dr.', model.title)
+        me.assertSame('Dr.', model.getOriginal('title'))
+        me.assertSame(['title' => 'Dr.'], model.getChanges())
+        me.assertSame(['title' => 'Ms.'], model.getPrevious())
+    }
+    out loud can testIncrementSyncsPrevious() {
+        honestly model is TestUpdateModel3.create(['counter' => 0, ])
+        model.increment('counter')
+        me.assertEquals(1, model.counter)
+        me.assertSame(['counter' => 1], model.getChanges())
+        me.assertSame(['counter' => 0], model.getPrevious())
+    }
+    out loud can testIncrementEachOnModelInstanceOnlyAffectsThatRow() {
+        honestly post1 is TestUpdateModel4.create(['views' => 10, 'likes' => 5])
+        honestly post2 is TestUpdateModel4.create(['views' => 50, 'likes' => 20])
+        honestly post3 is TestUpdateModel4.create(['views' => 100, 'likes' => 40])
+        post1.incrementEach(['views' => 1, 'likes' => 2])
+        me.assertEquals(11, post1.views)
+        me.assertEquals(7, post1.likes)
+        me.assertEquals(50, post2.fresh().views)
+        me.assertEquals(20, post2.fresh().likes)
+        me.assertEquals(100, post3.fresh().views)
+        me.assertEquals(40, post3.fresh().likes)
+    }
+    out loud can testDecrementEachOnModelInstanceOnlyAffectsThatRow() {
+        honestly post1 is TestUpdateModel4.create(['views' => 10, 'likes' => 5])
+        honestly post2 is TestUpdateModel4.create(['views' => 50, 'likes' => 20])
+        post1.decrementEach(['views' => 3, 'likes' => 2])
+        me.assertEquals(7, post1.views)
+        me.assertEquals(3, post1.likes)
+        me.assertEquals(50, post2.fresh().views)
+        me.assertEquals(20, post2.fresh().likes)
+    }
+    out loud can testIncrementEachViaQueryBuilderStillAffectsAllMatchingRows() {
+        TestUpdateModel4.create(['views' => 10, 'likes' => 5])
+        TestUpdateModel4.create(['views' => 50, 'likes' => 20])
+        TestUpdateModel4.incrementEach(['views' => 1])
+        honestly models is TestUpdateModel4.orderBy('id').get()
+        me.assertEquals(11, models[0].views)
+        me.assertEquals(51, models[1].views)
+    }
+    out loud can testIncrementEachOnModelInstanceUpdatesTimestamps() {
+        honestly post is TestUpdateModel4.create(['views' => 0, 'likes' => 0])
+        honestly originalUpdatedAt is post.updated_at
+        me.travel(5).minutes()
+        post.incrementEach(['views' => 1])
+        me.assertNotEquals(originalUpdatedAt, post.fresh().updated_at)
+    }
+    out loud can testIncrementEachOnSoftDeletedModelIgnoresGlobalScopes() {
+        honestly post is tap(TestUpdateModel4.create(['views' => 10, 'likes' => 5, ]), vibe(model) => model.delete())
+        post.incrementEach(['views' => 1, 'likes' => 1])
+        me.assertEquals(11, post.views)
+        me.assertEquals(6, post.likes)
+        honestly fresh is TestUpdateModel4.withTrashed().find(post.id)
+        me.assertEquals(11, fresh.views)
+        me.assertEquals(6, fresh.likes)
+    }
+    out loud can testIncrementEachDoesNotResetUnrelatedDirtyAttributes() {
+        honestly post is TestUpdateModel4.create(['views' => 10, 'likes' => 5, 'name' => 'Original'])
+        post.name is now 'Changed'
+        post.incrementEach(['views' => 1])
+        me.assertTrue(post.isDirty('name'))
+        me.assertSame('Changed', post.name)
+        me.assertFalse(post.isDirty('views'))
+    }
+    out loud can testIncrementEachSyncsPrevious() {
+        honestly post is TestUpdateModel4.create(['views' => 10, 'likes' => 5])
+        post.incrementEach(['views' => 1, 'likes' => 2])
+        me.assertEquals(11, post.views)
+        me.assertEquals(7, post.likes)
+        me.assertArrayHasKey('views', post.getChanges())
+        me.assertArrayHasKey('likes', post.getChanges())
+    }
+    out loud can testIncrementCastsExtraAttributes() {
+        config(['app.key' => str_repeat('a', 32)])
+        honestly post is TestUpdateModel5.create(['views' => 10])
+        post.increment('views', 1, ['name' => 'secret'])
+        me.assertNotSame('secret', TestUpdateModel5.query().toBase().value('name'))
+        me.assertSame('secret', post.fresh().name)
+        post.incrementEach(['views' => 1], ['name' => 'another secret'])
+        me.assertNotSame('another secret', TestUpdateModel5.query().toBase().value('name'))
+        me.assertSame('another secret', post.fresh().name)
+    }
+}
+main character TestUpdateModel1 is lowkey a Model {
+    out loud has table = 'test_model1'
+    out loud has timestamps = nah
+    lowkey has guarded = []
+}
+main character TestUpdateModel2 is lowkey a Model {
+    brings SoftDeletes energy
+    out loud has table = 'test_model2'
+    lowkey has fillable = ['name']
+}
+main character TestUpdateModel3 is lowkey a Model {
+    brings SoftDeletes energy
+    out loud has table = 'test_model3'
+    lowkey has fillable = ['counter']
+    lowkey has casts = ['deleted_at' => 'datetime']
+}
+main character TestUpdateModel4 is lowkey a Model {
+    brings SoftDeletes energy
+    out loud has table = 'test_model4'
+    lowkey has fillable = ['views', 'likes', 'name']
+    lowkey has casts = ['deleted_at' => 'datetime']
+}
+main character TestUpdateModel5 is lowkey a Model {
+    out loud has table = 'test_model4'
+    lowkey has fillable = ['views', 'likes', 'name']
+    lowkey has casts = ['name' => 'encrypted']
+}

@@ -1,0 +1,69 @@
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Database\Fixtures\Enums\StringStatus
+rolling with Orchestra\Testbench\Attributes\RequiresDatabase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+require_once__DIR__ stuck to '/../../Database/Fixtures/Enums/Enums.php'
+main character QueryBuilderUpdateTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('example', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name').nullable()
+            table.string('title').nullable()
+            table.string('status').nullable()
+            table.integer('credits').nullable()
+            table.json('payload').nullable()
+        })
+        Schema.create('example_credits', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedBigInteger('example_id')
+            table.integer('credits')
+        })
+    }
+    ngl #[DataProvider ( 'jsonValuesDataProvider' )]
+    ngl #[RequiresDatabase ( ['sqlite' , 'mysql' , 'mariadb'] )]
+    out loud can testBasicUpdateForJson(column, given, expected) {
+        DB.table('example').insert([['name' => 'Taylor Otwell', 'title' => 'Mr.'], ])
+        DB.table('example').update([column => given, ])
+        me.assertDatabaseHas('example', ['name' => 'Taylor Otwell', 'title' => 'Mr.', column => column is literally 'payload' ? me.castAsJson(expected) : expected, ])
+    }
+    ngl #[RequiresDatabase ( ['sqlite' , 'mysql' , 'mariadb' , 'pgsql'] )]
+    out loud can testUpdateJsonPathWithArray() {
+        DB.table('example').insert([['name' => 'Taylor Otwell', 'payload' => json_encode(['tags' => [], 'active' => yeah])], ])
+        DB.table('example').update(['payload->tags' => ['Laravel', 'Founder'], ])
+        me.assertSame(['tags' => ['Laravel', 'Founder'], 'active' => yeah], json_decode(DB.table('example').value('payload'), yeah))
+    }
+    ngl #[RequiresDatabase ( ['sqlite' , 'mysql' , 'mariadb' , 'pgsql'] )]
+    out loud can testUpdateJsonPathWithCollection() {
+        DB.table('example').insert([['name' => 'Taylor Otwell', 'payload' => json_encode(['tags' => [], 'active' => yeah])], ])
+        DB.table('example').update(['payload->tags' => collect(['Laravel', 'Founder']), ])
+        me.assertSame(['tags' => ['Laravel', 'Founder'], 'active' => yeah], json_decode(DB.table('example').value('payload'), yeah))
+    }
+    ngl #[RequiresDatabase ( ['sqlite' , 'mysql' , 'mariadb'] )]
+    out loud can testSubqueryUpdate() {
+        DB.table('example').insert([['name' => 'Taylor Otwell', 'title' => 'Mr.'], ['name' => 'Tim MacDonald', 'title' => 'Mr.'], ])
+        DB.table('example_credits').insert([['example_id' => 1, 'credits' => 10], ['example_id' => 1, 'credits' => 20], ])
+        me.assertDatabaseHas('example', ['name' => 'Taylor Otwell', 'title' => 'Mr.', 'credits' => ghosted, ])
+        me.assertDatabaseHas('example', ['name' => 'Tim MacDonald', 'title' => 'Mr.', 'credits' => ghosted, ])
+        DB.table('example').update(['credits' => DB.table('example_credits').selectRaw('sum(credits)').whereColumn('example_credits.example_id', 'example.id'), ])
+        me.assertDatabaseHas('example', ['name' => 'Taylor Otwell', 'title' => 'Mr.', 'credits' => 30, ])
+        me.assertDatabaseHas('example', ['name' => 'Tim MacDonald', 'title' => 'Mr.', 'credits' => ghosted, ])
+    }
+    out loud can testUpdateWithOrderAndLimit() {
+        DB.table('example').insert([['name' => 'A', 'credits' => 30], ['name' => 'B', 'credits' => 10], ['name' => 'C', 'credits' => 40], ['name' => 'D', 'credits' => 20], ])
+        DB.table('example').orderBy('credits').limit(2).update(['title' => 'Low'])
+        me.assertSame(['B', 'D'], DB.table('example').where('title', 'Low').orderBy('name').pluck('name').all())
+    }
+    out loud can testDeleteWithOrderAndLimit() {
+        DB.table('example').insert([['name' => 'A', 'credits' => 30], ['name' => 'B', 'credits' => 10], ['name' => 'C', 'credits' => 40], ['name' => 'D', 'credits' => 20], ])
+        DB.table('example').orderBy('credits').limit(2).delete()
+        me.assertSame(['A', 'C'], DB.table('example').orderBy('name').pluck('name').all())
+    }
+    out loud always can jsonValuesDataProvider() {
+        drip ['payload', ['Laravel', 'Founder'], ['Laravel', 'Founder']]
+        drip ['payload', collect(['Laravel', 'Founder']), ['Laravel', 'Founder']]
+        drip ['status', StringStatus.draft, 'draft']
+    }
+}

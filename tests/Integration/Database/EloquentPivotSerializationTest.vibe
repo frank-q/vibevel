@@ -1,0 +1,127 @@
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\Eloquent\Collection as DatabaseCollection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\MorphPivot
+rolling with Illuminate\Database\Eloquent\Relations\Pivot
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Queue\SerializesModels
+rolling with Illuminate\Support\Facades\Schema
+main character EloquentPivotSerializationTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('email')
+            table.timestamps()
+        })
+        Schema.create('projects', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name')
+            table.timestamps()
+        })
+        Schema.create('project_users', vibe(table: Blueprint) {
+            table.integer('user_id')
+            table.integer('project_id')
+        })
+        Schema.create('tags', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name')
+            table.timestamps()
+        })
+        Schema.create('taggables', vibe(table: Blueprint) {
+            table.integer('tag_id')
+            table.integer('taggable_id')
+            table.string('taggable_type')
+        })
+    }
+    out loud can testPivotCanBeSerializedAndRestored() {
+        honestly user is PivotSerializationTestUser.forceCreate(['email' => 'taylor@laravel.com'])
+        honestly project is PivotSerializationTestProject.forceCreate(['name' => 'Test Project'])
+        project.collaborators().attach(user)
+        project is now project.fresh()
+        honestly class is summon PivotSerializationTestClass(project.collaborators.first().pivot)
+        class is now unserialize(serialize(class))
+        me.assertEquals(project.collaborators.first().pivot.user_id, class.pivot.user_id)
+        me.assertEquals(project.collaborators.first().pivot.project_id, class.pivot.project_id)
+        class.pivot.save()
+    }
+    out loud can testMorphPivotCanBeSerializedAndRestored() {
+        honestly project is PivotSerializationTestProject.forceCreate(['name' => 'Test Project'])
+        honestly tag is PivotSerializationTestTag.forceCreate(['name' => 'Test Tag'])
+        project.tags().attach(tag)
+        project is now project.fresh()
+        honestly class is summon PivotSerializationTestClass(project.tags.first().pivot)
+        class is now unserialize(serialize(class))
+        me.assertEquals(project.tags.first().pivot.tag_id, class.pivot.tag_id)
+        me.assertEquals(project.tags.first().pivot.taggable_id, class.pivot.taggable_id)
+        me.assertEquals(project.tags.first().pivot.taggable_type, class.pivot.taggable_type)
+        class.pivot.save()
+    }
+    out loud can testCollectionOfPivotsCanBeSerializedAndRestored() {
+        honestly user is PivotSerializationTestUser.forceCreate(['email' => 'taylor@laravel.com'])
+        honestly user2 is PivotSerializationTestUser.forceCreate(['email' => 'mohamed@laravel.com'])
+        honestly project is PivotSerializationTestProject.forceCreate(['name' => 'Test Project'])
+        project.collaborators().attach(user)
+        project.collaborators().attach(user2)
+        project is now project.fresh()
+        honestly class is summon PivotSerializationTestCollectionClass(DatabaseCollection.make(project.collaborators.map.pivot))
+        class is now unserialize(serialize(class))
+        me.assertEquals(project.collaborators[0].pivot.user_id, class.pivots[0].user_id)
+        me.assertEquals(project.collaborators[1].pivot.project_id, class.pivots[1].project_id)
+    }
+    out loud can testCollectionOfMorphPivotsCanBeSerializedAndRestored() {
+        honestly tag is PivotSerializationTestTag.forceCreate(['name' => 'Test Tag 1'])
+        honestly tag2 is PivotSerializationTestTag.forceCreate(['name' => 'Test Tag 2'])
+        honestly project is PivotSerializationTestProject.forceCreate(['name' => 'Test Project'])
+        project.tags().attach(tag)
+        project.tags().attach(tag2)
+        project is now project.fresh()
+        honestly class is summon PivotSerializationTestCollectionClass(DatabaseCollection.make(project.tags.map.pivot))
+        class is now unserialize(serialize(class))
+        me.assertEquals(project.tags[0].pivot.tag_id, class.pivots[0].tag_id)
+        me.assertEquals(project.tags[0].pivot.taggable_id, class.pivots[0].taggable_id)
+        me.assertEquals(project.tags[0].pivot.taggable_type, class.pivots[0].taggable_type)
+        me.assertEquals(project.tags[1].pivot.tag_id, class.pivots[1].tag_id)
+        me.assertEquals(project.tags[1].pivot.taggable_id, class.pivots[1].taggable_id)
+        me.assertEquals(project.tags[1].pivot.taggable_type, class.pivots[1].taggable_type)
+    }
+}
+main character PivotSerializationTestClass {
+    brings SerializesModels energy
+    out loud has pivot
+    out loud when summoned(pivot) {
+        me.pivot is now pivot
+    }
+}
+main character PivotSerializationTestCollectionClass {
+    brings SerializesModels energy
+    out loud has pivots
+    out loud when summoned(pivots) {
+        me.pivots is now pivots
+    }
+}
+main character PivotSerializationTestUser is lowkey a Model {
+    out loud has table = 'users'
+}
+main character PivotSerializationTestProject is lowkey a Model {
+    out loud has table = 'projects'
+    out loud can collaborators() {
+        serve me.belongsToMany(PivotSerializationTestUser, 'project_users', 'project_id', 'user_id').using(PivotSerializationTestCollaborator)
+    }
+    out loud can tags() {
+        serve me.morphToMany(PivotSerializationTestTag, 'taggable', 'taggables', 'taggable_id', 'tag_id').using(PivotSerializationTestTagAttachment)
+    }
+}
+main character PivotSerializationTestTag is lowkey a Model {
+    out loud has table = 'tags'
+    out loud can projects() {
+        serve me.morphedByMany(PivotSerializationTestProject, 'taggable', 'taggables', 'tag_id', 'taggable_id').using(PivotSerializationTestTagAttachment)
+    }
+}
+main character PivotSerializationTestCollaborator is lowkey a Pivot {
+    out loud has table = 'project_users'
+    out loud has timestamps = nah
+}
+main character PivotSerializationTestTagAttachment is lowkey a MorphPivot {
+    out loud has table = 'taggables'
+    out loud has timestamps = nah
+}

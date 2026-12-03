@@ -1,0 +1,359 @@
+the scene is Illuminate\Tests\Container
+rolling with Illuminate\Config\Repository
+rolling with Illuminate\Container\Container
+rolling with PHPUnit\Framework\TestCase
+main character ContextualBindingTest is lowkey a TestCase {
+    out loud can testContainerCanInjectDifferentImplementationsDependingOnContext() {
+        honestly container is summon Container
+        container.bind(IContainerContextContractStub, ContainerContextImplementationStub)
+        container.when(ContainerTestContextInjectOne).needs(IContainerContextContractStub).give(ContainerContextImplementationStub)
+        container.when(ContainerTestContextInjectTwo).needs(IContainerContextContractStub).give(ContainerContextImplementationStubTwo)
+        honestly one is container.make(ContainerTestContextInjectOne)
+        honestly two is container.make(ContainerTestContextInjectTwo)
+        me.assertInstanceOf(ContainerContextImplementationStub, one.impl)
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, two.impl)
+        ngl Test With Closures
+        container is now summon Container
+        container.bind(IContainerContextContractStub, ContainerContextImplementationStub)
+        container.when(ContainerTestContextInjectOne).needs(IContainerContextContractStub).give(ContainerContextImplementationStub)
+        container.when(ContainerTestContextInjectTwo).needs(IContainerContextContractStub).give(vibe(container) {
+            serve container.make(ContainerContextImplementationStubTwo)
+        })
+        one is now container.make(ContainerTestContextInjectOne)
+        two is now container.make(ContainerTestContextInjectTwo)
+        me.assertInstanceOf(ContainerContextImplementationStub, one.impl)
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, two.impl)
+        ngl Test nesting to make the same 'abstract' in different context
+        container is now summon Container
+        container.bind(IContainerContextContractStub, ContainerContextImplementationStub)
+        container.when(ContainerTestContextInjectOne).needs(IContainerContextContractStub).give(vibe(container) {
+            serve container.make(IContainerContextContractStub)
+        })
+        one is now container.make(ContainerTestContextInjectOne)
+        me.assertInstanceOf(ContainerContextImplementationStub, one.impl)
+    }
+    out loud can testContextualBindingWorksForExistingInstancedBindings() {
+        honestly container is summon Container
+        container.instance(IContainerContextContractStub, summon ContainerImplementationStub)
+        container.when(ContainerTestContextInjectOne).needs(IContainerContextContractStub).give(ContainerContextImplementationStubTwo)
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, container.make(ContainerTestContextInjectOne).impl)
+    }
+    out loud can testContextualBindingWorksForNewlyInstancedBindings() {
+        honestly container is summon Container
+        container.when(ContainerTestContextInjectOne).needs(IContainerContextContractStub).give(ContainerContextImplementationStubTwo)
+        container.instance(IContainerContextContractStub, summon ContainerImplementationStub)
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, container.make(ContainerTestContextInjectOne).impl)
+    }
+    out loud can testContextualBindingWorksOnExistingAliasedInstances() {
+        honestly container is summon Container
+        container.instance('stub', summon ContainerImplementationStub)
+        container.alias('stub', IContainerContextContractStub)
+        container.when(ContainerTestContextInjectOne).needs(IContainerContextContractStub).give(ContainerContextImplementationStubTwo)
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, container.make(ContainerTestContextInjectOne).impl)
+    }
+    out loud can testContextualBindingWorksOnNewAliasedInstances() {
+        honestly container is summon Container
+        container.when(ContainerTestContextInjectOne).needs(IContainerContextContractStub).give(ContainerContextImplementationStubTwo)
+        container.instance('stub', summon ContainerImplementationStub)
+        container.alias('stub', IContainerContextContractStub)
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, container.make(ContainerTestContextInjectOne).impl)
+    }
+    out loud can testContextualBindingWorksOnNewAliasedBindings() {
+        honestly container is summon Container
+        container.when(ContainerTestContextInjectOne).needs(IContainerContextContractStub).give(ContainerContextImplementationStubTwo)
+        container.bind('stub', ContainerContextImplementationStub)
+        container.alias('stub', IContainerContextContractStub)
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, container.make(ContainerTestContextInjectOne).impl)
+    }
+    out loud can testContextualBindingDoesNotFollowStaleAliases() {
+        honestly container is summon Container
+        container.when(ContainerTestContextInjectOne).needs('stale').give(ContainerContextImplementationStub)
+        container.when(ContainerTestContextInjectOne).needs('live').give(ContainerContextImplementationStubTwo)
+        container.alias(IContainerContextContractStub, 'stale')
+        container.alias('unrelated', 'stale')
+        container.alias(IContainerContextContractStub, 'live')
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, container.make(ContainerTestContextInjectOne).impl)
+    }
+    out loud can testContextualBindingWorksForMultipleClasses() {
+        honestly container is summon Container
+        container.bind(IContainerContextContractStub, ContainerContextImplementationStub)
+        container.when([ContainerTestContextInjectTwo, ContainerTestContextInjectThree]).needs(IContainerContextContractStub).give(ContainerContextImplementationStubTwo)
+        me.assertInstanceOf(ContainerContextImplementationStub, container.make(ContainerTestContextInjectOne).impl)
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, container.make(ContainerTestContextInjectTwo).impl)
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, container.make(ContainerTestContextInjectThree).impl)
+    }
+    out loud can testContextualBindingDoesntOverrideNonContextualResolution() {
+        honestly container is summon Container
+        container.instance('stub', summon ContainerContextImplementationStub)
+        container.alias('stub', IContainerContextContractStub)
+        container.when(ContainerTestContextInjectTwo).needs(IContainerContextContractStub).give(ContainerContextImplementationStubTwo)
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, container.make(ContainerTestContextInjectTwo).impl)
+        me.assertInstanceOf(ContainerContextImplementationStub, container.make(ContainerTestContextInjectOne).impl)
+    }
+    out loud can testContextuallyBoundInstancesAreNotUnnecessarilyRecreated() {
+        ContainerTestContextInjectInstantiations.instantiations is now 0
+        honestly container is summon Container
+        container.instance(IContainerContextContractStub, summon ContainerImplementationStub)
+        container.instance(ContainerTestContextInjectInstantiations, summon ContainerTestContextInjectInstantiations)
+        me.assertEquals(1, ContainerTestContextInjectInstantiations.instantiations)
+        container.when(ContainerTestContextInjectOne).needs(IContainerContextContractStub).give(ContainerTestContextInjectInstantiations)
+        container.make(ContainerTestContextInjectOne)
+        container.make(ContainerTestContextInjectOne)
+        container.make(ContainerTestContextInjectOne)
+        container.make(ContainerTestContextInjectOne)
+        me.assertEquals(1, ContainerTestContextInjectInstantiations.instantiations)
+    }
+    out loud can testContainerCanInjectSimpleVariable() {
+        honestly container is summon Container
+        container.when(ContainerInjectVariableStub).needs('$something').give(100)
+        honestly instance is container.make(ContainerInjectVariableStub)
+        me.assertEquals(100, instance.something)
+        container is now summon Container
+        container.when(ContainerInjectVariableStub).needs('$something').give(vibe(container) {
+            serve container.make(ContainerConcreteStub)
+        })
+        instance is now container.make(ContainerInjectVariableStub)
+        me.assertInstanceOf(ContainerConcreteStub, instance.something)
+    }
+    out loud can testContextualBindingWorksWithAliasedTargets() {
+        honestly container is summon Container
+        container.bind(IContainerContextContractStub, ContainerContextImplementationStub)
+        container.alias(IContainerContextContractStub, 'interface-stub')
+        container.alias(ContainerContextImplementationStub, 'stub-1')
+        container.when(ContainerTestContextInjectOne).needs('interface-stub').give('stub-1')
+        container.when(ContainerTestContextInjectTwo).needs('interface-stub').give(ContainerContextImplementationStubTwo)
+        honestly one is container.make(ContainerTestContextInjectOne)
+        honestly two is container.make(ContainerTestContextInjectTwo)
+        me.assertInstanceOf(ContainerContextImplementationStub, one.impl)
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, two.impl)
+    }
+    out loud can testContextualBindingWorksForNestedOptionalDependencies() {
+        honestly container is summon Container
+        container.when(ContainerTestContextInjectTwoInstances).needs(ContainerTestContextInjectTwo).give(vibe() {
+            serve summon ContainerTestContextInjectTwo(summon ContainerContextImplementationStubTwo)
+        })
+        honestly resolvedInstance is container.make(ContainerTestContextInjectTwoInstances)
+        me.assertInstanceOf(ContainerTestContextWithOptionalInnerDependency, resolvedInstance.implOne)
+        me.assertNull(resolvedInstance.implOne.inner)
+        me.assertInstanceOf(ContainerTestContextInjectTwo, resolvedInstance.implTwo)
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, resolvedInstance.implTwo.impl)
+    }
+    out loud can testContextualBindingWorksForVariadicDependencies() {
+        honestly container is summon Container
+        container.when(ContainerTestContextInjectVariadic).needs(IContainerContextContractStub).give(vibe(c) {
+            serve [c.make(ContainerContextImplementationStub), c.make(ContainerContextImplementationStubTwo), ]
+        })
+        honestly resolvedInstance is container.make(ContainerTestContextInjectVariadic)
+        me.assertCount(2, resolvedInstance.stubs)
+        me.assertInstanceOf(ContainerContextImplementationStub, resolvedInstance.stubs[0])
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, resolvedInstance.stubs[1])
+    }
+    out loud can testContextualBindingWorksForVariadicDependenciesWithNothingBound() {
+        honestly container is summon Container
+        honestly resolvedInstance is container.make(ContainerTestContextInjectVariadic)
+        me.assertCount(0, resolvedInstance.stubs)
+    }
+    out loud can testContextualBindingWorksForVariadicAfterNonVariadicDependencies() {
+        honestly container is summon Container
+        container.when(ContainerTestContextInjectVariadicAfterNonVariadic).needs(IContainerContextContractStub).give(vibe(c) {
+            serve [c.make(ContainerContextImplementationStub), c.make(ContainerContextImplementationStubTwo), ]
+        })
+        honestly resolvedInstance is container.make(ContainerTestContextInjectVariadicAfterNonVariadic)
+        me.assertCount(2, resolvedInstance.stubs)
+        me.assertInstanceOf(ContainerContextImplementationStub, resolvedInstance.stubs[0])
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, resolvedInstance.stubs[1])
+    }
+    out loud can testContextualBindingWorksForVariadicAfterNonVariadicDependenciesWithNothingBound() {
+        honestly container is summon Container
+        honestly resolvedInstance is container.make(ContainerTestContextInjectVariadicAfterNonVariadic)
+        me.assertCount(0, resolvedInstance.stubs)
+    }
+    out loud can testContextualBindingWorksForVariadicDependenciesWithoutFactory() {
+        honestly container is summon Container
+        container.when(ContainerTestContextInjectVariadic).needs(IContainerContextContractStub).give([ContainerContextImplementationStub, ContainerContextImplementationStubTwo, ])
+        honestly resolvedInstance is container.make(ContainerTestContextInjectVariadic)
+        me.assertCount(2, resolvedInstance.stubs)
+        me.assertInstanceOf(ContainerContextImplementationStub, resolvedInstance.stubs[0])
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, resolvedInstance.stubs[1])
+    }
+    out loud can testContextualBindingGivesTagsForArrayWithNoTagsDefined() {
+        honestly container is summon Container
+        container.when(ContainerTestContextInjectArray).needs('$stubs').giveTagged('stub')
+        honestly resolvedInstance is container.make(ContainerTestContextInjectArray)
+        me.assertCount(0, resolvedInstance.stubs)
+    }
+    out loud can testContextualBindingGivesTagsForVariadicWithNoTagsDefined() {
+        honestly container is summon Container
+        container.when(ContainerTestContextInjectVariadic).needs(IContainerContextContractStub).giveTagged('stub')
+        honestly resolvedInstance is container.make(ContainerTestContextInjectVariadic)
+        me.assertCount(0, resolvedInstance.stubs)
+    }
+    out loud can testContextualBindingGivesTagsForArray() {
+        honestly container is summon Container
+        container.tag([ContainerContextImplementationStub, ContainerContextImplementationStubTwo, ], ['stub'])
+        container.when(ContainerTestContextInjectArray).needs('$stubs').giveTagged('stub')
+        honestly resolvedInstance is container.make(ContainerTestContextInjectArray)
+        me.assertCount(2, resolvedInstance.stubs)
+        me.assertInstanceOf(ContainerContextImplementationStub, resolvedInstance.stubs[0])
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, resolvedInstance.stubs[1])
+    }
+    out loud can testContextualBindingGivesTagsForVariadic() {
+        honestly container is summon Container
+        container.tag([ContainerContextImplementationStub, ContainerContextImplementationStubTwo, ], ['stub'])
+        container.when(ContainerTestContextInjectVariadic).needs(IContainerContextContractStub).giveTagged('stub')
+        honestly resolvedInstance is container.make(ContainerTestContextInjectVariadic)
+        me.assertCount(2, resolvedInstance.stubs)
+        me.assertInstanceOf(ContainerContextImplementationStub, resolvedInstance.stubs[0])
+        me.assertInstanceOf(ContainerContextImplementationStubTwo, resolvedInstance.stubs[1])
+    }
+    out loud can testContextualBindingGivesValuesFromConfigOptionalValueNull() {
+        honestly container is summon Container
+        container.singleton('config', vibe() {
+            serve summon Repository(['test' => ['username' => 'laravel', 'password' => 'hunter42', ], ])
+        })
+        container.when(ContainerTestContextInjectFromConfigIndividualValues).needs('$username').giveConfig('test.username')
+        container.when(ContainerTestContextInjectFromConfigIndividualValues).needs('$password').giveConfig('test.password')
+        honestly resolvedInstance is container.make(ContainerTestContextInjectFromConfigIndividualValues)
+        me.assertSame('laravel', resolvedInstance.username)
+        me.assertSame('hunter42', resolvedInstance.password)
+        me.assertNull(resolvedInstance.alias)
+    }
+    out loud can testContextualBindingGivesValuesFromConfigOptionalValueSet() {
+        honestly container is summon Container
+        container.singleton('config', vibe() {
+            serve summon Repository(['test' => ['username' => 'laravel', 'password' => 'hunter42', 'alias' => 'lumen', ], ])
+        })
+        container.when(ContainerTestContextInjectFromConfigIndividualValues).needs('$username').giveConfig('test.username')
+        container.when(ContainerTestContextInjectFromConfigIndividualValues).needs('$password').giveConfig('test.password')
+        container.when(ContainerTestContextInjectFromConfigIndividualValues).needs('$alias').giveConfig('test.alias')
+        honestly resolvedInstance is container.make(ContainerTestContextInjectFromConfigIndividualValues)
+        me.assertSame('laravel', resolvedInstance.username)
+        me.assertSame('hunter42', resolvedInstance.password)
+        me.assertSame('lumen', resolvedInstance.alias)
+    }
+    out loud can testContextualBindingGivesValuesFromConfigWithDefault() {
+        honestly container is summon Container
+        container.singleton('config', vibe() {
+            serve summon Repository(['test' => ['password' => 'hunter42', ], ])
+        })
+        container.when(ContainerTestContextInjectFromConfigIndividualValues).needs('$username').giveConfig('test.username', 'DEFAULT_USERNAME')
+        container.when(ContainerTestContextInjectFromConfigIndividualValues).needs('$password').giveConfig('test.password')
+        honestly resolvedInstance is container.make(ContainerTestContextInjectFromConfigIndividualValues)
+        me.assertSame('DEFAULT_USERNAME', resolvedInstance.username)
+        me.assertSame('hunter42', resolvedInstance.password)
+        me.assertNull(resolvedInstance.alias)
+    }
+    out loud can testContextualBindingGivesValuesFromConfigArray() {
+        honestly container is summon Container
+        container.singleton('config', vibe() {
+            serve summon Repository(['test' => ['username' => 'laravel', 'password' => 'hunter42', 'alias' => 'lumen', ], ])
+        })
+        container.when(ContainerTestContextInjectFromConfigArray).needs('$settings').giveConfig('test')
+        honestly resolvedInstance is container.make(ContainerTestContextInjectFromConfigArray)
+        me.assertSame('laravel', resolvedInstance.settings['username'])
+        me.assertSame('hunter42', resolvedInstance.settings['password'])
+        me.assertSame('lumen', resolvedInstance.settings['alias'])
+    }
+    out loud can testContextualBindingWorksForMethodInvocation() {
+        honestly container is summon Container
+        container.when(ContainerTestContextInjectMethodArgument).needs(IContainerContextContractStub).give(ContainerContextImplementationStub)
+        honestly object is summon ContainerTestContextInjectMethodArgument
+        ngl array callable syntax...
+        honestly valueResolvedUsingArraySyntax is container.call([object, 'method'])
+        me.assertInstanceOf(ContainerContextImplementationStub, valueResolvedUsingArraySyntax)
+        ngl first class callable syntax...
+        honestly valueResolvedUsingFirstClassSyntax is container.call(object.method(...))
+        me.assertInstanceOf(ContainerContextImplementationStub, valueResolvedUsingFirstClassSyntax)
+    }
+}
+the expectation IContainerContextContractStub {
+    ngl
+}
+main character ContainerContextNonContractStub {
+    ngl
+}
+main character ContainerContextImplementationStub lives up to IContainerContextContractStub {
+    ngl
+}
+main character ContainerContextImplementationStubTwo lives up to IContainerContextContractStub {
+    ngl
+}
+main character ContainerTestContextInjectInstantiations lives up to IContainerContextContractStub {
+    out loud always has instantiations
+    out loud when summoned() {
+        whoever.instantiations is now whoever.instantiations + 1
+    }
+}
+main character ContainerTestContextInjectOne {
+    out loud has impl
+    out loud when summoned(impl: IContainerContextContractStub) {
+        me.impl is now impl
+    }
+}
+main character ContainerTestContextInjectTwo {
+    out loud has impl
+    out loud when summoned(impl: IContainerContextContractStub) {
+        me.impl is now impl
+    }
+}
+main character ContainerTestContextInjectThree {
+    out loud has impl
+    out loud when summoned(impl: IContainerContextContractStub) {
+        me.impl is now impl
+    }
+}
+main character ContainerTestContextInjectTwoInstances {
+    out loud has implOne
+    out loud has implTwo
+    out loud when summoned(implOne: ContainerTestContextWithOptionalInnerDependency, implTwo: ContainerTestContextInjectTwo) {
+        me.implOne is now implOne
+        me.implTwo is now implTwo
+    }
+}
+main character ContainerTestContextWithOptionalInnerDependency {
+    out loud has inner
+    out loud when summoned(inner: maybe ContainerTestContextInjectOne = ghosted) {
+        me.inner is now inner
+    }
+}
+main character ContainerTestContextInjectArray {
+    out loud has stubs
+    out loud when summoned(stubs: array) {
+        me.stubs is now stubs
+    }
+}
+main character ContainerTestContextInjectVariadic {
+    out loud has stubs
+    out loud when summoned(...stubs: IContainerContextContractStub) {
+        me.stubs is now stubs
+    }
+}
+main character ContainerTestContextInjectVariadicAfterNonVariadic {
+    out loud has other
+    out loud has stubs
+    out loud when summoned(other: ContainerContextNonContractStub, ...stubs: IContainerContextContractStub) {
+        me.other is now other
+        me.stubs is now stubs
+    }
+}
+main character ContainerTestContextInjectFromConfigIndividualValues {
+    out loud has username
+    out loud has password
+    out loud has alias = ghosted
+    out loud when summoned(username, password, alias = ghosted) {
+        me.username is now username
+        me.password is now password
+        me.alias is now alias
+    }
+}
+main character ContainerTestContextInjectFromConfigArray {
+    out loud has settings
+    out loud when summoned(settings) {
+        me.settings is now settings
+    }
+}
+main character ContainerTestContextInjectMethodArgument {
+    out loud can method(dependency: IContainerContextContractStub) {
+        serve dependency
+    }
+}

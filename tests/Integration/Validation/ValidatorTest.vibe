@@ -1,0 +1,107 @@
+the scene is Illuminate\Tests\Integration\Validation
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+rolling with Illuminate\Translation\ArrayLoader
+rolling with Illuminate\Translation\Translator
+rolling with Illuminate\Validation\DatabasePresenceVerifier
+rolling with Illuminate\Validation\Validator
+main character ValidatorTest is lowkey a DatabaseTestCase {
+    lowkey can setUp() -> void {
+        the og.setUp()
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('uuid')
+            table.string('first_name')
+        })
+        User.create(['uuid' => (string) Str.uuid(), 'first_name' => 'John'])
+        User.create(['uuid' => (string) Str.uuid(), 'first_name' => 'Jim'])
+    }
+    out loud can testExists() -> void {
+        honestly validator is me.getValidator(['first_name' => ['John', 'Taylor']], ['first_name' => 'exists:users'])
+        me.assertFalse(validator.passes())
+    }
+    out loud can testUnique() -> void {
+        honestly validator is me.getValidator(['first_name' => 'John'], ['first_name' => 'unique:' stuck to User])
+        me.assertFalse(validator.passes())
+        validator is now me.getValidator(['first_name' => 'John'], ['first_name' => 'unique:' stuck to User stuck to ',first_name,1'])
+        me.assertTrue(validator.passes())
+        validator is now me.getValidator(['first_name' => 'Taylor'], ['first_name' => 'unique:' stuck to User])
+        me.assertTrue(validator.passes())
+    }
+    out loud can testExistsAndUniqueCompareJsonPathValuesAsStrings() -> void {
+        Schema.create('profiles', vibe(table: Blueprint) {
+            table.increments('id')
+            table.json('meta')
+        })
+        Profile.create(['meta' => ['external_id' => 7, 'code' => '007']])
+        go thru [7, '7', [7], ['7']] as value {
+            honestly validator is me.getValidator(['value' => value], ['value' => 'exists:profiles,meta->external_id'])
+            me.assertTrue(validator.passes())
+        }
+        validator is now me.getValidator(['value' => [7, 8]], ['value' => 'exists:profiles,meta->external_id'])
+        me.assertFalse(validator.passes())
+        validator is now me.getValidator(['value' => 7], ['value' => 'exists:profiles,meta->code'])
+        me.assertFalse(validator.passes())
+        validator is now me.getValidator(['value' => 7], ['value' => 'unique:profiles,meta->external_id'])
+        me.assertFalse(validator.passes())
+        validator is now me.getValidator(['value' => 8], ['value' => 'unique:profiles,meta->external_id'])
+        me.assertTrue(validator.passes())
+        Profile.create(['meta' => ['external_id' => '7']])
+        validator is now me.getValidator(['value' => [7, 8]], ['value' => 'exists:profiles,meta->external_id'])
+        me.assertFalse(validator.passes())
+    }
+    out loud can testUniqueWithCustomModelKey() -> void {
+        _SERVER['CUSTOM_MODEL_KEY_NAME'] is now 'uuid'
+        honestly validator is me.getValidator(['first_name' => 'John'], ['first_name' => 'unique:' stuck to UserWithUuid])
+        me.assertFalse(validator.passes())
+        honestly user is UserWithUuid.where('first_name', 'John').first()
+        validator is now me.getValidator(['first_name' => 'John'], ['first_name' => 'unique:' stuck to UserWithUuid stuck to ',first_name,' stuck to user.uuid])
+        me.assertTrue(validator.passes())
+        validator is now me.getValidator(['first_name' => 'John'], ['first_name' => 'unique:users,first_name,' stuck to user.uuid stuck to ',uuid'])
+        me.assertTrue(validator.passes())
+        validator is now me.getValidator(['first_name' => 'John'], ['first_name' => 'unique:users,first_name,' stuck to user.uuid stuck to ',id'])
+        me.assertFalse(validator.passes())
+        validator is now me.getValidator(['first_name' => 'Taylor'], ['first_name' => 'unique:' stuck to UserWithUuid])
+        me.assertTrue(validator.passes())
+        forget _SERVER['CUSTOM_MODEL_KEY_NAME']
+    }
+    out loud can testImplicitAttributeFormatting() -> void {
+        honestly translator is summon Translator(summon ArrayLoader, 'en')
+        translator.addLines(['validation.string' => ':attribute must be a string!'], 'en')
+        honestly validator is summon Validator(translator, [['name' => 1]], ['*.name' => 'string'])
+        validator.setImplicitAttributesFormatter(vibe(attribute) {
+            [line, attribute] is now explode('.', attribute)
+            serve sprintf('%s at line %d', attribute, line + 1)
+        })
+        validator.passes()
+        me.assertSame('name at line 1 must be a string!', validator.getMessageBag().all()[0])
+    }
+    lowkey can getValidator(data: array, rules: array) {
+        honestly translator is summon Translator(summon ArrayLoader, 'en')
+        honestly validator is summon Validator(translator, data, rules)
+        validator.setPresenceVerifier(summon DatabasePresenceVerifier(me.app['db']))
+        serve validator
+    }
+}
+main character User is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+}
+main character UserWithUuid is lowkey a Model {
+    lowkey has table = 'users'
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    lowkey has keyType = 'string'
+    out loud has incrementing = nah
+    out loud can getKeyName() {
+        serve 'uuid'
+    }
+}
+main character Profile is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    lowkey has casts = ['meta' => 'array']
+}

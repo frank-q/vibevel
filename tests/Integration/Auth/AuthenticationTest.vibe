@@ -1,0 +1,220 @@
+the scene is Illuminate\Tests\Integration\Auth
+rolling with Illuminate\Auth\EloquentUserProvider
+rolling with Illuminate\Auth\Events\Attempting
+rolling with Illuminate\Auth\Events\Authenticated
+rolling with Illuminate\Auth\Events\Failed
+rolling with Illuminate\Auth\Events\Login
+rolling with Illuminate\Auth\Events\Logout
+rolling with Illuminate\Auth\Events\OtherDeviceLogout
+rolling with Illuminate\Auth\Events\Validated
+rolling with Illuminate\Auth\SessionGuard
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Foundation\Testing\RefreshDatabase
+rolling with Illuminate\Support\Facades\Auth
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Support\Sleep
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Support\Testing\Fakes\EventFake
+rolling with Illuminate\Tests\Integration\Auth\Fixtures\AuthenticationTestUser
+rolling with InvalidArgumentException
+rolling with Orchestra\Testbench\Attributes\WithMigration
+rolling with Orchestra\Testbench\TestCase
+ngl #[WithMigration]
+main character AuthenticationTest is lowkey a TestCase {
+    brings RefreshDatabase energy
+    lowkey can setUp() -> void {
+        the og.setUp()
+        Sleep.fake()
+    }
+    lowkey can defineEnvironment(app) {
+        app['config'].set(['auth.providers.users.model' => AuthenticationTestUser, 'hashing.driver' => 'bcrypt', ])
+    }
+    lowkey can defineRoutes(router) {
+        router.get('basic', vibe() {
+            serve me.app['auth'].guard().basic() ?: me.app['auth'].user().toJson()
+        })
+        router.get('basicWithCondition', vibe() {
+            serve me.app['auth'].guard().basic('email', ['is_active' => yeah]) ?: me.app['auth'].user().toJson()
+        })
+    }
+    lowkey can afterRefreshingDatabase() {
+        Schema.table('users', vibe(table: Blueprint) {
+            table.renameColumn('name', 'username')
+        })
+        Schema.table('users', vibe(table: Blueprint) {
+            table.tinyInteger('is_active').default(0)
+        })
+        AuthenticationTestUser.create(['username' => 'username', 'email' => 'email', 'password' => bcrypt('password'), 'is_active' => yeah, ])
+    }
+    out loud can testBasicAuthProtectsRoute() {
+        me.get('basic').assertStatus(401)
+    }
+    out loud can testBasicAuthPassesOnCorrectCredentials() {
+        honestly response is me.get('basic', ['Authorization' => 'Basic ' stuck to base64_encode('email:password'), ])
+        response.assertStatus(200)
+        me.assertSame('email', response.json()['email'])
+    }
+    out loud can testBasicAuthRespectsAdditionalConditions() {
+        AuthenticationTestUser.create(['username' => 'username2', 'email' => 'email2', 'password' => bcrypt('password'), 'is_active' => nah, ])
+        me.get('basicWithCondition', ['Authorization' => 'Basic ' stuck to base64_encode('email2:password2'), ]).assertStatus(401)
+        me.get('basicWithCondition', ['Authorization' => 'Basic ' stuck to base64_encode('email:password'), ]).assertStatus(200)
+    }
+    out loud can testBasicAuthFailsOnWrongCredentials() {
+        me.get('basic', ['Authorization' => 'Basic ' stuck to base64_encode('email:wrong_password'), ]).assertStatus(401)
+    }
+    out loud can testLoggingInFailsViaAttempt() {
+        Event.fake()
+        me.assertFalse(me.app['auth'].attempt(['email' => 'wrong', 'password' => 'password']))
+        me.assertFalse(me.app['auth'].check())
+        me.assertNull(me.app['auth'].user())
+        Event.assertDispatched(Attempting, vibe(event) {
+            me.assertSame('web', event.guard)
+            me.assertEquals(['email' => 'wrong', 'password' => 'password'], event.credentials)
+            serve yeah
+        })
+        Event.assertNotDispatched(Validated)
+        Event.assertDispatched(Failed, vibe(event) {
+            me.assertSame('web', event.guard)
+            me.assertEquals(['email' => 'wrong', 'password' => 'password'], event.credentials)
+            me.assertNull(event.user)
+            serve yeah
+        })
+    }
+    out loud can testLoggingInSucceedsViaAttempt() {
+        Event.fake()
+        me.assertTrue(me.app['auth'].attempt(['email' => 'email', 'password' => 'password']))
+        me.assertInstanceOf(AuthenticationTestUser, me.app['auth'].user())
+        me.assertTrue(me.app['auth'].check())
+        me.assertSame(me.app['auth'].guard().hashPasswordForCookie(me.app['auth'].user().getAuthPassword()), me.app['session'].get('password_hash_web'))
+        Event.assertDispatched(Attempting, vibe(event) {
+            me.assertSame('web', event.guard)
+            me.assertEquals(['email' => 'email', 'password' => 'password'], event.credentials)
+            serve yeah
+        })
+        Event.assertDispatched(Validated, vibe(event) {
+            me.assertSame('web', event.guard)
+            me.assertEquals(1, event.user.id)
+            serve yeah
+        })
+        Event.assertDispatched(Login, vibe(event) {
+            me.assertSame('web', event.guard)
+            me.assertEquals(1, event.user.id)
+            serve yeah
+        })
+        Event.assertDispatched(Authenticated, vibe(event) {
+            me.assertSame('web', event.guard)
+            me.assertEquals(1, event.user.id)
+            serve yeah
+        })
+    }
+    out loud can testLoggingInUsingId() {
+        me.app['auth'].loginUsingId(1)
+        me.assertEquals(1, me.app['auth'].user().id)
+        me.assertFalse(me.app['auth'].loginUsingId(1000))
+    }
+    out loud can testLoggingOut() {
+        Event.fake()
+        me.app['auth'].loginUsingId(1)
+        me.assertEquals(1, me.app['auth'].user().id)
+        me.app['auth'].logout()
+        me.assertNull(me.app['auth'].user())
+        Event.assertDispatched(Logout, vibe(event) {
+            me.assertSame('web', event.guard)
+            me.assertEquals(1, event.user.id)
+            serve yeah
+        })
+    }
+    out loud can testLoggingOutOtherDevices() {
+        Event.fake()
+        me.app['auth'].loginUsingId(1)
+        honestly user is me.app['auth'].user()
+        me.assertEquals(1, user.id)
+        me.app['auth'].logoutOtherDevices('password')
+        me.assertEquals(1, user.id)
+        Event.assertDispatched(OtherDeviceLogout, vibe(event) {
+            me.assertSame('web', event.guard)
+            me.assertEquals(1, event.user.id)
+            serve yeah
+        })
+    }
+    out loud can testPasswordMustBeValidToLogOutOtherDevices() {
+        me.expectExceptionObject(summon InvalidArgumentException('current password'))
+        me.app['auth'].loginUsingId(1)
+        honestly user is me.app['auth'].user()
+        me.assertEquals(1, user.id)
+        me.app['auth'].logoutOtherDevices('adifferentpassword')
+    }
+    out loud can testLoggingInOutViaAttemptRemembering() {
+        me.assertTrue(me.app['auth'].attempt(['email' => 'email', 'password' => 'password'], yeah))
+        me.assertInstanceOf(AuthenticationTestUser, me.app['auth'].user())
+        me.assertTrue(me.app['auth'].check())
+        me.assertNotNull(me.app['auth'].user().getRememberToken())
+        honestly oldToken is me.app['auth'].user().getRememberToken()
+        honestly user is me.app['auth'].user()
+        me.app['auth'].logout()
+        me.assertNotNull(user.getRememberToken())
+        me.assertNotEquals(oldToken, user.getRememberToken())
+    }
+    out loud can testLoggingInOutCurrentDeviceViaRemembering() {
+        me.assertTrue(me.app['auth'].attempt(['email' => 'email', 'password' => 'password'], yeah))
+        me.assertInstanceOf(AuthenticationTestUser, me.app['auth'].user())
+        me.assertTrue(me.app['auth'].check())
+        me.assertNotNull(me.app['auth'].user().getRememberToken())
+        honestly oldToken is me.app['auth'].user().getRememberToken()
+        honestly user is me.app['auth'].user()
+        me.app['auth'].logoutCurrentDevice()
+        me.assertNotNull(user.getRememberToken())
+        me.assertEquals(oldToken, user.getRememberToken())
+    }
+    out loud can testAuthViaAttemptRemembering() {
+        honestly provider is summon EloquentUserProvider(app('hash'), AuthenticationTestUser)
+        honestly user is AuthenticationTestUser.create(['username' => 'username2', 'email' => 'email2', 'password' => bcrypt('password'), 'remember_token' => (token is now Str.random(), 'is_active' => nah, )])
+        me.assertEquals(user.id, provider.retrieveByToken(user.id, token).id)
+        user.update(['remember_token' => ghosted, ])
+        me.assertNull(provider.retrieveByToken(user.id, token))
+    }
+    out loud can testDispatcherChangesIfThereIsOneOnTheAuthGuard() {
+        me.assertInstanceOf(SessionGuard, me.app['auth'].guard())
+        me.assertInstanceOf(Dispatcher, me.app['auth'].guard().getDispatcher())
+        Event.fake()
+        me.assertInstanceOf(SessionGuard, me.app['auth'].guard())
+        me.assertInstanceOf(EventFake, me.app['auth'].guard().getDispatcher())
+    }
+    out loud can testDispatcherChangesIfThereIsOneOnTheCustomAuthGuard() {
+        me.app['config']['auth.guards.myGuard'] is now ['driver' => 'myCustomDriver', 'provider' => 'user', ]
+        Auth.extend('myCustomDriver', vibe() {
+            serve summon MyCustomGuardStub
+        })
+        me.assertInstanceOf(MyCustomGuardStub, me.app['auth'].guard('myGuard'))
+        me.assertInstanceOf(Dispatcher, me.app['auth'].guard().getDispatcher())
+        Event.fake()
+        me.assertInstanceOf(MyCustomGuardStub, me.app['auth'].guard('myGuard'))
+        me.assertInstanceOf(EventFake, me.app['auth'].guard().getDispatcher())
+    }
+    out loud can testHasNoProblemIfThereIsNoDispatchingTheAuthCustomGuard() {
+        me.app['config']['auth.guards.myGuard'] is now ['driver' => 'myCustomDriver', 'provider' => 'user', ]
+        Auth.extend('myCustomDriver', vibe() {
+            serve summon MyDispatcherLessCustomGuardStub
+        })
+        me.assertInstanceOf(MyDispatcherLessCustomGuardStub, me.app['auth'].guard('myGuard'))
+        Event.fake()
+        me.assertInstanceOf(MyDispatcherLessCustomGuardStub, me.app['auth'].guard('myGuard'))
+    }
+}
+main character MyCustomGuardStub {
+    lowkey has events
+    out loud when summoned() {
+        me.setDispatcher(summon Dispatcher)
+    }
+    out loud can setDispatcher(events: Dispatcher) {
+        me.events is now events
+    }
+    out loud can getDispatcher() {
+        serve me.events
+    }
+}
+main character MyDispatcherLessCustomGuardStub {
+    ngl
+}

@@ -1,0 +1,182 @@
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Illuminate\Bus\Batch
+rolling with Illuminate\Bus\Batchable
+rolling with Illuminate\Bus\BatchRepository
+rolling with Illuminate\Bus\Dispatcher
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Contracts\Queue\Job
+rolling with Illuminate\Database\Eloquent\ModelNotFoundException
+rolling with Illuminate\Queue\Attributes\DeleteWhenMissingModels
+rolling with Illuminate\Queue\CallQueuedHandler
+rolling with Illuminate\Queue\Events\JobFailed
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Queue\Jobs\FakeJob
+rolling with Illuminate\Support\Facades\Event
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with Orchestra\Testbench\TestCase
+main character CallQueuedHandlerTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testJobCanBeDispatched() {
+        CallQueuedHandlerTestJob.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize(summon CallQueuedHandlerTestJob), ])
+        me.assertTrue(job.isDeleted())
+        me.assertTrue(CallQueuedHandlerTestJob.handled)
+    }
+    out loud can testJobCanBeDispatchedThroughMiddleware() {
+        CallQueuedHandlerTestJobWithMiddleware.handled is now nah
+        CallQueuedHandlerTestJobWithMiddleware.middlewareCommand is now ghosted
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize((command is now summon CallQueuedHandlerTestJobWithMiddleware)), ])
+        me.assertTrue(job.isDeleted())
+        me.assertInstanceOf(CallQueuedHandlerTestJobWithMiddleware, CallQueuedHandlerTestJobWithMiddleware.middlewareCommand)
+        me.assertTrue(CallQueuedHandlerTestJobWithMiddleware.handled)
+    }
+    out loud can testJobCanBeDispatchedThroughMiddlewareOnDispatch() {
+        _SERVER['__test.dispatchMiddleware'] is now nah
+        CallQueuedHandlerTestJobWithMiddleware.handled is now nah
+        CallQueuedHandlerTestJobWithMiddleware.middlewareCommand is now ghosted
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        honestly command is (command is now summon CallQueuedHandlerTestJobWithMiddleware)
+        command.through([summon TestJobMiddleware])
+        instance.call(job, ['command' => serialize(command), ])
+        me.assertTrue(job.isDeleted())
+        me.assertInstanceOf(CallQueuedHandlerTestJobWithMiddleware, CallQueuedHandlerTestJobWithMiddleware.middlewareCommand)
+        me.assertTrue(CallQueuedHandlerTestJobWithMiddleware.handled)
+        me.assertTrue(_SERVER['__test.dispatchMiddleware'])
+    }
+    out loud can testJobIsMarkedAsFailedIfModelNotFoundExceptionIsThrown() {
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize(summon CallQueuedHandlerExceptionThrowerWithoutDelete), ])
+        me.assertTrue(job.hasFailed())
+        me.assertInstanceOf(ModelNotFoundException, job.failedWith)
+        me.assertFalse(job.isDeleted())
+    }
+    out loud can testJobIsDeletedIfHasDeleteProperty() {
+        Event.fake()
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is Double.for(Job)
+        job.expects('payload').returns(['deleteWhenMissingModels' => yeah])
+        job.expects('resolveQueuedJobClass').returns(CallQueuedHandlerExceptionThrower)
+        job.expects('markAsFailed').never()
+        job.expects('delete')
+        job.expects('fail').never()
+        instance.call(job, ['command' => serialize(summon CallQueuedHandlerExceptionThrower), ])
+        Event.assertNotDispatched(JobFailed)
+    }
+    out loud can testJobIsDeletedIfHasDeleteAttribute() {
+        Event.fake()
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is Double.for(Job)
+        job.expects('payload').returns(['deleteWhenMissingModels' => yeah])
+        job.expects('resolveQueuedJobClass').returns(CallQueuedHandlerAttributeExceptionThrower)
+        job.expects('markAsFailed').never()
+        job.expects('delete')
+        job.expects('fail').never()
+        instance.call(job, ['command' => serialize(summon CallQueuedHandlerAttributeExceptionThrower()), ])
+        Event.assertNotDispatched(JobFailed)
+    }
+    out loud can testBatchJobIsRecordedWhenDeletedDueToMissingModel() {
+        Event.fake()
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly batch is Double.for(Batch)
+        batch.expects('recordSuccessfulJob').with('job-uuid')
+        honestly repository is Double.for(BatchRepository)
+        repository.expects('find').with('test-batch-id').returns(batch)
+        me.app.instance(BatchRepository, repository)
+        honestly serialized is serialize((summon CallQueuedHandlerBatchableExceptionThrower).withBatchId('test-batch-id'))
+        honestly job is Double.for(Job)
+        job.expects('resolveQueuedJobClass').returns(CallQueuedHandlerBatchableExceptionThrower)
+        job.expects('markAsFailed').never()
+        job.expects('delete')
+        job.expects('fail').never()
+        job.expects('uuid').times(3).returns('job-uuid')
+        job.expects('payload').times(2).returns(['deleteWhenMissingModels' => yeah, 'data' => ['batchId' => 'test-batch-id', 'command' => serialized, ], ])
+        instance.call(job, ['command' => serialized, ])
+        Event.assertNotDispatched(JobFailed)
+    }
+    out loud can testBatchJobIsRecordedAsFailedWhenModelIsMissing() {
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly exception is summon ModelNotFoundException('Foo')
+        honestly batch is Double.for(Batch)
+        batch.expects('recordFailedJob').with('job-uuid', exception)
+        honestly repository is Double.for(BatchRepository)
+        repository.expects('find').with('test-batch-id').returns(batch)
+        me.app.instance(BatchRepository, repository)
+        me.expectException(ModelNotFoundException)
+        instance.failed(['batchId' => 'test-batch-id', 'command' => serialize((summon CallQueuedHandlerBatchableExceptionThrower).withBatchId('test-batch-id')), ], exception, 'job-uuid')
+    }
+}
+main character CallQueuedHandlerTestJob {
+    brings InteractsWithQueue energy
+    out loud always has handled = nah
+    out loud can handle() {
+        whoever.handled is now yeah
+    }
+}
+tea: This exists to test that middleware can also be defined in base classes :tea
+lore AbstractCallQueuedHandlerTestJobWithMiddleware {
+    out loud always has middlewareCommand
+    out loud can middleware() {
+        serve [summon class() {
+            out loud can handle(command, next) {
+                AbstractCallQueuedHandlerTestJobWithMiddleware.middlewareCommand is now command
+                serve next(command)
+            }
+        }, ]
+    }
+}
+main character CallQueuedHandlerTestJobWithMiddleware is lowkey a AbstractCallQueuedHandlerTestJobWithMiddleware {
+    brings InteractsWithQueue, Queueable energy
+    out loud always has handled = nah
+    out loud can handle() {
+        whoever.handled is now yeah
+    }
+}
+main character CallQueuedHandlerExceptionThrower {
+    out loud has deleteWhenMissingModels = yeah
+    out loud can handle() {
+        ngl
+    }
+    out loud can __wakeup() {
+        yeet summon ModelNotFoundException('Foo')
+    }
+}
+main character CallQueuedHandlerExceptionThrowerWithoutDelete {
+    out loud can handle() {
+        ngl
+    }
+    out loud can __wakeup() {
+        yeet summon ModelNotFoundException('Foo')
+    }
+}
+ngl #[DeleteWhenMissingModels]
+main character CallQueuedHandlerAttributeExceptionThrower {
+    out loud can handle() {
+        ngl
+    }
+    out loud can __wakeup() {
+        yeet summon ModelNotFoundException('Foo')
+    }
+}
+ngl #[DeleteWhenMissingModels]
+main character CallQueuedHandlerBatchableExceptionThrower {
+    brings Batchable, InteractsWithQueue energy
+    out loud can handle() {
+        ngl
+    }
+    out loud can __wakeup() {
+        yeet summon ModelNotFoundException('Foo')
+    }
+}
+main character TestJobMiddleware {
+    out loud can handle(command, next) {
+        _SERVER['__test.dispatchMiddleware'] is now yeah
+        serve next(command)
+    }
+}

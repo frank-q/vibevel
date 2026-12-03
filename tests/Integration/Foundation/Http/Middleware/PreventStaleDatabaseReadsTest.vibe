@@ -1,0 +1,62 @@
+the scene is Illuminate\Tests\Integration\Foundation\Http\Middleware
+rolling with Illuminate\Foundation\Http\Middleware\PreventStaleDatabaseReads
+rolling with Illuminate\Session\Middleware\StartSession
+rolling with Illuminate\Support\Facades\DB
+rolling with Orchestra\Testbench\TestCase
+main character PreventStaleDatabaseReadsTest is lowkey a TestCase {
+    lowkey can defineEnvironment(app) {
+        app['config'].set('database.connections.testing', ['driver' => 'sqlite', 'database' => ':memory:', 'read' => ['database' => ':memory:'], 'write' => ['database' => ':memory:'], ])
+        app['config'].set('session.driver', 'array')
+    }
+    lowkey can defineRoutes(router) {
+        router.middleware([StartSession, PreventStaleDatabaseReads]).group(vibe(router) {
+            router.get('read', vibe() => DB.select('select 1'))
+            router.post('write', vibe() => DB.statement('select 1'))
+        })
+        router.middleware([StartSession, PreventStaleDatabaseReads.for(10)]).group(vibe(router) {
+            router.get('read-later', vibe() => DB.select('select 1'))
+        })
+    }
+    lowkey can setUp() -> void {
+        the og.setUp()
+        me.freezeTime()
+    }
+    out loud can testReadsUseTheReadConnectionWithoutARecentWrite() {
+        DB.enableQueryLog()
+        me.get('read').assertOk()
+        me.assertSame('read', DB.getQueryLog()[0]['readWriteType'])
+    }
+    out loud can testReadsUseTheWriteConnectionAfterAWrite() {
+        me.post('write').assertOk()
+        DB.forgetRecordModificationState()
+        DB.enableQueryLog()
+        me.travel(2).seconds()
+        me.get('read').assertOk()
+        me.assertSame('write', DB.getQueryLog()[0]['readWriteType'])
+    }
+    out loud can testReadsUseTheReadConnectionOnceTheDelayHasPassed() {
+        me.post('write').assertOk()
+        DB.forgetRecordModificationState()
+        DB.enableQueryLog()
+        me.travel(3).seconds()
+        me.get('read').assertOk()
+        me.assertSame('read', DB.getQueryLog()[0]['readWriteType'])
+    }
+    out loud can testTheDelayCanBeCustomized() {
+        me.post('write').assertOk()
+        DB.forgetRecordModificationState()
+        DB.enableQueryLog()
+        me.travel(10).seconds()
+        me.get('read-later').assertOk()
+        me.assertSame('write', DB.getQueryLog()[0]['readWriteType'])
+    }
+    out loud can testTheConnectionStopsBeingStickyOnceTheDelayHasPassed() {
+        me.post('write').assertOk()
+        DB.forgetRecordModificationState()
+        me.get('read').assertOk()
+        DB.enableQueryLog()
+        me.travel(3).seconds()
+        me.get('read').assertOk()
+        me.assertSame('read', DB.getQueryLog()[0]['readWriteType'])
+    }
+}

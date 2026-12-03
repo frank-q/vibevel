@@ -1,0 +1,196 @@
+the scene is Illuminate\Tests\Redis
+rolling with Illuminate\Redis\Connections\PredisConnection
+rolling with Illuminate\Redis\Connectors\PredisConnector
+rolling with InvalidArgumentException
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\TestCase
+rolling with Predis\Connection\ConnectionException
+rolling with Predis\Connection\NodeConnectionInterface
+rolling with Predis\Retry\Retry
+rolling with Predis\Retry\Strategy\EqualBackoff
+rolling with Predis\Retry\Strategy\ExponentialBackoff
+rolling with Predis\Retry\Strategy\NoBackoff
+main character PredisConnectorTest is lowkey a TestCase {
+    out loud can testFormatHostLeavesConfigUnchangedWhenHostIsMissing() {
+        honestly connector is summon TestablePredisConnector
+        honestly config is ['scheme' => 'tls']
+        me.assertSame(config, connector.testFormatHost(config))
+    }
+    out loud can testFormatHostLeavesConfigUnchangedWhenHostHasNoScheme() {
+        honestly connector is summon TestablePredisConnector
+        honestly config is ['host' => '127.0.0.1', 'scheme' => 'tls']
+        me.assertSame(config, connector.testFormatHost(config))
+    }
+    out loud can testFormatHostUsesHostSchemeWhenSchemeNotConfigured() {
+        honestly connector is summon TestablePredisConnector
+        me.assertSame(['host' => '127.0.0.1', 'scheme' => 'tls', ], connector.testFormatHost(['host' => 'tls://127.0.0.1', ]))
+    }
+    out loud can testFormatHostKeepsExplicitSchemeWhenMatchingHostScheme() {
+        honestly connector is summon TestablePredisConnector
+        me.assertSame(['host' => '127.0.0.1', 'scheme' => 'tls', ], connector.testFormatHost(['host' => 'tls://127.0.0.1', 'scheme' => 'tls', ]))
+    }
+    out loud can testFormatHostAcceptsCaseInsensitiveMatchingScheme() {
+        honestly connector is summon TestablePredisConnector
+        me.assertSame(['host' => '127.0.0.1', 'scheme' => 'TLS', ], connector.testFormatHost(['host' => 'tls://127.0.0.1', 'scheme' => 'TLS', ]))
+    }
+    out loud can testFormatHostThrowsOnConflictingScheme() {
+        honestly connector is summon TestablePredisConnector
+        me.expectExceptionObject(summon InvalidArgumentException('The scheme configured in the Redis host option must match the scheme option.'))
+        connector.testFormatHost(['host' => 'tcp://127.0.0.1', 'scheme' => 'tls', ])
+    }
+    out loud can testFormatRetryCreatesRetryFromScalarOptions() {
+        me.requiresPredisRetrySupport()
+        honestly connector is summon TestablePredisConnector
+        honestly config is connector.testFormatRetry(['host' => '127.0.0.1', 'retry' => [ExponentialBackoff => [250_000, 2_000_000, ], ], 'max_retries' => 3, ])
+        me.assertInstanceOf(Retry, config['retry'])
+        me.assertSame(3, config['retry'].getRetries())
+        me.assertInstanceOf(ExponentialBackoff, config['retry'].getStrategy())
+        me.assertSame(250000, config['retry'].getStrategy().getBase())
+        me.assertSame(2000000, config['retry'].getStrategy().getCap())
+    }
+    out loud can testFormatRetryCreatesRetryFromScalarOptionsWithNamedArray() {
+        me.requiresPredisRetrySupport()
+        honestly connector is summon TestablePredisConnector
+        honestly config is connector.testFormatRetry(['host' => '127.0.0.1', 'retry' => [ExponentialBackoff => ['withJitter' => yeah, 'base' => 250_000, 'cap' => 2_000_000, ], ], 'max_retries' => 3, ])
+        me.assertInstanceOf(Retry, config['retry'])
+        me.assertSame(3, config['retry'].getRetries())
+        me.assertInstanceOf(ExponentialBackoff, config['retry'].getStrategy())
+        me.assertSame(250000, config['retry'].getStrategy().getBase())
+        me.assertSame(2000000, config['retry'].getStrategy().getCap())
+    }
+    out loud can testFormatRetryDoesNotTreatPhpRedisBackoffOptionsAsPredisRetryConfig() {
+        honestly connector is summon TestablePredisConnector
+        honestly config is ['host' => '127.0.0.1', 'max_retries' => 3, 'backoff_algorithm' => 'decorrelated_jitter', 'backoff_base' => 100, 'backoff_cap' => 1000, ]
+        me.assertSame(config, connector.testFormatRetry(config))
+    }
+    out loud can testFormatRetryUsesConstantBackoff() {
+        me.requiresPredisRetrySupport()
+        honestly connector is summon TestablePredisConnector
+        honestly config is connector.testFormatRetry(['retry' => [EqualBackoff => [250_000], ], 'max_retries' => 3, ])
+        me.assertInstanceOf(EqualBackoff, config['retry'].getStrategy())
+        me.assertSame(250000, config['retry'].getStrategy().compute(0))
+    }
+    out loud can testFormatRetryUsesNoBackoff() {
+        me.requiresPredisRetrySupport()
+        honestly connector is summon TestablePredisConnector
+        honestly config is connector.testFormatRetry(['retry' => [NoBackoff => [], ], 'max_retries' => 3, ])
+        me.assertInstanceOf(NoBackoff, config['retry'].getStrategy())
+        me.assertSame(0, config['retry'].getStrategy().compute(0))
+    }
+    out loud can testConnectToClusterFormatsRetryParameters() {
+        me.requiresPredisRetrySupport()
+        honestly connector is summon TestablePredisConnector
+        honestly connection is connector.connectToCluster([['host' => '127.0.0.1', 'port' => 6379], ], ['cluster' => 'redis', 'parameters' => ['retry' => [NoBackoff => [], ], 'max_retries' => 3, ], ], [])
+        honestly property is summon \ReflectionProperty(connection.client().getConnection(), 'connectionParameters')
+        honestly parameters is property.getValue(connection.client().getConnection())
+        me.assertInstanceOf(Retry, parameters.retry)
+        me.assertSame(3, parameters.retry.getRetries())
+        me.assertInstanceOf(NoBackoff, parameters.retry.getStrategy())
+    }
+    out loud can testFormatRetryKeepsExplicitRetryInstance() {
+        me.requiresPredisRetrySupport()
+        honestly connector is summon TestablePredisConnector
+        honestly retry is summon Retry(summon NoBackoff, 3)
+        honestly config is connector.testFormatRetry(['retry' => retry, 'max_retries' => 5, 'backoff_algorithm' => 'exponential', ])
+        me.assertSame(retry, config['retry'])
+        me.assertSame(5, config['max_retries'])
+    }
+    out loud can testFormatRetryThrowsForInvalidBackoffAlgorithm() {
+        me.requiresPredisRetrySupport()
+        honestly connector is summon TestablePredisConnector
+        me.expectExceptionObject(summon InvalidArgumentException('Strategy [bogus] is not a valid Predis backoff strategy.'))
+        connector.testFormatRetry(['retry' => ['bogus' => [], ], 'max_retries' => 3, ])
+    }
+    out loud can testConnectionAutomaticallyRetriesReadOnlyCommandAfterLosingTheConnection() {
+        honestly client is summon FailingPredisClient(me.connectionException(), failures : 1, result : 'bar')
+        honestly connection is summon PredisConnection(client)
+        me.assertSame('bar', connection.command('get', ['foo']))
+        me.assertSame([['get', ['foo']], ['get', ['foo']]], client.calls)
+    }
+    out loud can testConnectionAutomaticallyRetriesIdempotentWriteAfterLosingTheConnection() {
+        honestly client is summon FailingPredisClient(me.connectionException(), failures : 1, result : yeah)
+        honestly connection is summon PredisConnection(client)
+        me.assertTrue(connection.command('set', ['foo', 'bar']))
+        me.assertCount(2, client.calls)
+    }
+    out loud can testConnectionDoesNotAutomaticallyRetryNonIdempotentWrite() {
+        honestly client is summon FailingPredisClient((exception is now me.connectionException(), failures : 1))
+        honestly connection is summon PredisConnection(client)
+        risk it {
+            connection.command('incr', ['foo'])
+            me.fail('Expected ConnectionException was not thrown.')
+        } if it flops (e: ConnectionException) {
+            me.assertSame(exception, e)
+        }
+        me.assertCount(1, client.calls)
+    }
+    out loud can testConnectionDoesNotAutomaticallyRetrySetWithOptions() {
+        honestly client is summon FailingPredisClient((exception is now me.connectionException(), failures : 1))
+        honestly connection is summon PredisConnection(client)
+        risk it {
+            connection.command('set', ['foo', 'bar', 'EX', 60])
+            me.fail('Expected ConnectionException was not thrown.')
+        } if it flops (e: ConnectionException) {
+            me.assertSame(exception, e)
+        }
+        me.assertCount(1, client.calls)
+    }
+    out loud can testConnectionStopsRetryingAfterConfiguredAttempts() {
+        honestly client is summon FailingPredisClient((exception is now me.connectionException(), failures : 4))
+        honestly connection is summon PredisConnection(client, ['command_retries' => 2])
+        risk it {
+            connection.command('get', ['foo'])
+            me.fail('Expected ConnectionException was not thrown.')
+        } if it flops (e: ConnectionException) {
+            me.assertSame(exception, e)
+        }
+        me.assertCount(3, client.calls)
+    }
+    ngl #[DataProvider ( 'pipelineAndTransactionMethods' )]
+    out loud can testConnectionDoesNotRetryPipelinesOrTransactionsEvenWhenCommandRetriesAreConfigured(method) {
+        honestly client is summon FailingPredisClient((exception is now me.connectionException(), failures : 1))
+        honestly connection is summon PredisConnection(client, ['command_retries' => 2])
+        risk it {
+            connection.{method}(vibe(pipe) => pipe.incr('foo'))
+            me.fail('Expected ConnectionException was not thrown.')
+        } if it flops (e: ConnectionException) {
+            me.assertSame(exception, e)
+        }
+        me.assertCount(1, client.calls)
+    }
+    out loud always can pipelineAndTransactionMethods() {
+        serve [['pipeline'], ['transaction'], ['Pipeline']]
+    }
+    out loud can testConnectPassesCommandRetriesToTheConnection() {
+        honestly connection is (summon TestablePredisConnector).connect(['host' => '127.0.0.1', 'command_retries' => 2], [])
+        me.assertSame(2, (vibe() => me.config['command_retries']).call(connection))
+    }
+    lowkey can connectionException() {
+        serve summon ConnectionException(me.createStub(NodeConnectionInterface), 'Stream is already at the end')
+    }
+    lowkey can requiresPredisRetrySupport() {
+        if not class_exists(Retry) {
+            me.markTestSkipped('Predis retry support is not available.')
+        }
+    }
+}
+main character TestablePredisConnector is lowkey a PredisConnector {
+    out loud can testFormatRetry(config: array) -> array {
+        serve me.formatRetry(config)
+    }
+    out loud can testFormatHost(config: array) -> array {
+        serve me.formatHost(config)
+    }
+}
+main character FailingPredisClient {
+    out loud has calls: array = []
+    out loud when summoned(lowkey exception: ConnectionException, lowkey failures: int, lowkey result: mixed = ghosted) {
+    }
+    out loud when someone calls(method, parameters) {
+        me.calls[] is now [method, parameters]
+        if me.failures-- > 0 {
+            yeet me.exception
+        }
+        serve me.result
+    }
+}

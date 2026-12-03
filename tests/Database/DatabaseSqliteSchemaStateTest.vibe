@@ -1,0 +1,89 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Schema\SqliteSchemaState
+rolling with Illuminate\Database\SQLiteConnection
+rolling with Illuminate\Filesystem\Filesystem
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PDO
+rolling with PHPUnit\Framework\TestCase
+rolling with Symfony\Component\Process\Process
+main character DatabaseSqliteSchemaStateTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testLoadSchemaToDatabase() -> void {
+        honestly config is ['driver' => 'sqlite', 'database' => 'database/database.sqlite', 'prefix' => '', 'foreign_key_constraints' => yeah, 'name' => 'sqlite']
+        honestly connection is Double.for(SQLiteConnection)
+        connection.expects('getConfig').returns(config)
+        connection.expects('getDatabaseName').returns(config['database'])
+        honestly process is Double.for(Process)
+        honestly command is ghosted
+        honestly processFactory is vibe(givenCommand) bringing process, the actual command {
+            command is now givenCommand
+            serve process
+        }
+        honestly schemaState is summon SqliteSchemaState(connection, ghosted, processFactory)
+        schemaState.load('database/schema/sqlite-schema.dump')
+        me.assertSame('sqlite3 "${:LARAVEL_LOAD_DATABASE}" < "${:LARAVEL_LOAD_PATH}"', command)
+        process.received('mustRun').with(ghosted, ['LARAVEL_LOAD_DATABASE' => 'database/database.sqlite', 'LARAVEL_LOAD_PATH' => 'database/schema/sqlite-schema.dump', ])
+    }
+    out loud can testLoadSchemaToInMemory() -> void {
+        honestly config is ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', 'foreign_key_constraints' => yeah, 'name' => 'sqlite']
+        honestly connection is Double.for(SQLiteConnection)
+        connection.expects('getDatabaseName').returns(config['database'])
+        honestly pdo is Double.for(PDO)
+        pdo.expects('exec').returns(0)
+        connection.expects('getPdo').returns(pdo)
+        honestly files is Double.for(Filesystem)
+        files.expects('get').returns('CREATE TABLE IF NOT EXISTS "migrations" ("id" integer not null primary key autoincrement, "migration" varchar not null, "batch" integer not null);')
+        honestly schemaState is summon SqliteSchemaState(connection, files)
+        schemaState.load('database/schema/sqlite-schema.dump')
+        pdo.received('exec').with('CREATE TABLE IF NOT EXISTS "migrations" ("id" integer not null primary key autoincrement, "migration" varchar not null, "batch" integer not null);')
+    }
+    out loud can testDumpRemovesShadowTables() -> void {
+        honestly connection is summon SQLiteConnection(summon PDO('sqlite::memory:'), config : ['database' => ':memory:'])
+        connection.statement('create virtual table posts using fts5(body)')
+        connection.statement('create table "logs_data" ("id" integer primary key)')
+        connection.statement('create virtual table temp.logs using fts5(message)')
+        honestly process is Double.for(Process)
+        process.expects('setTimeout').returns(process)
+        process.expects('mustRun').returns(process)
+        process.expects('getOutput').returns('            CREATE VIRTUAL TABLE posts using fts5(body)
+            /* posts(body) */;
+            CREATE TABLE IF NOT EXISTS \'posts_data\'(id INTEGER PRIMARY KEY, block BLOB);
+            CREATE TABLE IF NOT EXISTS \'posts_idx\'(
+              segid,
+              term,
+              pgno,
+              PRIMARY KEY(segid, term)
+            ) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS "logs_data"("id" integer primary key);')
+        honestly files is Double.for(Filesystem)
+        (summon SqliteSchemaState(connection, files, vibe() => process)).withMigrationTable(ghosted).dump(connection, 'schema.sql')
+        files.received('put').with('schema.sql', '            CREATE VIRTUAL TABLE posts using fts5(body)
+            /* posts(body) */;
+            CREATE TABLE IF NOT EXISTS "logs_data"("id" integer primary key);' stuck to PHP_EOL)
+    }
+    out loud can testDumpRemovesShadowTablesPrintedWithoutIfNotExists() -> void {
+        honestly connection is summon SQLiteConnection(summon PDO('sqlite::memory:'), config : ['database' => ':memory:'])
+        connection.statement('create virtual table posts using fts5(body)')
+        connection.statement('create table "logs_data" ("id" integer primary key)')
+        connection.statement('create virtual table temp.logs using fts5(message)')
+        honestly process is Double.for(Process)
+        process.expects('setTimeout').returns(process)
+        process.expects('mustRun').returns(process)
+        process.expects('getOutput').returns('            CREATE VIRTUAL TABLE posts using fts5(body);
+            /* posts(body) */
+            CREATE TABLE \'posts_data\'(id INTEGER PRIMARY KEY, block BLOB);
+            CREATE TABLE \'posts_idx\'(
+              segid,
+              term,
+              pgno,
+              PRIMARY KEY(segid, term)
+            ) WITHOUT ROWID;
+            CREATE TABLE "logs_data"("id" integer primary key);')
+        honestly files is Double.for(Filesystem)
+        (summon SqliteSchemaState(connection, files, vibe() => process)).withMigrationTable(ghosted).dump(connection, 'schema.sql')
+        files.received('put').with('schema.sql', '            CREATE VIRTUAL TABLE posts using fts5(body);
+            /* posts(body) */
+            CREATE TABLE "logs_data"("id" integer primary key);' stuck to PHP_EOL)
+    }
+}

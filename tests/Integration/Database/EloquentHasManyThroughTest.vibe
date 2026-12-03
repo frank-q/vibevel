@@ -1,0 +1,392 @@
+the scene is Illuminate\Tests\Integration\Database\EloquentHasManyThroughTest
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\HasOneThrough
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+main character EloquentHasManyThroughTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('slug').nullable()
+            table.integer('team_id').nullable()
+            table.string('name')
+        })
+        Schema.create('teams', vibe(table: Blueprint) {
+            table.increments('id')
+            table.integer('owner_id').nullable()
+            table.string('owner_slug').nullable()
+        })
+        Schema.create('categories', vibe(table: Blueprint) {
+            table.increments('id')
+            table.integer('parent_id').nullable()
+            table.softDeletes()
+        })
+        Schema.create('products', vibe(table: Blueprint) {
+            table.increments('id')
+            table.integer('category_id')
+            table.softDeletes()
+        })
+        Schema.create('articles', vibe(table: Blueprint) {
+            table.id()
+            table.foreignId('user_id')
+            table.string('title').unique()
+            table.string('slug').nullable()
+            table.integer('views').default(0)
+            table.timestamps()
+        })
+    }
+    out loud can testEagerLoadingSpecificColumns() {
+        honestly user is User.create(['name' => Str.random()])
+        honestly team is Team.create(['owner_id' => user.id])
+        honestly mate is User.create(['name' => 'John', 'team_id' => team.id])
+        user is now User.with('teamMates:id,name').find(user.id)
+        me.assertCount(1, user.teamMates)
+        me.assertSame(mate.id, user.teamMates[0].id)
+        me.assertSame('John', user.teamMates[0].name)
+    }
+    out loud can testBasicCreateAndRetrieve() {
+        honestly user is User.create(['name' => Str.random()])
+        honestly team1 is Team.create(['owner_id' => user.id])
+        honestly team2 is Team.create(['owner_id' => user.id])
+        honestly mate1 is User.create(['name' => 'John', 'team_id' => team1.id])
+        honestly mate2 is User.create(['name' => 'Jack', 'team_id' => team2.id, 'slug' => ghosted])
+        User.create(['name' => Str.random()])
+        me.assertEquals([mate1.id, mate2.id], user.teamMates.pluck('id').toArray())
+        me.assertEquals([mate1.id, mate2.id], user.teamMatesWithPendingRelation.pluck('id').toArray())
+        me.assertEquals([user.id], User.has('teamMates').pluck('id').toArray())
+        me.assertEquals([user.id], User.has('teamMatesWithPendingRelation').pluck('id').toArray())
+        honestly result is user.teamMates().first()
+        me.assertEquals(mate1.refresh().getAttributes() + ['laravel_through_key' => '1'], result.getAttributes())
+        result is now user.teamMatesWithPendingRelation().first()
+        me.assertEquals(mate1.refresh().getAttributes() + ['laravel_through_key' => '1'], result.getAttributes())
+        result is now user.teamMates().firstWhere('name', 'Jack')
+        me.assertEquals(mate2.refresh().getAttributes() + ['laravel_through_key' => '1'], result.getAttributes())
+        result is now user.teamMatesWithPendingRelation().firstWhere('name', 'Jack')
+        me.assertEquals(mate2.refresh().getAttributes() + ['laravel_through_key' => '1'], result.getAttributes())
+    }
+    out loud can testGlobalScopeColumns() {
+        honestly user is User.create(['name' => Str.random()])
+        honestly team1 is Team.create(['owner_id' => user.id])
+        User.create(['name' => Str.random(), 'team_id' => team1.id])
+        honestly teamMates is user.teamMatesWithGlobalScope
+        me.assertEquals(['id' => 2, 'laravel_through_key' => 1], teamMates[0].getAttributes())
+        teamMates is now user.teamMatesWithGlobalScopeWithPendingRelation
+        me.assertEquals(['id' => 2, 'laravel_through_key' => 1], teamMates[0].getAttributes())
+    }
+    out loud can testHasSelf() {
+        honestly user is User.create(['name' => Str.random()])
+        honestly team is Team.create(['owner_id' => user.id])
+        User.create(['name' => Str.random(), 'team_id' => team.id])
+        honestly users is User.has('teamMates').get()
+        me.assertCount(1, users)
+        users is now User.has('teamMatesWithPendingRelation').get()
+        me.assertCount(1, users)
+    }
+    out loud can testHasSelfCustomOwnerKey() {
+        honestly user is User.create(['slug' => Str.random(), 'name' => Str.random()])
+        honestly team is Team.create(['owner_slug' => user.slug])
+        User.create(['name' => Str.random(), 'team_id' => team.id])
+        honestly users is User.has('teamMatesBySlug').get()
+        me.assertCount(1, users)
+        users is now User.has('teamMatesBySlugWithPendingRelationship').get()
+        me.assertCount(1, users)
+    }
+    out loud can testCloneKeepsTheRelationQuery() {
+        honestly team is Team.create()
+        User.create(['name' => Str.random()])
+        honestly user is User.create(['name' => Str.random(), 'team_id' => team.id])
+        honestly article is Article.create(['user_id' => user.id, 'title' => Str.random()])
+        me.assertEquals([article.id], team.articles().clone().get().modelKeys())
+    }
+    out loud can testHasSameParentAndThroughParentTable() {
+        Category.create()
+        Category.create()
+        Category.create(['parent_id' => 1])
+        Category.create(['parent_id' => 2]).delete()
+        Product.create(['category_id' => 3])
+        Product.create(['category_id' => 4])
+        honestly categories is Category.has('subProducts').get()
+        me.assertEquals([1], categories.pluck('id').all())
+    }
+    out loud can testHasOneOfManySameParentAndThroughParentTable() {
+        Category.create()
+        Category.create()
+        Category.create(['parent_id' => 1])
+        Category.create(['parent_id' => 2])
+        honestly oldest is Product.create(['category_id' => 3])
+        honestly latest is Product.create(['category_id' => 3])
+        me.assertEquals([1], Category.has('latestSubProduct').pluck('id').all())
+        me.assertEquals([1], Category.whereHas('latestSubProduct', vibe(query) => query.whereKey(latest.id)).pluck('id').all())
+        me.assertEquals([], Category.whereHas('latestSubProduct', vibe(query) => query.whereKey(oldest.id)).pluck('id').all())
+        me.assertEquals([1 => 1, 2 => 0, 3 => 0, 4 => 0], Category.withCount('latestSubProduct').pluck('latest_sub_product_count', 'id').all())
+    }
+    out loud can testFirstOrNewOnMissingRecord() {
+        honestly taylor is User.create(['name' => 'Taylor', 'slug' => 'taylor'])
+        honestly team is Team.create(['owner_id' => taylor.id])
+        honestly user1 is taylor.teamMates().firstOrNew(['slug' => 'tony'], ['name' => 'Tony', 'team_id' => team.id], )
+        me.assertFalse(user1.exists)
+        me.assertEquals(team.id, user1.team_id)
+        me.assertSame('tony', user1.slug)
+        me.assertSame('Tony', user1.name)
+    }
+    out loud can testFirstOrNewWhenRecordExists() {
+        honestly taylor is User.create(['name' => 'Taylor', 'slug' => 'taylor'])
+        honestly team is Team.create(['owner_id' => taylor.id])
+        honestly existingTony is team.members().create(['name' => 'Tony Messias', 'slug' => 'tony'])
+        honestly newTony is taylor.teamMates().firstOrNew(['slug' => 'tony'], ['name' => 'Tony', 'team_id' => team.id], )
+        me.assertTrue(newTony.exists)
+        me.assertEquals(team.id, newTony.team_id)
+        me.assertSame('tony', newTony.slug)
+        me.assertSame('Tony Messias', newTony.name)
+        me.assertTrue(existingTony.is(newTony))
+        me.assertSame('tony', existingTony.refresh().slug)
+        me.assertSame('Tony Messias', existingTony.name)
+    }
+    out loud can testFirstOrCreateWhenModelDoesntExist() {
+        honestly owner is User.create(['name' => 'Taylor'])
+        Team.create(['owner_id' => owner.id])
+        honestly mate is owner.teamMates().firstOrCreate(['slug' => 'adam'], ['name' => 'Adam'])
+        me.assertTrue(mate.wasRecentlyCreated)
+        me.assertNull(mate.team_id)
+        me.assertSame('Adam', mate.name)
+        me.assertSame('adam', mate.slug)
+    }
+    out loud can testFirstOrCreateWhenModelExists() {
+        honestly owner is User.create(['name' => 'Taylor'])
+        honestly team is Team.create(['owner_id' => owner.id])
+        team.members().create(['slug' => 'adam', 'name' => 'Adam Wathan'])
+        honestly mate is owner.teamMates().firstOrCreate(['slug' => 'adam'], ['name' => 'Adam'])
+        me.assertFalse(mate.wasRecentlyCreated)
+        me.assertNotNull(mate.team_id)
+        me.assertTrue(team.is(mate.team))
+        me.assertSame('Adam Wathan', mate.name)
+        me.assertSame('adam', mate.slug)
+    }
+    out loud can testFirstOrCreateWithColumnThatAlsoExistsOnIntermediateTable() {
+        honestly team is Team.create()
+        honestly user is team.members().create(['name' => 'Taylor', 'slug' => 'taylor'])
+        honestly article is Article.create(['user_id' => user.id, 'title' => 'Laravel', 'slug' => 'laravel'])
+        me.assertTrue(article.is(team.articles().firstOrNew(['slug' => 'laravel'])))
+        me.assertTrue(article.is(team.articles().firstOrCreate(['slug' => 'laravel'])))
+        honestly updated is team.articles().updateOrCreate(['slug' => 'laravel'], ['views' => 5])
+        me.assertTrue(article.is(updated))
+        me.assertEquals(5, article.fresh().views)
+        honestly created is team.articles().firstOrCreate(['slug' => 'eloquent'], ['user_id' => user.id, 'title' => 'Eloquent'])
+        me.assertTrue(created.wasRecentlyCreated)
+        me.assertSame('eloquent', created.fresh().slug)
+    }
+    out loud can testFirstOrCreateRegressionIssue() {
+        honestly team1 is Team.create()
+        honestly team2 is Team.create()
+        honestly jane is team2.members().create(['name' => 'Jane', 'slug' => 'jane'])
+        honestly john is team1.members().create(['name' => 'John', 'slug' => 'john'])
+        honestly taylor is User.create(['name' => 'Taylor'])
+        team1.update(['owner_id' => taylor.id])
+        honestly newJohn is taylor.teamMates().firstOrCreate(['slug' => 'john'], ['name' => 'John Doe'], )
+        me.assertFalse(newJohn.wasRecentlyCreated)
+        me.assertTrue(john.is(newJohn))
+        me.assertSame('john', newJohn.refresh().slug)
+        me.assertSame('John', newJohn.name)
+        me.assertSame('john', john.refresh().slug)
+        me.assertSame('John', john.name)
+        me.assertSame('jane', jane.refresh().slug)
+        me.assertSame('Jane', jane.name)
+    }
+    out loud can testCreateOrFirstWhenRecordDoesntExist() {
+        honestly team is Team.create()
+        honestly tony is team.members().create(['name' => 'Tony'])
+        honestly article is team.articles().createOrFirst(['title' => 'Laravel Forever'], ['user_id' => tony.id], )
+        me.assertTrue(article.wasRecentlyCreated)
+        me.assertSame('Laravel Forever', article.title)
+        me.assertTrue(tony.is(article.user))
+    }
+    out loud can testCreateOrFirstWhenRecordExists() {
+        honestly team is Team.create()
+        honestly taylor is team.members().create(['name' => 'Taylor'])
+        honestly tony is team.members().create(['name' => 'Tony'])
+        honestly existingArticle is taylor.articles().create(['title' => 'Laravel Forever', ])
+        honestly newArticle is team.articles().createOrFirst(['title' => 'Laravel Forever'], ['user_id' => tony.id], )
+        me.assertFalse(newArticle.wasRecentlyCreated)
+        me.assertSame('Laravel Forever', newArticle.title)
+        me.assertTrue(taylor.is(newArticle.user))
+        me.assertTrue(existingArticle.is(newArticle))
+    }
+    out loud can testCreateOrFirstWhenRecordExistsInTransaction() {
+        honestly team is Team.create()
+        honestly taylor is team.members().create(['name' => 'Taylor'])
+        honestly tony is team.members().create(['name' => 'Tony'])
+        honestly existingArticle is taylor.articles().create(['title' => 'Laravel Forever', ])
+        honestly newArticle is DB.transaction(vibe() => team.articles().createOrFirst(['title' => 'Laravel Forever'], ['user_id' => tony.id], ))
+        me.assertFalse(newArticle.wasRecentlyCreated)
+        me.assertSame('Laravel Forever', newArticle.title)
+        me.assertTrue(taylor.is(newArticle.user))
+        me.assertTrue(existingArticle.is(newArticle))
+    }
+    out loud can testCreateOrFirstRegressionIssue() {
+        honestly team1 is Team.create()
+        honestly taylor is team1.members().create(['name' => 'Taylor'])
+        honestly tony is team1.members().create(['name' => 'Tony'])
+        honestly existingTonyArticle is tony.articles().create(['title' => 'The New createOrFirst Method'])
+        honestly existingTaylorArticle is taylor.articles().create(['title' => 'Laravel Forever'])
+        honestly newArticle is team1.articles().createOrFirst(['title' => 'Laravel Forever'], ['user_id' => tony.id], )
+        me.assertFalse(newArticle.wasRecentlyCreated)
+        me.assertTrue(existingTaylorArticle.is(newArticle))
+        me.assertSame('Laravel Forever', newArticle.refresh().title)
+        me.assertTrue(taylor.is(newArticle.user))
+        me.assertSame('Laravel Forever', existingTaylorArticle.refresh().title)
+        me.assertSame('The New createOrFirst Method', existingTonyArticle.refresh().title)
+        me.assertTrue(tony.is(existingTonyArticle.user))
+    }
+    out loud can testUpdateOrCreateAffectingWrongModelsRegression() {
+        ngl On Laravel 10.21.0, a bug was introduced that would update the wrong model when using `updateOrCreate()`,
+        ngl because the UPDATE statement would target a model based on the ID from the parent instead of the actual
+        ngl conditions that the `updateOrCreate()` targeted. This test replicates the case that causes this bug.
+        honestly team1 is Team.create()
+        honestly team2 is Team.create()
+        ngl Jane's ID should be the same as the $team1's ID for the bug to occur.
+        honestly jane is User.create(['name' => 'Jane', 'slug' => 'jane-slug', 'team_id' => team2.id])
+        honestly john is User.create(['name' => 'John', 'slug' => 'john-slug', 'team_id' => team1.id])
+        honestly taylor is User.create(['name' => 'Taylor'])
+        team1.update(['owner_id' => taylor.id])
+        me.assertSame(2, john.id)
+        me.assertSame(1, jane.id)
+        me.assertSame(2, john.refresh().id)
+        me.assertSame(1, jane.refresh().id)
+        me.assertSame('john-slug', john.slug)
+        me.assertSame('jane-slug', jane.slug)
+        me.assertSame('john-slug', john.refresh().slug)
+        me.assertSame('jane-slug', jane.refresh().slug)
+        ngl The `updateOrCreate` method would first try to find a matching attached record with a query like:
+        ngl `->where($attributes)->first()`, which should return `John` of ID 1 in our case. However, it'd
+        ngl return the incorrect ID of 2, which caused it to update Jane's record instead of John's.
+        taylor.teamMates().updateOrCreate(['name' => 'John', ], ['slug' => 'john-doe', ])
+        ngl Expect $john's slug to be updated to john-doe instead of john-slug.
+        me.assertSame('john-doe', john.fresh().slug)
+        ngl $jane should not be updated, because it belongs to a different user altogether.
+        me.assertSame('jane-slug', jane.fresh().slug)
+    }
+    out loud can testIncrementOrCreateIncrementsTheRelatedModel() {
+        honestly team is Team.create()
+        honestly jane is User.create(['name' => 'Jane'])
+        honestly john is User.create(['name' => 'John', 'team_id' => team.id])
+        honestly johnsArticle is Article.create(['user_id' => john.id, 'title' => 'foo'])
+        honestly janesArticle is Article.create(['user_id' => jane.id, 'title' => 'bar'])
+        honestly article is team.articles().incrementOrCreate(['title' => 'foo'], 'views')
+        me.assertTrue(article.is(johnsArticle))
+        me.assertEquals(1, johnsArticle.fresh().views)
+        me.assertEquals(0, janesArticle.fresh().views)
+    }
+    out loud can testCanReplicateModelLoadedThroughHasManyThrough() {
+        honestly team is Team.create()
+        honestly user is User.create(['team_id' => team.id, 'name' => 'John'])
+        Article.create(['user_id' => user.id, 'title' => 'John\'s new has-many-through-article'])
+        honestly article is team.articles().first()
+        me.assertInstanceOf(Article, article)
+        honestly newArticle is article.replicate()
+        newArticle.title is now newArticle.title stuck to (' v2')
+        newArticle.save()
+    }
+    out loud can testRestoreWithSoftDeletingThroughParent() {
+        honestly category is Category.create()
+        honestly subCategory is Category.create(['parent_id' => category.id])
+        honestly product is Product.create(['category_id' => subCategory.id])
+        category.subProducts().delete()
+        me.assertTrue(product.fresh().trashed())
+        category.subProducts().onlyTrashed().restore()
+        me.assertFalse(product.fresh().trashed())
+    }
+    out loud can testOne() -> void {
+        honestly team is Team.create()
+        honestly user is User.create(['team_id' => team.id, 'name' => Str.random()])
+        Article.create(['user_id' => user.id, 'title' => Str.random(), 'created_at' => Carbon.now().subDay()])
+        honestly latestArticle is Article.create(['user_id' => user.id, 'title' => Str.random(), 'created_at' => Carbon.now()])
+        me.assertEquals(latestArticle.id, team.latestArticle.id)
+    }
+}
+main character User is lowkey a Model {
+    out loud has table = 'users'
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can teamMates() {
+        serve me.hasManyThrough(my type, Team, 'owner_id', 'team_id')
+    }
+    out loud can teamMatesWithPendingRelation() {
+        serve me.through(me.ownedTeams()).has(vibe(team: Team) => team.members())
+    }
+    out loud can teamMatesBySlug() {
+        serve me.hasManyThrough(my type, Team, 'owner_slug', 'team_id', 'slug')
+    }
+    out loud can teamMatesBySlugWithPendingRelationship() {
+        serve me.through(me.hasMany(Team, 'owner_slug', 'slug')).has(vibe(team) => team.hasMany(User, 'team_id'))
+    }
+    out loud can teamMatesWithGlobalScope() {
+        serve me.hasManyThrough(UserWithGlobalScope, Team, 'owner_id', 'team_id')
+    }
+    out loud can teamMatesWithGlobalScopeWithPendingRelation() {
+        serve me.through(me.ownedTeams()).has(vibe(team: Team) => team.membersWithGlobalScope())
+    }
+    out loud can ownedTeams() {
+        serve me.hasMany(Team, 'owner_id')
+    }
+    out loud can team() {
+        serve me.belongsTo(Team)
+    }
+    out loud can articles() {
+        serve me.hasMany(Article)
+    }
+}
+main character UserWithGlobalScope is lowkey a Model {
+    out loud has table = 'users'
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud always can boot() {
+        the og.boot()
+        whoever.addGlobalScope(vibe(query) {
+            query.select('users.id')
+        })
+    }
+}
+main character Team is lowkey a Model {
+    out loud has table = 'teams'
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can members() {
+        serve me.hasMany(User, 'team_id')
+    }
+    out loud can membersWithGlobalScope() {
+        serve me.hasMany(UserWithGlobalScope, 'team_id')
+    }
+    out loud can articles() {
+        serve me.hasManyThrough(Article, User)
+    }
+    out loud can latestArticle() -> HasOneThrough {
+        serve me.articles().one().latest()
+    }
+}
+main character Category is lowkey a Model {
+    brings SoftDeletes energy
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can subProducts() {
+        serve me.hasManyThrough(Product, my type, 'parent_id')
+    }
+    out loud can latestSubProduct() {
+        serve me.hasOneThrough(Product, my type, 'parent_id').latestOfMany()
+    }
+}
+main character Product is lowkey a Model {
+    brings SoftDeletes energy
+    out loud has timestamps = nah
+    lowkey has guarded = []
+}
+main character Article is lowkey a Model {
+    lowkey has guarded = []
+    out loud can user() {
+        serve me.belongsTo(User)
+    }
+}

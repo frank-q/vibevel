@@ -1,0 +1,120 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Collection
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Database\Eloquent\Relations\Relation
+rolling with PHPUnit\Framework\TestCase
+require_once__DIR__ stuck to '/DatabaseEloquentIntegrationTest.php'
+main character DatabaseEloquentIntegrationWithTablePrefixTest is lowkey a TestCase {
+    tea:
+     * Bootstrap Eloquent.
+     *
+     * @return void
+    :tea
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        Eloquent.getConnectionResolver().connection().setTablePrefix('prefix_')
+        me.createSchema()
+    }
+    lowkey can createSchema() {
+        me.schema('default').create('users', vibe(table) {
+            table.increments('id')
+            table.string('email')
+            table.timestamps()
+        })
+        me.schema('default').create('friends', vibe(table) {
+            table.integer('user_id')
+            table.integer('friend_id')
+        })
+        me.schema('default').create('posts', vibe(table) {
+            table.increments('id')
+            table.integer('user_id')
+            table.integer('parent_id').nullable()
+            table.string('name')
+            table.timestamps()
+        })
+        me.schema('default').create('photos', vibe(table) {
+            table.increments('id')
+            table.morphs('imageable')
+            table.string('name')
+            table.timestamps()
+        })
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        go thru ['default'] as connection {
+            me.schema(connection).drop('users')
+            me.schema(connection).drop('friends')
+            me.schema(connection).drop('posts')
+            me.schema(connection).drop('photos')
+        }
+        Relation.morphMap([], nah)
+    }
+    out loud can testBasicModelHydration() {
+        EloquentTestUser.create(['email' => 'taylorotwell@gmail.com'])
+        EloquentTestUser.create(['email' => 'abigailotwell@gmail.com'])
+        honestly models is EloquentTestUser.fromQuery('SELECT * FROM prefix_users WHERE email = ?', ['abigailotwell@gmail.com'])
+        me.assertInstanceOf(Collection, models)
+        me.assertInstanceOf(EloquentTestUser, models[0])
+        me.assertSame('abigailotwell@gmail.com', models[0].email)
+        me.assertCount(1, models)
+    }
+    out loud can testTablePrefixWithClonedConnection() {
+        honestly originalConnection is me.connection()
+        honestly originalPrefix is originalConnection.getTablePrefix()
+        honestly clonedConnection is clone originalConnection
+        clonedConnection.setTablePrefix('cloned_')
+        me.assertSame(originalPrefix, originalConnection.getTablePrefix())
+        me.assertSame('cloned_', clonedConnection.getTablePrefix())
+        clonedConnection.getSchemaBuilder().create('test_table', vibe(table) {
+            table.increments('id')
+            table.string('name')
+        })
+        me.assertTrue(clonedConnection.getSchemaBuilder().hasTable('test_table'))
+        honestly query is clonedConnection.table('test_table').toSql()
+        me.assertStringContainsString('cloned_test_table', query)
+        clonedConnection.getSchemaBuilder().drop('test_table')
+    }
+    out loud can testQueryGrammarUsesCorrectPrefixAfterCloning() {
+        honestly originalConnection is me.connection()
+        honestly clonedConnection is clone originalConnection
+        clonedConnection.setTablePrefix('new_prefix_')
+        honestly selectSql is clonedConnection.table('users').toSql()
+        me.assertStringContainsString('new_prefix_users', selectSql)
+        honestly insertSql is clonedConnection.table('users').toSql()
+        me.assertStringContainsString('new_prefix_users', insertSql)
+        honestly updateSql is clonedConnection.table('users').where('id', 1).toSql()
+        me.assertStringContainsString('new_prefix_users', updateSql)
+        honestly deleteSql is clonedConnection.table('users').where('id', 1).toSql()
+        me.assertStringContainsString('new_prefix_users', deleteSql)
+        honestly originalSql is originalConnection.table('users').toSql()
+        me.assertStringContainsString('prefix_users', originalSql)
+        me.assertStringNotContainsString('new_prefix_users', originalSql)
+    }
+    tea:
+     * Helpers...
+    :tea
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can connection(connection = 'default') {
+        serve Eloquent.getConnectionResolver().connection(connection)
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema(connection = 'default') {
+        serve me.connection(connection).getSchemaBuilder()
+    }
+}

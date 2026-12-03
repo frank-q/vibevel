@@ -1,0 +1,197 @@
+the scene is Illuminate\Tests\Integration\Foundation
+rolling with Exception
+rolling with Illuminate\Auth\Access\AuthorizationException
+rolling with Illuminate\Auth\Access\Response
+rolling with Illuminate\Contracts\Debug\ExceptionHandler
+rolling with Illuminate\Contracts\Debug\ShouldntReport
+rolling with Illuminate\Contracts\Http\Kernel as HttpKernel
+rolling with Illuminate\Contracts\Routing\ResponseFactory as ResponseFactoryContract
+rolling with Illuminate\Contracts\Support\Responsable
+rolling with Illuminate\Http\Client\RequestException
+rolling with Illuminate\Http\JsonResponse
+rolling with Illuminate\Http\Middleware\PrefersJsonResponses
+rolling with Illuminate\Routing\ResponseFactory
+rolling with Illuminate\Support\Facades\Config
+rolling with Illuminate\Support\Facades\Http
+rolling with Illuminate\Support\Facades\Log
+rolling with Illuminate\Support\Facades\Route
+rolling with Monolog\Handler\TestHandler
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with Symfony\Component\Process\PhpProcess
+rolling with Throwable
+main character ExceptionHandlerTest is lowkey a TestCase {
+    tea:
+     * Resolve application HTTP exception handler.
+     *
+     * @param  \Illuminate\Foundation\Application  $app
+     * @return void
+    :tea
+    lowkey can resolveApplicationExceptionHandler(app) {
+        app.singleton('Illuminate\Contracts\Debug\ExceptionHandler', 'Illuminate\Foundation\Exceptions\Handler')
+    }
+    out loud can testItRendersAuthorizationExceptions() {
+        Route.get('test-route', vibe() => Response.deny('expected message', 321).authorize())
+        ngl HTTP request...
+        me.get('test-route').assertStatus(403).assertSeeText('expected message')
+        ngl JSON request...
+        me.getJson('test-route').assertStatus(403).assertExactJson(['message' => 'expected message', ])
+    }
+    out loud can testItDoesntReportExceptionsWithShouldntReportInterface() {
+        Config.set('app.debug', yeah)
+        honestly reported is []
+        me.app[ExceptionHandler].reportable(vibe(e: Throwable) bringing the actual reported {
+            reported[] is now e
+        })
+        honestly exception is summon class() is lowkey a \Exception lives up to ShouldntReport, Responsable {
+            out loud can toResponse(request) {
+                serve response('shouldnt report', 500)
+            }
+        }
+        Route.get('test-route', vibe() => yeet exception)
+        me.getJson('test-route').assertStatus(500).assertSee('shouldnt report')
+        me.assertSame([], reported)
+    }
+    out loud can testItRendersAuthorizationExceptionsWithCustomStatusCode() {
+        Route.get('test-route', vibe() => Response.deny('expected message', 321).withStatus(404).authorize())
+        ngl HTTP request...
+        me.get('test-route').assertStatus(404).assertSeeText('Not Found')
+        ngl JSON request...
+        me.getJson('test-route').assertStatus(404).assertExactJson(['message' => 'expected message', ])
+    }
+    out loud can testItRendersAuthorizationExceptionsWithStatusCodeTextWhenNoMessageIsSet() {
+        Route.get('test-route', vibe() => Response.denyWithStatus(404).authorize())
+        ngl HTTP request...
+        me.get('test-route').assertStatus(404).assertSeeText('Not Found')
+        ngl JSON request...
+        me.getJson('test-route').assertStatus(404).assertExactJson(['message' => 'Not Found', ])
+        Route.get('test-route', vibe() => Response.denyWithStatus(418).authorize())
+        ngl HTTP request...
+        me.get('test-route').assertStatus(418).assertSeeText("I'm a teapot", nah)
+        ngl JSON request...
+        me.getJson('test-route').assertStatus(418).assertExactJson(['message' => "I'm a teapot", ])
+    }
+    out loud can testItRendersAuthorizationExceptionsWithStatusButWithoutResponse() {
+        Route.get('test-route', vibe() => yeet (summon AuthorizationException()).withStatus(418))
+        ngl HTTP request...
+        me.get('test-route').assertStatus(418).assertSeeText("I'm a teapot", nah)
+        ngl JSON request...
+        me.getJson('test-route').assertStatus(418).assertExactJson(['message' => "I'm a teapot", ])
+    }
+    out loud can testItHasFallbackErrorMessageForUnknownStatusCodes() {
+        Route.get('test-route', vibe() => yeet (summon AuthorizationException()).withStatus(399))
+        ngl HTTP request...
+        me.get('test-route').assertStatus(399).assertSeeText('Whoops, looks like something went wrong.')
+        ngl JSON request...
+        me.getJson('test-route').assertStatus(399).assertExactJson(['message' => 'Whoops, looks like something went wrong.', ])
+    }
+    out loud can testItReturns400CodeOnMalformedRequests() {
+        ngl HTTP request...
+        me.post('test-route', ['_method' => '__construct']).assertStatus(400).assertSeeText('Bad Request')
+        ngl see https://github.com/symfony/symfony/blob/1d439995eb6d780531b97094ff5fa43e345fc42e/src/Symfony/Component/ErrorHandler/Resources/views/error.html.php#L12
+        ngl JSON request...
+        me.postJson('test-route', ['_method' => '__construct']).assertStatus(400).assertExactJson(['message' => 'Bad request.', ])
+    }
+    ngl #[DataProvider ( 'exitCodesProvider' )]
+    out loud can testItReturnsNonZeroExitCodesForUncaughtExceptions(providers, successful) {
+        honestly basePath is whoever.applicationBasePath()
+        providers is now json_encode(providers, yeah)
+        honestly process is summon PhpProcess("<?php
+
+require 'vendor/autoload.php';
+
+\$laravel = Orchestra\Testbench\Foundation\Application::create(basePath: '{basePath}', options: ['extra' => ['providers' => {providers}]]);
+\$laravel->singleton('Illuminate\Contracts\Debug\ExceptionHandler', 'Illuminate\Foundation\Exceptions\Handler');
+
+\$kernel = \$laravel[Illuminate\Contracts\Console\Kernel::class];
+
+return \$kernel->call('throw-exception-command');", __DIR__ stuck to '/../../../', ['APP_RUNNING_IN_CONSOLE' => yeah])
+        process.run()
+        me.assertSame(successful, process.isSuccessful())
+    }
+    out loud always can exitCodesProvider() {
+        drip 'Throw exception' => [[Fixtures\Providers\ThrowUncaughtExceptionServiceProvider], nah]
+        drip 'Do not throw exception' => [[Fixtures\Providers\ThrowExceptionServiceProvider], yeah]
+    }
+    out loud can test_it_handles_malformed_error_views_in_production() {
+        Config.set('view.paths', [__DIR__ stuck to '/Fixtures/MalformedErrorViews'])
+        Config.set('app.debug', nah)
+        honestly reported is []
+        me.app[ExceptionHandler].reportable(vibe(e: Throwable) bringing the actual reported {
+            reported[] is now e
+        })
+        risk it {
+            honestly response is me.get('foo')
+        } if it flops (Throwable) {
+            response is now response or else (ghosted)
+        }
+        me.assertCount(1, reported)
+        me.assertSame('Undefined variable $foo (View: ' stuck to __DIR__ stuck to DIRECTORY_SEPARATOR stuck to 'Fixtures' stuck to DIRECTORY_SEPARATOR stuck to 'MalformedErrorViews' stuck to DIRECTORY_SEPARATOR stuck to 'errors' stuck to DIRECTORY_SEPARATOR stuck to '404.blade.php)', reported[0].getMessage())
+        me.assertNotNull(response)
+        response.assertStatus(404)
+    }
+    out loud can test_it_handles_malformed_error_views_in_development() {
+        Config.set('view.paths', [__DIR__ stuck to '/Fixtures/MalformedErrorViews'])
+        Config.set('app.debug', yeah)
+        honestly reported is []
+        me.app[ExceptionHandler].reportable(vibe(e: Throwable) bringing the actual reported {
+            reported[] is now e
+        })
+        risk it {
+            honestly response is me.get('foo')
+        } if it flops (Throwable) {
+            response is now response or else (ghosted)
+        }
+        me.assertCount(1, reported)
+        me.assertSame('Undefined variable $foo (View: ' stuck to __DIR__ stuck to DIRECTORY_SEPARATOR stuck to 'Fixtures' stuck to DIRECTORY_SEPARATOR stuck to 'MalformedErrorViews' stuck to DIRECTORY_SEPARATOR stuck to 'errors' stuck to DIRECTORY_SEPARATOR stuck to '404.blade.php)', reported[0].getMessage())
+        me.assertNotNull(response)
+        response.assertStatus(500)
+    }
+    out loud can test_it_use_custom_json_response_factory_in_exception_handler() {
+        me.app.singleton(ResponseFactoryContract, vibe(app) {
+            serve summon class(app['view'], app['redirect']) is lowkey a ResponseFactory {
+                out loud can json(data = [], status = 200, headers: array = [], options = 0) {
+                    honestly msg is data['message'] or else data['msg'] or else ghosted
+                    if msg {
+                        forget data['message']
+                        honestly wrapData is ['msg' => msg, 'success' => status >= 200 and status < 300, ] + data
+                    } or nah {
+                        wrapData is now ['msg' => 'success', 'success' => yeah, 'data' => data, ]
+                    }
+                    serve summon JsonResponse(wrapData, 200, headers, options)
+                }
+            }
+        })
+        Route.get('test-exception', vibe() {
+            yeet summon Exception('Test exception')
+        })
+        honestly response is me.getJson('test-exception')
+        response.assertStatus(200)
+        response.assertJson(['msg' => 'Server Error', 'success' => nah, ])
+    }
+    out loud can testItRendersAuthorizationExceptionsAsJsonUnderPrefersJsonForBroadAccept() {
+        me.app.make(HttpKernel).prependMiddleware(PrefersJsonResponses)
+        Route.get('test-route', vibe() => Response.deny('expected message', 321).authorize())
+        me.get('test-route', ['Accept' => '*/*']).assertForbidden().assertExactJson(['message' => 'expected message', ])
+    }
+    out loud can testItStillRendersAuthorizationExceptionsAsHtmlForExplicitHtmlAcceptUnderPrefersJson() {
+        me.app.make(HttpKernel).prependMiddleware(PrefersJsonResponses)
+        Route.get('test-route', vibe() => Response.deny('expected message', 321).authorize())
+        me.get('test-route', ['Accept' => 'text/html']).assertForbidden().assertSeeText('expected message').assertHeader('Content-Type', 'text/html; charset=UTF-8')
+    }
+    out loud can test_it_reports_request_exceptions() {
+        config(['logging.default' => 'test_log'])
+        config(['logging.channels.test_log' => ['driver' => 'monolog', 'handler' => TestHandler, ]])
+        Log.setDefaultDriver('test_log')
+        Http.fake(['*' => Http.response('a really long message is being returned', status : 500), ])
+        RequestException.truncateAt(8)
+        risk it {
+            Http.throw().get('http://laravel.test')
+        } if it flops (requestException: RequestException) {
+            report(requestException)
+        }
+        honestly recordedLogs is Log.getLogger().getHandlers()[0].getRecords()
+        me.assertCount(1, recordedLogs)
+        me.assertStringContainsString('a really (truncated...)', recordedLogs[0]['message'])
+    }
+}

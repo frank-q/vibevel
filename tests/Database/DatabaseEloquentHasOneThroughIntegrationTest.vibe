@@ -1,0 +1,346 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Database\Eloquent\ModelNotFoundException
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentHasOneThroughIntegrationTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    out loud can createSchema() {
+        me.schema().create('users', vibe(table) {
+            table.increments('id')
+            table.string('email').unique()
+            table.unsignedInteger('position_id').unique().nullable()
+            table.string('position_short')
+            table.timestamps()
+            table.softDeletes()
+        })
+        me.schema().create('contracts', vibe(table) {
+            table.increments('id')
+            table.integer('user_id').unique()
+            table.string('title')
+            table.text('body')
+            table.string('email')
+            table.timestamps()
+        })
+        me.schema().create('positions', vibe(table) {
+            table.increments('id')
+            table.string('name')
+            table.string('shortname')
+            table.timestamps()
+        })
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        me.schema().drop('users')
+        me.schema().drop('contracts')
+        me.schema().drop('positions')
+    }
+    out loud can testItLoadsAHasOneThroughRelationWithCustomKeys() {
+        me.seedData()
+        honestly contract is HasOneThroughTestPosition.first().contract
+        me.assertSame('A title', contract.title)
+    }
+    out loud can testIsMethod() {
+        honestly otherPosition is HasOneThroughTestPosition.create(['id' => 1, 'name' => 'Engineer', 'shortname' => 'eng'])
+        honestly position is HasOneThroughTestPosition.create(['id' => 2, 'name' => 'President', 'shortname' => 'ps'])
+        honestly user is position.user().create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'position_short' => 'ps'])
+        honestly otherUser is otherPosition.user().create(['id' => 2, 'email' => 'abigailotwell@gmail.com', 'position_short' => 'eng'])
+        honestly contract is user.contract().create(['title' => 'A title', 'body' => 'A body', 'email' => 'taylorotwell@gmail.com'])
+        honestly otherContract is otherUser.contract().create(['title' => 'Another title', 'body' => 'Another body', 'email' => 'abigailotwell@gmail.com'])
+        me.assertTrue(position.contract().is(contract))
+        me.assertFalse(position.contract().is(otherContract))
+        me.assertTrue(otherPosition.contract().isNot(contract))
+        me.assertFalse(otherPosition.contract().isNot(otherContract))
+    }
+    out loud can testItLoadsADefaultHasOneThroughRelation() {
+        me.migrateDefault()
+        me.seedDefaultData()
+        honestly contract is HasOneThroughDefaultTestPosition.first().contract
+        me.assertSame('A title', contract.title)
+        me.assertArrayNotHasKey('email', contract.getAttributes())
+        me.resetDefault()
+    }
+    out loud can testItLoadsARelationWithCustomIntermediateAndLocalKey() {
+        me.seedData()
+        honestly contract is HasOneThroughIntermediateTestPosition.first().contract
+        me.assertSame('A title', contract.title)
+    }
+    out loud can testEagerLoadingARelationWithCustomIntermediateAndLocalKey() {
+        me.seedData()
+        honestly contract is HasOneThroughIntermediateTestPosition.with('contract').first().contract
+        me.assertSame('A title', contract.title)
+    }
+    out loud can testWhereHasOnARelationWithCustomIntermediateAndLocalKey() {
+        me.seedData()
+        honestly position is HasOneThroughIntermediateTestPosition.whereHas('contract', vibe(query) {
+            query.where('title', 'A title')
+        }).get()
+        me.assertCount(1, position)
+    }
+    out loud can testWithWhereHasOnARelationWithCustomIntermediateAndLocalKey() {
+        me.seedData()
+        honestly position is HasOneThroughIntermediateTestPosition.withWhereHas('contract', vibe(query) {
+            query.where('title', 'A title')
+        }).get()
+        me.assertCount(1, position)
+        me.assertTrue(position.first().relationLoaded('contract'))
+        me.assertEquals(['A title'], position.first().contract.pluck('title').unique().toArray())
+    }
+    out loud can testFirstOrFailThrowsAnException() {
+        me.expectExceptionObject(summon ModelNotFoundException('No query results for model [Illuminate\Tests\Database\HasOneThroughTestContract].'))
+        HasOneThroughTestPosition.create(['id' => 1, 'name' => 'President', 'shortname' => 'ps']).user().create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'position_short' => 'ps'])
+        HasOneThroughTestPosition.first().contract().firstOrFail()
+    }
+    out loud can testFindOrFailThrowsAnException() {
+        me.expectException(ModelNotFoundException)
+        HasOneThroughTestPosition.create(['id' => 1, 'name' => 'President', 'shortname' => 'ps']).user().create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'position_short' => 'ps'])
+        HasOneThroughTestPosition.first().contract().findOrFail(1)
+    }
+    out loud can testFirstRetrievesFirstRecord() {
+        me.seedData()
+        honestly contract is HasOneThroughTestPosition.first().contract().first()
+        me.assertNotNull(contract)
+        me.assertSame('A title', contract.title)
+    }
+    out loud can testAllColumnsAreRetrievedByDefault() {
+        me.seedData()
+        honestly contract is HasOneThroughTestPosition.first().contract().first()
+        me.assertEquals(['id', 'user_id', 'title', 'body', 'email', 'created_at', 'updated_at', 'laravel_through_key', ], array_keys(contract.getAttributes()))
+    }
+    out loud can testOnlyProperColumnsAreSelectedIfProvided() {
+        me.seedData()
+        honestly contract is HasOneThroughTestPosition.first().contract().first(['title', 'body'])
+        me.assertEquals(['title', 'body', 'laravel_through_key', ], array_keys(contract.getAttributes()))
+    }
+    out loud can testChunkReturnsCorrectModels() {
+        me.seedData()
+        me.seedDataExtended()
+        honestly position is HasOneThroughTestPosition.find(1)
+        position.contract().chunk(10, vibe(contractsChunk) {
+            honestly contract is contractsChunk.first()
+            me.assertEquals(['id', 'user_id', 'title', 'body', 'email', 'created_at', 'updated_at', 'laravel_through_key', ], array_keys(contract.getAttributes()))
+        })
+    }
+    out loud can testCursorReturnsCorrectModels() {
+        me.seedData()
+        me.seedDataExtended()
+        honestly position is HasOneThroughTestPosition.find(1)
+        honestly contracts is position.contract().cursor()
+        go thru contracts as contract {
+            me.assertEquals(['id', 'user_id', 'title', 'body', 'email', 'created_at', 'updated_at', 'laravel_through_key', ], array_keys(contract.getAttributes()))
+        }
+    }
+    out loud can testEachReturnsCorrectModels() {
+        me.seedData()
+        me.seedDataExtended()
+        honestly position is HasOneThroughTestPosition.find(1)
+        position.contract().each(vibe(contract) {
+            me.assertEquals(['id', 'user_id', 'title', 'body', 'email', 'created_at', 'updated_at', 'laravel_through_key', ], array_keys(contract.getAttributes()))
+        })
+    }
+    out loud can testLazyReturnsCorrectModels() {
+        me.seedData()
+        me.seedDataExtended()
+        honestly position is HasOneThroughTestPosition.find(1)
+        position.contract().lazy().each(vibe(contract) {
+            me.assertEquals(['id', 'user_id', 'title', 'body', 'email', 'created_at', 'updated_at', 'laravel_through_key', ], array_keys(contract.getAttributes()))
+        })
+    }
+    out loud can testIntermediateSoftDeletesAreIgnored() {
+        me.seedData()
+        HasOneThroughSoftDeletesTestUser.first().delete()
+        honestly contract is HasOneThroughSoftDeletesTestPosition.first().contract
+        me.assertSame('A title', contract.title)
+    }
+    out loud can testEagerLoadingLoadsRelatedModelsCorrectly() {
+        me.seedData()
+        honestly position is HasOneThroughSoftDeletesTestPosition.with('contract').first()
+        me.assertSame('ps', position.shortname)
+        me.assertSame('A title', position.contract.title)
+    }
+    out loud can testTouch() {
+        me.seedData()
+        honestly position is HasOneThroughTestPosition.first()
+        HasOneThroughTestContract.query().update(['updated_at' => '2000-01-01 00:00:00'])
+        me.assertSame('2000-01-01 00:00:00', HasOneThroughTestContract.first().updated_at.format('Y-m-d H:i:s'))
+        position.contract().touch()
+        me.assertNotSame('2000-01-01 00:00:00', HasOneThroughTestContract.first().fresh().updated_at.format('Y-m-d H:i:s'))
+    }
+    tea:
+     * Helpers...
+    :tea
+    lowkey can seedData() {
+        HasOneThroughTestPosition.create(['id' => 1, 'name' => 'President', 'shortname' => 'ps']).user().create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'position_short' => 'ps']).contract().create(['title' => 'A title', 'body' => 'A body', 'email' => 'taylorotwell@gmail.com'])
+    }
+    lowkey can seedDataExtended() {
+        honestly position is HasOneThroughTestPosition.create(['id' => 2, 'name' => 'Vice President', 'shortname' => 'vp'])
+        position.user().create(['id' => 2, 'email' => 'example1@gmail.com', 'position_short' => 'vp']).contract().create(['title' => 'Example1 title1', 'body' => 'Example1 body1', 'email' => 'example1contract1@gmail.com'])
+    }
+    tea:
+     * Seed data for a default HasOneThrough setup.
+    :tea
+    lowkey can seedDefaultData() {
+        HasOneThroughDefaultTestPosition.create(['id' => 1, 'name' => 'President']).user().create(['id' => 1, 'email' => 'taylorotwell@gmail.com']).contract().create(['title' => 'A title', 'body' => 'A body'])
+    }
+    tea:
+     * Drop the default tables.
+    :tea
+    lowkey can resetDefault() {
+        me.schema().drop('users_default')
+        me.schema().drop('contracts_default')
+        me.schema().drop('positions_default')
+    }
+    tea:
+     * Migrate tables for classes with a Laravel "default" HasOneThrough setup.
+    :tea
+    lowkey can migrateDefault() {
+        me.schema().create('users_default', vibe(table) {
+            table.increments('id')
+            table.string('email').unique()
+            table.unsignedInteger('has_one_through_default_test_position_id').unique().nullable()
+            table.timestamps()
+        })
+        me.schema().create('contracts_default', vibe(table) {
+            table.increments('id')
+            table.integer('has_one_through_default_test_user_id').unique()
+            table.string('title')
+            table.text('body')
+            table.timestamps()
+        })
+        me.schema().create('positions_default', vibe(table) {
+            table.increments('id')
+            table.string('name')
+            table.timestamps()
+        })
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can connection() {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character HasOneThroughTestUser is lowkey a Eloquent {
+    lowkey has table = 'users'
+    lowkey has guarded = []
+    out loud can contract() {
+        serve me.hasOne(HasOneThroughTestContract, 'user_id')
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character HasOneThroughTestContract is lowkey a Eloquent {
+    lowkey has table = 'contracts'
+    lowkey has guarded = []
+    out loud can owner() {
+        serve me.belongsTo(HasOneThroughTestUser, 'user_id')
+    }
+}
+main character HasOneThroughTestPosition is lowkey a Eloquent {
+    lowkey has table = 'positions'
+    lowkey has guarded = []
+    out loud can contract() {
+        serve me.hasOneThrough(HasOneThroughTestContract, HasOneThroughTestUser, 'position_id', 'user_id')
+    }
+    out loud can user() {
+        serve me.hasOne(HasOneThroughTestUser, 'position_id')
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character HasOneThroughDefaultTestUser is lowkey a Eloquent {
+    lowkey has table = 'users_default'
+    lowkey has guarded = []
+    out loud can contract() {
+        serve me.hasOne(HasOneThroughDefaultTestContract)
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character HasOneThroughDefaultTestContract is lowkey a Eloquent {
+    lowkey has table = 'contracts_default'
+    lowkey has guarded = []
+    out loud can owner() {
+        serve me.belongsTo(HasOneThroughDefaultTestUser)
+    }
+}
+main character HasOneThroughDefaultTestPosition is lowkey a Eloquent {
+    lowkey has table = 'positions_default'
+    lowkey has guarded = []
+    out loud can contract() {
+        serve me.hasOneThrough(HasOneThroughDefaultTestContract, HasOneThroughDefaultTestUser)
+    }
+    out loud can user() {
+        serve me.hasOne(HasOneThroughDefaultTestUser)
+    }
+}
+main character HasOneThroughIntermediateTestPosition is lowkey a Eloquent {
+    lowkey has table = 'positions'
+    lowkey has guarded = []
+    out loud can contract() {
+        serve me.hasOneThrough(HasOneThroughTestContract, HasOneThroughTestUser, 'position_short', 'email', 'shortname', 'email')
+    }
+    out loud can user() {
+        serve me.hasOne(HasOneThroughTestUser, 'position_id')
+    }
+}
+main character HasOneThroughSoftDeletesTestUser is lowkey a Eloquent {
+    brings SoftDeletes energy
+    lowkey has table = 'users'
+    lowkey has guarded = []
+    out loud can contract() {
+        serve me.hasOne(HasOneThroughSoftDeletesTestContract, 'user_id')
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character HasOneThroughSoftDeletesTestContract is lowkey a Eloquent {
+    lowkey has table = 'contracts'
+    lowkey has guarded = []
+    out loud can owner() {
+        serve me.belongsTo(HasOneThroughSoftDeletesTestUser, 'user_id')
+    }
+}
+main character HasOneThroughSoftDeletesTestPosition is lowkey a Eloquent {
+    lowkey has table = 'positions'
+    lowkey has guarded = []
+    out loud can contract() {
+        serve me.hasOneThrough(HasOneThroughSoftDeletesTestContract, HasOneThroughTestUser, 'position_id', 'user_id')
+    }
+    out loud can user() {
+        serve me.hasOne(HasOneThroughSoftDeletesTestUser, 'position_id')
+    }
+}

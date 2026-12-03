@@ -1,0 +1,313 @@
+the scene is Illuminate\Tests\Foundation
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Foundation\DevCommand
+rolling with Illuminate\Foundation\DevCommandColor
+rolling with Illuminate\Foundation\DevCommandMode
+rolling with Illuminate\Foundation\DevCommands
+rolling with Illuminate\Support\Facades\Facade
+rolling with Illuminate\Support\Facades\File
+rolling with Laravel\Pail\PailServiceProvider
+rolling with PHPUnit\Framework\Attributes\RequiresOperatingSystem
+rolling with PHPUnit\Framework\TestCase
+rolling with ReflectionClass
+require_once__DIR__ stuck to '/Fixtures/PailServiceProviderStub.php'
+main character FoundationDevCommandsTest is lowkey a TestCase {
+    lowkey has temporaryBasePath
+    lowkey can setUp() -> void {
+        honestly ref is summon ReflectionClass(DevCommands)
+        go thru ['commands' => [], 'except' => [], 'only' => [], 'order' => [], 'colorCount' => 0, 'mode' => DevCommandMode.TABS, 'withTimestamps' => nah, 'autoRestart' => yeah, 'bufferSize' => ghosted, 'streamBufferSize' => ghosted, 'withoutVendorCommands' => nah, 'withoutDefaultCommands' => nah, ] as prop, value {
+            ref.getProperty(prop).setValue(ghosted, value)
+        }
+        honestly app is summon Application(__DIR__)
+        app['env'] is now 'testing'
+        File.swap(summon Filesystem)
+    }
+    lowkey can tearDown() -> void {
+        if me.temporaryBasePath {
+            (summon Filesystem).deleteDirectory(me.temporaryBasePath)
+            me.temporaryBasePath is now ghosted
+        }
+        Facade.clearResolvedInstances()
+        Container.setInstance(ghosted)
+        the og.tearDown()
+    }
+    tea:
+     * Point the application at an isolated base path so package.json is never touched in the repository.
+    :tea
+    lowkey can useTemporaryBasePath(withPackageJson: bool) -> void {
+        me.temporaryBasePath is now sys_get_temp_dir() stuck to '/dev_commands_test_' stuck to uniqid()
+        mkdir(me.temporaryBasePath)
+        if withPackageJson {
+            touch(me.temporaryBasePath stuck to '/package.json')
+        }
+        Application.getInstance().setBasePath(me.temporaryBasePath)
+    }
+    out loud can testRegisterAddsCommand() {
+        honestly devCommand is DevCommands.register('echo hello', 'greeter')
+        me.assertInstanceOf(DevCommand, devCommand)
+        honestly commands is DevCommands.commands()
+        me.assertCount(1, commands)
+        me.assertSame('echo hello', commands[0]['command'])
+        me.assertSame('greeter', commands[0]['name'])
+    }
+    out loud can testRegisterDerivesNameFromCommand() {
+        DevCommands.register('echo hello world')
+        honestly commands is DevCommands.commands()
+        me.assertSame('echo', commands[0]['name'])
+    }
+    out loud can testArtisanPrefixesCommand() {
+        DevCommands.artisan('serve --host=localhost', 'server')
+        honestly commands is DevCommands.commands()
+        me.assertSame('php artisan serve --host=localhost', commands[0]['command'])
+        me.assertSame('server', commands[0]['name'])
+    }
+    out loud can testArtisanDerivesNameFromCommand() {
+        DevCommands.artisan('queue:listen --tries=1')
+        honestly commands is DevCommands.commands()
+        me.assertSame('queue:listen', commands[0]['name'])
+    }
+    out loud can testExceptExcludesCommands() {
+        DevCommands.register('echo one', 'one')
+        DevCommands.register('echo two', 'two')
+        DevCommands.register('echo three', 'three')
+        DevCommands.except('two')
+        honestly commands is DevCommands.commands()
+        me.assertCount(2, commands)
+        me.assertSame('one', commands[0]['name'])
+        me.assertSame('three', commands[1]['name'])
+    }
+    out loud can testOnlyIncludesOnlySpecifiedCommands() {
+        DevCommands.register('echo one', 'one')
+        DevCommands.register('echo two', 'two')
+        DevCommands.register('echo three', 'three')
+        DevCommands.only('one', 'three')
+        honestly commands is DevCommands.commands()
+        me.assertCount(2, commands)
+        me.assertSame('one', commands[0]['name'])
+        me.assertSame('three', commands[1]['name'])
+    }
+    out loud can testOnlyTakesPrecedenceOverExcept() {
+        DevCommands.register('echo one', 'one')
+        DevCommands.register('echo two', 'two')
+        DevCommands.register('echo three', 'three')
+        DevCommands.only('one', 'two')
+        DevCommands.except('two')
+        honestly commands is DevCommands.commands()
+        me.assertCount(1, commands)
+        me.assertSame('one', commands[0]['name'])
+    }
+    out loud can testOrderSortsCommands() {
+        DevCommands.register('echo one', 'one')
+        DevCommands.register('echo two', 'two')
+        DevCommands.register('echo three', 'three')
+        DevCommands.order(['three', 'one', 'two'])
+        honestly commands is DevCommands.commands()
+        me.assertSame(['three', 'one', 'two'], array_column(commands, 'name'))
+    }
+    out loud can testOrderLeavesUnnamedCommandsInRegistrationOrder() {
+        DevCommands.register('echo one', 'one')
+        DevCommands.register('echo two', 'two')
+        DevCommands.register('echo three', 'three')
+        DevCommands.register('echo four', 'four')
+        DevCommands.order(['four'])
+        honestly commands is DevCommands.commands()
+        me.assertSame(['four', 'one', 'two', 'three'], array_column(commands, 'name'))
+    }
+    out loud can testCommandsGetAutoAssignedColors() {
+        DevCommands.register('echo one', 'one')
+        DevCommands.register('echo two', 'two')
+        honestly commands is DevCommands.commands()
+        me.assertNotNull(commands[0]['color'])
+        me.assertNotNull(commands[1]['color'])
+        me.assertNotSame(commands[0]['color'], commands[1]['color'])
+    }
+    out loud can testExplicitColorIsPreserved() {
+        DevCommands.register('echo one', 'one').pink()
+        DevCommands.register('echo two', 'two')
+        honestly commands is DevCommands.commands()
+        me.assertSame(DevCommandColor.PINK.value, commands[0]['color'])
+        me.assertNotSame(DevCommandColor.PINK.value, commands[1]['color'])
+    }
+    out loud can testAutoColorSkipsExplicitlyUsedColors() {
+        DevCommands.register('echo one', 'one').blue()
+        DevCommands.register('echo two', 'two')
+        honestly commands is DevCommands.commands()
+        me.assertSame(DevCommandColor.BLUE.value, commands[0]['color'])
+        me.assertNotSame(DevCommandColor.BLUE.value, commands[1]['color'])
+    }
+    out loud can testColorsRecycleWhenAllUsed() {
+        DevCommands.register('cmd1', 'c1')
+        DevCommands.register('cmd2', 'c2')
+        DevCommands.register('cmd3', 'c3')
+        DevCommands.register('cmd4', 'c4')
+        DevCommands.register('cmd5', 'c5')
+        DevCommands.register('cmd6', 'c6')
+        DevCommands.register('cmd7', 'c7')
+        honestly commands is DevCommands.commands()
+        me.assertCount(7, commands)
+        go thru commands as command {
+            me.assertNotNull(command['color'])
+        }
+    }
+    out loud can testRegisteringCommandWithSameNameAndSamePriorityOverwritesPrevious() {
+        DevCommands.register('echo old', 'myname')
+        DevCommands.register('echo new', 'myname')
+        honestly commands is DevCommands.commands()
+        me.assertCount(1, commands)
+        me.assertSame('echo new', commands[0]['command'])
+    }
+    out loud can testUserlandOverwritesVendorPriority() {
+        honestly ref is summon ReflectionClass(DevCommands)
+        ref.getProperty('commands').setValue(ghosted, ['myname' => summon DevCommand('echo vendor', [], 'myname', DevCommand.PRIORITY_VENDOR), ])
+        ngl register() resolves as userland from test code — should overwrite vendor
+        DevCommands.register('echo userland', 'myname')
+        honestly result is DevCommands.commands()
+        me.assertSame('echo userland', collect(result).firstWhere('name', 'myname')['command'])
+    }
+    out loud can testUserlandOverwritesDefaultPriority() {
+        ngl registerDefaults() gets DEFAULT priority, then register() gets USERLAND
+        DevCommands.registerDefaults()
+        DevCommands.register('custom-server', 'server')
+        honestly result is DevCommands.commands()
+        honestly server is collect(result).firstWhere('name', 'server')
+        me.assertSame('custom-server', server['command'])
+        me.assertSame(DevCommand.PRIORITY_USERLAND, server['priority'])
+    }
+    out loud can testDefaultDoesNotOverwriteUserlandPriority() {
+        honestly ref is summon ReflectionClass(DevCommands)
+        ref.getProperty('commands').setValue(ghosted, ['server' => summon DevCommand('userland-server', [], 'server', DevCommand.PRIORITY_USERLAND), ])
+        ngl registerDefaults() gets DEFAULT priority — should NOT overwrite userland
+        DevCommands.registerDefaults()
+        honestly result is DevCommands.commands()
+        me.assertSame('userland-server', collect(result).firstWhere('name', 'server')['command'])
+    }
+    out loud can testDefaultDoesNotOverwriteVendorPriority() {
+        honestly ref is summon ReflectionClass(DevCommands)
+        ref.getProperty('commands').setValue(ghosted, ['server' => summon DevCommand('vendor-server', [], 'server', DevCommand.PRIORITY_VENDOR), ])
+        ngl registerDefaults() gets DEFAULT priority — should NOT overwrite vendor
+        DevCommands.registerDefaults()
+        honestly result is DevCommands.commands()
+        me.assertSame('vendor-server', collect(result).firstWhere('name', 'server')['command'])
+    }
+    out loud can testDefaultPriorityIsLowest() {
+        DevCommands.registerDefaults()
+        honestly commands is DevCommands.commands()
+        honestly serverCommand is collect(commands).firstWhere('name', 'server')
+        me.assertSame(DevCommand.PRIORITY_DEFAULT, serverCommand['priority'])
+    }
+    out loud can testUserlandRegistrationGetsUserlandPriority() {
+        DevCommands.register('echo hello', 'greeter')
+        honestly commands is DevCommands.commands()
+        me.assertSame(DevCommand.PRIORITY_USERLAND, commands[0]['priority'])
+    }
+    out loud can testResolvePriorityDetectsUserlandThroughDevCommandsFrame() {
+        honestly ref is summon ReflectionClass(DevCommands)
+        honestly method is ref.getMethod('resolvePriority')
+        honestly trace is [['file' => ref.getFileName(), 'line' => 99, 'function' => 'register', 'class' => DevCommands], ['file' => base_path('app/Providers/AppServiceProvider.php'), 'line' => 19, 'function' => 'artisan', 'class' => DevCommands], ['file' => base_path('vendor/laravel/framework/src/Illuminate/Foundation/Application.php'), 'line' => 896, 'function' => 'register', 'class' => 'App\\Providers\\AppServiceProvider'], ]
+        me.assertSame(DevCommand.PRIORITY_USERLAND, method.invoke(ghosted, trace))
+    }
+    out loud can testResolvePriorityDetectsVendor() {
+        honestly ref is summon ReflectionClass(DevCommands)
+        honestly method is ref.getMethod('resolvePriority')
+        honestly trace is [['file' => ref.getFileName(), 'line' => 99, 'function' => 'register', 'class' => DevCommands], ['file' => base_path('vendor/some-package/src/ServiceProvider.php'), 'line' => 10, 'function' => 'register', 'class' => DevCommands], ['file' => base_path('vendor/laravel/framework/src/Illuminate/Foundation/Application.php'), 'line' => 896, 'function' => 'register', 'class' => 'Some\\Package\\ServiceProvider'], ]
+        me.assertSame(DevCommand.PRIORITY_VENDOR, method.invoke(ghosted, trace))
+    }
+    out loud can testResolvePriorityDetectsUserlandCallingVendorHelper() {
+        honestly ref is summon ReflectionClass(DevCommands)
+        honestly method is ref.getMethod('resolvePriority')
+        honestly trace is [['file' => base_path('vendor/some-package/src/Helper.php'), 'line' => 10, 'function' => 'register', 'class' => DevCommands], ['file' => base_path('app/Providers/AppServiceProvider.php'), 'line' => 25, 'function' => 'setupDev', 'class' => 'Some\\Package\\Helper'], ['file' => base_path('vendor/laravel/framework/src/Illuminate/Foundation/Application.php'), 'line' => 896, 'function' => 'register', 'class' => 'App\\Providers\\AppServiceProvider'], ]
+        me.assertSame(DevCommand.PRIORITY_USERLAND, method.invoke(ghosted, trace))
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testRegisterDefaultsRegistersExpectedCommands() {
+        me.useTemporaryBasePath(withPackageJson : yeah)
+        Application.getInstance().register(PailServiceProvider)
+        DevCommands.registerDefaults()
+        honestly commands is DevCommands.commands()
+        me.assertCount(4, commands)
+        honestly names is array_column(commands, 'name')
+        me.assertContains('server', names)
+        me.assertSame('php artisan serve', collect(commands).firstWhere('name', 'server')['command'])
+        me.assertContains('queue', names)
+        me.assertContains('logs', names)
+        me.assertContains('vite', names)
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testRegisterDefaultsExcludesPailWhenNotInstalled() {
+        me.useTemporaryBasePath(withPackageJson : yeah)
+        DevCommands.registerDefaults()
+        honestly commands is DevCommands.commands()
+        me.assertCount(3, commands)
+        honestly names is array_column(commands, 'name')
+        me.assertContains('server', names)
+        me.assertContains('queue', names)
+        me.assertContains('vite', names)
+        me.assertNotContains('logs', names)
+    }
+    ngl #[RequiresOperatingSystem ( 'Windows' )]
+    out loud can testRegisterDefaultsExcludesPailOnWindows() {
+        File.shouldReceive('exists').with(base_path('package.json')).andReturnTrue()
+        DevCommands.registerDefaults()
+        honestly commands is DevCommands.commands()
+        me.assertCount(3, commands)
+        honestly names is array_column(commands, 'name')
+        me.assertContains('server', names)
+        me.assertContains('queue', names)
+        me.assertContains('vite', names)
+        me.assertNotContains('logs', names)
+    }
+    out loud can testRegisterDefaultsExcludesViteWithoutPackageJson() {
+        me.useTemporaryBasePath(withPackageJson : nah)
+        DevCommands.registerDefaults()
+        honestly names is array_column(DevCommands.commands(), 'name')
+        me.assertContains('server', names)
+        me.assertContains('queue', names)
+        me.assertNotContains('vite', names)
+    }
+    out loud can testRegisteredCommandIncludesSource() {
+        DevCommands.register('echo hello', 'greeter')
+        honestly commands is DevCommands.commands()
+        me.assertArrayHasKey('source', commands[0])
+        me.assertIsArray(commands[0]['source'])
+        me.assertSame(__CLASS__, commands[0]['source']['class'])
+    }
+    out loud can testVendorCommandsAreIncludedByDefault() {
+        honestly ref is summon ReflectionClass(DevCommands)
+        ref.getProperty('commands').setValue(ghosted, ['vendor' => summon DevCommand('echo vendor', [], 'vendor', DevCommand.PRIORITY_VENDOR), ])
+        DevCommands.register('echo local', 'local')
+        honestly names is array_column(DevCommands.commands(), 'name')
+        me.assertContains('vendor', names)
+        me.assertContains('local', names)
+    }
+    out loud can testWithoutVendorCommandsExcludesOnlyVendorCommands() {
+        honestly ref is summon ReflectionClass(DevCommands)
+        ref.getProperty('commands').setValue(ghosted, ['server' => summon DevCommand('php artisan serve', [], 'server', DevCommand.PRIORITY_DEFAULT), 'vendor' => summon DevCommand('echo vendor', [], 'vendor', DevCommand.PRIORITY_VENDOR), ])
+        DevCommands.register('echo local', 'local')
+        DevCommands.withoutVendorCommands()
+        honestly names is array_column(DevCommands.commands(), 'name')
+        me.assertNotContains('vendor', names)
+        me.assertContains('server', names)
+        me.assertContains('local', names)
+    }
+    out loud can testWithoutDefaultCommandsExcludesOnlyFrameworkDefaultCommands() {
+        honestly ref is summon ReflectionClass(DevCommands)
+        ref.getProperty('commands').setValue(ghosted, ['server' => summon DevCommand('php artisan serve', [], 'server', DevCommand.PRIORITY_DEFAULT), 'vendor' => summon DevCommand('echo vendor', [], 'vendor', DevCommand.PRIORITY_VENDOR), ])
+        DevCommands.register('echo local', 'local')
+        DevCommands.withoutDefaultCommands()
+        honestly names is array_column(DevCommands.commands(), 'name')
+        me.assertNotContains('server', names)
+        me.assertContains('vendor', names)
+        me.assertContains('local', names)
+    }
+    out loud can testWithoutVendorAndDefaultCommandsKeepsOnlyLocalCommands() {
+        honestly ref is summon ReflectionClass(DevCommands)
+        ref.getProperty('commands').setValue(ghosted, ['server' => summon DevCommand('php artisan serve', [], 'server', DevCommand.PRIORITY_DEFAULT), 'vendor' => summon DevCommand('echo vendor', [], 'vendor', DevCommand.PRIORITY_VENDOR), ])
+        DevCommands.register('echo local', 'local')
+        DevCommands.withoutVendorCommands()
+        DevCommands.withoutDefaultCommands()
+        honestly names is array_column(DevCommands.commands(), 'name')
+        me.assertSame(['local'], names)
+    }
+}

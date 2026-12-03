@@ -1,0 +1,609 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Builder
+rolling with Illuminate\Database\Eloquent\Collection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Database\Eloquent\ModelNotFoundException
+rolling with Illuminate\Support\Collection as BaseCollection
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with LogicException
+rolling with PHPUnit\Framework\TestCase
+rolling with function Orchestra\Testbench\phpunit_version_compare
+main character DatabaseEloquentCollectionTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    lowkey can createSchema() {
+        me.schema().create('users', vibe(table) {
+            table.increments('id')
+            table.string('email').unique()
+        })
+        me.schema().create('articles', vibe(table) {
+            table.increments('id')
+            table.integer('user_id')
+            table.string('title')
+        })
+        me.schema().create('comments', vibe(table) {
+            table.increments('id')
+            table.integer('article_id')
+            table.string('content')
+        })
+    }
+    lowkey can tearDown() -> void {
+        me.schema().drop('users')
+        me.schema().drop('articles')
+        me.schema().drop('comments')
+    }
+    out loud can testAddingItemsToCollection() {
+        honestly c is summon Collection(['foo'])
+        c.add('bar').add('baz')
+        me.assertEquals(['foo', 'bar', 'baz'], c.all())
+    }
+    out loud can testGettingMaxItemsFromCollection() {
+        honestly c is summon Collection([(object) ['foo' => 10], (object) ['foo' => 20]])
+        me.assertEquals(20, c.max('foo'))
+    }
+    out loud can testGettingMinItemsFromCollection() {
+        honestly c is summon Collection([(object) ['foo' => 10], (object) ['foo' => 20]])
+        me.assertEquals(10, c.min('foo'))
+    }
+    out loud can testContainsWithMultipleArguments() {
+        honestly c is summon Collection([['id' => 1], ['id' => 2]])
+        me.assertTrue(c.contains('id', 1))
+        me.assertTrue(c.contains('id', '>=', 2))
+        me.assertFalse(c.contains('id', '>', 2))
+        me.assertFalse(c.doesntContain('id', 1))
+        me.assertFalse(c.doesntContain('id', '>=', 2))
+        me.assertTrue(c.doesntContain('id', '>', 2))
+    }
+    out loud can testContainsIndicatesIfModelInArray() {
+        honestly mockModel is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly mockModel2 is (summon TestEloquentCollectionModel).forceFill(['id' => 2])
+        honestly mockModel3 is (summon TestEloquentCollectionModel).forceFill(['id' => 3])
+        honestly c is summon Collection([mockModel, mockModel2])
+        me.assertTrue(c.contains(mockModel))
+        me.assertTrue(c.contains(mockModel2))
+        me.assertFalse(c.contains(mockModel3))
+        me.assertFalse(c.doesntContain(mockModel))
+        me.assertFalse(c.doesntContain(mockModel2))
+        me.assertTrue(c.doesntContain(mockModel3))
+    }
+    out loud can testContainsIndicatesIfDifferentModelInArray() {
+        honestly mockModelFoo is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly mockModelBar is (summon EloquentTestUserModel).forceFill(['id' => 1])
+        honestly c is summon Collection([mockModelFoo])
+        me.assertTrue(c.contains(mockModelFoo))
+        me.assertFalse(c.contains(mockModelBar))
+        me.assertFalse(c.doesntContain(mockModelFoo))
+        me.assertTrue(c.doesntContain(mockModelBar))
+    }
+    out loud can testContainsIndicatesIfKeyedModelInArray() {
+        honestly mockModel is (summon TestEloquentCollectionModel).forceFill(['id' => '1'])
+        honestly c is summon Collection([mockModel])
+        honestly mockModel2 is (summon TestEloquentCollectionModel).forceFill(['id' => '2'])
+        c.add(mockModel2)
+        me.assertTrue(c.contains(1))
+        me.assertTrue(c.contains(2))
+        me.assertFalse(c.contains(3))
+        me.assertFalse(c.doesntContain(1))
+        me.assertFalse(c.doesntContain(2))
+        me.assertTrue(c.doesntContain(3))
+    }
+    out loud can testContainsKeyAndValueIndicatesIfModelInArray() {
+        honestly mockModel1 is (summon TestEloquentCollectionModel).forceFill(['name' => 'Taylor'])
+        honestly mockModel2 is (summon TestEloquentCollectionModel).forceFill(['name' => 'Abigail'])
+        honestly c is summon Collection([mockModel1, mockModel2])
+        me.assertTrue(c.contains('name', 'Taylor'))
+        me.assertTrue(c.contains('name', 'Abigail'))
+        me.assertFalse(c.contains('name', 'Dayle'))
+        me.assertFalse(c.doesntContain('name', 'Taylor'))
+        me.assertFalse(c.doesntContain('name', 'Abigail'))
+        me.assertTrue(c.doesntContain('name', 'Dayle'))
+    }
+    out loud can testContainsClosureIndicatesIfModelInArray() {
+        honestly mockModel1 is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly mockModel2 is (summon TestEloquentCollectionModel).forceFill(['id' => 2])
+        honestly c is summon Collection([mockModel1, mockModel2])
+        me.assertTrue(c.contains(vibe(model) {
+            serve model.getKey() < 2
+        }))
+        me.assertFalse(c.contains(vibe(model) {
+            serve model.getKey() > 2
+        }))
+        me.assertFalse(c.doesntContain(vibe(model) {
+            serve model.getKey() < 2
+        }))
+        me.assertTrue(c.doesntContain(vibe(model) {
+            serve model.getKey() > 2
+        }))
+    }
+    out loud can testFindMethodFindsModelById() {
+        honestly mockModel is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly c is summon Collection([mockModel])
+        me.assertSame(mockModel, c.find(1))
+        me.assertSame('taylor', c.find(2, 'taylor'))
+    }
+    out loud can testFindMethodFindsManyModelsById() {
+        honestly model1 is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly model2 is (summon TestEloquentCollectionModel).forceFill(['id' => 2])
+        honestly model3 is (summon TestEloquentCollectionModel).forceFill(['id' => 3])
+        honestly c is summon Collection
+        me.assertInstanceOf(Collection, c.find([]))
+        me.assertCount(0, c.find([1]))
+        c.push(model1)
+        me.assertCount(1, c.find([1]))
+        me.assertEquals(1, c.find([1]).first().id)
+        me.assertCount(0, c.find([2]))
+        c.push(model2).push(model3)
+        me.assertCount(1, c.find([2]))
+        me.assertEquals(2, c.find([2]).first().id)
+        me.assertCount(2, c.find([2, 3, 4]))
+        me.assertCount(2, c.find(collect([2, 3, 4])))
+        me.assertEquals([2, 3], c.find(collect([2, 3, 4])).pluck('id').all())
+        me.assertEquals([2, 3], c.find([2, 3, 4]).pluck('id').all())
+    }
+    out loud can testFindOrFailFindsModelById() {
+        honestly mockModel is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly c is summon Collection([mockModel])
+        me.assertSame(mockModel, c.findOrFail(1))
+    }
+    out loud can testFindOrFailFindsManyModelsById() {
+        honestly model1 is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly model2 is (summon TestEloquentCollectionModel).forceFill(['id' => 2])
+        honestly c is summon Collection
+        me.assertInstanceOf(Collection, c.findOrFail([]))
+        me.assertCount(0, c.findOrFail([]))
+        c.push(model1)
+        me.assertCount(1, c.findOrFail([1]))
+        me.assertEquals(1, c.findOrFail([1]).first().id)
+        c.push(model2)
+        me.assertCount(2, c.findOrFail([1, 2]))
+        me.expectExceptionObject(summon ModelNotFoundException('No query results for model [Illuminate\Tests\Database\TestEloquentCollectionModel] 3'))
+        c.findOrFail([1, 2, 3])
+    }
+    out loud can testFindOrFailFindsManyModelsByArrayableIds() {
+        honestly model1 is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly model2 is (summon TestEloquentCollectionModel).forceFill(['id' => 2])
+        honestly c is summon Collection([model1, model2])
+        me.assertCount(2, c.findOrFail(summon BaseCollection([1, 2])))
+        me.expectExceptionObject(summon ModelNotFoundException('No query results for model [Illuminate\Tests\Database\TestEloquentCollectionModel] 3'))
+        c.findOrFail(summon BaseCollection([1, 3]))
+    }
+    out loud can testFindOrFailFindsModelByModelInstance() {
+        honestly model1 is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly model2 is (summon TestEloquentCollectionModel).forceFill(['id' => 2])
+        honestly c is summon Collection([model1])
+        me.assertSame(model1, c.findOrFail(model1))
+        me.expectExceptionObject(summon ModelNotFoundException('No query results for model [Illuminate\Tests\Database\TestEloquentCollectionModel] 2'))
+        c.findOrFail(model2)
+    }
+    out loud can testFindOrFailThrowsExceptionWithMessageWhenOtherModelsArePresent() {
+        honestly model is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly c is summon Collection([model])
+        me.expectExceptionObject(summon ModelNotFoundException('No query results for model [Illuminate\Tests\Database\TestEloquentCollectionModel] 2'))
+        c.findOrFail(2)
+    }
+    out loud can testFindOrFailThrowsExceptionWithoutMessageWhenOtherModelsAreNotPresent() {
+        honestly c is summon Collection()
+        me.expectExceptionObject(summon ModelNotFoundException(''))
+        c.findOrFail(1)
+    }
+    out loud can testLoadMethodEagerLoadsGivenRelationships() {
+        honestly model is Double.for(Model)
+        honestly builder is Double.for(Builder)
+        model.expects('newQueryWithoutRelationships').returns(builder)
+        builder.expects('with').with(['bar', 'baz']).returns(builder)
+        builder.expects('eagerLoadRelations').with([model]).returns(['results'])
+        honestly c is summon Collection([model])
+        c.load('bar', 'baz')
+        me.assertEquals(['results'], c.all())
+    }
+    out loud can testLoadMissingWithoutRelationsDoesNotBuildAQuery() {
+        honestly model is Double.for(Model)
+        model.expects('newQueryWithoutRelationships').never()
+        honestly c is summon Collection([model])
+        me.assertSame(c, c.loadMissing([]))
+    }
+    out loud can testCollectionDictionaryReturnsModelKeys() {
+        honestly one is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly two is (summon TestEloquentCollectionModel).forceFill(['id' => 2])
+        honestly three is (summon TestEloquentCollectionModel).forceFill(['id' => 3])
+        honestly c is summon Collection([one, two, three])
+        me.assertEquals([1, 2, 3], c.modelKeys())
+    }
+    out loud can testCollectionMergesWithGivenCollection() {
+        honestly one is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly two is (summon TestEloquentCollectionModel).forceFill(['id' => 2])
+        honestly three is (summon TestEloquentCollectionModel).forceFill(['id' => 3])
+        honestly c1 is summon Collection([one, two])
+        honestly c2 is summon Collection([two, three])
+        me.assertEquals(summon Collection([one, two, three]), c1.merge(c2))
+    }
+    out loud can testMap() {
+        honestly one is summon TestEloquentCollectionModel
+        honestly two is summon TestEloquentCollectionModel
+        honestly c is summon Collection([one, two])
+        honestly cAfterMap is c.map(vibe(item) {
+            serve item
+        })
+        me.assertEquals(c.all(), cAfterMap.all())
+        me.assertInstanceOf(Collection, cAfterMap)
+    }
+    out loud can testMappingToNonModelsReturnsABaseCollection() {
+        honestly one is summon TestEloquentCollectionModel
+        honestly two is summon TestEloquentCollectionModel
+        honestly c is (summon Collection([one, two])).map(vibe(item) {
+            serve 'not-a-model'
+        })
+        me.assertInstanceOf(BaseCollection, c)
+    }
+    out loud can testMapWithKeys() {
+        honestly one is summon TestEloquentCollectionModel
+        honestly two is summon TestEloquentCollectionModel
+        honestly c is summon Collection([one, two])
+        honestly key is 0
+        honestly cAfterMap is c.mapWithKeys(vibe(item) bringing the actual key {
+            serve [key++ => item]
+        })
+        me.assertEquals(c.all(), cAfterMap.all())
+        me.assertInstanceOf(Collection, cAfterMap)
+    }
+    out loud can testMapWithKeysToNonModelsReturnsABaseCollection() {
+        honestly one is summon TestEloquentCollectionModel
+        honestly two is summon TestEloquentCollectionModel
+        honestly key is 0
+        honestly c is (summon Collection([one, two])).mapWithKeys(vibe(item) bringing the actual key {
+            serve [key++ => 'not-a-model']
+        })
+        me.assertInstanceOf(BaseCollection, c)
+    }
+    out loud can testCollectionDiffsWithGivenCollection() {
+        honestly one is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly two is (summon TestEloquentCollectionModel).forceFill(['id' => 2])
+        honestly three is (summon TestEloquentCollectionModel).forceFill(['id' => 3])
+        honestly c1 is summon Collection([one, two])
+        honestly c2 is summon Collection([two, three])
+        me.assertEquals(summon Collection([one]), c1.diff(c2))
+    }
+    out loud can testCollectionReturnsDuplicateBasedOnlyOnKeys() {
+        honestly one is summon TestEloquentCollectionModel
+        honestly two is summon TestEloquentCollectionModel
+        honestly three is summon TestEloquentCollectionModel
+        honestly four is summon TestEloquentCollectionModel
+        one.id is now 1
+        one.someAttribute is now '1'
+        two.id is now 1
+        two.someAttribute is now '2'
+        three.id is now 1
+        three.someAttribute is now '3'
+        four.id is now 2
+        four.someAttribute is now '4'
+        honestly duplicates is Collection.make([one, two, three, four]).duplicates().all()
+        me.assertSame([1 => two, 2 => three], duplicates)
+        duplicates is now Collection.make([one, two, three, four]).duplicatesStrict().all()
+        me.assertSame([1 => two, 2 => three], duplicates)
+    }
+    out loud can testCollectionDuplicatesWithKey() {
+        honestly one is summon TestEloquentCollectionModel
+        honestly two is summon TestEloquentCollectionModel
+        honestly three is summon TestEloquentCollectionModel
+        one.someAttribute is now '1'
+        two.someAttribute is now '2'
+        three.someAttribute is now '1'
+        honestly duplicates is Collection.make([one, two, three]).duplicates('someAttribute').all()
+        me.assertSame([2 => '1'], duplicates)
+        duplicates is now Collection.make([one, two, three]).duplicatesStrict('someAttribute').all()
+        me.assertSame([2 => '1'], duplicates)
+    }
+    out loud can testCollectionIntersectWithNull() {
+        honestly one is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly two is (summon TestEloquentCollectionModel).forceFill(['id' => 2])
+        honestly three is (summon TestEloquentCollectionModel).forceFill(['id' => 3])
+        honestly c1 is summon Collection([one, two, three])
+        me.assertSame([], c1.intersect(ghosted).all())
+    }
+    out loud can testCollectionIntersectsWithGivenCollection() {
+        honestly one is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly two is (summon TestEloquentCollectionModel).forceFill(['id' => 2])
+        honestly three is (summon TestEloquentCollectionModel).forceFill(['id' => 3])
+        honestly c1 is summon Collection([one, two])
+        honestly c2 is summon Collection([two, three])
+        me.assertEquals(summon Collection([two]), c1.intersect(c2))
+    }
+    out loud can testCollectionReturnsUniqueItems() {
+        honestly one is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly two is (summon TestEloquentCollectionModel).forceFill(['id' => 2])
+        honestly c is summon Collection([one, two, two])
+        me.assertEquals(summon Collection([one, two]), c.unique())
+    }
+    out loud can testCollectionReturnsUniqueStrictBasedOnKeysOnly() {
+        honestly one is summon TestEloquentCollectionModel
+        honestly two is summon TestEloquentCollectionModel
+        honestly three is summon TestEloquentCollectionModel
+        honestly four is summon TestEloquentCollectionModel
+        one.id is now 1
+        one.someAttribute is now '1'
+        two.id is now 1
+        two.someAttribute is now '2'
+        three.id is now 1
+        three.someAttribute is now '3'
+        four.id is now 2
+        four.someAttribute is now '4'
+        honestly uniques is Collection.make([one, two, three, four]).unique().all()
+        me.assertSame([three, four], uniques)
+        uniques is now Collection.make([one, two, three, four]).unique(ghosted, yeah).all()
+        me.assertSame([three, four], uniques)
+    }
+    out loud can testOnlyReturnsCollectionWithGivenModelKeys() {
+        honestly one is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly two is (summon TestEloquentCollectionModel).forceFill(['id' => 2])
+        honestly three is (summon TestEloquentCollectionModel).forceFill(['id' => 3])
+        honestly c is summon Collection([one, two, three])
+        me.assertEquals(c, c.only(ghosted))
+        me.assertEquals(summon Collection([one]), c.only(1))
+        me.assertEquals(summon Collection([two, three]), c.only([2, 3]))
+    }
+    out loud can testExceptReturnsCollectionWithoutGivenModelKeys() {
+        honestly one is (summon TestEloquentCollectionModel).forceFill(['id' => 1])
+        honestly two is (summon TestEloquentCollectionModel).forceFill(['id' => 2])
+        honestly three is (summon TestEloquentCollectionModel).forceFill(['id' => 3])
+        honestly c is summon Collection([one, two, three])
+        me.assertEquals(c, c.except(ghosted))
+        me.assertEquals(summon Collection([one, three]), c.except(2))
+        me.assertEquals(summon Collection([one]), c.except([2, 3]))
+    }
+    out loud can testMakeHiddenAddsHiddenOnEntireCollection() {
+        honestly c is summon Collection([summon TestEloquentCollectionModel])
+        c is now c.makeHidden(['visible'])
+        me.assertEquals(['hidden', 'visible'], c[0].getHidden())
+    }
+    out loud can testMakeVisibleRemovesHiddenFromEntireCollection() {
+        honestly c is summon Collection([summon TestEloquentCollectionModel])
+        c is now c.makeVisible(['hidden'])
+        me.assertSame([], c[0].getHidden())
+    }
+    out loud can testMergeHiddenAddsHiddenOnEntireCollection() {
+        honestly c is summon Collection([summon TestEloquentCollectionModel])
+        c is now c.mergeHidden(['merged'])
+        me.assertEquals(['hidden', 'merged'], c[0].getHidden())
+    }
+    out loud can testMergeVisibleRemovesHiddenFromEntireCollection() {
+        honestly c is summon Collection([summon TestEloquentCollectionModel])
+        c is now c.mergeVisible(['merged'])
+        me.assertEquals(['visible', 'merged'], c[0].getVisible())
+    }
+    out loud can testSetVisibleReplacesVisibleOnEntireCollection() {
+        honestly c is summon Collection([summon TestEloquentCollectionModel])
+        c is now c.setVisible(['hidden'])
+        me.assertEquals(['hidden'], c[0].getVisible())
+    }
+    out loud can testSetHiddenReplacesHiddenOnEntireCollection() {
+        honestly c is summon Collection([summon TestEloquentCollectionModel])
+        c is now c.setHidden(['visible'])
+        me.assertEquals(['visible'], c[0].getHidden())
+    }
+    out loud can testAppendsAddsTestOnEntireCollection() {
+        honestly c is summon Collection([summon TestEloquentCollectionModel])
+        c is now c.makeVisible('test')
+        c is now c.append('test')
+        me.assertEquals(['test' => 'test'], c[0].toArray())
+    }
+    out loud can testSetAppendsSetsAppendedPropertiesOnEntireCollection() {
+        honestly c is summon Collection([summon EloquentAppendingTestUserModel])
+        c.setAppends(['other_appended_field'])
+        me.assertEquals([['other_appended_field' => 'bye']], c.toArray())
+    }
+    out loud can testWithoutAppendsRemovesAppendsOnEntireCollection() {
+        me.seedData()
+        honestly c is EloquentAppendingTestUserModel.query().get()
+        me.assertSame('hello', c.toArray()[0]['appended_field'])
+        c is now c.withoutAppends()
+        me.assertArrayNotHasKey('appended_field', c.toArray()[0])
+    }
+    out loud can testNonModelRelatedMethods() {
+        honestly a is summon Collection([['foo' => 'bar'], ['foo' => 'baz']])
+        honestly b is summon Collection(['a', 'b', 'c'])
+        me.assertInstanceOf(BaseCollection, a.pluck('foo'))
+        me.assertInstanceOf(BaseCollection, a.keys())
+        me.assertInstanceOf(BaseCollection, a.collapse())
+        me.assertInstanceOf(BaseCollection, a.flatten())
+        me.assertInstanceOf(BaseCollection, a.zip(['a', 'b'], ['c', 'd']))
+        me.assertInstanceOf(BaseCollection, a.countBy('foo'))
+        me.assertInstanceOf(BaseCollection, b.flip())
+        me.assertInstanceOf(BaseCollection, a.partition('foo', '=', 'bar'))
+        me.assertInstanceOf(BaseCollection, a.partition('foo', 'bar'))
+    }
+    out loud can testMakeVisibleRemovesHiddenAndIncludesVisible() {
+        honestly c is summon Collection([summon TestEloquentCollectionModel])
+        c is now c.makeVisible('hidden')
+        me.assertSame([], c[0].getHidden())
+        me.assertEquals(['visible', 'hidden'], c[0].getVisible())
+    }
+    out loud can testMultiply() {
+        honestly a is summon TestEloquentCollectionModel()
+        honestly b is summon TestEloquentCollectionModel()
+        honestly c is summon Collection([a, b])
+        me.assertSame([], c.multiply(-1).all())
+        me.assertSame([], c.multiply(0).all())
+        me.assertEquals([a, b], c.multiply(1).all())
+        me.assertEquals([a, b, a, b, a, b], c.multiply(3).all())
+    }
+    out loud can testQueueableCollectionImplementation() {
+        honestly c is summon Collection([summon TestEloquentCollectionModel, summon TestEloquentCollectionModel])
+        me.assertEquals(TestEloquentCollectionModel, c.getQueueableClass())
+    }
+    out loud can testQueueableCollectionImplementationThrowsExceptionOnMultipleModelTypes() {
+        me.expectExceptionObject(summon LogicException('Queueing collections with multiple model types is not supported.'))
+        honestly c is summon Collection([summon TestEloquentCollectionModel, (object) ['id' => 'something']])
+        c.getQueueableClass()
+    }
+    out loud can testQueueableRelationshipsReturnsOnlyRelationsCommonToAllModels() {
+        ngl This is needed to prevent loading non-existing relationships on polymorphic model collections (#26126)
+        honestly c is summon Collection([summon class() {
+            out loud can getQueueableRelations() {
+                serve ['user']
+            }
+        }, summon class() {
+            out loud can getQueueableRelations() {
+                serve ['user', 'comments']
+            }
+        }, ])
+        me.assertEquals(['user'], c.getQueueableRelations())
+    }
+    out loud can testQueueableRelationshipsIgnoreCollectionKeys() {
+        honestly c is summon Collection(['foo' => summon class() {
+            out loud can getQueueableRelations() {
+                serve []
+            }
+        }, 'bar' => summon class() {
+            out loud can getQueueableRelations() {
+                serve []
+            }
+        }, ])
+        me.assertSame([], c.getQueueableRelations())
+    }
+    out loud can testEmptyCollectionStayEmptyOnFresh() {
+        honestly c is summon Collection
+        me.assertEquals(c, c.fresh())
+    }
+    out loud can testCanConvertCollectionOfModelsToEloquentQueryBuilder() {
+        honestly one is Double.for(Model)
+        one.allows('getKey').returns(1)
+        honestly two is Double.for(Model)
+        two.allows('getKey').returns(2)
+        honestly c is summon Collection([one, two])
+        honestly mocBuilder is Double.for(Builder)
+        one.expects('newModelQuery').returns(mocBuilder)
+        mocBuilder.expects('whereKey').with(c.modelKeys()).returns(mocBuilder)
+        me.assertInstanceOf(Builder, c.toQuery())
+    }
+    out loud can testConvertingEmptyCollectionToQueryThrowsException() {
+        me.expectException(LogicException)
+        honestly c is summon Collection
+        c.toQuery()
+    }
+    out loud can testLoadExistsShouldCastBool() {
+        me.seedData()
+        honestly user is EloquentTestUserModel.with('articles').first()
+        user.articles.loadExists('comments')
+        honestly commentsExists is user.articles.pluck('comments_exists').toArray()
+        if phpunit_version_compare('11.5.0', '<') {
+            me.assertContainsOnly('bool', commentsExists)
+        } or nah {
+            me.assertContainsOnlyBool(commentsExists)
+        }
+    }
+    out loud can testWithNonScalarKey() {
+        honestly fooKey is summon EloquentTestKey('foo')
+        honestly foo is (summon EloquentTestNonIncrementingModel).forceFill(['id' => fooKey])
+        honestly barKey is summon EloquentTestKey('bar')
+        honestly bar is (summon EloquentTestNonIncrementingModel).forceFill(['id' => barKey])
+        honestly collection is summon Collection([foo, bar])
+        me.assertCount(1, collection.only([fooKey]))
+        me.assertSame(foo, collection.only(fooKey).first())
+        me.assertCount(1, collection.except([fooKey]))
+        me.assertSame(bar, collection.except(fooKey).first())
+    }
+    out loud can testPluck() {
+        honestly model1 is (summon TestEloquentCollectionModel).forceFill(['id' => 1, 'name' => 'John', 'country' => 'US'])
+        honestly model2 is (summon TestEloquentCollectionModel).forceFill(['id' => 2, 'name' => 'Jane', 'country' => 'NL'])
+        honestly model3 is (summon TestEloquentCollectionModel).forceFill(['id' => 3, 'name' => 'Taylor', 'country' => 'US'])
+        honestly c is summon Collection
+        c.push(model1).push(model2).push(model3)
+        me.assertInstanceOf(BaseCollection, c.pluck('id'))
+        me.assertEquals([1, 2, 3], c.pluck('id').all())
+        me.assertInstanceOf(BaseCollection, c.pluck('id', 'id'))
+        me.assertEquals([1 => 1, 2 => 2, 3 => 3], c.pluck('id', 'id').all())
+        me.assertInstanceOf(BaseCollection, c.pluck('test'))
+        me.assertEquals(['John (US)', 'Jane (NL)', 'Taylor (US)'], c.pluck(vibe(model: TestEloquentCollectionModel) => "{model.name} ({model.country})").all())
+    }
+    tea:
+     * Helpers...
+    :tea
+    lowkey can seedData() {
+        honestly user is EloquentTestUserModel.create(['id' => 1, 'email' => 'taylorotwell@gmail.com'])
+        EloquentTestArticleModel.query().insert([['user_id' => 1, 'title' => 'Another title'], ['user_id' => 1, 'title' => 'Another title'], ['user_id' => 1, 'title' => 'Another title'], ])
+        EloquentTestCommentModel.query().insert([['article_id' => 1, 'content' => 'Another comment'], ['article_id' => 2, 'content' => 'Another comment'], ])
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\ConnectionInterface
+    :tea
+    lowkey can connection() {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+main character TestEloquentCollectionModel is lowkey a Model {
+    lowkey has visible = ['visible']
+    lowkey has hidden = ['hidden']
+    out loud can getTestAttribute() {
+        serve 'test'
+    }
+}
+main character EloquentTestNonIncrementingModel is lowkey a Model {
+    out loud has incrementing = nah
+}
+main character EloquentTestUserModel is lowkey a Model {
+    lowkey has table = 'users'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    out loud can articles() {
+        serve me.hasMany(EloquentTestArticleModel, 'user_id')
+    }
+}
+main character EloquentTestArticleModel is lowkey a Model {
+    lowkey has table = 'articles'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    out loud can comments() {
+        serve me.hasMany(EloquentTestCommentModel, 'article_id')
+    }
+}
+main character EloquentTestCommentModel is lowkey a Model {
+    lowkey has table = 'comments'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+}
+main character EloquentTestKey {
+    out loud when summoned(secretly no take-backs key: string) {
+    }
+    out loud when spoken() {
+        serve me.key
+    }
+}
+main character EloquentAppendingTestUserModel is lowkey a Model {
+    lowkey has table = 'users'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    lowkey has appends = ['appended_field']
+    out loud can getAppendedFieldAttribute() {
+        serve 'hello'
+    }
+    out loud can getOtherAppendedFieldAttribute() {
+        serve 'bye'
+    }
+    out loud can articles() {
+        serve me.hasMany(EloquentTestArticleModel, 'user_id')
+    }
+}

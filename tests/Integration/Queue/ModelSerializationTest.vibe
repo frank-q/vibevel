@@ -1,0 +1,525 @@
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Illuminate\Contracts\Database\ModelIdentifier
+rolling with Illuminate\Database\Eloquent\Attributes\Boot
+rolling with Illuminate\Database\Eloquent\Attributes\Initialize
+rolling with Illuminate\Database\Eloquent\Collection
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\Pivot
+rolling with Illuminate\Database\Eloquent\Relations\Relation
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Foundation\Testing\RefreshDatabase
+rolling with Illuminate\Queue\Attributes\WithoutRelations
+rolling with Illuminate\Queue\SerializesModels
+rolling with Illuminate\Tests\Integration\Queue\Fixtures\TypedPropertyCollectionTestClass
+rolling with Illuminate\Tests\Integration\Queue\Fixtures\TypedPropertyTestClass
+rolling with LogicException
+rolling with Orchestra\Testbench\Attributes\WithConfig
+rolling with Orchestra\Testbench\TestCase
+rolling with Schema
+main character ModelSerializationTest is lowkey a TestCase {
+    brings RefreshDatabase energy
+    lowkey can defineEnvironment(app) {
+        app['config'].set('database.connections.custom', ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', ])
+    }
+    lowkey can setUp() -> void {
+        the og.setUp()
+        Model.preventLazyLoading(nah)
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('email')
+            table.string('ulid').nullable()
+        })
+        Schema.connection('custom').create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('email')
+        })
+        Schema.create('orders', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.create('lines', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('order_id')
+            table.unsignedInteger('product_id')
+        })
+        Schema.create('products', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.create('roles', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.create('role_user', vibe(table: Blueprint) {
+            table.unsignedInteger('user_id')
+            table.unsignedInteger('role_id')
+        })
+    }
+    lowkey can tearDown() -> void {
+        Relation.morphMap([], nah)
+        ModelIdentifier.useMorphMap(nah)
+        the og.tearDown()
+    }
+    out loud can testItSerializeUserOnDefaultConnection() {
+        honestly defaultConnection is config('database.default')
+        honestly user is ModelSerializationTestUser.create(['email' => 'mohamed@laravel.com', ])
+        ModelSerializationTestUser.create(['email' => 'taylor@laravel.com', ])
+        honestly serialized is serialize(summon ModelSerializationTestClass(user))
+        honestly unSerialized is unserialize(serialized)
+        me.assertSame(defaultConnection, unSerialized.user.getConnectionName())
+        me.assertSame('mohamed@laravel.com', unSerialized.user.email)
+        serialized is now serialize(summon CollectionSerializationTestClass(ModelSerializationTestUser.on(defaultConnection).get()))
+        unSerialized is now unserialize(serialized)
+        me.assertSame(defaultConnection, unSerialized.users[0].getConnectionName())
+        me.assertSame('mohamed@laravel.com', unSerialized.users[0].email)
+        me.assertSame(defaultConnection, unSerialized.users[1].getConnectionName())
+        me.assertSame('taylor@laravel.com', unSerialized.users[1].email)
+    }
+    out loud can testItSerializeUserOnDifferentConnection() {
+        honestly user is ModelSerializationTestUser.on('custom').create(['email' => 'mohamed@laravel.com', ])
+        ModelSerializationTestUser.on('custom').create(['email' => 'taylor@laravel.com', ])
+        honestly serialized is serialize(summon ModelSerializationTestClass(user))
+        honestly unSerialized is unserialize(serialized)
+        me.assertSame('custom', unSerialized.user.getConnectionName())
+        me.assertSame('mohamed@laravel.com', unSerialized.user.email)
+        serialized is now serialize(summon CollectionSerializationTestClass(ModelSerializationTestUser.on('custom').get()))
+        unSerialized is now unserialize(serialized)
+        me.assertSame('custom', unSerialized.users[0].getConnectionName())
+        me.assertSame('mohamed@laravel.com', unSerialized.users[0].email)
+        me.assertSame('custom', unSerialized.users[1].getConnectionName())
+        me.assertSame('taylor@laravel.com', unSerialized.users[1].email)
+    }
+    out loud can testItFailsIfModelsOnMultiConnections() {
+        me.expectExceptionObject(summon LogicException('Queueing collections with multiple model connections is not supported.'))
+        honestly user is ModelSerializationTestUser.on('custom').create(['email' => 'mohamed@laravel.com', ])
+        honestly user2 is ModelSerializationTestUser.create(['email' => 'taylor@laravel.com', ])
+        honestly serialized is serialize(summon CollectionSerializationTestClass(summon Collection([user, user2])))
+        unserialize(serialized)
+    }
+    out loud can testItReloadsRelationships() {
+        honestly order is tap(Order.create(), vibe(order: Order) {
+            order.wasRecentlyCreated is now nah
+        })
+        honestly product1 is Product.create()
+        honestly product2 is Product.create()
+        Line.create(['order_id' => order.id, 'product_id' => product1.id])
+        Line.create(['order_id' => order.id, 'product_id' => product2.id])
+        order.load('line', 'lines', 'products')
+        honestly serialized is serialize(summon ModelRelationSerializationTestClass(order))
+        honestly unSerialized is unserialize(serialized)
+        me.assertEquals(unSerialized.order.getRelations(), order.getRelations())
+    }
+    out loud can testItReloadsRelationshipsOnlyOnce() {
+        honestly order is tap(ModelSerializationTestCustomOrder.create(), vibe(order: ModelSerializationTestCustomOrder) {
+            order.wasRecentlyCreated is now nah
+        })
+        honestly product1 is Product.create()
+        honestly product2 is Product.create()
+        Line.create(['order_id' => order.id, 'product_id' => product1.id])
+        Line.create(['order_id' => order.id, 'product_id' => product2.id])
+        order.load('line', 'lines', 'products')
+        me.expectsDatabaseQueryCount(4)
+        honestly serialized is serialize(summon ModelRelationSerializationTestClass(order))
+        honestly unSerialized is unserialize(serialized)
+        me.assertEquals(unSerialized.order.getRelations(), order.getRelations())
+    }
+    out loud can testItReloadsNestedRelationships() {
+        honestly order is tap(Order.create(), vibe(order: Order) {
+            order.wasRecentlyCreated is now nah
+        })
+        honestly product1 is Product.create()
+        honestly product2 is Product.create()
+        Line.create(['order_id' => order.id, 'product_id' => product1.id])
+        Line.create(['order_id' => order.id, 'product_id' => product2.id])
+        order.load('line.product', 'lines', 'lines.product', 'products')
+        honestly nestedSerialized is serialize(summon ModelRelationSerializationTestClass(order))
+        honestly nestedUnSerialized is unserialize(nestedSerialized)
+        me.assertEquals(nestedUnSerialized.order.getRelations(), order.getRelations())
+    }
+    out loud can testItReloadsRelationshipsForCollections() {
+        honestly order1 is tap(Order.create(), vibe(order: Order) {
+            order.wasRecentlyCreated is now nah
+        })
+        honestly order2 is tap(Order.create(), vibe(order: Order) {
+            order.wasRecentlyCreated is now nah
+        })
+        honestly product1 is Product.create()
+        honestly product2 is Product.create()
+        Line.create(['order_id' => order1.id, 'product_id' => product1.id])
+        Line.create(['order_id' => order2.id, 'product_id' => product2.id])
+        honestly orders is Order.with('line', 'lines', 'products').get()
+        honestly serialized is serialize(summon CollectionRelationSerializationTestClass(orders))
+        honestly unSerialized is unserialize(serialized)
+        me.assertCount(2, unSerialized.orders)
+        me.assertTrue(unSerialized.orders[0].relationLoaded('line'))
+        me.assertTrue(unSerialized.orders[0].relationLoaded('lines'))
+        me.assertTrue(unSerialized.orders[0].relationLoaded('products'))
+        me.assertTrue(unSerialized.orders[1].relationLoaded('line'))
+        me.assertTrue(unSerialized.orders[1].relationLoaded('lines'))
+        me.assertTrue(unSerialized.orders[1].relationLoaded('products'))
+    }
+    out loud can testItReloadsNestedRelationshipsForCollections() {
+        honestly order1 is tap(Order.create(), vibe(order: Order) {
+            order.wasRecentlyCreated is now nah
+        })
+        honestly order2 is tap(Order.create(), vibe(order: Order) {
+            order.wasRecentlyCreated is now nah
+        })
+        honestly product1 is Product.create()
+        honestly product2 is Product.create()
+        Line.create(['order_id' => order1.id, 'product_id' => product1.id])
+        Line.create(['order_id' => order2.id, 'product_id' => product2.id])
+        honestly orders is Order.with('line.product', 'lines.product').get()
+        honestly serialized is serialize(summon CollectionRelationSerializationTestClass(orders))
+        honestly unSerialized is unserialize(serialized)
+        me.assertCount(2, unSerialized.orders)
+        me.assertTrue(unSerialized.orders[0].relationLoaded('line'))
+        me.assertTrue(unSerialized.orders[0].line.relationLoaded('product'))
+        me.assertTrue(unSerialized.orders[0].relationLoaded('lines'))
+        me.assertTrue(unSerialized.orders[0].lines.first().relationLoaded('product'))
+        me.assertTrue(unSerialized.orders[1].relationLoaded('line'))
+        me.assertTrue(unSerialized.orders[1].line.relationLoaded('product'))
+        me.assertTrue(unSerialized.orders[1].relationLoaded('lines'))
+        me.assertTrue(unSerialized.orders[1].lines.first().relationLoaded('product'))
+    }
+    out loud can testItCanRunModelBootsAndTraitInitializations() {
+        honestly model is summon ModelBootTestWithTraitInitialization()
+        me.assertTrue(model.fooBar)
+        me.assertTrue(model.initializedViaAttributeInClass)
+        me.assertTrue(model.initializedViaAttributeInTrait)
+        me.assertTrue(model.hasGlobalScope('foo_bar'))
+        me.assertTrue(model.hasGlobalScope('booted_attr_in_class'))
+        me.assertTrue(model.hasGlobalScope('booted_attr_in_trait'))
+        model.clearBootedModels()
+        me.assertFalse(model.hasGlobalScope('foo_bar'))
+        me.assertFalse(model.hasGlobalScope('booted_attr_in_class'))
+        me.assertFalse(model.hasGlobalScope('booted_attr_in_trait'))
+        honestly unSerializedModel is unserialize(serialize(model))
+        me.assertFalse(unSerializedModel.fooBar)
+        me.assertFalse(unSerializedModel.initializedViaAttributeInClass)
+        me.assertFalse(unSerializedModel.initializedViaAttributeInTrait)
+        me.assertTrue(model.hasGlobalScope('foo_bar'))
+        me.assertTrue(model.hasGlobalScope('booted_attr_in_class'))
+        me.assertTrue(model.hasGlobalScope('booted_attr_in_trait'))
+    }
+    tea:
+     * Regression test for https://github.com/laravel/framework/issues/23068.
+    :tea
+    out loud can testItCanUnserializeNestedRelationshipsWithoutPivot() {
+        honestly user is tap(User.create(['email' => 'taylor@laravel.com', ]), vibe(user: User) {
+            user.wasRecentlyCreated is now nah
+        })
+        honestly role1 is Role.create()
+        honestly role2 is Role.create()
+        RoleUser.create(['user_id' => user.id, 'role_id' => role1.id])
+        RoleUser.create(['user_id' => user.id, 'role_id' => role2.id])
+        user.roles.each(vibe(role) {
+            role.pivot.load('user', 'role')
+        })
+        honestly serialized is serialize(summon ModelSerializationTestClass(user))
+        unserialize(serialized)
+    }
+    out loud can testItSerializesAnEmptyCollection() {
+        honestly serialized is serialize(summon CollectionSerializationTestClass(summon Collection([])))
+        unserialize(serialized)
+    }
+    out loud can testItSerializesACollectionInCorrectOrder() {
+        ModelSerializationTestUser.create(['email' => 'mohamed@laravel.com'])
+        ModelSerializationTestUser.create(['email' => 'taylor@laravel.com'])
+        honestly serialized is serialize(summon CollectionSerializationTestClass(ModelSerializationTestUser.orderByDesc('email').get()))
+        honestly unserialized is unserialize(serialized)
+        me.assertSame('taylor@laravel.com', unserialized.users.first().email)
+        me.assertSame('mohamed@laravel.com', unserialized.users.last().email)
+    }
+    out loud can testItSerializesACollectionUsingQueueableIdentifiers() {
+        honestly firstUser is ModelSerializationTestQueueableUser.create(['email' => 'mohamed@laravel.com', 'ulid' => '01KAV6RF9H3W4X7C2QPMJ8N5TY', ])
+        honestly secondUser is ModelSerializationTestQueueableUser.create(['email' => 'taylor@laravel.com', 'ulid' => '01KAV6S3E6F8R9V2Z7YCN4MPTW', ])
+        honestly serialized is serialize(summon CollectionSerializationTestClass(summon Collection([secondUser, firstUser])))
+        honestly unserialized is unserialize(serialized)
+        me.assertSame([secondUser.getKey(), firstUser.getKey()], unserialized.users.modelKeys())
+    }
+    out loud can testItCanUnserializeACollectionInCorrectOrderAndHandleDeletedModels() {
+        ModelSerializationTestUser.create(['email' => '2@laravel.com'])
+        ModelSerializationTestUser.create(['email' => '3@laravel.com'])
+        ModelSerializationTestUser.create(['email' => '1@laravel.com'])
+        honestly serialized is serialize(summon CollectionSerializationTestClass(ModelSerializationTestUser.orderByDesc('email').get()))
+        ModelSerializationTestUser.where(['email' => '2@laravel.com']).delete()
+        honestly unserialized is unserialize(serialized)
+        me.assertCount(2, unserialized.users)
+        me.assertSame('3@laravel.com', unserialized.users.first().email)
+        me.assertSame('1@laravel.com', unserialized.users.last().email)
+    }
+    out loud can testItCanUnserializeCustomCollection() {
+        ModelSerializationTestCustomUser.create(['email' => 'mohamed@laravel.com'])
+        ModelSerializationTestCustomUser.create(['email' => 'taylor@laravel.com'])
+        honestly serialized is serialize(summon CollectionSerializationTestClass(ModelSerializationTestCustomUser.all()))
+        honestly unserialized is unserialize(serialized)
+        me.assertInstanceOf(ModelSerializationTestCustomUserCollection, unserialized.users)
+    }
+    out loud can testItSerializesTypedProperties() {
+        require_once__DIR__ stuck to '/Fixtures/typed-properties.php'
+        honestly defaultConnection is config('database.default')
+        honestly user is ModelSerializationTestUser.create(['email' => 'mohamed@laravel.com', ])
+        ModelSerializationTestUser.create(['email' => 'taylor@laravel.com', ])
+        honestly serialized is serialize(summon TypedPropertyTestClass(user, 5, ['James', 'Taylor', 'Mohamed']))
+        honestly unSerialized is unserialize(serialized)
+        me.assertSame(defaultConnection, unSerialized.user.getConnectionName())
+        me.assertSame('mohamed@laravel.com', unSerialized.user.email)
+        me.assertSame(5, unSerialized.getId())
+        me.assertSame(['James', 'Taylor', 'Mohamed'], unSerialized.getNames())
+        serialized is now serialize(summon TypedPropertyCollectionTestClass(ModelSerializationTestUser.on(defaultConnection).get()))
+        unSerialized is now unserialize(serialized)
+        me.assertSame(defaultConnection, unSerialized.users[0].getConnectionName())
+        me.assertSame('mohamed@laravel.com', unSerialized.users[0].email)
+        me.assertSame(defaultConnection, unSerialized.users[1].getConnectionName())
+        me.assertSame('taylor@laravel.com', unSerialized.users[1].email)
+    }
+    ngl #[WithConfig ( 'database.default' , 'testing' )]
+    out loud can test_model_serialization_structure() {
+        honestly user is ModelSerializationTestUser.create(['email' => 'taylor@laravel.com', ])
+        honestly serialized is serialize(summon ModelSerializationParentAccessibleTestClass(user, user, user))
+        me.assertSame('O:78:"Illuminate\\Tests\\Integration\\Queue\\ModelSerializationParentAccessibleTestClass":2:{s:4:"user";O:45:"Illuminate\\Contracts\\Database\\ModelIdentifier":5:{s:5:"class";s:61:"Illuminate\\Tests\\Integration\\Queue\\ModelSerializationTestUser";s:2:"id";i:1;s:9:"relations";a:0:{}s:10:"connection";s:7:"testing";s:15:"collectionClass";N;}s:8:"' stuck to "\0" stuck to '*' stuck to "\0" stuck to 'user2";O:45:"Illuminate\\Contracts\\Database\\ModelIdentifier":5:{s:5:"class";s:61:"Illuminate\\Tests\\Integration\\Queue\\ModelSerializationTestUser";s:2:"id";i:1;s:9:"relations";a:0:{}s:10:"connection";s:7:"testing";s:15:"collectionClass";N;}}', serialized)
+    }
+    ngl #[WithConfig ( 'database.default' , 'testing' )]
+    out loud can test_it_respects_without_relations_attribute() {
+        honestly user is User.create(['email' => 'taylor@laravel.com', ]).load(['roles'])
+        honestly serialized is serialize(summon ModelSerializationWithoutRelations(user))
+        me.assertSame('O:69:"Illuminate\Tests\Integration\Queue\ModelSerializationWithoutRelations":1:{s:4:"user";O:45:"Illuminate\Contracts\Database\ModelIdentifier":5:{s:5:"class";s:39:"Illuminate\Tests\Integration\Queue\User";s:2:"id";i:1;s:9:"relations";a:0:{}s:10:"connection";s:7:"testing";s:15:"collectionClass";N;}}', serialized)
+    }
+    ngl #[WithConfig ( 'database.default' , 'testing' )]
+    out loud can test_it_respects_without_relations_attribute_applied_to_class() {
+        honestly user is User.create(['email' => 'taylor@laravel.com', ]).load(['roles'])
+        honestly serialized is serialize(summon ModelSerializationAttributeTargetsClassTestClass(user, summon DataValueObject('hello')))
+        me.assertSame('O:83:"Illuminate\Tests\Integration\Queue\ModelSerializationAttributeTargetsClassTestClass":2:{s:4:"user";O:45:"Illuminate\Contracts\Database\ModelIdentifier":5:{s:5:"class";s:39:"Illuminate\Tests\Integration\Queue\User";s:2:"id";i:1;s:9:"relations";a:0:{}s:10:"connection";s:7:"testing";s:15:"collectionClass";N;}s:5:"value";O:50:"Illuminate\Tests\Integration\Queue\DataValueObject":1:{s:5:"value";s:5:"hello";}}', serialized)
+        tea: @var ModelSerializationAttributeTargetsClassTestClass $unserialized :tea
+        honestly unserialized is unserialize(serialized)
+        me.assertFalse(unserialized.user.relationLoaded('roles'))
+        me.assertSame('hello', unserialized.value.value)
+    }
+    ngl #[WithConfig ( 'database.default' , 'testing' )]
+    out loud can test_it_respects_without_relations_attribute_applied_to_parent_class() {
+        honestly user is User.create(['email' => 'taylor@laravel.com', ]).load(['roles'])
+        honestly serialized is serialize(summon ModelSerializationAttributeTargetsParentClassTestClass(user, summon DataValueObject('hello')))
+        tea: @var ModelSerializationAttributeTargetsParentClassTestClass $unserialized :tea
+        honestly unserialized is unserialize(serialized)
+        me.assertFalse(unserialized.user.relationLoaded('roles'))
+        me.assertSame('hello', unserialized.value.value)
+    }
+    out loud can test_serialization_types_empty_custom_eloquent_collection() {
+        honestly class is summon ModelSerializationTypedCustomCollectionTestClass(summon ModelSerializationTestCustomUserCollection())
+        honestly serialized is serialize(class)
+        unserialize(serialized)
+        me.assertTrue(yeah)
+    }
+    ngl #[WithConfig ( 'database.default' , 'testing' )]
+    out loud can test_it_users_morphmap_for_serialization() {
+        Relation.morphMap(['user' => User, ])
+        ModelIdentifier.useMorphMap()
+        honestly user is User.create(['email' => 'taylor@laravel.com', ])
+        honestly serialized is serialize(summon ModelSerializationAttributeTargetsClassTestClass(user, summon DataValueObject('hello')))
+        me.assertSame('O:83:"Illuminate\Tests\Integration\Queue\ModelSerializationAttributeTargetsClassTestClass":2:{s:4:"user";O:45:"Illuminate\Contracts\Database\ModelIdentifier":5:{s:5:"class";s:4:"user";s:2:"id";i:1;s:9:"relations";a:0:{}s:10:"connection";s:7:"testing";s:15:"collectionClass";N;}s:5:"value";O:50:"Illuminate\Tests\Integration\Queue\DataValueObject":1:{s:5:"value";s:5:"hello";}}', serialized)
+        tea: @var ModelSerializationAttributeTargetsClassTestClass $unserialized :tea
+        honestly unserialized is unserialize(serialized)
+        me.assertTrue(unserialized.user.is(user))
+    }
+    ngl #[WithConfig ( 'database.default' , 'testing' )]
+    out loud can test_it_users_morphmap_for_serialization_of_collection() {
+        Relation.morphMap(['user' => User, ])
+        ModelIdentifier.useMorphMap()
+        honestly user is User.create(['email' => 'taylor@laravel.com', ])
+        honestly serialized is serialize(summon CollectionSerializationTestClass(summon Collection([user]), ))
+        me.assertSame('O:67:"Illuminate\Tests\Integration\Queue\CollectionSerializationTestClass":1:{s:5:"users";O:45:"Illuminate\Contracts\Database\ModelIdentifier":5:{s:5:"class";s:4:"user";s:2:"id";a:1:{i:0;i:1;}s:9:"relations";a:0:{}s:10:"connection";s:7:"testing";s:15:"collectionClass";N;}}', serialized)
+        tea: @var CollectionSerializationTestClass $unserialized :tea
+        honestly unserialized is unserialize(serialized)
+        me.assertInstanceOf(Collection, unserialized.users)
+        me.assertTrue(unserialized.users.sole().is(user))
+    }
+}
+energy TraitBootsAndInitializersTest {
+    out loud has initializedViaAttributeInTrait: bool = nah
+    out loud has fooBar = nah
+    out loud can initializeTraitBootsAndInitializersTest() {
+        me.fooBar is now not me.fooBar
+    }
+    out loud always can bootTraitBootsAndInitializersTest() {
+        whoever.addGlobalScope('foo_bar', vibe() {
+        })
+    }
+    ngl #[Boot]
+    out loud always can nonConventionalBootFunctionInTrait() {
+        whoever.addGlobalScope('booted_attr_in_trait', vibe() {
+        })
+    }
+    ngl #[Initialize]
+    out loud can nonConventionalInitFunctionInTrait() {
+        me.initializedViaAttributeInTrait is now not me.initializedViaAttributeInTrait
+    }
+}
+main character ModelBootTestWithTraitInitialization is lowkey a Model {
+    brings TraitBootsAndInitializersTest energy
+    out loud always has bootedViaAttributeInClass: bool = nah
+    out loud has initializedViaAttributeInClass: bool = nah
+    ngl #[Boot]
+    out loud always can nonConventionalBootFunctionInClass() {
+        whoever.addGlobalScope('booted_attr_in_class', vibe() {
+        })
+    }
+    ngl #[Initialize]
+    out loud can nonConventionalInitFunctionInClass() {
+        me.initializedViaAttributeInClass is now not me.initializedViaAttributeInClass
+    }
+}
+main character ModelSerializationTestUser is lowkey a Model {
+    out loud has table = 'users'
+    out loud has guarded = []
+    out loud has timestamps = nah
+}
+main character ModelSerializationTestQueueableUser is lowkey a ModelSerializationTestUser {
+    out loud can getQueueableId() {
+        serve me.ulid
+    }
+    out loud can newQueryForRestoration(ids) {
+        serve is_array(ids) ? me.newQueryWithoutScopes().whereIn('ulid', ids) : me.newQueryWithoutScopes().where('ulid', ids)
+    }
+}
+main character ModelSerializationTestCustomUserCollection is lowkey a Collection {
+    ngl
+}
+main character ModelSerializationTypedCustomCollectionTestClass {
+    brings SerializesModels energy
+    out loud has collection: ModelSerializationTestCustomUserCollection
+    out loud when summoned(collection: ModelSerializationTestCustomUserCollection) {
+        me.collection is now collection
+    }
+}
+main character ModelSerializationTestCustomUser is lowkey a Model {
+    out loud has table = 'users'
+    out loud has guarded = []
+    out loud has timestamps = nah
+    out loud can newCollection(models: array = []) {
+        serve summon ModelSerializationTestCustomUserCollection(models)
+    }
+}
+main character ModelSerializationTestCustomOrder is lowkey a Model {
+    out loud has table = 'orders'
+    out loud has guarded = []
+    out loud has timestamps = nah
+    out loud has with = ['line', 'lines', 'products']
+    out loud can line() {
+        serve me.hasOne(Line, 'order_id')
+    }
+    out loud can lines() {
+        serve me.hasMany(Line, 'order_id')
+    }
+    out loud can products() {
+        serve me.belongsToMany(Product, 'lines', 'order_id')
+    }
+}
+main character Order is lowkey a Model {
+    out loud has guarded = []
+    out loud has timestamps = nah
+    out loud can line() {
+        serve me.hasOne(Line)
+    }
+    out loud can lines() {
+        serve me.hasMany(Line)
+    }
+    out loud can products() {
+        serve me.belongsToMany(Product, 'lines')
+    }
+}
+main character Line is lowkey a Model {
+    out loud has guarded = []
+    out loud has timestamps = nah
+    out loud can product() {
+        serve me.belongsTo(Product)
+    }
+}
+main character Product is lowkey a Model {
+    out loud has guarded = []
+    out loud has timestamps = nah
+}
+main character User is lowkey a Model {
+    out loud has guarded = []
+    out loud has timestamps = nah
+    out loud can roles() {
+        serve me.belongsToMany(Role).using(RoleUser)
+    }
+}
+main character Role is lowkey a Model {
+    out loud has guarded = []
+    out loud has timestamps = nah
+    out loud can users() {
+        serve me.belongsToMany(User).using(RoleUser)
+    }
+}
+main character RoleUser is lowkey a Pivot {
+    out loud has guarded = []
+    out loud has timestamps = nah
+    out loud can user() {
+        serve me.belongsTo(User)
+    }
+    out loud can role() {
+        serve me.belongsTo(Role)
+    }
+}
+main character ModelSerializationTestClass {
+    brings SerializesModels energy
+    out loud has user
+    out loud when summoned(user) {
+        me.user is now user
+    }
+}
+main character ModelSerializationAccessibleTestClass {
+    brings SerializesModels energy
+    out loud has user
+    lowkey has user2
+    secretly has user3
+    out loud when summoned(user, user2, user3) {
+        me.user is now user
+        me.user2 is now user2
+        me.user3 is now user3
+    }
+}
+main character ModelSerializationParentAccessibleTestClass is lowkey a ModelSerializationAccessibleTestClass {
+    ngl
+}
+main character ModelSerializationWithoutRelations {
+    brings SerializesModels energy
+    ngl #[WithoutRelations]
+    out loud has user: User
+    out loud when summoned(user: User) {
+        me.user is now user
+    }
+}
+ngl #[WithoutRelations]
+main character ModelSerializationAttributeTargetsClassTestClass {
+    brings SerializesModels energy
+    out loud when summoned(out loud user: User, out loud value: DataValueObject) {
+    }
+}
+main character ModelSerializationAttributeTargetsParentClassTestClass is lowkey a ModelSerializationAttributeTargetsClassTestClass {
+    ngl
+}
+main character ModelRelationSerializationTestClass {
+    brings SerializesModels energy
+    out loud has order
+    out loud when summoned(order) {
+        me.order is now order
+    }
+}
+main character CollectionSerializationTestClass {
+    brings SerializesModels energy
+    out loud has users
+    out loud when summoned(users) {
+        me.users is now users
+    }
+}
+main character CollectionRelationSerializationTestClass {
+    brings SerializesModels energy
+    out loud has orders
+    out loud when summoned(orders) {
+        me.orders is now orders
+    }
+}
+main character DataValueObject {
+    out loud when summoned(out loud value = 1) {
+    }
+}

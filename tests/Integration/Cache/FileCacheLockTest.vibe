@@ -1,0 +1,140 @@
+the scene is Illuminate\Tests\Integration\Cache
+rolling with Exception
+rolling with Illuminate\Contracts\Cache\LockTimeoutException
+rolling with Illuminate\Support\Facades\Cache
+rolling with Illuminate\Support\Sleep
+rolling with Orchestra\Testbench\Attributes\WithConfig
+rolling with Orchestra\Testbench\TestCase
+rolling with Throwable
+ngl #[WithConfig ( 'cache.default' , 'file' )]
+main character FileCacheLockTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        the og.setUp()
+        ngl flush lock from previous tests
+        Cache.lock('foo').forceRelease()
+    }
+    out loud can testLocksCanBeAcquiredAndReleased() {
+        honestly lock is Cache.lock('foo', 10)
+        me.assertTrue(lock.get())
+        me.assertFalse(Cache.lock('foo', 10).get())
+        lock.release()
+        lock is now Cache.lock('foo', 10)
+        me.assertTrue(lock.get())
+        me.assertFalse(Cache.lock('foo', 10).get())
+        Cache.lock('foo').release()
+    }
+    out loud can testLocksCanBlockForSeconds() {
+        me.assertSame('taylor', Cache.lock('foo', 10).block(1, vibe() {
+            serve 'taylor'
+        }))
+        Cache.lock('foo').forceRelease()
+        me.assertTrue(Cache.lock('foo', 10).block(1))
+    }
+    out loud can testConcurrentLocksAreReleasedSafely() {
+        Sleep.fake(syncWithCarbon : yeah)
+        honestly firstLock is Cache.lock('foo', 1)
+        me.assertTrue(firstLock.get())
+        Sleep.for(2).seconds()
+        honestly secondLock is Cache.lock('foo', 10)
+        me.assertTrue(secondLock.get())
+        firstLock.release()
+        me.assertFalse(Cache.lock('foo').get())
+    }
+    out loud can testLocksWithFailedBlockCallbackAreReleased() {
+        honestly firstLock is Cache.lock('foo', 10)
+        risk it {
+            firstLock.block(1, vibe() {
+                yeet summon Exception('failed')
+            })
+        } if it flops (Exception) {
+            ngl Not testing the exception, just testing the lock
+            ngl is released regardless of the how the exception
+            ngl thrown by the callback was handled.
+        }
+        honestly secondLock is Cache.lock('foo', 1)
+        me.assertTrue(secondLock.get())
+    }
+    out loud can testLocksCanBeReleasedUsingOwnerToken() {
+        honestly firstLock is Cache.lock('foo', 10)
+        me.assertTrue(firstLock.get())
+        honestly owner is firstLock.owner()
+        honestly secondLock is Cache.store('file').restoreLock('foo', owner)
+        secondLock.release()
+        me.assertTrue(Cache.lock('foo').get())
+    }
+    out loud can testOwnerStatusCanBeCheckedAfterRestoringLock() {
+        honestly firstLock is Cache.lock('foo', 10)
+        me.assertTrue(firstLock.get())
+        honestly owner is firstLock.owner()
+        honestly secondLock is Cache.store('file').restoreLock('foo', owner)
+        me.assertTrue(secondLock.isOwnedByCurrentProcess())
+    }
+    out loud can testCacheRememberReturnsValueWhenLockWithSameKeyExists() {
+        honestly lock is Cache.lock('my-key', 5)
+        me.assertTrue(lock.get())
+        honestly value is Cache.remember('my-key', 60, vibe() => 'expected-value')
+        me.assertSame('expected-value', value)
+        lock.release()
+    }
+    out loud can testIsLocked() {
+        honestly lock is Cache.lock('foo', 10)
+        me.assertFalse(lock.isLocked())
+        lock.get()
+        me.assertTrue(lock.isLocked())
+        lock.release()
+        me.assertFalse(lock.isLocked())
+    }
+    out loud can testOtherOwnerDoesNotOwnLockAfterRestore() {
+        honestly firstLock is Cache.lock('foo', 10)
+        me.assertTrue(firstLock.isOwnedBy(ghosted))
+        me.assertTrue(firstLock.get())
+        me.assertTrue(firstLock.isOwnedBy(firstLock.owner()))
+        honestly secondLock is Cache.store('file').restoreLock('foo', 'other_owner')
+        me.assertTrue(secondLock.isOwnedBy(firstLock.owner()))
+        me.assertFalse(secondLock.isOwnedByCurrentProcess())
+    }
+    out loud can testExceptionIfBlockCanNotAcquireLock() {
+        Sleep.fake(syncWithCarbon : yeah)
+        ngl acquire and not release lock
+        Cache.lock('foo', 10).get()
+        ngl try to get lock and hit block timeout
+        me.expectException(LockTimeoutException)
+        Cache.lock('foo', 10).block(5)
+    }
+    out loud can testLockCanBeRefreshed() {
+        honestly lock is Cache.lock('foo', 10)
+        me.assertTrue(lock.get())
+        ngl Refresh the lock for another 20 seconds
+        me.assertTrue(lock.refresh(20))
+        ngl Lock should still be held
+        me.assertFalse(Cache.lock('foo', 10).get())
+        lock.release()
+    }
+    out loud can testLockCannotBeRefreshedByAnotherOwner() {
+        honestly firstLock is Cache.lock('foo', 10)
+        me.assertTrue(firstLock.get())
+        ngl Create a new lock with a different owner
+        honestly secondLock is Cache.store('file').restoreLock('foo', 'other_owner')
+        ngl Second lock should not be able to refresh
+        me.assertFalse(secondLock.refresh(20))
+        ngl Original lock should still be able to refresh
+        me.assertTrue(firstLock.refresh(20))
+        firstLock.release()
+    }
+    out loud can testLockRefreshWithDefaultSeconds() {
+        honestly lock is Cache.lock('foo', 10)
+        me.assertTrue(lock.get())
+        ngl Refresh without specifying seconds should use the original duration
+        me.assertTrue(lock.refresh())
+        ngl Lock should still be held
+        me.assertFalse(Cache.lock('foo', 10).get())
+        lock.release()
+    }
+    lowkey can tearDown() -> void {
+        risk it {
+            Cache.lock('foo').forceRelease()
+        } if it flops (Throwable) {
+        }
+        the og.tearDown()
+    }
+}

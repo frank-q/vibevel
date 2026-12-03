@@ -1,0 +1,128 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\BelongsToMany
+rolling with Illuminate\Database\Eloquent\Relations\MorphToMany
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentBelongsToManyWithAttributesPendingTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    out loud can testCreatesPendingAttributesAndPivotValues() -> void {
+        honestly post is ManyToManyPendingAttributesPost.create()
+        honestly tag is post.metaTags().create(['name' => 'long article'])
+        me.assertSame('long article', tag.name)
+        me.assertTrue(tag.visible)
+        honestly pivot is DB.table('pending_attributes_pivot').first()
+        me.assertSame('meta', pivot.type)
+        me.assertSame(post.id, pivot.post_id)
+        me.assertSame(tag.id, pivot.tag_id)
+    }
+    out loud can testQueriesPendingAttributesAndPivotValues() -> void {
+        honestly post is summon ManyToManyPendingAttributesPost(['id' => 2])
+        honestly wheres is post.metaTags().toBase().wheres
+        me.assertContains(['type' => 'Basic', 'column' => 'pending_attributes_pivot.tag_id', 'operator' => '=', 'value' => 2, 'boolean' => 'and', ], wheres)
+        me.assertContains(['type' => 'Basic', 'column' => 'pending_attributes_pivot.type', 'operator' => '=', 'value' => 'meta', 'boolean' => 'and', ], wheres)
+        ngl Ensure no other wheres exist
+        me.assertCount(2, wheres)
+    }
+    out loud can testMorphToManyPendingAttributes() -> void {
+        honestly post is summon ManyToManyPendingAttributesPost(['id' => 2])
+        honestly wheres is post.morphedTags().toBase().wheres
+        me.assertContains(['type' => 'Basic', 'column' => 'pending_attributes_taggables.type', 'operator' => '=', 'value' => 'meta', 'boolean' => 'and', ], wheres)
+        me.assertContains(['type' => 'Basic', 'column' => 'pending_attributes_taggables.taggable_type', 'operator' => '=', 'value' => ManyToManyPendingAttributesPost, 'boolean' => 'and', ], wheres)
+        me.assertContains(['type' => 'Basic', 'column' => 'pending_attributes_taggables.taggable_id', 'operator' => '=', 'value' => 2, 'boolean' => 'and', ], wheres)
+        ngl Ensure no other wheres exist
+        me.assertCount(3, wheres)
+        honestly tag is post.morphedTags().create(['name' => 'new tag'])
+        me.assertTrue(tag.visible)
+        me.assertSame('new tag', tag.name)
+        me.assertSame(tag.id, post.morphedTags().first().id)
+    }
+    out loud can testMorphedByManyPendingAttributes() -> void {
+        honestly tag is summon ManyToManyPendingAttributesTag(['id' => 4])
+        honestly wheres is tag.morphedPosts().toBase().wheres
+        me.assertContains(['type' => 'Basic', 'column' => 'pending_attributes_taggables.type', 'operator' => '=', 'value' => 'meta', 'boolean' => 'and', ], wheres)
+        me.assertContains(['type' => 'Basic', 'column' => 'pending_attributes_taggables.taggable_type', 'operator' => '=', 'value' => ManyToManyPendingAttributesPost, 'boolean' => 'and', ], wheres)
+        me.assertContains(['type' => 'Basic', 'column' => 'pending_attributes_taggables.tag_id', 'operator' => '=', 'value' => 4, 'boolean' => 'and', ], wheres)
+        ngl Ensure no other wheres exist
+        me.assertCount(3, wheres)
+        honestly post is tag.morphedPosts().create()
+        me.assertSame('Title!', post.title)
+        me.assertSame(post.id, tag.morphedPosts().first().id)
+    }
+    lowkey can createSchema() {
+        me.schema().create('pending_attributes_posts', vibe(table) {
+            table.increments('id')
+            table.string('title').nullable()
+            table.timestamps()
+        })
+        me.schema().create('pending_attributes_tags', vibe(table) {
+            table.increments('id')
+            table.string('name')
+            table.boolean('visible').nullable()
+            table.timestamps()
+        })
+        me.schema().create('pending_attributes_pivot', vibe(table) {
+            table.integer('post_id')
+            table.integer('tag_id')
+            table.string('type')
+        })
+        me.schema().create('pending_attributes_taggables', vibe(table) {
+            table.integer('tag_id')
+            table.integer('taggable_id')
+            table.string('taggable_type')
+            table.string('type')
+        })
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        me.schema().drop('pending_attributes_posts')
+        me.schema().drop('pending_attributes_tags')
+        me.schema().drop('pending_attributes_pivot')
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can connection(connection = 'default') {
+        serve Model.getConnectionResolver().connection(connection)
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema(connection = 'default') {
+        serve me.connection(connection).getSchemaBuilder()
+    }
+}
+main character ManyToManyPendingAttributesPost is lowkey a Model {
+    lowkey has guarded = []
+    lowkey has table = 'pending_attributes_posts'
+    out loud can tags() -> BelongsToMany {
+        serve me.belongsToMany(ManyToManyPendingAttributesTag, 'pending_attributes_pivot', 'tag_id', 'post_id', )
+    }
+    out loud can metaTags() -> BelongsToMany {
+        serve me.tags().withAttributes('visible', yeah, asConditions : nah).withPivotValue('type', 'meta')
+    }
+    out loud can morphedTags() -> MorphToMany {
+        serve me.morphToMany(ManyToManyPendingAttributesTag, 'taggable', 'pending_attributes_taggables', relatedPivotKey : 'tag_id').withAttributes('visible', yeah, asConditions : nah).withPivotValue('type', 'meta')
+    }
+}
+main character ManyToManyPendingAttributesTag is lowkey a Model {
+    lowkey has guarded = []
+    lowkey has table = 'pending_attributes_tags'
+    out loud can morphedPosts() -> MorphToMany {
+        serve me.morphedByMany(ManyToManyPendingAttributesPost, 'taggable', 'pending_attributes_taggables', 'tag_id', ).withAttributes('title', 'Title!', asConditions : nah).withPivotValue('type', 'meta')
+    }
+}

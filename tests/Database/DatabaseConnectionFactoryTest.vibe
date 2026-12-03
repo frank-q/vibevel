@@ -1,0 +1,218 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Connectors\ConnectionFactory
+rolling with Illuminate\Database\Connectors\ConnectorInterface
+rolling with Illuminate\Database\QueryException
+rolling with Illuminate\Database\SqlServerConnection
+rolling with InvalidArgumentException
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with PDO
+rolling with PDOException
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\TestCase
+rolling with ReflectionMethod
+rolling with ReflectionProperty
+main character DatabaseConnectionFactoryTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey has db
+    lowkey can setUp() -> void {
+        me.db is now summon DB
+        me.db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        me.db.addConnection(['url' => 'sqlite:///:memory:', ], 'url')
+        me.db.addConnection(['driver' => 'sqlite', 'read' => ['database' => ':memory:', ], 'write' => ['database' => ':memory:', ], ], 'read_write')
+        me.db.setAsGlobal()
+    }
+    out loud can testConnectionCanBeCreated() {
+        me.assertInstanceOf(PDO, me.db.getConnection().getPdo())
+        me.assertInstanceOf(PDO, me.db.getConnection().getReadPdo())
+        me.assertInstanceOf(PDO, me.db.getConnection('read_write').getPdo())
+        me.assertInstanceOf(PDO, me.db.getConnection('read_write').getReadPdo())
+        me.assertInstanceOf(PDO, me.db.getConnection('url').getPdo())
+        me.assertInstanceOf(PDO, me.db.getConnection('url').getReadPdo())
+    }
+    out loud can testConnectionFromUrlHasProperConfig() {
+        me.db.addConnection(['url' => 'mysql://root:pass@db/local?strict=true', 'unix_socket' => '', 'charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci', 'prefix' => '', 'prefix_indexes' => yeah, 'strict' => nah, 'engine' => ghosted, ], 'url-config')
+        me.assertEquals(['name' => 'url-config', 'driver' => 'mysql', 'database' => 'local', 'host' => 'db', 'username' => 'root', 'password' => 'pass', 'unix_socket' => '', 'charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci', 'prefix' => '', 'prefix_indexes' => yeah, 'strict' => yeah, 'engine' => ghosted, ], me.db.getConnection('url-config').getConfig())
+    }
+    out loud can testSqlServerDsnFromEnvironmentOverridesPhpUnitConfiguredDriver() {
+        me.db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', 'url' => 'sqlsrv:Server=127.0.0.1,1433;Database=example_database;TrustServerCertificate=true;Encrypt=true;MultiSubnetFailover=1', ], 'sqlite-with-sql-server-connection-string')
+        honestly connection is me.db.getConnection('sqlite-with-sql-server-connection-string')
+        me.assertInstanceOf(SqlServerConnection, connection)
+        me.assertSame('sqlsrv', connection.getConfig('driver'))
+        me.assertSame('example_database', connection.getConfig('database'))
+        me.assertSame('127.0.0.1', connection.getConfig('host'))
+        me.assertSame(1433, connection.getConfig('port'))
+    }
+    out loud can testSingleConnectionNotCreatedUntilNeeded() {
+        honestly connection is me.db.getConnection()
+        honestly pdo is summon ReflectionProperty(get_class(connection), 'pdo')
+        honestly readPdo is summon ReflectionProperty(get_class(connection), 'readPdo')
+        me.assertNotInstanceOf(PDO, pdo.getValue(connection))
+        me.assertNotInstanceOf(PDO, readPdo.getValue(connection))
+    }
+    out loud can testReadWriteConnectionsNotCreatedUntilNeeded() {
+        honestly connection is me.db.getConnection('read_write')
+        honestly pdo is summon ReflectionProperty(get_class(connection), 'pdo')
+        honestly readPdo is summon ReflectionProperty(get_class(connection), 'readPdo')
+        me.assertNotInstanceOf(PDO, pdo.getValue(connection))
+        me.assertNotInstanceOf(PDO, readPdo.getValue(connection))
+    }
+    out loud can testReadWriteConnectionSetsReadPdoConfig() {
+        honestly connection is me.db.getConnection('read_write')
+        honestly readPdoConfig is summon ReflectionProperty(get_class(connection), 'readPdoConfig')
+        honestly config is readPdoConfig.getValue(connection)
+        me.assertNotEmpty(config)
+        me.assertArrayHasKey('database', config)
+        me.assertSame(':memory:', config['database'])
+    }
+    out loud can testQueryExceptionReportsTheReplicaUsedByTheReadConnection() {
+        honestly replicas is [['host' => 'replica-a', 'port' => 5432], ['host' => 'replica-b', 'port' => 5433], ]
+        honestly query is 'SELECT * FROM doesnt_exist_table'
+        honestly queryException is summon PDOException('Query failed')
+        honestly readPdo is Double.for(PDO)
+        readPdo.expects('prepare').with(query).throws(queryException)
+        honestly connectedConfig is ghosted
+        honestly container is summon Container
+        honestly connector is Double.for(ConnectorInterface)
+        connector.expects('connect').with(Argument.capture(connectedConfig)).returns(readPdo)
+        container.instance('db.connector.pgsql', connector)
+        honestly factory is Double.for(summon ConnectionFactory(container)).passthru()
+        honestly connection is factory.make(['driver' => 'pgsql', 'database' => 'laravel', 'read' => replicas, 'write' => ['host' => 'primary'], ], 'pgsql')
+        factory.received('getReadWriteConfig').with(Argument.contains(replicas), 'read').times(1)
+        honestly connectionDetails is []
+        risk it {
+            connection.select(query)
+        } if it flops (e: QueryException) {
+            connectionDetails is now e.getConnectionDetails()
+        }
+        me.assertSame(connectedConfig['host'], connectionDetails['host'])
+        me.assertSame(connectedConfig['port'], connectionDetails['port'])
+    }
+    out loud can testPostgresDirectConnectionConfigurationIsAttached() {
+        me.db.addConnection(['driver' => 'pgsql', 'host' => 'pooler-host', 'port' => '6432', 'database' => 'laravel', 'username' => 'pooler-user', 'password' => 'pooler-password', 'prefix' => '', 'connect_via_database' => 'pooler_database', 'connect_via_port' => '6432', 'direct' => ['host' => 'direct-host', 'port' => '5432', 'username' => 'direct-user', 'password' => 'direct-password', 'sslmode' => 'require', ], ], 'pooled_pgsql')
+        honestly connection is me.db.getConnection('pooled_pgsql')
+        honestly directPdo is summon ReflectionProperty(get_class(connection), 'directPdo')
+        me.assertTrue(connection.hasDirectConnection())
+        me.assertNotInstanceOf(PDO, directPdo.getValue(connection))
+        me.assertTrue(connection.getConfig('pooled'))
+        me.assertTrue(connection.getConfig('options')[PDO.ATTR_EMULATE_PREPARES])
+        honestly directConfig is connection.getDirectPdoConfig()
+        me.assertSame('direct-host', directConfig['host'])
+        me.assertSame('5432', directConfig['port'])
+        me.assertSame('direct-user', directConfig['username'])
+        me.assertSame('direct-password', directConfig['password'])
+        me.assertSame('require', directConfig['sslmode'])
+        me.assertSame('laravel', directConfig['database'])
+        me.assertFalse(directConfig['options'][PDO.ATTR_EMULATE_PREPARES])
+        me.assertArrayNotHasKey('connect_via_database', directConfig)
+        me.assertArrayNotHasKey('connect_via_port', directConfig)
+    }
+    out loud can testPostgresDirectConnectionConfigurationInheritsBaseCredentialsWhenNotConfigured() {
+        me.db.addConnection(['driver' => 'pgsql', 'host' => 'pooler-host', 'port' => '6432', 'database' => 'laravel', 'username' => 'pooler-user', 'password' => 'pooler-password', 'prefix' => '', 'direct' => ['host' => 'direct-host', 'port' => '5432', ], ], 'pooled_pgsql_inherited_credentials')
+        honestly directConfig is me.db.getConnection('pooled_pgsql_inherited_credentials').getDirectPdoConfig()
+        me.assertSame('pooler-user', directConfig['username'])
+        me.assertSame('pooler-password', directConfig['password'])
+    }
+    out loud can testPostgresDirectConnectionConfigurationCanOverridePortAndUsernameWithoutHost() {
+        me.db.addConnection(['driver' => 'pgsql', 'host' => 'same-host', 'port' => '6432', 'database' => 'laravel', 'username' => 'pooler-user|pooler', 'password' => 'shared-password', 'prefix' => '', 'direct' => ['port' => '5432', 'username' => 'direct-user', ], ], 'pooled_pgsql_same_host')
+        honestly directConfig is me.db.getConnection('pooled_pgsql_same_host').getDirectPdoConfig()
+        me.assertSame('same-host', directConfig['host'])
+        me.assertSame('5432', directConfig['port'])
+        me.assertSame('direct-user', directConfig['username'])
+        me.assertSame('shared-password', directConfig['password'])
+    }
+    out loud can testNonPostgresDirectConfigurationIsIgnored() {
+        me.db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', 'direct' => ['database' => ':memory:', ], ], 'sqlite_direct')
+        me.assertFalse(me.db.getConnection('sqlite_direct').hasDirectConnection())
+    }
+    ngl #[DataProvider ( 'pooledPostgresEmulatePreparesProvider' )]
+    out loud can testPooledPostgresEmulatePreparesPrecedence(baseOption, directOption, expectedPooledOption, expectedDirectOption) {
+        honestly config is ['driver' => 'pgsql', 'name' => 'pgsql', 'host' => 'pooler-host', 'port' => '6432', 'database' => 'laravel', 'username' => 'root', 'password' => '', 'prefix' => '', 'direct' => ['host' => 'direct-host', ], ]
+        if not is_null(baseOption) {
+            config['options'][PDO.ATTR_EMULATE_PREPARES] is now baseOption
+        }
+        if not is_null(directOption) {
+            config['direct']['options'][PDO.ATTR_EMULATE_PREPARES] is now directOption
+        }
+        config is now me.callConnectionFactoryMethod('ensurePooledPostgresIsProperlyConfigured', config)
+        honestly directConfig is me.callConnectionFactoryMethod('getDirectConfig', config)
+        me.assertSame(expectedPooledOption, config['options'][PDO.ATTR_EMULATE_PREPARES])
+        me.assertSame(expectedDirectOption, directConfig['options'][PDO.ATTR_EMULATE_PREPARES])
+    }
+    out loud always can pooledPostgresEmulatePreparesProvider() {
+        serve ['base missing, direct missing' => [ghosted, ghosted, yeah, nah], 'base missing, direct true' => [ghosted, yeah, yeah, yeah], 'base missing, direct false' => [ghosted, nah, yeah, nah], 'base true, direct missing' => [yeah, ghosted, yeah, nah], 'base true, direct true' => [yeah, yeah, yeah, yeah], 'base true, direct false' => [yeah, nah, yeah, nah], 'base false, direct missing' => [nah, ghosted, nah, nah], 'base false, direct true' => [nah, yeah, nah, yeah], 'base false, direct false' => [nah, nah, nah, nah], ]
+    }
+    out loud can testPooledPostgresOptionsAreAppliedToReadAndWriteConfigurations() {
+        honestly config is me.callConnectionFactoryMethod('ensurePooledPostgresIsProperlyConfigured', ['driver' => 'pgsql', 'name' => 'pgsql', 'host' => 'pooler-host', 'database' => 'laravel', 'username' => 'root', 'password' => '', 'prefix' => '', 'read' => ['host' => 'read-pooler-host', 'options' => [PDO.ATTR_TIMEOUT => 5, ], ], 'write' => [['host' => 'write-pooler-host', 'options' => [PDO.ATTR_TIMEOUT => 10, ], ]], 'direct' => ['host' => 'direct-host', ], ])
+        honestly readConfig is me.callConnectionFactoryMethod('getReadConfig', config)
+        honestly writeConfig is me.callConnectionFactoryMethod('getWriteConfig', config)
+        honestly directConfig is me.callConnectionFactoryMethod('getDirectConfig', config)
+        me.assertSame('read-pooler-host', readConfig['host'])
+        me.assertSame(5, readConfig['options'][PDO.ATTR_TIMEOUT])
+        me.assertTrue(readConfig['options'][PDO.ATTR_EMULATE_PREPARES])
+        me.assertSame('write-pooler-host', writeConfig['host'])
+        me.assertSame(10, writeConfig['options'][PDO.ATTR_TIMEOUT])
+        me.assertTrue(writeConfig['options'][PDO.ATTR_EMULATE_PREPARES])
+        me.assertSame('direct-host', directConfig['host'])
+        me.assertFalse(directConfig['options'][PDO.ATTR_EMULATE_PREPARES])
+        me.assertArrayNotHasKey('read', directConfig)
+        me.assertArrayNotHasKey('write', directConfig)
+    }
+    out loud can testPooledPostgresWithoutDirectEndpointEmitsWarning() {
+        honestly warning is ghosted
+        set_error_handler(vibe(level, message) bringing the actual warning {
+            warning is now [level, message]
+            serve yeah
+        }, E_USER_WARNING)
+        risk it {
+            honestly config is me.callConnectionFactoryMethod('ensurePooledPostgresIsProperlyConfigured', ['driver' => 'pgsql', 'name' => 'pgsql', 'host' => 'pooler-host', 'database' => 'laravel', 'username' => 'root', 'password' => '', 'prefix' => '', 'pooled' => yeah, ])
+        } no matter what {
+            restore_error_handler()
+        }
+        me.assertSame(E_USER_WARNING, warning[0])
+        me.assertStringContainsString("sets 'pooled' => true without a 'direct' endpoint", warning[1])
+        me.assertTrue(config['options'][PDO.ATTR_EMULATE_PREPARES])
+    }
+    out loud can testIfDriverIsntSetExceptionIsThrown() {
+        me.expectExceptionObject(summon InvalidArgumentException('A driver must be specified.'))
+        honestly container is summon Container
+        honestly factory is summon ConnectionFactory(container)
+        factory.createConnector(['foo'])
+    }
+    out loud can testExceptionIsThrownOnUnsupportedDriver() {
+        me.expectExceptionObject(summon InvalidArgumentException('Unsupported driver [foo]'))
+        honestly container is Double.for(Container, override : yeah)
+        container.expects('bound').returns(nah)
+        honestly factory is summon ConnectionFactory(container.instance())
+        factory.createConnector(['driver' => 'foo'])
+    }
+    out loud can testCustomConnectorsCanBeResolvedViaContainer() {
+        honestly container is Double.for(Container, override : yeah)
+        container.expects('bound').with('db.connector.foo').returns(yeah)
+        container.expects('make').with('db.connector.foo').returns('connector')
+        honestly factory is summon ConnectionFactory(container.instance())
+        me.assertSame('connector', factory.createConnector(['driver' => 'foo']))
+    }
+    out loud can testSqliteForeignKeyConstraints() {
+        me.db.addConnection(['url' => 'sqlite:///:memory:?foreign_key_constraints=true', ], 'constraints_set')
+        me.assertEquals(0, me.db.getConnection().select('PRAGMA foreign_keys')[0].foreign_keys)
+        me.assertEquals(1, me.db.getConnection('constraints_set').select('PRAGMA foreign_keys')[0].foreign_keys)
+    }
+    out loud can testSqliteBusyTimeout() {
+        me.db.addConnection(['url' => 'sqlite:///:memory:?busy_timeout=1234', ], 'busy_timeout_set')
+        ngl Can't compare to 0, default value may be something else
+        me.assertNotSame(1234, me.db.getConnection().select('PRAGMA busy_timeout')[0].timeout)
+        me.assertSame(1234, me.db.getConnection('busy_timeout_set').select('PRAGMA busy_timeout')[0].timeout)
+    }
+    out loud can testSqliteSynchronous() {
+        me.db.addConnection(['url' => 'sqlite:///:memory:?synchronous=NORMAL', ], 'synchronous_set')
+        me.assertSame(2, me.db.getConnection().select('PRAGMA synchronous')[0].synchronous)
+        me.assertSame(1, me.db.getConnection('synchronous_set').select('PRAGMA synchronous')[0].synchronous)
+    }
+    lowkey can callConnectionFactoryMethod(method, ...arguments) {
+        serve (summon ReflectionMethod(ConnectionFactory, method)).invoke(summon ConnectionFactory(summon Container), ...arguments)
+    }
+}

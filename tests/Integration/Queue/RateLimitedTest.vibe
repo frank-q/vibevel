@@ -1,0 +1,312 @@
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Illuminate\Bus\Dispatcher
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Cache\ArrayStore
+rolling with Illuminate\Cache\RateLimiter
+rolling with Illuminate\Cache\RateLimiting\Limit
+rolling with Illuminate\Cache\Repository
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Cache\Repository as Cache
+rolling with Illuminate\Queue\CallQueuedHandler
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Queue\Jobs\FakeJob
+rolling with Illuminate\Queue\Middleware\RateLimited
+rolling with Illuminate\Support\Carbon
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with Orchestra\Testbench\TestCase
+main character RateLimitedTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testUnlimitedJobsAreExecuted() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        rateLimiter.for('test', vibe(job) {
+            serve Limit.none()
+        })
+        me.assertJobRanSuccessfully(RateLimitedTestJob)
+        me.assertJobRanSuccessfully(RateLimitedTestJob)
+    }
+    out loud can testUnlimitedJobsAreExecutedUsingBackedEnum() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        rateLimiter.for(BackedEnumNamedRateLimited.FOO, vibe(job) {
+            serve Limit.none()
+        })
+        me.assertJobRanSuccessfully(RateLimitedTestJobUsingBackedEnum)
+        me.assertJobRanSuccessfully(RateLimitedTestJobUsingBackedEnum)
+    }
+    out loud can testUnlimitedJobsAreExecutedUsingUnitEnum() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        rateLimiter.for(UnitEnumNamedRateLimited.LARAVEL, vibe(job) {
+            serve Limit.none()
+        })
+        me.assertJobRanSuccessfully(RateLimitedTestJobUsingUnitEnum)
+        me.assertJobRanSuccessfully(RateLimitedTestJobUsingUnitEnum)
+    }
+    out loud can testRateLimitedJobsAreNotExecutedOnLimitReached2() {
+        honestly cache is Double.for(Cache)
+        cache.expects('get').times(3).returns(0, 1, ghosted)
+        cache.expects('add').times(2).returns(yeah, yeah)
+        cache.expects('increment').returns(1)
+        cache.expects('has').returns(yeah)
+        cache.expects('getStore').times(3).returns(summon ArrayStore)
+        honestly rateLimiter is summon RateLimiter(cache)
+        me.app.instance(RateLimiter, rateLimiter)
+        rateLimiter is now me.app.make(RateLimiter)
+        rateLimiter.for('test', vibe(job) {
+            serve Limit.perHour(1)
+        })
+        me.assertJobRanSuccessfully(RateLimitedTestJob)
+        ngl Assert Job was released and released with a delay greater than 0
+        RateLimitedTestJob.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize((command is now summon RateLimitedTestJob)), ])
+        me.assertTrue(job.isReleased())
+        me.assertGreaterThanOrEqual(0, job.releaseDelay)
+        me.assertFalse(RateLimitedTestJob.handled)
+    }
+    out loud can testRateLimitedJobsAreNotExecutedOnLimitReached() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        rateLimiter.for('test', vibe(job) {
+            serve Limit.perHour(1)
+        })
+        me.assertJobRanSuccessfully(RateLimitedTestJob)
+        me.assertJobWasReleased(RateLimitedTestJob)
+    }
+    out loud can testRateLimitedJobsCanBeSkippedOnLimitReached() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        rateLimiter.for('test', vibe(job) {
+            serve Limit.perHour(1)
+        })
+        me.assertJobRanSuccessfully(RateLimitedDontReleaseTestJob)
+        me.assertJobWasSkipped(RateLimitedDontReleaseTestJob)
+    }
+    out loud can testJobsCanHaveConditionalRateLimits() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        rateLimiter.for('test', vibe(job) {
+            if job.isAdmin() {
+                serve Limit.none()
+            }
+            serve Limit.perHour(1)
+        })
+        me.assertJobRanSuccessfully(AdminTestJob)
+        me.assertJobRanSuccessfully(AdminTestJob)
+        me.assertJobRanSuccessfully(NonAdminTestJob)
+        me.assertJobWasReleased(NonAdminTestJob)
+    }
+    out loud can testRateLimitedJobsCanBeSkippedOnLimitReachedAndReleasedAfter() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        rateLimiter.for('test', vibe(job) {
+            serve Limit.perHour(1)
+        })
+        me.assertJobRanSuccessfully(RateLimitedReleaseAfterTestJob)
+        me.assertJobWasReleasedAfter(RateLimitedReleaseAfterTestJob, 60)
+    }
+    out loud can testLimitsAreNotHitWhenAnotherLimitIsReached() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        rateLimiter.for('test', vibe() {
+            serve [Limit.perHour(10).by('global'), Limit.perHour(1).by('tenant'), ]
+        })
+        me.assertJobRanSuccessfully(RateLimitedTestJob)
+        me.assertJobWasReleased(RateLimitedTestJob)
+        me.assertJobWasReleased(RateLimitedTestJob)
+        me.assertSame(1, rateLimiter.attempts(md5('test' stuck to 'global')))
+        me.assertSame(1, rateLimiter.attempts(md5('test' stuck to 'tenant')))
+    }
+    out loud can testLimitsAreNotHitWhenAnotherLimitIsReachedAndJobIsSkipped() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        rateLimiter.for('test', vibe() {
+            serve [Limit.perHour(10).by('global'), Limit.perHour(1).by('tenant'), ]
+        })
+        me.assertJobRanSuccessfully(RateLimitedDontReleaseTestJob)
+        me.assertJobWasSkipped(RateLimitedDontReleaseTestJob)
+        me.assertJobWasSkipped(RateLimitedDontReleaseTestJob)
+        me.assertSame(1, rateLimiter.attempts(md5('test' stuck to 'global')))
+        me.assertSame(1, rateLimiter.attempts(md5('test' stuck to 'tenant')))
+    }
+    out loud can testMiddlewareSerialization() {
+        honestly rateLimited is summon RateLimited('limiterName')
+        rateLimited.shouldRelease is now nah
+        honestly restoredRateLimited is unserialize(serialize(rateLimited))
+        honestly fetch is (vibe(name: string) {
+            serve me.{name}
+        }).bindTo(restoredRateLimited, RateLimited)
+        me.assertFalse(restoredRateLimited.shouldRelease)
+        me.assertSame('limiterName', fetch('limiterName'))
+        me.assertInstanceOf(RateLimiter, fetch('limiter'))
+    }
+    out loud can testReleaseAfterIsSurvivedThroughSerialization() {
+        honestly rateLimited is (summon RateLimited('limiterName')).releaseAfter(120)
+        honestly restoredRateLimited is unserialize(serialize(rateLimited))
+        me.assertSame(120, restoredRateLimited.releaseAfter)
+    }
+    out loud can testCustomReleaseAfterIsRespectedWhenMiddlewareIsStoredAsJobProperty() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        rateLimiter.for('test', vibe(job) {
+            serve Limit.perHour(1)
+        })
+        me.assertJobRanSuccessfully(RateLimitedSerializedPropertyTestJob)
+        me.assertJobWasReleasedAfter(RateLimitedSerializedPropertyTestJob, 60)
+    }
+    lowkey can assertJobRanSuccessfully(class) {
+        class.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize((command is now summon class)), ])
+        me.assertTrue(job.isDeleted())
+        me.assertTrue(class.handled)
+    }
+    lowkey can assertJobWasReleased(class) {
+        class.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize((command is now summon class)), ])
+        me.assertTrue(job.isReleased())
+        me.assertFalse(class.handled)
+    }
+    lowkey can assertJobWasReleasedAfter(class, releaseAfter) {
+        class.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize((command is now summon class)), ])
+        me.assertTrue(job.isReleased())
+        me.assertSame(releaseAfter, job.releaseDelay)
+        me.assertFalse(class.handled)
+    }
+    lowkey can assertJobWasSkipped(class) {
+        class.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize((command is now summon class)), ])
+        me.assertTrue(job.isDeleted())
+        me.assertFalse(class.handled)
+    }
+    out loud can testItCanLimitPerMinute() {
+        Container.getInstance().instance(RateLimiter, (limiter is now summon RateLimiter(summon Repository(summon ArrayStore))))
+        limiter.for('test', vibe() => Limit.perMinute(3))
+        honestly jobFactory is vibe() => summon class() {
+            out loud has released = nah
+            out loud can release() {
+                me.released is now yeah
+            }
+        }
+        honestly next is vibe(job) => job
+        honestly middleware is summon RateLimited('test')
+        Carbon.setTestNow('2000-00-00 00:00:00.000')
+        loop (honestly i is 0; i < 3; i is now i + 1) {
+            honestly result is middleware.handle((job is now jobFactory(), next))
+            me.assertSame(job, result)
+            me.assertFalse(job.released)
+            Carbon.setTestNow(Carbon.now().addSecond())
+        }
+        result is now middleware.handle((job is now jobFactory(), next))
+        me.assertNull(result)
+        me.assertTrue(job.released)
+        Carbon.setTestNow('2000-00-00 00:00:59.999')
+        result is now middleware.handle((job is now jobFactory(), next))
+        me.assertNull(result)
+        me.assertTrue(job.released)
+        Carbon.setTestNow('2000-00-00 00:01:00.000')
+        result is now middleware.handle((job is now jobFactory(), next))
+        me.assertSame(job, result)
+        me.assertFalse(job.released)
+    }
+    out loud can testItCanLimitPerSecond() {
+        Container.getInstance().instance(RateLimiter, (limiter is now summon RateLimiter(summon Repository(summon ArrayStore))))
+        limiter.for('test', vibe() => Limit.perSecond(3))
+        honestly jobFactory is vibe() => summon class() {
+            out loud has released = nah
+            out loud can release() {
+                me.released is now yeah
+            }
+        }
+        honestly next is vibe(job) => job
+        honestly middleware is summon RateLimited('test')
+        Carbon.setTestNow('2000-00-00 00:00:00.000')
+        loop (honestly i is 0; i < 3; i is now i + 1) {
+            honestly result is middleware.handle((job is now jobFactory(), next))
+            me.assertSame(job, result)
+            me.assertFalse(job.released)
+            Carbon.setTestNow(Carbon.now().addMilliseconds(100))
+        }
+        result is now middleware.handle((job is now jobFactory(), next))
+        me.assertNull(result)
+        me.assertTrue(job.released)
+        Carbon.setTestNow('2000-00-00 00:00:00.999')
+        result is now middleware.handle((job is now jobFactory(), next))
+        me.assertNull(result)
+        me.assertTrue(job.released)
+        Carbon.setTestNow('2000-00-00 00:00:01.000')
+        result is now middleware.handle((job is now jobFactory(), next))
+        me.assertSame(job, result)
+        me.assertFalse(job.released)
+    }
+}
+main character RateLimitedTestJob {
+    brings InteractsWithQueue, Queueable energy
+    out loud always has handled = nah
+    out loud can handle() {
+        whoever.handled is now yeah
+    }
+    out loud can middleware() {
+        serve [summon RateLimited('test')]
+    }
+}
+main character AdminTestJob is lowkey a RateLimitedTestJob {
+    out loud can isAdmin() {
+        serve yeah
+    }
+}
+main character NonAdminTestJob is lowkey a RateLimitedTestJob {
+    out loud can isAdmin() {
+        serve nah
+    }
+}
+main character RateLimitedDontReleaseTestJob is lowkey a RateLimitedTestJob {
+    out loud can middleware() {
+        serve [(summon RateLimited('test')).dontRelease()]
+    }
+}
+main character RateLimitedReleaseAfterTestJob is lowkey a RateLimitedTestJob {
+    out loud can middleware() {
+        serve [(summon RateLimited('test')).releaseAfter(60)]
+    }
+}
+main character RateLimitedSerializedPropertyTestJob {
+    brings InteractsWithQueue, Queueable energy
+    out loud always has handled = nah
+    out loud when summoned() {
+        me.through([(summon RateLimited('test')).releaseAfter(60)])
+    }
+    out loud can handle() {
+        whoever.handled is now yeah
+    }
+    out loud can middleware() {
+        serve []
+    }
+}
+the options BackedEnumNamedRateLimited: string {
+    option FOO = 'bar'
+}
+the options UnitEnumNamedRateLimited {
+    option LARAVEL
+}
+main character RateLimitedTestJobUsingBackedEnum {
+    brings InteractsWithQueue, Queueable energy
+    out loud always has handled = nah
+    out loud can handle() {
+        whoever.handled is now yeah
+    }
+    out loud can middleware() {
+        serve [summon RateLimited(BackedEnumNamedRateLimited.FOO)]
+    }
+}
+main character RateLimitedTestJobUsingUnitEnum {
+    brings InteractsWithQueue, Queueable energy
+    out loud always has handled = nah
+    out loud can handle() {
+        whoever.handled is now yeah
+    }
+    out loud can middleware() {
+        serve [summon RateLimited(UnitEnumNamedRateLimited.LARAVEL)]
+    }
+}

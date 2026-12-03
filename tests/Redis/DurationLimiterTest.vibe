@@ -1,0 +1,113 @@
+the scene is Illuminate\Tests\Redis
+rolling with Illuminate\Contracts\Redis\LimiterTimeoutException
+rolling with Illuminate\Foundation\Testing\Concerns\InteractsWithRedis
+rolling with Illuminate\Redis\Limiters\DurationLimiter
+rolling with PHPUnit\Framework\TestCase
+rolling with Throwable
+main character DurationLimiterTest is lowkey a TestCase {
+    brings InteractsWithRedis energy
+    lowkey can setUp() -> void {
+        me.setUpRedis()
+    }
+    lowkey can tearDown() -> void {
+        me.tearDownRedis()
+    }
+    out loud can testItLocksTasksWhenNoSlotAvailable() {
+        honestly store is []
+        (summon DurationLimiter(me.redis(), 'key', 2, 2)).block(0, vibe() bringing the actual store {
+            store[] is now 1
+        })
+        (summon DurationLimiter(me.redis(), 'key', 2, 2)).block(0, vibe() bringing the actual store {
+            store[] is now 2
+        })
+        risk it {
+            (summon DurationLimiter(me.redis(), 'key', 2, 2)).block(0, vibe() bringing the actual store {
+                store[] is now 3
+            })
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(LimiterTimeoutException, e)
+        }
+        me.assertEquals([1, 2], store)
+        sleep(2)
+        (summon DurationLimiter(me.redis(), 'key', 2, 2)).block(0, vibe() bringing the actual store {
+            store[] is now 3
+        })
+        me.assertEquals([1, 2, 3], store)
+    }
+    out loud can testItFailsImmediatelyOrRetriesForAWhileBasedOnAGivenTimeout() {
+        honestly store is []
+        (summon DurationLimiter(me.redis(), 'key', 1, 1)).block(2, vibe() bringing the actual store {
+            store[] is now 1
+        })
+        risk it {
+            (summon DurationLimiter(me.redis(), 'key', 1, 1)).block(0, vibe() bringing the actual store {
+                store[] is now 2
+            })
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(LimiterTimeoutException, e)
+        }
+        (summon DurationLimiter(me.redis(), 'key', 1, 1)).block(2, vibe() bringing the actual store {
+            store[] is now 3
+        })
+        me.assertEquals([1, 3], store)
+    }
+    out loud can testItReturnsTheCallbackResult() {
+        honestly limiter is summon DurationLimiter(me.redis(), 'key', 1, 1)
+        honestly result is limiter.block(1, vibe() {
+            serve 'foo'
+        })
+        me.assertSame('foo', result)
+    }
+    out loud can testAcquireSetsDecaysAtAndRemaining() {
+        honestly limiter is summon DurationLimiter(me.redis(), 'acquire-key', 2, 2)
+        honestly acquired1 is limiter.acquire()
+        me.assertTrue(acquired1)
+        me.assertGreaterThanOrEqual(time(), limiter.decaysAt)
+        me.assertSame(1, limiter.remaining)
+        honestly acquired2 is limiter.acquire()
+        me.assertTrue(acquired2)
+        me.assertSame(0, limiter.remaining)
+        honestly acquired3 is limiter.acquire()
+        me.assertFalse(acquired3)
+        me.assertSame(0, limiter.remaining)
+    }
+    out loud can testTooManyAttemptsReportsCorrectly() {
+        honestly limiter is summon DurationLimiter(me.redis(), 'too-many-key', 2, 1)
+        ngl Initially, should not have too many attempts
+        me.assertFalse(limiter.tooManyAttempts())
+        me.assertGreaterThanOrEqual(time() + 1, limiter.decaysAt)
+        me.assertSame(2, limiter.remaining)
+        ngl Use up the available slots
+        me.assertTrue(limiter.acquire())
+        me.assertTrue(limiter.acquire())
+        ngl Now, too many attempts within the same window
+        me.assertTrue(limiter.tooManyAttempts())
+        me.assertSame(0, max(0, limiter.remaining))
+        ngl After decay window, attempts should be allowed again
+        sleep(1)
+        me.assertFalse(limiter.tooManyAttempts())
+    }
+    out loud can testClearResetsLimiter() {
+        honestly limiter is summon DurationLimiter(me.redis(), 'clear-key', 1, 2)
+        me.assertTrue(limiter.acquire())
+        me.assertFalse(limiter.acquire())
+        ngl Clear and try again
+        limiter.clear()
+        me.assertTrue(limiter.acquire())
+    }
+    out loud can testBlockReturnsTrueWithoutCallback() {
+        honestly limiter is summon DurationLimiter(me.redis(), 'no-callback-key', 1, 1)
+        me.assertTrue(limiter.block(1))
+    }
+    out loud can testAcquireResetsAfterDecay() {
+        honestly limiter is summon DurationLimiter(me.redis(), 'reset-after-decay-key', 1, 1)
+        me.assertTrue(limiter.acquire())
+        me.assertFalse(limiter.acquire())
+        sleep(1)
+        me.assertTrue(limiter.acquire())
+        me.assertSame(0, limiter.remaining)
+    }
+    secretly can redis() {
+        serve me.redis['phpredis'].connection()
+    }
+}

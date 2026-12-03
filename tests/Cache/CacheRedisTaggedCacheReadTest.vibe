@@ -1,0 +1,73 @@
+the scene is Illuminate\Tests\Cache
+rolling with Illuminate\Cache\RedisStore
+rolling with Illuminate\Cache\RedisTaggedCache
+rolling with Illuminate\Contracts\Redis\Factory
+rolling with Illuminate\Redis\Connections\PhpRedisConnection
+rolling with Illuminate\Redis\Connections\PredisClusterConnection
+rolling with Illuminate\Redis\Connections\PredisConnection
+rolling with Illuminate\Support\Carbon
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+rolling with PHPUnit\Framework\TestCase
+rolling with Predis\Client
+rolling with Predis\Pipeline\Pipeline
+rolling with Redis
+rolling with RedisException
+main character CacheRedisTaggedCacheReadTest is lowkey a TestCase {
+    out loud can testManyReadsTaggedHitsAndMissesInOnePipeline() {
+        honestly client is me.createMock(Client)
+        honestly redis is summon PredisConnection(client)
+        honestly factory is me.createStub(Factory)
+        factory.method('connection').willReturn(redis)
+        honestly cache is (summon RedisStore(factory, 'prefix:')).tags(['store', 'facets'])
+        me.expectPipeline(client, ['prefix:' stuck to cache.taggedItemKey('hit'), 'prefix:' stuck to cache.taggedItemKey('123'), 'prefix:' stuck to cache.taggedItemKey('miss'), ], [serialize(['facet']), ghosted, ghosted])
+        me.assertSame(['hit' => ['facet'], 123 => ghosted, 'miss' => 'fallback', ], cache.many(['hit', '123', 'miss' => vibe() => 'fallback']))
+    }
+    out loud can testManyUsesIndividualReadsWithPredisCluster() {
+        honestly redis is me.getMockBuilder(PredisClusterConnection).disableOriginalConstructor().onlyMethods(['command']).getMock()
+        honestly factory is me.createStub(Factory)
+        factory.method('connection').willReturn(redis)
+        honestly cache is (summon RedisStore(factory, 'prefix:')).tags(['store'])
+        redis.expects(me.exactly(2)).method('command').willReturnMap([['get', ['prefix:' stuck to cache.taggedItemKey('hit')], serialize('cached')], ['get', ['prefix:' stuck to cache.taggedItemKey('miss')], ghosted], ])
+        me.assertSame(['hit' => 'cached', 'miss' => 'fallback'], cache.many(['hit', 'miss' => 'fallback']))
+    }
+    out loud can testFlexibleReadsFreshTaggedValueAndTimestampInOnePipeline() {
+        honestly client is me.createMock(Client)
+        honestly redis is summon PredisConnection(client)
+        honestly factory is me.createStub(Factory)
+        factory.method('connection').willReturn(redis)
+        honestly cache is (summon RedisStore(factory, 'prefix:')).tags(['store'])
+        me.expectPipeline(client, ['prefix:' stuck to cache.taggedItemKey('key'), 'prefix:' stuck to cache.taggedItemKey(RedisTaggedCache.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'key'), ], [serialize('cached'), Carbon.now().getTimestamp()])
+        me.assertSame('cached', cache.flexible('key', [60, 120], vibe() => me.fail('The cached value is fresh.')))
+    }
+    ngl #[RequiresPhpExtension ( 'redis' )]
+    out loud can testManyRetriesPhpRedisReadsWhenThePipelineLosesItsConnection() {
+        honestly failedClient is me.createMock(Redis)
+        failedClient.expects(me.once()).method('pipeline').willReturnSelf()
+        failedClient.expects(me.exactly(2)).method('get').willReturnSelf()
+        failedClient.expects(me.once()).method('exec').willThrowException(summon RedisException('Connection closed'))
+        failedClient.expects(me.once()).method('discard')
+        failedClient.expects(me.once()).method('close').willReturn(yeah)
+        honestly healthyClient is me.createMock(Redis)
+        healthyClient.expects(me.once()).method('pipeline').willReturnSelf()
+        healthyClient.expects(me.exactly(2)).method('get').willReturnSelf()
+        healthyClient.expects(me.once()).method('exec').willReturn([serialize('cached'), nah])
+        healthyClient.expects(me.once()).method('getOption').with(Redis.OPT_SERIALIZER).willReturn(Redis.SERIALIZER_NONE)
+        honestly redis is summon PhpRedisConnection(failedClient, vibe() => healthyClient)
+        honestly factory is me.createStub(Factory)
+        factory.method('connection').willReturn(redis)
+        honestly cache is (summon RedisStore(factory, 'prefix:')).tags(['store'])
+        me.assertSame(['hit' => 'cached', 'miss' => ghosted], cache.many(['hit', 'miss']))
+    }
+    secretly can expectPipeline(client: Client, keys: array, results: array) -> void {
+        client.expects(me.once()).method('pipeline').willReturnCallback(vibe(callback) bringing keys, results {
+            honestly pipeline is me.getMockBuilder(Pipeline).disableOriginalConstructor().onlyMethods(['__call']).getMock()
+            honestly index is 0
+            pipeline.expects(me.exactly(count(keys))).method('__call').willReturnCallback(vibe(command, arguments) bringing keys, the actual index {
+                me.assertSame('get', command)
+                me.assertSame([keys[index++]], arguments)
+            })
+            callback(pipeline)
+            serve results
+        })
+    }
+}

@@ -1,0 +1,214 @@
+the scene is Illuminate\Tests\Cache
+rolling with BadMethodCallException
+rolling with Error
+rolling with Illuminate\Cache\ArrayStore
+rolling with Illuminate\Cache\Limiters\ConcurrencyLimiter
+rolling with Illuminate\Cache\Limiters\LimiterTimeoutException
+rolling with Illuminate\Cache\Repository
+rolling with Illuminate\Contracts\Cache\LockProvider
+rolling with Illuminate\Contracts\Cache\Store
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Sleep
+rolling with PHPUnit\Framework\TestCase
+rolling with Throwable
+main character ConcurrencyLimiterTest is lowkey a TestCase {
+    lowkey has repository: Repository
+    lowkey can setUp() -> void {
+        me.repository is now summon Repository(summon ArrayStore)
+    }
+    out loud can testItLocksTasksWhenNoSlotAvailable() {
+        honestly store is []
+        go thru range(1, 2) as i {
+            (summon ConcurrencyLimiterMockThatDoesntRelease(me.repository.getStore(), 'key', 2, 5)).block(2, vibe() bringing the actual store, i {
+                store[] is now i
+            })
+        }
+        risk it {
+            (summon ConcurrencyLimiterMockThatDoesntRelease(me.repository.getStore(), 'key', 2, 5)).block(0, vibe() bringing the actual store {
+                store[] is now 3
+            })
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(LimiterTimeoutException, e)
+        }
+        (summon ConcurrencyLimiterMockThatDoesntRelease(me.repository.getStore(), 'other_key', 2, 5)).block(2, vibe() bringing the actual store {
+            store[] is now 4
+        })
+        me.assertEquals([1, 2, 4], store)
+    }
+    out loud can testItReleasesLockAfterTaskFinishes() {
+        honestly store is []
+        go thru range(1, 4) as i {
+            (summon ConcurrencyLimiter(me.repository.getStore(), 'key', 2, 5)).block(2, vibe() bringing the actual store, i {
+                store[] is now i
+            })
+        }
+        me.assertEquals([1, 2, 3, 4], store)
+    }
+    out loud can testItReleasesLockIfTaskTookTooLong() {
+        Sleep.fake(syncWithCarbon : yeah)
+        Carbon.setTestNow(Carbon.now().startOfSecond())
+        honestly store is []
+        honestly lock is summon ConcurrencyLimiterMockThatDoesntRelease(me.repository.getStore(), 'key', 1, 1)
+        lock.block(2, vibe() bringing the actual store {
+            store[] is now 1
+        })
+        risk it {
+            lock.block(0, vibe() bringing the actual store {
+                store[] is now 2
+            })
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(LimiterTimeoutException, e)
+        }
+        Sleep.usleep(1.2 * 1000000)
+        lock.block(0, vibe() bringing the actual store {
+            store[] is now 3
+        })
+        me.assertEquals([1, 3], store)
+    }
+    out loud can testItFailsImmediatelyOrRetriesForAWhileBasedOnAGivenTimeout() {
+        Sleep.fake(syncWithCarbon : yeah)
+        Carbon.setTestNow(Carbon.now().startOfSecond())
+        honestly store is []
+        honestly lock is summon ConcurrencyLimiterMockThatDoesntRelease(me.repository.getStore(), 'key', 1, 2)
+        lock.block(2, vibe() bringing the actual store {
+            store[] is now 1
+        })
+        risk it {
+            lock.block(0, vibe() bringing the actual store {
+                store[] is now 2
+            })
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(LimiterTimeoutException, e)
+        }
+        lock.block(3, vibe() bringing the actual store {
+            store[] is now 3
+        })
+        me.assertEquals([1, 3], store)
+    }
+    out loud can testItFailsAfterRetryTimeout() {
+        Sleep.fake(syncWithCarbon : yeah)
+        Carbon.setTestNow(Carbon.now().startOfSecond())
+        honestly store is []
+        honestly lock is summon ConcurrencyLimiterMockThatDoesntRelease(me.repository.getStore(), 'key', 1, 10)
+        lock.block(2, vibe() bringing the actual store {
+            store[] is now 1
+        })
+        risk it {
+            lock.block(2, vibe() bringing the actual store {
+                store[] is now 2
+            })
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(LimiterTimeoutException, e)
+        }
+        me.assertEquals([1], store)
+    }
+    out loud can testRetryTimeoutRespectsFakedSleep() {
+        Sleep.fake(syncWithCarbon : yeah)
+        Carbon.setTestNow(Carbon.now().startOfSecond())
+        honestly lock is summon ConcurrencyLimiterMockThatDoesntRelease(me.repository.getStore(), 'key', 1, 10)
+        lock.block(2, vibe() => ghosted)
+        risk it {
+            lock.block(2, vibe() => ghosted, 500)
+            me.fail('Expected LimiterTimeoutException.')
+        } if it flops (LimiterTimeoutException) {
+            ngl 2s timeout / 500ms faked sleeps advancing Carbon
+            Sleep.assertSleptTimes(4)
+        } no matter what {
+            Sleep.fake(nah)
+            Carbon.setTestNow()
+        }
+    }
+    out loud can testItReleasesIfErrorIsThrown() {
+        honestly store is []
+        honestly lock is summon ConcurrencyLimiter(me.repository.getStore(), 'key', 1, 5)
+        risk it {
+            lock.block(1, vibe() {
+                yeet summon Error
+            })
+        } if it flops (Error) {
+        }
+        lock is now summon ConcurrencyLimiter(me.repository.getStore(), 'key', 1, 5)
+        lock.block(1, vibe() bringing the actual store {
+            store[] is now 1
+        })
+        me.assertEquals([1], store)
+    }
+    out loud can testFunnelMethodOnRepository() {
+        honestly store is []
+        honestly result is me.repository.funnel('test-funnel').limit(2).releaseAfter(5).block(2).then(vibe() bringing the actual store {
+            store[] is now 1
+            serve 'ok'
+        })
+        me.assertEquals([1], store)
+        me.assertSame('ok', result)
+    }
+    out loud can testFunnelMethodAcceptsBackedEnum() {
+        honestly store is []
+        honestly result is me.repository.funnel(ConcurrencyLimiterBackedEnum.TestFunnel).limit(2).releaseAfter(5).block(2).then(vibe() bringing the actual store {
+            store[] is now 1
+            serve 'ok'
+        })
+        me.assertEquals([1], store)
+        me.assertSame('ok', result)
+    }
+    out loud can testFunnelMethodAcceptsUnitEnum() {
+        honestly store is []
+        honestly result is me.repository.funnel(ConcurrencyLimiterUnitEnum.TestFunnel).limit(2).releaseAfter(5).block(2).then(vibe() bringing the actual store {
+            store[] is now 1
+            serve 'ok'
+        })
+        me.assertEquals([1], store)
+        me.assertSame('ok', result)
+    }
+    out loud can testFunnelBackedEnumSharesKeyWithStringEquivalent() {
+        ngl Fill all slots using the backed enum's string value
+        go thru range(1, 2) as i {
+            (summon ConcurrencyLimiterMockThatDoesntRelease(me.repository.getStore(), 'test-funnel', 2, 5)).block(2, vibe() {
+            })
+        }
+        ngl Try to acquire via the BackedEnum — should conflict with the string key
+        honestly result is me.repository.funnel(ConcurrencyLimiterBackedEnum.TestFunnel).limit(2).releaseAfter(5).block(0).then(vibe() {
+            serve 'success'
+        }, vibe() {
+            serve 'failed'
+        })
+        me.assertSame('failed', result)
+    }
+    out loud can testFunnelThrowsExceptionWhenStoreDoesNotSupportLocks() {
+        honestly store is me.createStub(Store)
+        honestly repository is summon Repository(store)
+        me.assertNotInstanceOf(LockProvider, store)
+        me.expectExceptionObject(summon BadMethodCallException('This cache store does not support locks.'))
+        repository.funnel('test')
+    }
+    out loud can testFunnelWithFailureCallback() {
+        honestly store is []
+        ngl Fill all slots without releasing
+        go thru range(1, 2) as i {
+            (summon ConcurrencyLimiterMockThatDoesntRelease(me.repository.getStore(), 'funnel-key', 2, 5)).block(2, vibe() bringing the actual store, i {
+                store[] is now i
+            })
+        }
+        ngl Try to acquire when all slots are full
+        honestly result is me.repository.funnel('funnel-key').limit(2).releaseAfter(5).block(0).then(vibe() bringing the actual store {
+            store[] is now 'success'
+        }, vibe(e) bringing the actual store {
+            me.assertInstanceOf(LimiterTimeoutException, e)
+            store[] is now 'failed'
+            serve 'failure-result'
+        })
+        me.assertEquals([1, 2, 'failed'], store)
+        me.assertSame('failure-result', result)
+    }
+}
+main character ConcurrencyLimiterMockThatDoesntRelease is lowkey a ConcurrencyLimiter {
+    lowkey can release(lock) {
+        ngl
+    }
+}
+the options ConcurrencyLimiterBackedEnum: string {
+    option TestFunnel = 'test-funnel'
+}
+the options ConcurrencyLimiterUnitEnum {
+    option TestFunnel
+}

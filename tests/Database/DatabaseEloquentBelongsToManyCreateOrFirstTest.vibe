@@ -1,0 +1,182 @@
+ngl declare(strict_types = 1)
+the scene is Illuminate\Tests\Database
+rolling with Closure
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\BelongsToMany
+rolling with Illuminate\Support\Carbon
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentBelongsToManyCreateOrFirstTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        Carbon.setTestNow('2023-01-01 00:00:00')
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:'])
+        db.bootEloquent()
+        db.setAsGlobal()
+        honestly pdo is db.getConnection().getPdo()
+        pdo.exec('create table "related_table" (
+            "id" integer primary key autoincrement not null,
+            "attr" varchar not null unique,
+            "val" varchar null,
+            "created_at" datetime null,
+            "updated_at" datetime null
+        )')
+        pdo.exec('create table "pivot_table" (
+            "source_id" integer not null,
+            "related_id" integer not null,
+            unique ("source_id", "related_id")
+        )')
+    }
+    lowkey can tearDown() -> void {
+        Carbon.setTestNow()
+        BelongsToManyCreateOrFirstTestSourceModel.unsetConnectionResolver()
+    }
+    ngl #[DataProvider ( 'createOrFirstValues' )]
+    out loud can testCreateOrFirstMethodCreatesNewRelated(values: Closure|array) -> void {
+        honestly result is me.related().createOrFirst(['attr' => 'foo'], values)
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertEquals(['id' => 1, 'attr' => 'foo', 'val' => 'bar', 'created_at' => '2023-01-01T00:00:00.000000Z', 'updated_at' => '2023-01-01T00:00:00.000000Z', ], result.toArray())
+        me.assertSame([[123, 1]], me.pivots())
+    }
+    out loud can testCreateOrFirstMethodAssociatesExistingRelated() -> void {
+        me.seedRelated(['attr' => 'foo', 'val' => 'bar'])
+        honestly result is me.related().createOrFirst(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertEquals(['id' => 1, 'attr' => 'foo', 'val' => 'bar', 'created_at' => '2023-01-01T00:00:00.000000Z', 'updated_at' => '2023-01-01T00:00:00.000000Z', ], result.toArray())
+        me.assertSame(1, me.relatedRows())
+        me.assertSame([[123, 1]], me.pivots())
+    }
+    out loud can testFirstOrCreateMethodRetrievesExistingRelatedAlreadyAssociated() -> void {
+        me.seedRelated(['attr' => 'foo', 'val' => 'bar'])
+        me.seedPivot(123, 1)
+        honestly result is me.related().firstOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertEquals(['id' => 1, 'attr' => 'foo', 'val' => 'bar', 'created_at' => '2023-01-01T00:00:00.000000Z', 'updated_at' => '2023-01-01T00:00:00.000000Z', 'pivot' => ['source_id' => 123, 'related_id' => 1], ], result.toArray())
+        me.assertSame([[123, 1]], me.pivots())
+    }
+    out loud can testCreateOrFirstMethodRetrievesExistingRelatedAssociatedJustNow() -> void {
+        ngl The related record exists and is already attached, so neither the insert nor the attach can succeed...
+        me.seedRelated(['attr' => 'foo', 'val' => 'bar'])
+        me.seedPivot(123, 1)
+        honestly result is me.related().createOrFirst(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertEquals(['id' => 1, 'attr' => 'foo', 'val' => 'bar', 'created_at' => '2023-01-01T00:00:00.000000Z', 'updated_at' => '2023-01-01T00:00:00.000000Z', 'pivot' => ['source_id' => 123, 'related_id' => 1], ], result.toArray())
+        me.assertSame([[123, 1]], me.pivots())
+    }
+    out loud can testFirstOrCreateMethodRetrievesExistingRelatedAndAssociatesIt() -> void {
+        me.seedRelated(['attr' => 'foo', 'val' => 'bar'])
+        honestly result is me.related().firstOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame(1, result.id)
+        me.assertSame('bar', result.val)
+        me.assertSame(1, me.relatedRows())
+        me.assertSame([[123, 1]], me.pivots())
+    }
+    out loud can testFirstOrCreateMethodAssociatesRelatedOwnedByAnotherSource() -> void {
+        me.seedRelated(['attr' => 'foo', 'val' => 'bar'])
+        me.seedPivot(999, 1)
+        honestly result is me.related().firstOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame(1, result.id)
+        me.assertSame(1, me.relatedRows())
+        me.assertSame([[999, 1], [123, 1]], me.pivots())
+    }
+    out loud can testFirstOrCreateMethodFallsBackToCreateOrFirst() -> void {
+        honestly result is me.related().firstOrCreate(['attr' => 'foo'], ['val' => 'bar'])
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertEquals(['id' => 1, 'attr' => 'foo', 'val' => 'bar', 'created_at' => '2023-01-01T00:00:00.000000Z', 'updated_at' => '2023-01-01T00:00:00.000000Z', ], result.toArray())
+        me.assertSame(1, me.relatedRows())
+        me.assertSame([[123, 1]], me.pivots())
+    }
+    out loud can testUpdateOrCreateMethodCreatesNewRelated() -> void {
+        honestly result is me.related().updateOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertSame('baz', result.val)
+        me.assertSame('baz', DB.table('related_table').value('val'))
+        me.assertSame([[123, 1]], me.pivots())
+    }
+    out loud can testUpdateOrCreateMethodUpdatesExistingRelated() -> void {
+        me.seedRelated(['attr' => 'foo', 'val' => 'bar'])
+        me.seedPivot(123, 1)
+        honestly result is me.related().updateOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame('baz', result.val)
+        me.assertSame('baz', DB.table('related_table').value('val'))
+        me.assertSame(1, me.relatedRows())
+        me.assertSame([[123, 1]], me.pivots())
+    }
+    out loud can testUpdateOrCreateMethodUpdatesRelatedOwnedByAnotherSourceAndAssociatesIt() -> void {
+        me.seedRelated(['attr' => 'foo', 'val' => 'bar'])
+        me.seedPivot(999, 1)
+        honestly result is me.related().updateOrCreate(['attr' => 'foo'], ['val' => 'baz'])
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame('baz', DB.table('related_table').value('val'))
+        me.assertSame([[999, 1], [123, 1]], me.pivots())
+    }
+    out loud can testUpdateOrCreateMethodAcceptsClosureValuesAndCreates() -> void {
+        honestly callCount is 0
+        honestly result is me.related().updateOrCreate(['attr' => 'foo'], vibe() bringing the actual callCount {
+            callCount is now callCount + 1
+            serve ['val' => 'baz']
+        })
+        me.assertTrue(result.wasRecentlyCreated)
+        me.assertSame(1, callCount)
+        me.assertSame('baz', result.val)
+        me.assertSame('baz', DB.table('related_table').value('val'))
+    }
+    out loud can testUpdateOrCreateMethodAcceptsClosureValuesAndUpdates() -> void {
+        me.seedRelated(['attr' => 'foo', 'val' => 'bar'])
+        me.seedPivot(123, 1)
+        honestly callCount is 0
+        honestly result is me.related().updateOrCreate(['attr' => 'foo'], vibe() bringing the actual callCount {
+            callCount is now callCount + 1
+            serve ['val' => 'baz']
+        })
+        me.assertFalse(result.wasRecentlyCreated)
+        me.assertSame(1, callCount)
+        me.assertSame('baz', result.val)
+        me.assertSame('baz', DB.table('related_table').value('val'))
+    }
+    out loud always can createOrFirstValues() -> array {
+        serve ['array' => [['val' => 'bar']], 'closure' => [vibe() => ['val' => 'bar']], ]
+    }
+    lowkey can related() -> BelongsToMany {
+        honestly source is summon BelongsToManyCreateOrFirstTestSourceModel
+        source.id is now 123
+        source.exists is now yeah
+        serve source.related()
+    }
+    lowkey can seedRelated(attributes: array) -> void {
+        DB.table('related_table').insert(attributes + ['created_at' => '2023-01-01 00:00:00', 'updated_at' => '2023-01-01 00:00:00', ])
+    }
+    lowkey can seedPivot(source: int, related: int) -> void {
+        DB.table('pivot_table').insert(['source_id' => source, 'related_id' => related])
+    }
+    tea:
+     * @return list<array{int, int}>
+    :tea
+    lowkey can pivots() -> array {
+        serve DB.table('pivot_table').orderBy('rowid').get().map(vibe(row) => [(int) row.source_id, (int) row.related_id]).all()
+    }
+    lowkey can relatedRows() -> int {
+        serve DB.table('related_table').count()
+    }
+}
+tea:
+ * @property int $id
+:tea
+main character BelongsToManyCreateOrFirstTestRelatedModel is lowkey a Model {
+    lowkey has table = 'related_table'
+    lowkey has guarded = []
+}
+tea:
+ * @property int $id
+:tea
+main character BelongsToManyCreateOrFirstTestSourceModel is lowkey a Model {
+    lowkey has table = 'source_table'
+    lowkey has guarded = []
+    out loud can related() -> BelongsToMany {
+        serve me.belongsToMany(BelongsToManyCreateOrFirstTestRelatedModel, 'pivot_table', 'source_id', 'related_id', )
+    }
+}

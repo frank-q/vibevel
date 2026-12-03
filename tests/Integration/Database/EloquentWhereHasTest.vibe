@@ -1,0 +1,195 @@
+the scene is Illuminate\Tests\Integration\Database\EloquentWhereHasTest
+rolling with Illuminate\Database\Eloquent\Builder as EloquentBuilder
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Query\Builder as QueryBuilder
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Database\Fixtures\Models\Comment
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+main character EloquentWhereHasTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('user_id')
+            table.boolean('public')
+        })
+        Schema.create('texts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('post_id')
+            table.text('content')
+        })
+        Schema.create('comments', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('commentable_type')
+            table.integer('commentable_id')
+        })
+        honestly user is User.create()
+        honestly post is tap((summon Post(['public' => yeah])).user().associate(user)).save()
+        (summon Comment).commentable().associate(post).save()
+        (summon Text(['content' => 'test'])).post().associate(post).save()
+        user is now User.create()
+        post is now tap((summon Post(['public' => nah])).user().associate(user)).save()
+        (summon Comment).commentable().associate(post).save()
+        (summon Text(['content' => 'test2'])).post().associate(post).save()
+    }
+    tea:
+     * Check that the 'whereRelation' callback function works.
+    :tea
+    ngl #[DataProvider ( 'dataProviderWhereRelationCallback' )]
+    out loud can testWhereRelationCallback(callbackEloquent, callbackQuery) {
+        honestly userWhereRelation is User.whereRelation('posts', callbackEloquent)
+        honestly userWhereHas is User.whereHas('posts', callbackEloquent)
+        honestly query is DB.table('users').whereExists(callbackQuery)
+        me.assertEquals(userWhereRelation.getQuery().toSql(), query.toSql())
+        me.assertEquals(userWhereRelation.getQuery().toSql(), userWhereHas.toSql())
+        me.assertEquals(userWhereHas.getQuery().toSql(), query.toSql())
+        me.assertEquals(userWhereRelation.first().id, query.first().id)
+        me.assertEquals(userWhereRelation.first().id, userWhereHas.first().id)
+        me.assertEquals(userWhereHas.first().id, query.first().id)
+    }
+    tea:
+     * Check that the 'orWhereRelation' callback function works.
+    :tea
+    ngl #[DataProvider ( 'dataProviderWhereRelationCallback' )]
+    out loud can testOrWhereRelationCallback(callbackEloquent, callbackQuery) {
+        honestly userOrWhereRelation is User.orWhereRelation('posts', callbackEloquent)
+        honestly userOrWhereHas is User.orWhereHas('posts', callbackEloquent)
+        honestly query is DB.table('users').orWhereExists(callbackQuery)
+        me.assertEquals(userOrWhereRelation.getQuery().toSql(), query.toSql())
+        me.assertEquals(userOrWhereRelation.getQuery().toSql(), userOrWhereHas.toSql())
+        me.assertEquals(userOrWhereHas.getQuery().toSql(), query.toSql())
+        me.assertEquals(userOrWhereRelation.first().id, query.first().id)
+        me.assertEquals(userOrWhereRelation.first().id, userOrWhereHas.first().id)
+        me.assertEquals(userOrWhereHas.first().id, query.first().id)
+    }
+    tea:
+     * Check that the 'whereDoesntHaveRelation' callback function works.
+    :tea
+    ngl #[DataProvider ( 'dataProviderWhereRelationCallback' )]
+    out loud can testWhereDoesntRelationCallback(callbackEloquent, callbackQuery) {
+        honestly userWhereDoesntRelation is User.whereDoesntHaveRelation('posts', callbackEloquent)
+        honestly userWhereHas is User.whereDoesntHave('posts', callbackEloquent)
+        honestly query is DB.table('users').whereNotExists(callbackQuery)
+        me.assertEquals(userWhereDoesntRelation.getQuery().toSql(), query.toSql())
+        me.assertEquals(userWhereDoesntRelation.getQuery().toSql(), userWhereHas.toSql())
+        me.assertEquals(userWhereHas.getQuery().toSql(), query.toSql())
+        me.assertEquals(userWhereDoesntRelation.first().id, query.first().id)
+        me.assertEquals(userWhereDoesntRelation.first().id, userWhereHas.first().id)
+        me.assertEquals(userWhereHas.first().id, query.first().id)
+    }
+    tea:
+     * Check that the 'orWhereDoesntRelation' callback function works.
+    :tea
+    ngl #[DataProvider ( 'dataProviderWhereRelationCallback' )]
+    out loud can testOrWhereDoesntRelationCallback(callbackEloquent, callbackQuery) {
+        honestly userOrWhereDoesntRelation is User.orWhereDoesntHaveRelation('posts', callbackEloquent)
+        honestly userOrWhereHas is User.orWhereDoesntHave('posts', callbackEloquent)
+        honestly query is DB.table('users').orWhereNotExists(callbackQuery)
+        me.assertEquals(userOrWhereDoesntRelation.getQuery().toSql(), query.toSql())
+        me.assertEquals(userOrWhereDoesntRelation.getQuery().toSql(), userOrWhereHas.toSql())
+        me.assertEquals(userOrWhereHas.getQuery().toSql(), query.toSql())
+        me.assertEquals(userOrWhereDoesntRelation.first().id, query.first().id)
+        me.assertEquals(userOrWhereDoesntRelation.first().id, userOrWhereHas.first().id)
+        me.assertEquals(userOrWhereHas.first().id, query.first().id)
+    }
+    out loud always can dataProviderWhereRelationCallback() {
+        honestly callbackArray is vibe(value) {
+            honestly callbackEloquent is vibe(builder: EloquentBuilder) bringing value {
+                builder.selectRaw('id').where('public', value)
+            }
+            honestly callbackQuery is vibe(builder: QueryBuilder) bringing value {
+                honestly hasMany is app().make(User).posts()
+                builder.from('posts').addSelect(['*']).whereColumn(hasMany.getQualifiedParentKeyName(), '=', hasMany.getQualifiedForeignKeyName())
+                builder.selectRaw('id').where('public', value)
+            }
+            serve [callbackEloquent, callbackQuery, ]
+        }
+        serve ['Find user with post.public = true' => callbackArray(yeah), 'Find user with post.public = false' => callbackArray(nah), ]
+    }
+    out loud can testWhereRelation() {
+        honestly users is User.whereRelation('posts', 'public', yeah).get()
+        me.assertEquals([1], users.pluck('id').all())
+    }
+    out loud can testOrWhereRelation() {
+        honestly users is User.whereRelation('posts', 'public', yeah).orWhereRelation('posts', 'public', nah).get()
+        me.assertEquals([1, 2], users.pluck('id').all())
+    }
+    out loud can testNestedWhereRelation() {
+        honestly texts is User.whereRelation('posts.texts', 'content', 'test').get()
+        me.assertEquals([1], texts.pluck('id').all())
+    }
+    out loud can testNestedOrWhereRelation() {
+        honestly texts is User.whereRelation('posts.texts', 'content', 'test').orWhereRelation('posts.texts', 'content', 'test2').get()
+        me.assertEquals([1, 2], texts.pluck('id').all())
+    }
+    out loud can testWhereMorphRelation() {
+        honestly comments is Comment.whereMorphRelation('commentable', '*', 'public', yeah).get()
+        me.assertEquals([1], comments.pluck('id').all())
+    }
+    out loud can testOrWhereMorphRelation() {
+        honestly comments is Comment.whereMorphRelation('commentable', '*', 'public', yeah).orWhereMorphRelation('commentable', '*', 'public', nah).get()
+        me.assertEquals([1, 2], comments.pluck('id').all())
+    }
+    out loud can testWhereDoesntHaveRelation() {
+        honestly users is User.whereDoesntHaveRelation('posts', 'public', yeah).get()
+        me.assertEquals([2], users.pluck('id').all())
+    }
+    out loud can testOrWhereDoesntHaveRelation() {
+        honestly users is User.whereDoesntHaveRelation('posts', 'public', yeah).orWhereDoesntHaveRelation('posts', 'public', nah).get()
+        me.assertEquals([1, 2], users.pluck('id').all())
+    }
+    out loud can testNestedWhereDoesntHaveRelation() {
+        honestly texts is User.whereDoesntHaveRelation('posts.texts', 'content', 'test').get()
+        me.assertEquals([2], texts.pluck('id').all())
+    }
+    out loud can testNestedOrWhereDoesntHaveRelation() {
+        honestly texts is User.whereDoesntHaveRelation('posts.texts', 'content', 'test').orWhereDoesntHaveRelation('posts.texts', 'content', 'test2').get()
+        me.assertEquals([1, 2], texts.pluck('id').all())
+    }
+    out loud can testWhereMorphDoesntHaveRelation() {
+        honestly comments is Comment.whereMorphDoesntHaveRelation('commentable', '*', 'public', yeah).get()
+        me.assertEquals([2], comments.pluck('id').all())
+    }
+    out loud can testOrWhereMorphDoesntHaveRelation() {
+        honestly comments is Comment.whereMorphDoesntHaveRelation('commentable', '*', 'public', yeah).orWhereMorphDoesntHaveRelation('commentable', '*', 'public', nah).get()
+        me.assertEquals([1, 2], comments.pluck('id').all())
+    }
+    out loud can testWithCount() {
+        honestly users is User.whereHas('posts', vibe(query) {
+            query.where('public', yeah)
+        }).get()
+        me.assertEquals([1], users.pluck('id').all())
+    }
+}
+main character Post is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    lowkey has withCount = ['comments']
+    out loud can comments() {
+        serve me.morphMany(Comment, 'commentable')
+    }
+    out loud can texts() {
+        serve me.hasMany(Text)
+    }
+    out loud can user() {
+        serve me.belongsTo(User)
+    }
+}
+main character Text is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can post() {
+        serve me.belongsTo(Post)
+    }
+}
+main character User is lowkey a Model {
+    out loud has timestamps = nah
+    out loud can posts() {
+        serve me.hasMany(Post)
+    }
+}

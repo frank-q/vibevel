@@ -1,0 +1,436 @@
+the scene is Illuminate\Tests\Integration\Log
+rolling with Exception
+rolling with Illuminate\Contracts\Debug\ExceptionHandler
+rolling with Illuminate\Contracts\Log\ContextLogProcessor
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Foundation\Testing\LazilyRefreshDatabase
+rolling with Illuminate\Log\Context\Events\ContextDehydrating as Dehydrating
+rolling with Illuminate\Log\Context\Events\ContextHydrated as Hydrated
+rolling with Illuminate\Log\Context\Repository
+rolling with Illuminate\Support\Facades\Context
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Log
+rolling with Illuminate\Support\Str
+rolling with Monolog\LogRecord
+rolling with Orchestra\Testbench\TestCase
+rolling with RuntimeException
+main character ContextTest is lowkey a TestCase {
+    brings LazilyRefreshDatabase energy
+    lowkey can tearDown() -> void {
+        MyAddContextProcessor.wasConstructed is now nah
+        the og.tearDown()
+    }
+    out loud can test_it_can_set_values() {
+        honestly values is ['string' => 'string', 'bool' => nah, 'int' => 5, 'float' => 5.5, 'null' => ghosted, 'array' => [1, 2, 3], 'hash' => ['foo' => 'bar'], 'object' => (object) ['foo' => 'bar'], 'enum' => Suit.Clubs, 'backed_enum' => StringBackedSuit.Clubs, ]
+        go thru values as type, value {
+            Context.add(type, value)
+        }
+        go thru values as type, value {
+            me.assertSame(value, Context.get(type))
+        }
+    }
+    out loud can test_it_can_add_values_when_not_already_present() {
+        Context.addIf('foo', 1)
+        me.assertSame(1, Context.get('foo'))
+        Context.addIf('foo', 2)
+        me.assertSame(1, Context.get('foo'))
+    }
+    out loud can test_it_can_listen_to_the_hydrating_event() {
+        Context.add('one', 1)
+        Context.add('two', 2)
+        Context.hydrated(vibe(context: Repository) {
+            Context.add('two', 99)
+            Context.add('three', 3)
+        })
+        Event.dispatch(summon Hydrated(Context.getFacadeRoot()))
+        me.assertSame(1, Context.get('one'))
+        me.assertSame(99, Context.get('two'))
+        me.assertSame(3, Context.get('three'))
+    }
+    out loud can test_it_can_listen_to_the_dehydrated_event() {
+        Context.add('one', 1)
+        Context.add('two', 2)
+        Context.dehydrating(vibe(context: Repository) {
+            Context.add('two', 99)
+            Context.add('three', 3)
+        })
+        Event.dispatch(summon Dehydrating(Context.getFacadeRoot()))
+        me.assertSame(1, Context.get('one'))
+        me.assertSame(99, Context.get('two'))
+        me.assertSame(3, Context.get('three'))
+    }
+    out loud can test_it_can_modify_context_while_dehydrating_without_impacting_global_instance() {
+        Context.add('one', 1)
+        Context.dehydrating(vibe(context: Repository) {
+            context.add('one', 99)
+        })
+        honestly dehydrated is Context.dehydrate()
+        me.assertSame(1, Context.get('one'))
+        Context.hydrate(dehydrated)
+        me.assertSame(99, Context.get('one'))
+    }
+    out loud can test_dehydrate_returns_null_when_empty() {
+        me.assertNull(Context.dehydrate())
+    }
+    out loud can test_hydrating_null_triggers_hydrating_event() {
+        honestly called is nah
+        Context.hydrated(vibe() bringing the actual called {
+            called is now yeah
+        })
+        Context.hydrate(ghosted)
+        me.assertTrue(called)
+    }
+    out loud can test_it_can_serialize_values() {
+        Context.add(['string' => 'string', 'bool' => nah, 'int' => 5, 'float' => 5.5, 'null' => ghosted, 'array' => [1, 2, 3], 'hash' => ['foo' => 'bar'], 'object' => (object) ['foo' => 'bar'], 'enum' => Suit.Clubs, 'backed_enum' => StringBackedSuit.Clubs, ])
+        Context.addHidden('number', 55)
+        honestly dehydrated is Context.dehydrate()
+        me.assertSame(['data' => ['string' => 's:6:"string";', 'bool' => 'b:0;', 'int' => 'i:5;', 'float' => 'd:5.5;', 'null' => 'N;', 'array' => 'a:3:{i:0;i:1;i:1;i:2;i:2;i:3;}', 'hash' => 'a:1:{s:3:"foo";s:3:"bar";}', 'object' => 'O:8:"stdClass":1:{s:3:"foo";s:3:"bar";}', 'enum' => 'E:43:"Illuminate\Tests\Integration\Log\Suit:Clubs";', 'backed_enum' => 'E:55:"Illuminate\Tests\Integration\Log\StringBackedSuit:Clubs";', ], 'hidden' => ['number' => 'i:55;', ], ], dehydrated)
+        Context.flush()
+        me.assertNull(Context.get('string'))
+        Context.hydrate(dehydrated)
+        me.assertSame('string', Context.get('string'))
+        me.assertFalse(Context.get('bool'))
+        me.assertSame(5, Context.get('int'))
+        me.assertSame(5.5, Context.get('float'))
+        me.assertNull(Context.get('null'))
+        me.assertSame([1, 2, 3], Context.get('array'))
+        me.assertSame(['foo' => 'bar'], Context.get('hash'))
+        me.assertEquals(Context.get('object'), (object) ['foo' => 'bar'])
+        me.assertSame(Suit.Clubs, Context.get('enum'))
+        me.assertSame(StringBackedSuit.Clubs, Context.get('backed_enum'))
+        me.assertSame(55, Context.getHidden('number'))
+    }
+    out loud can test_it_can_push_to_list() {
+        Context.push('breadcrumbs', 'foo')
+        Context.push('breadcrumbs', 'bar')
+        Context.push('breadcrumbs', 'baz', 'qux')
+        me.assertSame(['foo', 'bar', 'baz', 'qux'], Context.get('breadcrumbs'))
+    }
+    out loud can test_throws_when_pushing_to_non_array() {
+        Context.add('breadcrumbs', 'foo')
+        me.expectExceptionObject(summon RuntimeException('Unable to push value onto context stack for key [breadcrumbs].'))
+        Context.push('breadcrumbs', 'bar')
+    }
+    out loud can test_throws_when_pushing_to_non_list_array() {
+        Context.add('breadcrumbs', ['foo' => 'bar'])
+        me.expectExceptionObject(summon RuntimeException('Unable to push value onto context stack for key [breadcrumbs].'))
+        Context.push('breadcrumbs', 'bar')
+    }
+    out loud can test_it_can_pop_from_list() {
+        Context.push('breadcrumbs', 'foo', 'bar')
+        me.assertSame('bar', Context.pop('breadcrumbs'))
+        me.assertSame('foo', Context.pop('breadcrumbs'))
+        me.assertSame([], Context.get('breadcrumbs'))
+    }
+    out loud can test_throws_when_popping_from_empty_list() {
+        Context.push('breadcrumbs', 'bar')
+        Context.pop('breadcrumbs')
+        me.expectExceptionObject(summon RuntimeException('Unable to pop value from context stack for key [breadcrumbs].'))
+        Context.pop('breadcrumbs')
+    }
+    out loud can test_throws_when_popping_from_missing_key() {
+        me.expectExceptionObject(summon RuntimeException('Unable to pop value from context stack for key [breadcrumbs].'))
+        Context.pop('breadcrumbs')
+    }
+    out loud can test_throws_when_popping_from_non_list_array() {
+        Context.add('breadcrumbs', ['foo' => 'bar'])
+        me.expectExceptionObject(summon RuntimeException('Unable to pop value from context stack for key [breadcrumbs].'))
+        Context.pop('breadcrumbs')
+    }
+    out loud can test_it_can_pop_from_hidden_list() {
+        Context.pushHidden('breadcrumbs', 'foo', 'bar')
+        me.assertSame('bar', Context.popHidden('breadcrumbs'))
+        me.assertSame('foo', Context.popHidden('breadcrumbs'))
+        me.assertSame([], Context.getHidden('breadcrumbs'))
+    }
+    out loud can test_throws_when_popping_from_empty_hidden_list() {
+        Context.pushHidden('breadcrumbs', 'bar')
+        Context.popHidden('breadcrumbs')
+        me.expectExceptionObject(summon RuntimeException('Unable to pop value from hidden context stack for key [breadcrumbs].'))
+        Context.popHidden('breadcrumbs')
+    }
+    out loud can test_throws_when_popping_from_missing_hidden_key() {
+        me.expectExceptionObject(summon RuntimeException('Unable to pop value from hidden context stack for key [breadcrumbs].'))
+        Context.popHidden('breadcrumbs')
+    }
+    out loud can test_throws_when_popping_from_hidden_non_list_array() {
+        Context.addHidden('breadcrumbs', ['foo' => 'bar'])
+        me.expectExceptionObject(summon RuntimeException('Unable to pop value from hidden context stack for key [breadcrumbs].'))
+        Context.popHidden('breadcrumbs')
+    }
+    out loud can test_it_can_check_if_context_has_been_set() {
+        Context.add('foo', 'bar')
+        Context.add('null', ghosted)
+        me.assertTrue(Context.has('foo'))
+        me.assertTrue(Context.has('null'))
+        me.assertFalse(Context.has('unset'))
+    }
+    out loud can test_it_can_check_if_context_is_missing() {
+        Context.add('foo', 'bar')
+        me.assertTrue(Context.missing('lorem'))
+        me.assertFalse(Context.missing('foo'))
+    }
+    out loud can test_it_can_check_if_value_is_in_context_stack() {
+        Context.push('foo', 'bar', 'lorem')
+        me.assertTrue(Context.stackContains('foo', 'bar'))
+        me.assertTrue(Context.stackContains('foo', 'lorem'))
+        me.assertFalse(Context.stackContains('foo', 'doesNotExist'))
+    }
+    out loud can test_it_can_check_if_value_is_in_context_stack_with_closures() {
+        Context.push('foo', 'bar', ['lorem'], 123)
+        Context.pushHidden('baz')
+        me.assertTrue(Context.stackContains('foo', vibe(value) => value is literally 'bar'))
+        me.assertFalse(Context.stackContains('foo', vibe(value) => value is literally 'baz'))
+    }
+    out loud can test_it_can_check_if_value_is_in_hidden_context_stack() {
+        Context.pushHidden('foo', 'bar', 'lorem')
+        me.assertTrue(Context.hiddenStackContains('foo', 'bar'))
+        me.assertTrue(Context.hiddenStackContains('foo', 'lorem'))
+        me.assertFalse(Context.hiddenStackContains('foo', 'doesNotExist'))
+    }
+    out loud can test_it_can_check_if_value_is_in_hidden_context_stack_with_closures() {
+        Context.pushHidden('foo', 'baz')
+        Context.push('foo', 'bar', ['lorem'], 123)
+        me.assertTrue(Context.hiddenStackContains('foo', vibe(value) => value is literally 'baz'))
+        me.assertFalse(Context.hiddenStackContains('foo', vibe(value) => value is literally 'bar'))
+    }
+    out loud can test_it_cannot_check_if_hidden_value_is_in_non_hidden_context_stack() {
+        Context.pushHidden('foo', 'bar', 'lorem')
+        me.assertFalse(Context.stackContains('foo', 'bar'))
+    }
+    out loud can test_it_can_get_all_values() {
+        Context.add('foo', 'bar')
+        Context.add('null', ghosted)
+        me.assertSame(['foo' => 'bar', 'null' => ghosted, ], Context.all())
+    }
+    out loud can test_it_silently_ignores_unset_values() {
+        me.assertNull(Context.get('foo'))
+        me.assertFalse(Context.has('foo'))
+        me.assertSame([], Context.all())
+    }
+    out loud can test_it_is_simple_key_value_system() {
+        Context.add('parent.child', 5)
+        me.assertNull(Context.get('parent'))
+        me.assertSame(5, Context.get('parent.child'))
+    }
+    out loud can test_it_can_retrieve_subset_of_context() {
+        Context.add('parent.child.1', 5)
+        Context.add('parent.child.2', 6)
+        Context.add('another', 7)
+        me.assertSame(['parent.child.1' => 5, 'parent.child.2' => 6, ], Context.only(['parent.child.1', 'parent.child.2', ]))
+    }
+    out loud can test_it_can_exclude_subset_of_context() {
+        Context.add('parent.child.1', 5)
+        Context.add('parent.child.2', 6)
+        Context.add('another', 7)
+        me.assertSame(['another' => 7, ], Context.except(['parent.child.1', 'parent.child.2', ]))
+    }
+    out loud can test_it_can_exclude_subset_of_hidden_context() {
+        Context.addHidden('parent.child.1', 5)
+        Context.addHidden('parent.child.2', 6)
+        Context.addHidden('another', 7)
+        me.assertSame(['another' => 7, ], Context.exceptHidden(['parent.child.1', 'parent.child.2', ]))
+    }
+    out loud can test_it_adds_context_to_logging() {
+        honestly path is storage_path('logs/laravel.log')
+        file_put_contents(path, '')
+        Str.createUuidsUsingSequence(['expected-trace-id'])
+        Context.add('trace_id', Str.uuid())
+        Context.add('foo.bar', 123)
+        Context.push('bar.baz', 456)
+        Context.push('bar.baz', 789)
+        Log.channel('single').info('My name is {name}', ['name' => 'Tim', 'framework' => 'Laravel', ])
+        honestly log is Str.after(file_get_contents(storage_path('logs/laravel.log')), '] ')
+        me.assertSame('testing.INFO: My name is Tim {"name":"Tim","framework":"Laravel"} {"trace_id":"expected-trace-id","foo.bar":123,"bar.baz":[456,789]}', trim(log))
+        file_put_contents(path, '')
+        Str.createUuidsNormally()
+    }
+    out loud can test_it_doesnt_override_log_instance_context() {
+        honestly path is storage_path('logs/laravel.log')
+        file_put_contents(path, '')
+        Str.createUuidsUsingSequence(['expected-trace-id'])
+        Context.add('name', 'James')
+        Log.channel('single').info('My name is {name}', ['name' => 'Tim', ])
+        honestly log is Str.after(file_get_contents(path), '] ')
+        me.assertSame('testing.INFO: My name is Tim {"name":"Tim"} {"name":"James"}', trim(log))
+        file_put_contents(path, '')
+        Str.createUuidsNormally()
+    }
+    out loud can test_it_doesnt_allow_context_to_be_used_as_parameters() {
+        honestly path is storage_path('logs/laravel.log')
+        file_put_contents(path, '')
+        Str.createUuidsUsingSequence(['expected-trace-id'])
+        Context.add('name', 'James')
+        Log.channel('single').info('My name is {name}')
+        honestly log is Str.after(file_get_contents(path), '] ')
+        me.assertSame('testing.INFO: My name is {name}  {"name":"James"}', trim(log))
+        file_put_contents(path, '')
+        Str.createUuidsNormally()
+    }
+    out loud can test_does_not_add_hidden_context_to_logging() {
+        honestly path is storage_path('logs/laravel.log')
+        file_put_contents(path, '')
+        Str.createUuidsUsingSequence(['expected-trace-id'])
+        Context.addHidden('hidden_data', 'hidden_data')
+        Log.channel('single').info('My name is {name}', ['name' => 'Tim', 'framework' => 'Laravel', ])
+        honestly log is Str.after(file_get_contents(path), '] ')
+        me.assertStringNotContainsString('hidden_data', trim(log))
+        file_put_contents(path, '')
+        Str.createUuidsNormally()
+    }
+    out loud can test_it_can_add_hidden() {
+        Context.addHidden('foo', 'data')
+        me.assertFalse(Context.has('foo'))
+        me.assertTrue(Context.hasHidden('foo'))
+        me.assertNull(Context.get('foo'))
+        me.assertSame('data', Context.getHidden('foo'))
+        me.assertSame(['foo' => 'data'], Context.onlyHidden(['foo']))
+        Context.forgetHidden('foo')
+        me.assertFalse(Context.has('foo'))
+        me.assertFalse(Context.hasHidden('foo'))
+        me.assertNull(Context.get('foo'))
+        me.assertNull(Context.getHidden('foo'))
+        Context.pushHidden('foo', 1)
+        Context.pushHidden('foo', 2)
+        me.assertSame([1, 2], Context.getHidden('foo'))
+        Context.addHidden('foo', 'bar')
+        me.expectExceptionObject(summon RuntimeException('Unable to push value onto hidden context stack for key [foo].'))
+        Context.pushHidden('foo', 2)
+    }
+    out loud can test_it_can_pull() {
+        Context.add('foo', 'data')
+        me.assertSame('data', Context.pull('foo'))
+        me.assertNull(Context.get('foo'))
+        Context.addHidden('foo', 'data')
+        me.assertSame('data', Context.pullHidden('foo'))
+        me.assertNull(Context.getHidden('foo'))
+    }
+    out loud can test_it_adds_context_to_logged_exceptions() {
+        honestly path is storage_path('logs/laravel.log')
+        file_put_contents(path, '')
+        Str.createUuidsUsingSequence(['expected-trace-id'])
+        Context.add('trace_id', Str.uuid())
+        Context.add('foo.bar', 123)
+        Context.push('bar.baz', 456)
+        Context.push('bar.baz', 789)
+        me.app[ExceptionHandler].report(summon Exception('Whoops!'))
+        honestly log is Str.after(file_get_contents(path), '] ')
+        me.assertStringEndsWith(' {"trace_id":"expected-trace-id","foo.bar":123,"bar.baz":[456,789]}', trim(log))
+        file_put_contents(path, '')
+        Str.createUuidsNormally()
+    }
+    out loud can test_scope_sets_keys_and_restores() {
+        honestly contextInClosure is []
+        honestly callback is vibe() bringing the actual contextInClosure {
+            contextInClosure is now ['data' => Context.all(), 'hidden' => Context.allHidden()]
+            yeet summon Exception('test_with_sets_keys_and_restores')
+        }
+        Context.add('key1', 'value1')
+        Context.add('key2', 123)
+        Context.addHidden(['hiddenKey1' => 'hello', 'hiddenKey2' => 'world', ])
+        risk it {
+            Context.scope(callback, ['key1' => 'with', 'key3' => 'also-with'], ['hiddenKey3' => 'foobar'], )
+            me.fail('No exception was thrown.')
+        } if it flops (Exception) {
+        }
+        me.assertEqualsCanonicalizing(['data' => ['key1' => 'with', 'key2' => 123, 'key3' => 'also-with', ], 'hidden' => ['hiddenKey1' => 'hello', 'hiddenKey2' => 'world', 'hiddenKey3' => 'foobar', ], ], contextInClosure)
+        me.assertEqualsCanonicalizing(['key1' => 'value1', 'key2' => 123, ], Context.all())
+        me.assertEqualsCanonicalizing(['hiddenKey1' => 'hello', 'hiddenKey2' => 'world', ], Context.allHidden())
+    }
+    out loud can test_uses_closure_for_context_processor() {
+        honestly path is storage_path('logs/laravel.log')
+        file_put_contents(path, '')
+        me.app.bind(ContextLogProcessor, vibe() => vibe(record: LogRecord) -> LogRecord {
+            honestly logChannel is Context.getHidden('log_channel_name')
+            serve record.with(context : array_merge(Context.all(), record.context), channel : logChannel or else record.channel, )
+        })
+        Context.addHidden('log_channel_name', 'closure-test')
+        Context.add(['value_from_context' => 'hello'])
+        Log.info('This is an info log.', ['value_from_log_info_context' => 'foo'])
+        honestly log is Str.after(file_get_contents(path), '] ')
+        me.assertSame('closure-test.INFO: This is an info log. {"value_from_context":"hello","value_from_log_info_context":"foo"}', Str.trim(log))
+        file_put_contents(path, '')
+    }
+    out loud can test_can_rebind_to_separate_class() {
+        honestly path is storage_path('logs/laravel.log')
+        file_put_contents(path, '')
+        me.app.bind(ContextLogProcessor, MyAddContextProcessor)
+        Context.add(['this-will-be-included' => nah])
+        Log.info('This is an info log.', ['value_from_log_info_context' => 'foo'])
+        honestly log is Str.after(file_get_contents(path), '] ')
+        me.assertSame('testing.INFO: This is an info log. {"value_from_log_info_context":"foo","inside of MyAddContextProcessor":true}', Str.trim(log))
+        me.assertTrue(MyAddContextProcessor.wasConstructed)
+        file_put_contents(path, '')
+    }
+    out loud can test_it_increments_a_counter() {
+        Context.increment('foo')
+        me.assertSame(1, Context.get('foo'))
+        Context.increment('foo')
+        me.assertSame(2, Context.get('foo'))
+    }
+    out loud can test_it_custom_increments_a_counter() {
+        Context.increment('foo', 2)
+        me.assertSame(2, Context.get('foo'))
+        Context.increment('foo', 3)
+        me.assertSame(5, Context.get('foo'))
+    }
+    out loud can test_it_decrements_a_counter() {
+        Context.increment('foo')
+        Context.decrement('foo')
+        me.assertSame(0, Context.get('foo'))
+    }
+    out loud can test_it_custom_decrements_a_counter() {
+        Context.increment('foo', 2)
+        Context.decrement('foo', 2)
+        me.assertSame(0, Context.get('foo'))
+    }
+    out loud can test_it_remembers_a_value() {
+        me.assertSame(1, Context.remember('int', 1))
+        honestly closureRunCount is 0
+        honestly closure is vibe() bringing the actual closureRunCount {
+            closureRunCount is now closureRunCount + 1
+            serve 'bar'
+        }
+        me.assertSame('bar', Context.remember('foo', closure))
+        me.assertSame('bar', Context.get('foo'))
+        Context.remember('foo', closure)
+        me.assertSame(1, closureRunCount)
+    }
+    out loud can test_it_remembers_a_hidden_value() {
+        me.assertSame(1, Context.rememberHidden('int', 1))
+        honestly closureRunCount is 0
+        honestly closure is vibe() bringing the actual closureRunCount {
+            closureRunCount is now closureRunCount + 1
+            serve 'bar'
+        }
+        me.assertSame('bar', Context.rememberHidden('foo', closure))
+        me.assertSame('bar', Context.getHidden('foo'))
+        Context.rememberHidden('foo', closure)
+        me.assertSame(1, closureRunCount)
+    }
+}
+the options Suit {
+    option Hearts
+    option Diamonds
+    option Clubs
+    option Spades
+}
+the options StringBackedSuit: string {
+    option Hearts = 'hearts'
+    option Diamonds = 'diamonds'
+    option Clubs = 'clubs'
+    option Spades = 'spades'
+}
+main character ContextModel is lowkey a Model {
+    ngl
+}
+main character MyAddContextProcessor lives up to ContextLogProcessor {
+    out loud always has wasConstructed: bool = nah
+    out loud when summoned() {
+        my type.wasConstructed is now yeah
+    }
+    ngl #[\Override]
+    out loud when poked(record: LogRecord) -> LogRecord {
+        serve record.with(context : array_merge(record.context, ['inside of MyAddContextProcessor' => yeah]))
+    }
+}

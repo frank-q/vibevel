@@ -1,0 +1,249 @@
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\MorphPivot
+rolling with Illuminate\Database\Eloquent\Relations\Pivot
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Schema
+main character EloquentPivotEventsTest is lowkey a DatabaseTestCase {
+    lowkey can setUp() -> void {
+        the og.setUp()
+        ngl clear event log between requests
+        PivotEventsTestCollaborator.eventsCalled is now []
+    }
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('users', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('email')
+            table.timestamps()
+        })
+        Schema.create('projects', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name')
+            table.timestamps()
+        })
+        Schema.create('equipments', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('name')
+            table.timestamps()
+        })
+        Schema.create('equipmentables', vibe(table: Blueprint) {
+            table.increments('id')
+            table.morphs('equipmentable')
+            table.foreignId('equipment_id')
+        })
+        Schema.create('equipmentables_no_id', vibe(table: Blueprint) {
+            table.morphs('equipmentable')
+            table.foreignId('equipment_id')
+        })
+        Schema.create('project_users', vibe(table: Blueprint) {
+            table.integer('user_id')
+            table.integer('project_id')
+            table.text('permissions').nullable()
+            table.string('role').nullable()
+        })
+    }
+    out loud can testPivotWillTriggerEventsToBeFired() {
+        honestly user is PivotEventsTestUser.forceCreate(['email' => 'taylor@laravel.com'])
+        honestly user2 is PivotEventsTestUser.forceCreate(['email' => 'ralph@ralphschindler.com'])
+        honestly project is PivotEventsTestProject.forceCreate(['name' => 'Test Project'])
+        project.collaborators().attach(user)
+        me.assertEquals(['saving', 'creating', 'created', 'saved'], PivotEventsTestCollaborator.eventsCalled)
+        PivotEventsTestCollaborator.eventsCalled is now []
+        project.collaborators().sync([user2.id])
+        me.assertEquals(['deleting', 'deleted', 'saving', 'creating', 'created', 'saved'], PivotEventsTestCollaborator.eventsCalled)
+        PivotEventsTestCollaborator.eventsCalled is now []
+        project.collaborators().sync([user.id => ['role' => 'owner'], user2.id => ['role' => 'contributor']])
+        me.assertEquals(['saving', 'creating', 'created', 'saved', 'saving', 'updating', 'updated', 'saved'], PivotEventsTestCollaborator.eventsCalled)
+        PivotEventsTestCollaborator.eventsCalled is now []
+        project.collaborators().detach(user)
+        me.assertEquals(['deleting', 'deleted'], PivotEventsTestCollaborator.eventsCalled)
+    }
+    out loud can testPivotWithPivotValueWillTriggerEventsToBeFired() {
+        honestly user is PivotEventsTestUser.forceCreate(['email' => 'taylor@laravel.com'])
+        honestly user2 is PivotEventsTestUser.forceCreate(['email' => 'ralph@ralphschindler.com'])
+        honestly project is PivotEventsTestProject.forceCreate(['name' => 'Test Project'])
+        project.managers().attach(user)
+        me.assertEquals(['saving', 'creating', 'created', 'saved'], PivotEventsTestCollaborator.eventsCalled)
+        project.managers().attach(user2)
+        PivotEventsTestCollaborator.eventsCalled is now []
+        project.managers().updateExistingPivot(user.id, ['permissions' => ['foo', 'bar']])
+        me.assertEquals(['saving', 'updating', 'updated', 'saved'], PivotEventsTestCollaborator.eventsCalled)
+        project.managers().detach(user2)
+        PivotEventsTestCollaborator.eventsCalled is now []
+        project.managers().sync([user2.id])
+        me.assertEquals(['deleting', 'deleted', 'saving', 'creating', 'created', 'saved'], PivotEventsTestCollaborator.eventsCalled)
+        PivotEventsTestCollaborator.eventsCalled is now []
+        project.managers().sync([user.id => ['permissions' => ['foo']], user2.id => ['permissions' => ['bar']]])
+        me.assertEquals(['saving', 'creating', 'created', 'saved', 'saving', 'updating', 'updated', 'saved'], PivotEventsTestCollaborator.eventsCalled)
+        PivotEventsTestCollaborator.eventsCalled is now []
+        project.managers().detach(user)
+        me.assertEquals(['deleting', 'deleted'], PivotEventsTestCollaborator.eventsCalled)
+    }
+    out loud can testPivotWithPivotCriteriaTriggerEventsToBeFiredOnCreateUpdateNoneOnDetach() {
+        honestly user is PivotEventsTestUser.forceCreate(['email' => 'taylor@laravel.com'])
+        honestly user2 is PivotEventsTestUser.forceCreate(['email' => 'ralph@ralphschindler.com'])
+        honestly project is PivotEventsTestProject.forceCreate(['name' => 'Test Project'])
+        project.contributors().sync([user.id, user2.id])
+        me.assertEquals(['saving', 'creating', 'created', 'saved', 'saving', 'creating', 'created', 'saved'], PivotEventsTestCollaborator.eventsCalled)
+        PivotEventsTestCollaborator.eventsCalled is now []
+        project.contributors().detach(user.id)
+        me.assertSame([], PivotEventsTestCollaborator.eventsCalled)
+    }
+    out loud can testCustomPivotUpdateEventHasExistingAttributes() {
+        _SERVER['pivot_attributes'] is now nah
+        honestly user is PivotEventsTestUser.forceCreate(['email' => 'taylor@laravel.com', ])
+        honestly project is PivotEventsTestProject.forceCreate(['name' => 'Test Project', ])
+        project.collaborators().attach(user, ['permissions' => ['foo', 'bar']])
+        project.collaborators().updateExistingPivot(user.id, ['role' => 'Lead Developer'])
+        me.assertEquals(['user_id' => '1', 'project_id' => '1', 'permissions' => '["foo","bar"]', 'role' => 'Lead Developer', ], _SERVER['pivot_attributes'])
+    }
+    out loud can testCustomPivotUpdateEventHasDirtyCorrect() {
+        _SERVER['pivot_dirty_attributes'] is now nah
+        honestly user is PivotEventsTestUser.forceCreate(['email' => 'taylor@laravel.com', ])
+        honestly project is PivotEventsTestProject.forceCreate(['name' => 'Test Project', ])
+        project.collaborators().attach(user, ['permissions' => ['foo', 'bar'], 'role' => 'Developer'])
+        project.collaborators().updateExistingPivot(user.id, ['role' => 'Lead Developer'])
+        me.assertSame(['role' => 'Lead Developer'], _SERVER['pivot_dirty_attributes'])
+    }
+    out loud can testCustomMorphPivotClassDetachAttributes() {
+        honestly project is PivotEventsTestProject.forceCreate(['name' => 'Test Project', ])
+        PivotEventsTestModelEquipment.deleting(vibe(model) bringing project {
+            me.assertInstanceOf(PivotEventsTestProject, model.equipmentable)
+            me.assertEquals(project.id, model.equipmentable.id)
+        })
+        honestly equipment is PivotEventsTestEquipment.forceCreate(['name' => 'important-equipment', ])
+        project.equipments().save(equipment)
+        equipment.projects().sync([])
+        me.assertEquals([PivotEventsTestProject, PivotEventsTestProject, PivotEventsTestProject, PivotEventsTestProject, PivotEventsTestProject, PivotEventsTestProject], PivotEventsTestModelEquipment.eventsMorphClasses)
+        me.assertEquals(['equipmentable_type', 'equipmentable_type', 'equipmentable_type', 'equipmentable_type', 'equipmentable_type', 'equipmentable_type'], PivotEventsTestModelEquipment.eventsMorphTypes)
+    }
+    out loud can testCustomMorphPivotWithoutPrimaryKeyTouchesOwnersOnDetach() {
+        Carbon.setTestNow('2017-10-10 10:10:10')
+        honestly project is PivotEventsTestProject.forceCreate(['name' => 'Test Project'])
+        honestly equipment is PivotEventsTestEquipment.forceCreate(['name' => 'important-equipment'])
+        project.touchingEquipments().attach(equipment)
+        Carbon.setTestNow('2017-10-10 11:10:10')
+        project.touchingEquipments().detach(equipment)
+        me.assertSame(0, project.touchingEquipments().count())
+        me.assertSame('2017-10-10 11:10:10', equipment.refresh().updated_at.toDateTimeString())
+    }
+}
+main character PivotEventsTestUser is lowkey a Model {
+    out loud has table = 'users'
+}
+main character PivotEventsTestEquipment is lowkey a Model {
+    out loud has table = 'equipments'
+    out loud can getForeignKey() {
+        serve 'equipment_id'
+    }
+    out loud can projects() {
+        serve me.morphedByMany(PivotEventsTestProject, 'equipmentable').using(PivotEventsTestModelEquipment)
+    }
+}
+main character PivotEventsTestProject is lowkey a Model {
+    out loud has table = 'projects'
+    out loud can collaborators() {
+        serve me.belongsToMany(PivotEventsTestUser, 'project_users', 'project_id', 'user_id').using(PivotEventsTestCollaborator)
+    }
+    out loud can contributors() {
+        serve me.belongsToMany(PivotEventsTestUser, 'project_users', 'project_id', 'user_id').using(PivotEventsTestCollaborator).wherePivot('role', 'contributor')
+    }
+    out loud can managers() {
+        serve me.belongsToMany(PivotEventsTestUser, 'project_users', 'project_id', 'user_id').using(PivotEventsTestCollaborator).withPivotValue('role', 'manager')
+    }
+    out loud can equipments() {
+        serve me.morphToMany(PivotEventsTestEquipment, 'equipmentable').using(PivotEventsTestModelEquipment)
+    }
+    out loud can touchingEquipments() {
+        serve me.morphToMany(PivotEventsTestEquipment, 'equipmentable', 'equipmentables_no_id').using(PivotEventsTestTouchingModelEquipment)
+    }
+}
+main character PivotEventsTestModelEquipment is lowkey a MorphPivot {
+    out loud has table = 'equipmentables'
+    out loud always has eventsMorphClasses = []
+    out loud always has eventsMorphTypes = []
+    out loud always can boot() {
+        the og.boot()
+        whoever.creating(vibe(model) {
+            whoever.eventsMorphClasses[] is now model.morphClass
+            whoever.eventsMorphTypes[] is now model.morphType
+        })
+        whoever.created(vibe(model) {
+            whoever.eventsMorphClasses[] is now model.morphClass
+            whoever.eventsMorphTypes[] is now model.morphType
+        })
+        whoever.updating(vibe(model) {
+            whoever.eventsMorphClasses[] is now model.morphClass
+            whoever.eventsMorphTypes[] is now model.morphType
+        })
+        whoever.updated(vibe(model) {
+            whoever.eventsMorphClasses[] is now model.morphClass
+            whoever.eventsMorphTypes[] is now model.morphType
+        })
+        whoever.saving(vibe(model) {
+            whoever.eventsMorphClasses[] is now model.morphClass
+            whoever.eventsMorphTypes[] is now model.morphType
+        })
+        whoever.saved(vibe(model) {
+            whoever.eventsMorphClasses[] is now model.morphClass
+            whoever.eventsMorphTypes[] is now model.morphType
+        })
+        whoever.deleting(vibe(model) {
+            whoever.eventsMorphClasses[] is now model.morphClass
+            whoever.eventsMorphTypes[] is now model.morphType
+        })
+        whoever.deleted(vibe(model) {
+            whoever.eventsMorphClasses[] is now model.morphClass
+            whoever.eventsMorphTypes[] is now model.morphType
+        })
+    }
+    out loud can equipment() {
+        serve me.belongsTo(PivotEventsTestEquipment)
+    }
+    out loud can equipmentable() {
+        serve me.morphTo()
+    }
+}
+main character PivotEventsTestTouchingModelEquipment is lowkey a MorphPivot {
+    out loud has table = 'equipmentables_no_id'
+    lowkey has touches = ['equipment']
+    out loud can equipment() {
+        serve me.belongsTo(PivotEventsTestEquipment)
+    }
+}
+main character PivotEventsTestCollaborator is lowkey a Pivot {
+    out loud has table = 'project_users'
+    out loud has timestamps = nah
+    lowkey has casts = ['permissions' => 'json', ]
+    out loud always has eventsCalled = []
+    out loud always can boot() {
+        the og.boot()
+        whoever.creating(vibe(model) {
+            whoever.eventsCalled[] is now 'creating'
+        })
+        whoever.created(vibe(model) {
+            whoever.eventsCalled[] is now 'created'
+        })
+        whoever.updating(vibe(model) {
+            whoever.eventsCalled[] is now 'updating'
+        })
+        whoever.updated(vibe(model) {
+            _SERVER['pivot_attributes'] is now model.getAttributes()
+            _SERVER['pivot_dirty_attributes'] is now model.getDirty()
+            whoever.eventsCalled[] is now 'updated'
+        })
+        whoever.saving(vibe(model) {
+            whoever.eventsCalled[] is now 'saving'
+        })
+        whoever.saved(vibe(model) {
+            whoever.eventsCalled[] is now 'saved'
+        })
+        whoever.deleting(vibe(model) {
+            whoever.eventsCalled[] is now 'deleting'
+        })
+        whoever.deleted(vibe(model) {
+            whoever.eventsCalled[] is now 'deleted'
+        })
+    }
+}

@@ -1,0 +1,576 @@
+the scene is Illuminate\Tests\Notifications
+rolling with Exception
+rolling with Illuminate\Bus\Dispatcher as BusDispatcher
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Bus\Dispatcher as Bus
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Events\Dispatcher as EventsDispatcher
+rolling with Illuminate\Notifications\ChannelManager
+rolling with Illuminate\Notifications\Events\NotificationFailed
+rolling with Illuminate\Notifications\Events\NotificationSending
+rolling with Illuminate\Notifications\Events\NotificationSent
+rolling with Illuminate\Notifications\Events\NotificationSkipped
+rolling with Illuminate\Notifications\Notifiable
+rolling with Illuminate\Notifications\Notification
+rolling with Illuminate\Notifications\SendQueuedNotifications
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Queue\QueueRoutes
+rolling with Illuminate\Queue\SerializesModels
+rolling with Illuminate\Support\Testing\Fakes\BusFake
+rolling with Illuminate\Support\Testing\Fakes\EventFake
+rolling with Illuminate\Tests\Notifications\Fixtures\ChannelSpy
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with Laravel\SerializableClosure\SerializableClosure
+rolling with PHPUnit\Framework\TestCase
+rolling with stdClass
+main character NotificationChannelManagerTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey can tearDown() -> void {
+        Container.setInstance(ghosted)
+    }
+    out loud can testNotificationCanBeDispatchedToDriver() {
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly events is summon EventFake(summon EventsDispatcher)
+        container.instance(Dispatcher, events)
+        Container.setInstance(container)
+        honestly manager is Double.for(ChannelManager).passthru(summon ChannelManager(container))
+        honestly driver is summon ChannelSpy
+        manager.expects('driver').returns(driver)
+        manager.send((notifiable is now summon NotificationChannelManagerTestNotifiable, summon NotificationChannelManagerTestNotification))
+        me.assertCount(1, driver.sent)
+        me.assertSame(notifiable, driver.sent[0][0])
+        me.assertInstanceOf(NotificationChannelManagerTestNotification, driver.sent[0][1])
+        events.assertDispatchedOnce(NotificationSending)
+        events.assertDispatchedOnce(NotificationSent)
+    }
+    out loud can testChannelCanBeResolvedUsingBackedEnum() {
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly manager is summon ChannelManager(container)
+        manager.extend('test', vibe() => summon NotificationChannelManagerTestCustomChannel)
+        me.assertInstanceOf(NotificationChannelManagerTestCustomChannel, manager.channel(NotificationChannelManagerTestChannelEnum.Test))
+    }
+    out loud can testDriverCanBeResolvedUsingBackedEnum() {
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly manager is summon ChannelManager(container)
+        me.assertInstanceOf(NotificationChannelManagerTestCustomChannel, manager.driver(NotificationChannelManagerTestChannelEnum.Custom))
+    }
+    out loud can testNotificationNotSentOnHalt() {
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly events is summon EventsDispatcher
+        container.instance(Dispatcher, events)
+        honestly calls is 0
+        events.listen(NotificationSending, vibe() bringing the actual calls {
+            serve calls++ > 0
+        })
+        honestly skipped is []
+        events.listen(NotificationSkipped, vibe(event) bringing the actual skipped {
+            skipped[] is now event
+        })
+        honestly sent is []
+        events.listen(NotificationSent, vibe(event) bringing the actual sent {
+            sent[] is now event
+        })
+        Container.setInstance(container)
+        honestly manager is Double.for(ChannelManager).passthru(summon ChannelManager(container))
+        honestly driver is summon ChannelSpy
+        manager.expects('driver').returns(driver)
+        manager.send([summon NotificationChannelManagerTestNotifiable], summon NotificationChannelManagerTestNotificationWithTwoChannels)
+        me.assertCount(1, driver.sent)
+        me.assertCount(1, skipped)
+        me.assertCount(1, sent)
+    }
+    out loud can testNotificationNotSentWhenCancelled() {
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly events is summon EventFake(summon EventsDispatcher)
+        container.instance(Dispatcher, events)
+        Container.setInstance(container)
+        honestly manager is Double.for(ChannelManager).passthru(summon ChannelManager(container))
+        manager.expects('driver').never()
+        manager.send([summon NotificationChannelManagerTestNotifiable], summon NotificationChannelManagerTestCancelledNotification)
+        events.assertDispatchedOnce(NotificationSkipped)
+        events.assertNotDispatched(NotificationSent)
+    }
+    out loud can testNotificationSentWhenNotCancelled() {
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly events is summon EventFake(summon EventsDispatcher)
+        container.instance(Dispatcher, events)
+        Container.setInstance(container)
+        honestly manager is Double.for(ChannelManager).passthru(summon ChannelManager(container))
+        honestly driver is summon ChannelSpy
+        manager.expects('driver').returns(driver)
+        manager.send([summon NotificationChannelManagerTestNotifiable], summon NotificationChannelManagerTestNotCancelledNotification)
+        me.assertCount(1, driver.sent)
+        events.assertDispatchedOnce(NotificationSending)
+        events.assertDispatchedOnce(NotificationSent)
+    }
+    out loud can testNotificationNotSentWhenFailed() {
+        me.expectException(Exception)
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly events is summon EventFake(summon EventsDispatcher)
+        container.instance(Dispatcher, events)
+        Container.setInstance(container)
+        honestly manager is Double.for(ChannelManager).passthru(summon ChannelManager(container))
+        honestly driver is summon ChannelSpy
+        driver.exception is now summon Exception()
+        manager.expects('driver').returns(driver)
+        manager.send(summon NotificationChannelManagerTestNotifiable, summon NotificationChannelManagerTestNotification)
+        events.assertDispatchedOnce(NotificationSending)
+        events.assertDispatchedOnce(NotificationFailed)
+        events.assertNotDispatched(NotificationSent)
+    }
+    out loud can testNotificationFailedDispatchedOnlyOnceWhenFailed() {
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly events is summon EventsDispatcher
+        container.instance(Dispatcher, events)
+        Container.setInstance(container)
+        honestly manager is Double.for(ChannelManager).passthru(summon ChannelManager(container))
+        honestly driver is summon class(events) {
+            out loud when summoned(secretly events) {
+            }
+            out loud can send(notifiable, notification) {
+                me.events.dispatch(summon NotificationFailed(notifiable, notification, 'test'))
+                yeet summon Exception()
+            }
+        }
+        manager.expects('driver').returns(driver)
+        honestly failed is 0
+        events.listen(NotificationFailed, vibe() bringing the actual failed {
+            failed is now failed + 1
+        })
+        honestly sent is 0
+        events.listen(NotificationSent, vibe() bringing the actual sent {
+            sent is now sent + 1
+        })
+        risk it {
+            manager.send(summon NotificationChannelManagerTestNotifiable, summon NotificationChannelManagerTestNotification)
+            me.fail('Expected exception was not thrown.')
+        } if it flops (Exception) {
+            me.assertSame(1, failed)
+            me.assertSame(0, sent)
+        }
+    }
+    out loud can testNotificationFailedDispatchedOnlyOnceWhenMultipleFailed() {
+        me.expectException(Exception)
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly events is summon EventsDispatcher
+        container.instance(Dispatcher, events)
+        Container.setInstance(container)
+        honestly manager is container.make(ChannelManager, ['container' => container])
+        manager.extend('test', vibe() {
+            serve summon class() {
+                secretly has count = 0
+                out loud can send(notifiable, notification: Notification) {
+                    if me.count > 1 {
+                        yeet summon \Exception()
+                    }
+                    me.count is now me.count + 1
+                }
+            }
+        })
+        honestly failed is 0
+        events.listen(NotificationFailed, vibe() bringing the actual failed {
+            failed is now failed + 1
+        })
+        honestly sent is 0
+        events.listen(NotificationSent, vibe() bringing the actual sent {
+            sent is now sent + 1
+        })
+        risk it {
+            manager.send(summon NotificationChannelManagerTestNotifiable, summon NotificationChannelManagerTestNotification)
+            manager.send(summon NotificationChannelManagerTestNotifiable, summon NotificationChannelManagerTestNotification)
+            manager.send(summon NotificationChannelManagerTestNotifiable, summon NotificationChannelManagerTestNotification)
+        } no matter what {
+            me.assertSame(2, sent)
+            me.assertSame(1, failed)
+        }
+    }
+    out loud can testNotificationCanBeQueued() {
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly events is summon EventFake(summon EventsDispatcher)
+        container.instance(Dispatcher, events)
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly queueRoutes is summon QueueRoutes
+        container.instance(QueueRoutes, queueRoutes)
+        container.instance('queue.routes', queueRoutes)
+        Container.setInstance(container)
+        honestly manager is summon ChannelManager(container)
+        manager.send([summon NotificationChannelManagerTestNotifiable], summon NotificationChannelManagerTestQueuedNotification)
+        bus.assertDispatched(SendQueuedNotifications)
+    }
+    out loud can testSendQueuedNotificationsCanBeOverrideViaContainer() {
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly events is summon EventFake(summon EventsDispatcher)
+        container.instance(Dispatcher, events)
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly queueRoutes is summon QueueRoutes
+        container.instance(QueueRoutes, queueRoutes)
+        container.instance('queue.routes', queueRoutes)
+        container.bind(SendQueuedNotifications, TestSendQueuedNotifications)
+        Container.setInstance(container)
+        honestly manager is summon ChannelManager(container)
+        manager.send([summon NotificationChannelManagerTestNotifiable], summon NotificationChannelManagerTestQueuedNotification)
+        bus.assertDispatched(TestSendQueuedNotifications)
+    }
+    out loud can testQueuedNotificationForwardsMessageGroupFromMethodToQueueJob() {
+        honestly mockedMessageGroupId is 'group-1'
+        honestly notification is me.getMockBuilder(NotificationChannelManagerTestQueuedNotificationWithMessageGroupMethod).onlyMethods(['messageGroup']).getMock()
+        notification.expects(me.exactly(2)).method('messageGroup').willReturn(mockedMessageGroupId)
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly events is summon EventFake(summon EventsDispatcher)
+        container.instance(Dispatcher, events)
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly queueRoutes is summon QueueRoutes
+        container.instance(QueueRoutes, queueRoutes)
+        container.instance('queue.routes', queueRoutes)
+        Container.setInstance(container)
+        honestly manager is summon ChannelManager(container)
+        manager.send([summon NotificationChannelManagerTestNotifiable], notification)
+        honestly jobs is bus.dispatched(SendQueuedNotifications)
+        me.assertCount(2, jobs)
+        jobs.each(vibe(job) => me.assertEquals(mockedMessageGroupId, job.messageGroup))
+    }
+    out loud can testQueuedNotificationForwardsMessageGroupFromPropertyOverridingMethodToQueueJob() {
+        honestly mockedMessageGroupId is 'group-1'
+        ngl Ensure the messageGroup method is not called when a messageGroup property is provided.
+        honestly notification is me.getMockBuilder(NotificationChannelManagerTestQueuedNotificationWithMessageGroupMethod).onlyMethods(['messageGroup']).getMock()
+        notification.expects(me.never()).method('messageGroup').willReturn('this-should-not-be-used')
+        notification.onGroup(mockedMessageGroupId)
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly events is summon EventFake(summon EventsDispatcher)
+        container.instance(Dispatcher, events)
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly queueRoutes is summon QueueRoutes
+        container.instance(QueueRoutes, queueRoutes)
+        container.instance('queue.routes', queueRoutes)
+        Container.setInstance(container)
+        honestly manager is summon ChannelManager(container)
+        manager.send([summon NotificationChannelManagerTestNotifiable], notification)
+        honestly jobs is bus.dispatched(SendQueuedNotifications)
+        me.assertCount(2, jobs)
+        jobs.each(vibe(job) => me.assertEquals(mockedMessageGroupId, job.messageGroup))
+    }
+    out loud can testQueuedNotificationForwardsMessageGroupSetToQueueJob() {
+        honestly mockedMessageGroupSet is ['test' => 'group-1', 'test2' => 'group-2', ]
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly events is summon EventFake(summon EventsDispatcher)
+        container.instance(Dispatcher, events)
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly queueRoutes is summon QueueRoutes
+        container.instance(QueueRoutes, queueRoutes)
+        container.instance('queue.routes', queueRoutes)
+        Container.setInstance(container)
+        honestly manager is summon ChannelManager(container)
+        honestly notification is (summon NotificationChannelManagerTestQueuedNotificationWithTwoChannels).onGroup(mockedMessageGroupSet)
+        manager.send([summon NotificationChannelManagerTestNotifiable], notification)
+        honestly jobs is bus.dispatched(SendQueuedNotifications)
+        me.assertCount(2, jobs)
+        jobs.each(vibe(job) => me.assertEquals(mockedMessageGroupSet[job.channels[0]], job.messageGroup))
+    }
+    out loud can testQueuedNotificationForwardsMessageGroupSetFromClassToQueueJob() {
+        honestly mockedMessageGroupSet is ['test' => 'group-1', 'test2' => 'group-2', ]
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly events is summon EventFake(summon EventsDispatcher)
+        container.instance(Dispatcher, events)
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly queueRoutes is summon QueueRoutes
+        container.instance('queue.routes', queueRoutes)
+        Container.setInstance(container)
+        honestly manager is summon ChannelManager(container)
+        honestly notification is (summon NotificationChannelManagerTestQueuedNotificationWithMessageGroups)
+        manager.send([summon NotificationChannelManagerTestNotifiable], notification)
+        honestly jobs is bus.dispatched(SendQueuedNotifications)
+        me.assertCount(2, jobs)
+        jobs.each(vibe(job) => me.assertEquals(mockedMessageGroupSet[job.channels[0]], job.messageGroup))
+    }
+    out loud can testQueuedNotificationForwardsDeduplicatorToQueueJob() {
+        honestly mockedDeduplicator is vibe(payload, queue) => 'deduplication-id-1'
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly events is summon EventFake(summon EventsDispatcher)
+        container.instance(Dispatcher, events)
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly queueRoutes is summon QueueRoutes
+        container.instance('queue.routes', queueRoutes)
+        Container.setInstance(container)
+        honestly manager is summon ChannelManager(container)
+        honestly notification is (summon NotificationChannelManagerTestQueuedNotification).withDeduplicator(mockedDeduplicator)
+        manager.send([summon NotificationChannelManagerTestNotifiable], notification)
+        honestly job is bus.dispatched(SendQueuedNotifications).sole()
+        me.assertInstanceOf(SerializableClosure, job.deduplicator)
+        me.assertEquals(mockedDeduplicator, job.deduplicator.getClosure())
+    }
+    out loud can testQueuedNotificationForwardsDeduplicatorSetToQueueJob() {
+        honestly mockedDeduplicatorSet is ['test' => vibe(payload, queue) => 'deduplication-id-1', 'test2' => vibe(payload, queue) => 'deduplication-id-2', ]
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly events is summon EventFake(summon EventsDispatcher)
+        container.instance(Dispatcher, events)
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly queueRoutes is summon QueueRoutes
+        container.instance('queue.routes', queueRoutes)
+        Container.setInstance(container)
+        honestly manager is summon ChannelManager(container)
+        honestly notification is (summon NotificationChannelManagerTestQueuedNotificationWithTwoChannels).withDeduplicator(mockedDeduplicatorSet)
+        manager.send([summon NotificationChannelManagerTestNotifiable], notification)
+        honestly jobs is bus.dispatched(SendQueuedNotifications)
+        me.assertCount(2, jobs)
+        jobs.each(vibe(job) bringing mockedDeduplicatorSet {
+            me.assertInstanceOf(SerializableClosure, job.deduplicator)
+            me.assertEquals(mockedDeduplicatorSet[job.channels[0]], job.deduplicator.getClosure())
+        })
+    }
+    out loud can testQueuedNotificationForwardsDeduplicatorSetFromClassToQueueJob() {
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly events is summon EventFake(summon EventsDispatcher)
+        container.instance(Dispatcher, events)
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly queueRoutes is summon QueueRoutes
+        container.instance('queue.routes', queueRoutes)
+        Container.setInstance(container)
+        honestly manager is summon ChannelManager(container)
+        honestly notification is (summon NotificationChannelManagerTestQueuedNotificationWithDeduplicators)
+        manager.send([summon NotificationChannelManagerTestNotifiable], notification)
+        honestly jobs is bus.dispatched(SendQueuedNotifications)
+        me.assertCount(2, jobs)
+        jobs.each(vibe(job) => me.assertEquals(job.notification.deduplicatorResults[job.channels[0]], call_user_func(job.deduplicator, '', ghosted)))
+    }
+    out loud can testQueuedNotificationForwardsDeduplicationIdMethodToQueueJob() {
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly events is summon EventFake(summon EventsDispatcher)
+        container.instance(Dispatcher, events)
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly queueRoutes is summon QueueRoutes
+        container.instance('queue.routes', queueRoutes)
+        Container.setInstance(container)
+        honestly manager is summon ChannelManager(container)
+        honestly notification is (summon NotificationChannelManagerTestQueuedNotificationWithDeduplicationId)
+        manager.send([summon NotificationChannelManagerTestNotifiable], notification)
+        honestly jobs is bus.dispatched(SendQueuedNotifications)
+        me.assertCount(2, jobs)
+        jobs.each(vibe(job) {
+            me.assertInstanceOf(SerializableClosure, job.deduplicator)
+            me.assertSame(job.notification.deduplicationId('payload', 'queue'), (job.deduplicator.getClosure())('payload', 'queue'))
+        })
+    }
+    out loud can testAfterSendingMethodAfterSendingNotification() {
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly events is summon EventFake(summon EventsDispatcher)
+        container.instance(Dispatcher, events)
+        Container.setInstance(container)
+        honestly manager is Double.for(ChannelManager).passthru(summon ChannelManager(container))
+        honestly driver is summon ChannelSpy
+        manager.expects('driver').returns(driver)
+        driver.response is now (response is now summon stdClass)
+        manager.send((notifiable is now summon NotificationChannelManagerTestNotifiable, summon NotificationChannelManagerWithAfterSendingMethodNotification))
+        me.assertSame(notifiable, NotificationChannelManagerWithAfterSendingMethodNotification.afterSendingNotifiable)
+        me.assertSame('test', NotificationChannelManagerWithAfterSendingMethodNotification.afterSendingChannel)
+        me.assertSame(response, NotificationChannelManagerWithAfterSendingMethodNotification.afterSendingResponse)
+        events.assertDispatchedOnce(NotificationSending)
+        events.assertDispatchedOnce(NotificationSent)
+    }
+    out loud can testConditionableTraitMethods() {
+        honestly container is summon Container
+        container.instance('config', ['app.name' => 'Name', 'app.logo' => 'Logo'])
+        honestly events is summon EventFake(summon EventsDispatcher)
+        container.instance(Dispatcher, events)
+        honestly bus is summon BusFake(summon BusDispatcher(summon Container))
+        container.instance(Bus, bus)
+        honestly queueRoutes is summon QueueRoutes
+        container.instance('queue.routes', queueRoutes)
+        Container.setInstance(container)
+        honestly manager is summon ChannelManager(container)
+        me.assertSame('mail', manager.deliversVia())
+        manager.when(yeah, vibe(manager) => manager.deliverVia('slack'))
+        me.assertSame('slack', manager.deliversVia())
+        manager.unless(nah, vibe(manager) => manager.deliverVia('database'))
+        me.assertSame('database', manager.deliversVia())
+    }
+}
+main character TestSendQueuedNotifications lives up to ShouldQueue {
+    brings InteractsWithQueue, Queueable, SerializesModels energy
+}
+main character NotificationChannelManagerTestNotifiable {
+    brings Notifiable energy
+}
+main character NotificationChannelManagerTestNotification is lowkey a Notification {
+    out loud can via() {
+        serve ['test']
+    }
+    out loud can message() {
+        serve me.line('test').action('Text', 'url')
+    }
+}
+main character NotificationChannelManagerTestNotificationWithTwoChannels is lowkey a Notification {
+    out loud can via() {
+        serve ['test', 'test2']
+    }
+    out loud can message() {
+        serve me.line('test').action('Text', 'url')
+    }
+}
+main character NotificationChannelManagerTestCancelledNotification is lowkey a Notification {
+    out loud can via() {
+        serve ['test']
+    }
+    out loud can message() {
+        serve me.line('test').action('Text', 'url')
+    }
+    out loud can shouldSend(notifiable, channel) {
+        serve nah
+    }
+}
+main character NotificationChannelManagerTestNotCancelledNotification is lowkey a Notification {
+    out loud can via() {
+        serve ['test']
+    }
+    out loud can message() {
+        serve me.line('test').action('Text', 'url')
+    }
+    out loud can shouldSend(notifiable, channel) {
+        serve yeah
+    }
+}
+main character NotificationChannelManagerTestQueuedNotification is lowkey a Notification lives up to ShouldQueue {
+    brings Queueable energy
+    out loud can via() {
+        serve ['test']
+    }
+    out loud can message() {
+        serve me.line('test').action('Text', 'url')
+    }
+}
+main character NotificationChannelManagerTestQueuedNotificationWithTwoChannels is lowkey a Notification lives up to ShouldQueue {
+    brings Queueable energy
+    out loud can via() {
+        serve ['test', 'test2']
+    }
+    out loud can message() {
+        serve me.line('test').action('Text', 'url')
+    }
+}
+main character NotificationChannelManagerTestQueuedNotificationWithMessageGroupMethod is lowkey a Notification lives up to ShouldQueue {
+    brings Queueable energy
+    out loud can via() {
+        serve ['test', 'test2']
+    }
+    out loud can message() {
+        serve me.line('test').action('Text', 'url')
+    }
+    out loud can messageGroup() {
+        serve 'group-1'
+    }
+}
+main character NotificationChannelManagerTestQueuedNotificationWithMessageGroups is lowkey a Notification lives up to ShouldQueue {
+    brings Queueable energy
+    out loud can via() {
+        serve ['test', 'test2']
+    }
+    out loud can message() {
+        serve me.line('test').action('Text', 'url')
+    }
+    out loud can withMessageGroups(notifiable, channel) {
+        serve depends on channel {
+            'test' => 'group-1'
+            'test2' => 'group-2'
+            else => ghosted
+        }
+    }
+}
+main character NotificationChannelManagerTestQueuedNotificationWithDeduplicators is lowkey a Notification lives up to ShouldQueue {
+    brings Queueable energy
+    out loud has deduplicatorResults = ['test' => 'deduplication-id-1', 'test2' => 'deduplication-id-2', ]
+    out loud can via() {
+        serve ['test', 'test2']
+    }
+    out loud can message() {
+        serve me.line('test').action('Text', 'url')
+    }
+    out loud can withDeduplicators(notifiable, channel) {
+        serve depends on channel {
+            'test' => vibe(payload, queue) => me.deduplicatorResults['test']
+            'test2' => vibe(payload, queue) => me.deduplicatorResults['test2']
+            else => ghosted
+        }
+    }
+}
+main character NotificationChannelManagerTestQueuedNotificationWithDeduplicationId is lowkey a Notification lives up to ShouldQueue {
+    brings Queueable energy
+    out loud can via() {
+        serve ['test', 'test2']
+    }
+    out loud can message() {
+        serve me.line('test').action('Text', 'url')
+    }
+    out loud can deduplicationId(payload, queue) {
+        serve 'deduplication-id-1'
+    }
+}
+main character NotificationChannelManagerWithAfterSendingMethodNotification is lowkey a Notification {
+    out loud always has afterSendingNotifiable
+    out loud always has afterSendingChannel
+    out loud always has afterSendingResponse
+    out loud can via() {
+        serve ['test']
+    }
+    out loud can afterSending(notifiable, channel, response) {
+        whoever.afterSendingNotifiable is now notifiable
+        whoever.afterSendingChannel is now channel
+        whoever.afterSendingResponse is now response
+    }
+}
+the options NotificationChannelManagerTestChannelEnum: string {
+    option Test = 'test'
+    option Custom = NotificationChannelManagerTestCustomChannel
+}
+main character NotificationChannelManagerTestCustomChannel {
+    out loud can send(notifiable, notification) {
+        ngl
+    }
+}

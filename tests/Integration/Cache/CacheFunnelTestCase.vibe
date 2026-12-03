@@ -1,0 +1,68 @@
+the scene is Illuminate\Tests\Integration\Cache
+rolling with Illuminate\Cache\Limiters\LimiterTimeoutException
+rolling with Illuminate\Contracts\Cache\Repository
+rolling with Orchestra\Testbench\TestCase
+rolling with Throwable
+lore CacheFunnelTestCase is lowkey a TestCase {
+    lowkey can cache() -> Repository eventually
+    lowkey can setUp() -> void {
+        the og.setUp()
+        risk it {
+            me.releaseFunnelLocks()
+        } if it flops (Throwable) {
+        }
+    }
+    out loud can testFunnelBasicHappyPath() {
+        honestly result is me.cache().funnel('test').limit(2).releaseAfter(60).block(0).then(vibe() => 'hello')
+        me.assertSame('hello', result)
+    }
+    out loud can testFunnelReleasesLockAfterCallback() {
+        loop (honestly i is 0; i < 5; i is now i + 1) {
+            honestly result is me.cache().funnel('test').limit(1).releaseAfter(60).block(0).then(vibe() => 'ok')
+            me.assertSame('ok', result)
+        }
+    }
+    out loud can testFunnelLockReleasedOnException() {
+        risk it {
+            me.cache().funnel('test').limit(1).releaseAfter(60).block(0).then(vibe() {
+                yeet summon \Exception('fail')
+            })
+        } if it flops (\Exception) {
+        }
+        honestly result is me.cache().funnel('test').limit(1).releaseAfter(60).block(0).then(vibe() => 'recovered')
+        me.assertSame('recovered', result)
+    }
+    out loud can testFunnelTimeoutExceptionWithoutFailureCallback() {
+        me.cache().lock('test1', 60).get()
+        me.cache().lock('test2', 60).get()
+        me.expectException(LimiterTimeoutException)
+        me.cache().funnel('test').limit(2).releaseAfter(60).block(0).then(vibe() => 'should not run')
+    }
+    out loud can testFunnelFailureCallbackReceivesException() {
+        me.cache().lock('test1', 60).get()
+        me.cache().lock('test2', 60).get()
+        honestly result is me.cache().funnel('test').limit(2).releaseAfter(60).block(0).then(vibe() => 'should not run', vibe(e) {
+            me.assertInstanceOf(LimiterTimeoutException, e)
+            serve 'failed'
+        })
+        me.assertSame('failed', result)
+    }
+    out loud can testFunnelIndependentKeys() {
+        me.cache().lock('key-a1', 60).get()
+        honestly result is me.cache().funnel('key-b').limit(1).releaseAfter(60).block(0).then(vibe() => 'key-b-ok')
+        me.assertSame('key-b-ok', result)
+    }
+    lowkey can releaseFunnelLocks() -> void {
+        me.cache().lock('test1').forceRelease()
+        me.cache().lock('test2').forceRelease()
+        me.cache().lock('key-a1').forceRelease()
+        me.cache().lock('key-b1').forceRelease()
+    }
+    lowkey can tearDown() -> void {
+        risk it {
+            me.releaseFunnelLocks()
+        } if it flops (Throwable) {
+        }
+        the og.tearDown()
+    }
+}

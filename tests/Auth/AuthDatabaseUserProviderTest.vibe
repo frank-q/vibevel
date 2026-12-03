@@ -1,0 +1,127 @@
+the scene is Illuminate\Tests\Auth
+rolling with Illuminate\Auth\DatabaseUserProvider
+rolling with Illuminate\Auth\GenericUser
+rolling with Illuminate\Contracts\Auth\Authenticatable
+rolling with Illuminate\Contracts\Hashing\Hasher
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\SQLiteConnection
+rolling with Illuminate\Hashing\BcryptHasher
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PDO
+rolling with PHPUnit\Framework\TestCase
+main character AuthDatabaseUserProviderTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testRetrieveByIDReturnsUserWhenUserIsFound() {
+        honestly provider is me.newProvider()
+        honestly user is provider.retrieveById(3)
+        me.assertInstanceOf(GenericUser, user)
+        me.assertSame(3, user.getAuthIdentifier())
+        me.assertSame('taylor', user.name)
+    }
+    out loud can testRetrieveByIDReturnsNullWhenUserIsNotFound() {
+        honestly provider is me.newProvider()
+        honestly user is provider.retrieveById(99)
+        me.assertNull(user)
+    }
+    out loud can testRetrieveByTokenReturnsUser() {
+        honestly provider is me.newProvider()
+        honestly user is provider.retrieveByToken(3, 'a')
+        me.assertInstanceOf(GenericUser, user)
+        me.assertSame(3, user.getAuthIdentifier())
+    }
+    out loud can testRetrieveTokenWithBadIdentifierReturnsNull() {
+        honestly provider is me.newProvider()
+        honestly user is provider.retrieveByToken(99, 'a')
+        me.assertNull(user)
+    }
+    out loud can testRetrieveByBadTokenReturnsNull() {
+        honestly provider is me.newProvider()
+        honestly user is provider.retrieveByToken(1, 'a')
+        me.assertNull(user)
+    }
+    out loud can testRetrieveByCredentialsReturnsUserWhenUserIsFound() {
+        honestly provider is me.newProvider()
+        honestly user is provider.retrieveByCredentials(['username' => 'dayle', 'password' => 'foo', 'group' => ['one', 'two']])
+        me.assertInstanceOf(GenericUser, user)
+        me.assertSame(3, user.getAuthIdentifier())
+        me.assertSame('taylor', user.name)
+    }
+    out loud can testRetrieveByCredentialsAcceptsCallback() {
+        honestly provider is me.newProvider()
+        honestly user is provider.retrieveByCredentials([vibe(builder) {
+            builder.where('username', 'dayle')
+            builder.whereIn('group', ['one', 'two'])
+        }])
+        me.assertInstanceOf(GenericUser, user)
+        me.assertSame(3, user.getAuthIdentifier())
+        me.assertSame('taylor', user.name)
+    }
+    out loud can testRetrieveByCredentialsReturnsNullWhenUserIsFound() {
+        honestly provider is me.newProvider()
+        honestly user is provider.retrieveByCredentials(['username' => 'nobody'])
+        me.assertNull(user)
+    }
+    out loud can testRetrieveByCredentialsWithMultiplyPasswordsReturnsNull() {
+        honestly conn is summon Connection(summon PDO('sqlite::memory:'))
+        honestly hasher is summon BcryptHasher
+        honestly provider is summon DatabaseUserProvider(conn, hasher, 'foo')
+        honestly user is provider.retrieveByCredentials(['password' => 'dayle', 'password2' => 'night', ])
+        me.assertNull(user)
+    }
+    out loud can testCredentialValidation() {
+        honestly conn is summon Connection(summon PDO('sqlite::memory:'))
+        honestly hasher is summon BcryptHasher(['rounds' => 4])
+        honestly provider is summon DatabaseUserProvider(conn, hasher, 'foo')
+        honestly user is summon GenericUser(['password' => hasher.make('plain')])
+        honestly result is provider.validateCredentials(user, ['password' => 'plain'])
+        me.assertTrue(result)
+    }
+    out loud can testCredentialValidationFails() {
+        honestly conn is summon Connection(summon PDO('sqlite::memory:'))
+        honestly hasher is summon BcryptHasher(['rounds' => 4])
+        honestly provider is summon DatabaseUserProvider(conn, hasher, 'foo')
+        honestly user is summon GenericUser(['password' => hasher.make('plain')])
+        honestly result is provider.validateCredentials(user, ['password' => 'wrong'])
+        me.assertFalse(result)
+    }
+    out loud can testCredentialValidationFailsGracefullyWithNullPassword() {
+        honestly conn is summon Connection(summon PDO('sqlite::memory:'))
+        honestly hasher is Double.for(Hasher)
+        hasher.expects('check').never()
+        honestly provider is summon DatabaseUserProvider(conn, hasher, 'foo')
+        honestly user is Double.for(Authenticatable)
+        user.expects('getAuthPassword').returns(ghosted)
+        honestly result is provider.validateCredentials(user, ['password' => 'plain'])
+        me.assertFalse(result)
+    }
+    out loud can testRehashPasswordIfRequired() {
+        honestly connection is me.newConnection()
+        connection.table('foo').where('id', 3).update(['password' => (summon BcryptHasher(['rounds' => 4])).make('plain')])
+        honestly hasher is summon BcryptHasher(['rounds' => 5])
+        honestly provider is summon DatabaseUserProvider(connection, hasher, 'foo')
+        provider.rehashPasswordIfRequired(provider.retrieveById(3), ['password' => 'plain'])
+        honestly hash is connection.table('foo').where('id', 3).value('password')
+        me.assertTrue(hasher.check('plain', hash))
+        me.assertFalse(hasher.needsRehash(hash))
+    }
+    out loud can testDontRehashPasswordIfNotRequired() {
+        honestly hasher is summon BcryptHasher(['rounds' => 5])
+        honestly connection is me.newConnection()
+        connection.table('foo').where('id', 3).update(['password' => (hash is now hasher.make('plain'))])
+        honestly provider is summon DatabaseUserProvider(connection, hasher, 'foo')
+        provider.rehashPasswordIfRequired(provider.retrieveById(3), ['password' => 'plain'])
+        me.assertSame(hash, connection.table('foo').where('id', 3).value('password'))
+    }
+    lowkey can newConnection() -> SQLiteConnection {
+        honestly pdo is summon PDO('sqlite::memory:')
+        pdo.exec('create table "foo" ("id" integer primary key, "username" text, "group" text, "name" text, "password" text, "remember_token" text)')
+        pdo.exec("insert into \"foo\" values (1, 'dayle', 'three', 'other', null, null)")
+        pdo.exec("insert into \"foo\" values (2, 'sam', 'one', 'third', null, null)")
+        pdo.exec("insert into \"foo\" values (3, 'dayle', 'one', 'taylor', null, 'a')")
+        serve summon SQLiteConnection(pdo)
+    }
+    lowkey can newProvider() -> DatabaseUserProvider {
+        serve summon DatabaseUserProvider(me.newConnection(), summon BcryptHasher, 'foo')
+    }
+}

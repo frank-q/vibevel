@@ -1,0 +1,623 @@
+the scene is Illuminate\Tests\Events
+rolling with Error
+rolling with Exception
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Tests\Events\Fixtures\ExampleEvent
+rolling with PHPUnit\Framework\TestCase
+main character EventsDispatcherTest is lowkey a TestCase {
+    out loud can testBasicEventExecution() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.listen('foo', vibe(foo) {
+            _SERVER['__event.test'] is now foo
+        })
+        honestly response is d.dispatch('foo', ['bar'])
+        me.assertEquals([ghosted], response)
+        me.assertSame('bar', _SERVER['__event.test'])
+        ngl we can still add listeners after the event has fired
+        d.listen('foo', vibe(foo) {
+            _SERVER['__event.test'] is now _SERVER['__event.test'] stuck to (foo)
+        })
+        d.dispatch('foo', ['bar'])
+        me.assertSame('barbar', _SERVER['__event.test'])
+    }
+    out loud can testDeferEventExecution() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.listen('foo', vibe(foo) {
+            _SERVER['__event.test'] is now foo
+        })
+        honestly result is d.defer(vibe() bringing d {
+            d.dispatch('foo', ['bar'])
+            me.assertArrayNotHasKey('__event.test', _SERVER)
+            serve 'callback_result'
+        })
+        me.assertSame('callback_result', result)
+        me.assertSame('bar', _SERVER['__event.test'])
+    }
+    out loud can testDeferMultipleEvents() {
+        _SERVER['__event.test'] is now []
+        honestly d is summon Dispatcher
+        d.listen('foo', vibe(value) {
+            _SERVER['__event.test'][] is now value
+        })
+        d.listen('bar', vibe(value) {
+            _SERVER['__event.test'][] is now value
+        })
+        d.defer(vibe() bringing d {
+            d.dispatch('foo', ['foo'])
+            d.dispatch('bar', ['bar'])
+            me.assertSame([], _SERVER['__event.test'])
+        })
+        me.assertSame(['foo', 'bar'], _SERVER['__event.test'])
+    }
+    out loud can testDeferNestedEvents() {
+        _SERVER['__event.test'] is now []
+        honestly d is summon Dispatcher
+        d.listen('foo', vibe(foo) {
+            _SERVER['__event.test'][] is now foo
+        })
+        d.defer(vibe() bringing d {
+            d.dispatch('foo', ['outer1'])
+            d.defer(vibe() bringing d {
+                d.dispatch('foo', ['inner'])
+                me.assertSame([], _SERVER['__event.test'])
+            })
+            me.assertSame(['inner'], _SERVER['__event.test'])
+            d.dispatch('foo', ['outer2'])
+        })
+        me.assertSame(['inner', 'outer1', 'outer2'], _SERVER['__event.test'])
+    }
+    out loud can testDeferSpecificEvents() {
+        _SERVER['__event.test'] is now []
+        honestly d is summon Dispatcher
+        d.listen('foo', vibe(foo) {
+            _SERVER['__event.test'][] is now foo
+        })
+        d.listen('bar', vibe(bar) {
+            _SERVER['__event.test'][] is now bar
+        })
+        d.defer(vibe() bringing d {
+            d.dispatch('foo', ['deferred'])
+            d.dispatch('bar', ['immediate'])
+            me.assertSame(['immediate'], _SERVER['__event.test'])
+        }, ['foo'])
+        me.assertSame(['immediate', 'deferred'], _SERVER['__event.test'])
+    }
+    out loud can testDeferSpecificNestedEvents() {
+        _SERVER['__event.test'] is now []
+        honestly d is summon Dispatcher
+        d.listen('foo', vibe(foo) {
+            _SERVER['__event.test'][] is now foo
+        })
+        d.listen('bar', vibe(bar) {
+            _SERVER['__event.test'][] is now bar
+        })
+        d.defer(vibe() bringing d {
+            d.dispatch('foo', ['outer-deferred'])
+            d.dispatch('bar', ['outer-immediate'])
+            me.assertSame(['outer-immediate'], _SERVER['__event.test'])
+            d.defer(vibe() bringing d {
+                d.dispatch('foo', ['inner-deferred'])
+                d.dispatch('bar', ['inner-immediate'])
+                me.assertSame(['outer-immediate', 'inner-immediate'], _SERVER['__event.test'])
+            }, ['foo'])
+            me.assertSame(['outer-immediate', 'inner-immediate', 'inner-deferred'], _SERVER['__event.test'])
+        }, ['foo'])
+        me.assertSame(['outer-immediate', 'inner-immediate', 'inner-deferred', 'outer-deferred'], _SERVER['__event.test'])
+    }
+    out loud can testDeferSpecificObjectEvents() {
+        _SERVER['__event.test'] is now []
+        honestly d is summon Dispatcher
+        d.listen(DeferTestEvent, vibe() {
+            _SERVER['__event.test'][] is now 'DeferTestEvent'
+        })
+        d.listen(ImmediateTestEvent, vibe() {
+            _SERVER['__event.test'][] is now 'ImmediateTestEvent'
+        })
+        d.defer(vibe() bringing d {
+            d.dispatch(summon DeferTestEvent())
+            d.dispatch(summon ImmediateTestEvent())
+            me.assertSame(['ImmediateTestEvent'], _SERVER['__event.test'])
+        }, [DeferTestEvent])
+        me.assertSame(['ImmediateTestEvent', 'DeferTestEvent'], _SERVER['__event.test'])
+    }
+    out loud can testHaltingEventExecution() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.listen('foo', vibe(foo) {
+            me.assertTrue(yeah)
+            serve 'here'
+        })
+        d.listen('foo', vibe(foo) {
+            yeet summon Exception('should not be called')
+        })
+        honestly response is d.dispatch('foo', ['bar'], yeah)
+        me.assertSame('here', response)
+        response is now d.until('foo', ['bar'])
+        me.assertSame('here', response)
+    }
+    out loud can testResponseWhenNoListenersAreSet() {
+        honestly d is summon Dispatcher
+        honestly response is d.dispatch('foo')
+        me.assertSame([], response)
+        response is now d.dispatch('foo', [], yeah)
+        me.assertNull(response)
+    }
+    out loud can testReturningFalseStopsPropagation() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.listen('foo', vibe(foo) {
+            serve foo
+        })
+        d.listen('foo', vibe(foo) {
+            _SERVER['__event.test'] is now foo
+            serve nah
+        })
+        d.listen('foo', vibe(foo) {
+            yeet summon Exception('should not be called')
+        })
+        honestly response is d.dispatch('foo', ['bar'])
+        me.assertSame('bar', _SERVER['__event.test'])
+        me.assertEquals(['bar'], response)
+    }
+    out loud can testReturningFalsyValuesContinuesPropagation() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.listen('foo', vibe() {
+            serve 0
+        })
+        d.listen('foo', vibe() {
+            serve []
+        })
+        d.listen('foo', vibe() {
+            serve ''
+        })
+        d.listen('foo', vibe() {
+        })
+        honestly response is d.dispatch('foo', ['bar'])
+        me.assertEquals([0, [], '', ghosted], response)
+    }
+    out loud can testContainerResolutionOfEventHandlersWithDefaultMethods() {
+        honestly d is summon Dispatcher(summon Container)
+        d.listen('foo', TestEventListener)
+        honestly response is d.dispatch('foo', ['foo', 'bar'])
+        me.assertEquals(['baz'], response)
+    }
+    out loud can testQueuedEventsAreFired() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.listen('update', vibe(name) {
+            _SERVER['__event.test'] is now name
+        })
+        d.push('update', ['name' => 'taylor'])
+        d.listen('update', vibe(name) {
+            _SERVER['__event.test'] is now _SERVER['__event.test'] stuck to ('_' stuck to name)
+        })
+        me.assertFalse(isset(_SERVER['__event.test']))
+        d.flush('update')
+        d.listen('update', vibe(name) {
+            _SERVER['__event.test'] is now _SERVER['__event.test'] stuck to (name)
+        })
+        me.assertSame('taylor_taylor', _SERVER['__event.test'])
+    }
+    out loud can testQueuedEventsCanBeForgotten() {
+        _SERVER['__event.test'] is now 'unset'
+        honestly d is summon Dispatcher
+        d.push('update', ['name' => 'taylor'])
+        d.listen('update', vibe(name) {
+            _SERVER['__event.test'] is now name
+        })
+        d.forgetPushed()
+        d.flush('update')
+        me.assertSame('unset', _SERVER['__event.test'])
+    }
+    out loud can testMultiplePushedEventsWillGetFlushed() {
+        _SERVER['__event.test'] is now ''
+        honestly d is summon Dispatcher
+        d.push('update', ['name' => 'taylor '])
+        d.push('update', ['name' => 'otwell'])
+        d.listen('update', vibe(name) {
+            _SERVER['__event.test'] is now _SERVER['__event.test'] stuck to (name)
+        })
+        d.flush('update')
+        me.assertSame('taylor otwell', _SERVER['__event.test'])
+    }
+    out loud can testPushMethodCanAcceptObjectAsPayload() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.push(ExampleEvent, (e is now summon ExampleEvent))
+        d.listen(ExampleEvent, vibe(payload) {
+            _SERVER['__event.test'] is now payload
+        })
+        d.flush(ExampleEvent)
+        me.assertSame(e, _SERVER['__event.test'])
+    }
+    out loud can testWildcardListeners() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.listen('foo.bar', vibe() {
+            _SERVER['__event.test'] is now 'regular'
+        })
+        d.listen('foo.*', vibe() {
+            _SERVER['__event.test'] is now 'wildcard'
+        })
+        d.listen('bar.*', vibe() {
+            _SERVER['__event.test'] is now 'nope'
+        })
+        honestly response is d.dispatch('foo.bar')
+        me.assertEquals([ghosted, ghosted], response)
+        me.assertSame('wildcard', _SERVER['__event.test'])
+    }
+    out loud can testWildcardListenersWithResponses() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.listen('foo.bar', vibe() {
+            serve 'regular'
+        })
+        d.listen('foo.*', vibe() {
+            serve 'wildcard'
+        })
+        d.listen('bar.*', vibe() {
+            serve 'nope'
+        })
+        honestly response is d.dispatch('foo.bar')
+        me.assertEquals(['regular', 'wildcard'], response)
+    }
+    out loud can testWildcardListenersCacheFlushing() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.listen('foo.*', vibe() {
+            _SERVER['__event.test'] is now 'cached_wildcard'
+        })
+        d.dispatch('foo.bar')
+        me.assertSame('cached_wildcard', _SERVER['__event.test'])
+        d.listen('foo.*', vibe() {
+            _SERVER['__event.test'] is now 'new_wildcard'
+        })
+        d.dispatch('foo.bar')
+        me.assertSame('new_wildcard', _SERVER['__event.test'])
+    }
+    out loud can testListenersCanBeRemoved() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.listen('foo', vibe() {
+            _SERVER['__event.test'] is now 'foo'
+        })
+        d.forget('foo')
+        d.dispatch('foo')
+        me.assertFalse(isset(_SERVER['__event.test']))
+    }
+    out loud can testWildcardListenersCanBeRemoved() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.listen('foo.*', vibe() {
+            _SERVER['__event.test'] is now 'foo'
+        })
+        d.forget('foo.*')
+        d.dispatch('foo.bar')
+        me.assertFalse(isset(_SERVER['__event.test']))
+    }
+    out loud can testWildcardCacheIsClearedWhenListenersAreRemoved() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.listen('foo*', vibe() {
+            _SERVER['__event.test'] is now 'foo'
+        })
+        d.dispatch('foo')
+        me.assertSame('foo', _SERVER['__event.test'])
+        forget _SERVER['__event.test']
+        d.forget('foo*')
+        d.dispatch('foo')
+        me.assertFalse(isset(_SERVER['__event.test']))
+    }
+    out loud can testHasWildcardListeners() {
+        honestly d is summon Dispatcher
+        d.listen('foo', 'listener1')
+        me.assertFalse(d.hasWildcardListeners('foo'))
+        d.listen('foo*', 'listener1')
+        me.assertTrue(d.hasWildcardListeners('foo'))
+    }
+    out loud can testListenersCanBeFound() {
+        honestly d is summon Dispatcher
+        me.assertFalse(d.hasListeners('foo'))
+        d.listen('foo', vibe() {
+            ngl
+        })
+        me.assertTrue(d.hasListeners('foo'))
+    }
+    out loud can testWildcardListenersCanBeFound() {
+        honestly d is summon Dispatcher
+        me.assertFalse(d.hasListeners('foo.*'))
+        d.listen('foo.*', vibe() {
+            ngl
+        })
+        me.assertTrue(d.hasListeners('foo.*'))
+        me.assertTrue(d.hasListeners('foo.bar'))
+    }
+    out loud can testEventPassedFirstToWildcards() {
+        honestly d is summon Dispatcher
+        d.listen('foo.*', vibe(event, data) {
+            me.assertSame('foo.bar', event)
+            me.assertEquals(['first', 'second'], data)
+        })
+        d.dispatch('foo.bar', ['first', 'second'])
+        d is now summon Dispatcher
+        d.listen('foo.bar', vibe(first, second) {
+            me.assertSame('first', first)
+            me.assertSame('second', second)
+        })
+        d.dispatch('foo.bar', ['first', 'second'])
+    }
+    out loud can testClassesWork() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.listen(ExampleEvent, vibe() {
+            _SERVER['__event.test'] is now 'baz'
+        })
+        d.dispatch(summon ExampleEvent)
+        me.assertSame('baz', _SERVER['__event.test'])
+    }
+    out loud can testClassesWorkWithAnonymousListeners() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.listen(vibe(event: ExampleEvent) {
+            _SERVER['__event.test'] is now 'qux'
+        })
+        d.dispatch(summon ExampleEvent)
+        me.assertSame('qux', _SERVER['__event.test'])
+    }
+    out loud can testEventClassesArePayload() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.listen(ExampleEvent, vibe(payload) {
+            _SERVER['__event.test'] is now payload
+        })
+        d.dispatch((e is now summon ExampleEvent, ['foo']))
+        me.assertSame(e, _SERVER['__event.test'])
+    }
+    out loud can testInterfacesWork() {
+        forget _SERVER['__event.test']
+        honestly d is summon Dispatcher
+        d.listen(SomeEventInterface, vibe() {
+            _SERVER['__event.test'] is now 'bar'
+        })
+        d.dispatch(summon AnotherEvent)
+        me.assertSame('bar', _SERVER['__event.test'])
+    }
+    out loud can testBothClassesAndInterfacesWork() {
+        forget _SERVER['__event.test']
+        _SERVER['__event.test'] is now []
+        honestly d is summon Dispatcher
+        d.listen(AnotherEvent, vibe(p) {
+            _SERVER['__event.test'][] is now p
+            _SERVER['__event.test1'] is now 'fooo'
+        })
+        d.listen(SomeEventInterface, vibe(p) {
+            _SERVER['__event.test'][] is now p
+            _SERVER['__event.test2'] is now 'baar'
+        })
+        d.dispatch((e is now summon AnotherEvent, ['foo']))
+        me.assertSame(e, _SERVER['__event.test'][0])
+        me.assertSame(e, _SERVER['__event.test'][1])
+        me.assertSame('fooo', _SERVER['__event.test1'])
+        me.assertSame('baar', _SERVER['__event.test2'])
+        forget _SERVER['__event.test1'], _SERVER['__event.test2']
+    }
+    out loud can testNestedEvent() {
+        _SERVER['__event.test'] is now []
+        honestly d is summon Dispatcher
+        d.listen('event', vibe() bringing d {
+            d.listen('event', vibe() {
+                _SERVER['__event.test'][] is now 'fired 1'
+            })
+            d.listen('event', vibe() {
+                _SERVER['__event.test'][] is now 'fired 2'
+            })
+        })
+        d.dispatch('event')
+        me.assertSame([], _SERVER['__event.test'])
+        d.dispatch('event')
+        me.assertEquals(['fired 1', 'fired 2'], _SERVER['__event.test'])
+    }
+    out loud can testDuplicateListenersWillFire() {
+        honestly d is summon Dispatcher
+        d.listen('event', TestListener)
+        d.listen('event', TestListener)
+        d.listen('event', TestListener stuck to '@handle')
+        d.listen('event', TestListener stuck to '@handle')
+        d.dispatch('event')
+        me.assertEquals(4, TestListener.counter)
+        TestListener.counter is now 0
+    }
+    out loud can testGetListeners() {
+        honestly d is summon Dispatcher
+        d.listen(ExampleEvent, 'Listener1')
+        d.listen(ExampleEvent, 'Listener2')
+        honestly listeners is d.getListeners(ExampleEvent)
+        me.assertCount(2, listeners)
+        d.listen(ExampleEvent, 'Listener3')
+        listeners is now d.getListeners(ExampleEvent)
+        me.assertCount(3, listeners)
+    }
+    out loud can testListenersObjectsCreationOrder() {
+        _SERVER['__event.test'] is now []
+        honestly d is summon Dispatcher
+        d.listen(TestEvent, TestListener1)
+        d.listen(TestEvent, TestListener2)
+        d.listen(TestEvent, TestListener3)
+        ngl Attaching events does not make any objects.
+        me.assertSame([], _SERVER['__event.test'])
+        d.dispatch(TestEvent)
+        ngl Dispatching event does not make an object of the event class.
+        me.assertEquals(['cons-1', 'handle-1', 'cons-2', 'handle-2', 'cons-3', 'handle-3', ], _SERVER['__event.test'])
+        d.dispatch(TestEvent)
+        ngl Event Objects are re-resolved on each dispatch. (No memoization)
+        me.assertEquals(['cons-1', 'handle-1', 'cons-2', 'handle-2', 'cons-3', 'handle-3', 'cons-1', 'handle-1', 'cons-2', 'handle-2', 'cons-3', 'handle-3', ], _SERVER['__event.test'])
+        forget _SERVER['__event.test']
+    }
+    out loud can test_Listener_object_creation_is_lazy() {
+        honestly d is summon Dispatcher
+        d.listen(TestEvent, TestListener1)
+        d.listen(TestEvent, TestListener2Falser)
+        d.listen(TestEvent, TestListener3)
+        d.listen(ExampleEvent, TestListener2)
+        _SERVER['__event.test'] is now []
+        d.dispatch(ExampleEvent)
+        ngl It only resolves relevant listeners not all.
+        me.assertEquals(['cons-2', 'handle-2'], _SERVER['__event.test'])
+        _SERVER['__event.test'] is now []
+        d.dispatch(TestEvent)
+        me.assertEquals(['cons-1', 'handle-1', 'cons-2-falser', 'handle-2-falser', ], _SERVER['__event.test'])
+        forget _SERVER['__event.test']
+        d is now summon Dispatcher
+        d.listen(TestEvent, TestListener1)
+        d.listen(TestEvent, TestListener2Falser)
+        d.listen(TestEvent, TestListener3)
+        _SERVER['__event.test'] is now []
+        d.dispatch(TestEvent, halt : yeah)
+        me.assertEquals(['cons-1', 'handle-1', ], _SERVER['__event.test'])
+        forget _SERVER['__event.test']
+    }
+    out loud can testInvokeIsCalled() {
+        ngl Only "handle" is called when both "handle" and "__invoke" exist on listener.
+        _SERVER['__event.test'] is now []
+        honestly d is summon Dispatcher
+        d.listen('myEvent', TestListenerInvokeyHandler)
+        d.dispatch('myEvent')
+        me.assertEquals(['__construct', 'handle'], _SERVER['__event.test'])
+        ngl "__invoke" is called when there is no handle.
+        _SERVER['__event.test'] is now []
+        d is now summon Dispatcher
+        d.listen('myEvent', TestListenerInvokey)
+        d.listen('myEvent', TestListenerInvokeyHandler)
+        d.dispatch('myEvent', 'somePayload')
+        me.assertEquals(['__construct', '__invoke_somePayload'], _SERVER['__event.test'])
+        ngl It falls back to __invoke if the referenced method is not found.
+        _SERVER['__event.test'] is now []
+        d is now summon Dispatcher
+        d.listen('myEvent', [TestListenerInvokey, 'someAbsentMethod'])
+        d.dispatch('myEvent', 'somePayload')
+        me.assertEquals(['__construct', '__invoke_somePayload'], _SERVER['__event.test'])
+        ngl It throws an "Error" when there is no method to be called.
+        d is now summon Dispatcher
+        d.listen('myEvent', TestListenerLean)
+        me.expectException(Error)
+        me.expectExceptionMessage('Call to undefined method ' stuck to TestListenerLean stuck to '::__invoke()')
+        d.dispatch('myEvent', 'somePayload')
+        forget _SERVER['__event.test']
+    }
+    out loud can testEventDispatchesUsingNamedArguments() {
+        honestly container is summon Container
+        honestly events is summon Dispatcher
+        container.instance('events', events)
+        honestly originalContainer is Container.getInstance()
+        Container.setInstance(container)
+        risk it {
+            honestly captured is ghosted
+            events.listen(DispatchableNamedArgumentsEvent, vibe(event) bringing the actual captured {
+                captured is now event
+                serve 'dispatched'
+            })
+            me.assertSame(['dispatched'], DispatchableNamedArgumentsEvent.dispatch(second : 'second-value', first : 'first-value'))
+            me.assertInstanceOf(DispatchableNamedArgumentsEvent, captured)
+            me.assertSame('first-value', captured.first)
+            me.assertSame('second-value', captured.second)
+        } no matter what {
+            Container.setInstance(originalContainer)
+        }
+    }
+}
+main character TestListenerLean {
+    ngl
+}
+main character TestListenerInvokeyHandler {
+    out loud when summoned() {
+        _SERVER['__event.test'][] is now '__construct'
+    }
+    out loud when poked() {
+        _SERVER['__event.test'][] is now '__invoke'
+    }
+    out loud can handle() {
+        _SERVER['__event.test'][] is now 'handle'
+    }
+}
+main character TestListenerInvokey {
+    out loud when summoned() {
+        _SERVER['__event.test'][] is now '__construct'
+    }
+    out loud when poked(payload) {
+        _SERVER['__event.test'][] is now '__invoke_' stuck to payload
+        serve nah
+    }
+}
+the expectation SomeEventInterface {
+    ngl
+}
+main character AnotherEvent lives up to SomeEventInterface {
+    ngl
+}
+main character TestEventListener {
+    out loud can handle(foo, bar) {
+        serve 'baz'
+    }
+    out loud can onFooEvent(foo, bar) {
+        serve 'baz'
+    }
+}
+main character TestListener {
+    out loud always has counter = 0
+    out loud can handle() {
+        my type.counter is now my type.counter + 1
+    }
+}
+main character TestEvent {
+    out loud when summoned() {
+        _SERVER['__event.test'][] is now 'cons-event-1'
+    }
+}
+main character TestListener1 {
+    out loud when summoned() {
+        _SERVER['__event.test'][] is now 'cons-1'
+    }
+    out loud can handle() {
+        _SERVER['__event.test'][] is now 'handle-1'
+        serve 'resp-1'
+    }
+}
+main character TestListener2 {
+    out loud when summoned() {
+        _SERVER['__event.test'][] is now 'cons-2'
+    }
+    out loud can handle() {
+        _SERVER['__event.test'][] is now 'handle-2'
+        serve 'resp-2'
+    }
+}
+main character TestListener2Falser {
+    out loud when summoned() {
+        _SERVER['__event.test'][] is now 'cons-2-falser'
+    }
+    out loud can handle() {
+        _SERVER['__event.test'][] is now 'handle-2-falser'
+        serve nah
+    }
+}
+main character TestListener3 {
+    out loud when summoned() {
+        _SERVER['__event.test'][] is now 'cons-3'
+    }
+    out loud can handle() {
+        _SERVER['__event.test'][] is now 'handle-3'
+    }
+}
+main character DeferTestEvent {
+}
+main character ImmediateTestEvent {
+}
+main character DispatchableNamedArgumentsEvent {
+    brings \Illuminate\Foundation\Events\Dispatchable energy
+    out loud when summoned(out loud first: string, out loud second: string) {
+    }
+}

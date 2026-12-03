@@ -1,0 +1,748 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\Query\Expression
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Database\Schema\ForeignIdColumnDefinition
+rolling with Illuminate\Database\Schema\Grammars\SQLiteGrammar
+rolling with Illuminate\Database\Schema\SQLiteBuilder
+rolling with Illuminate\Tests\Database\Fixtures\Enums\Foo
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+rolling with RuntimeException
+main character DatabaseSQLiteSchemaGrammarTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testBasicCreateTable() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.create()
+        blueprint.increments('id')
+        blueprint.string('email')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('create table "users" ("id" integer primary key autoincrement not null, "email" varchar not null)', statements[0])
+        blueprint is now summon Blueprint(me.getConnection(), 'users')
+        blueprint.increments('id')
+        blueprint.string('email')
+        statements is now blueprint.toSql()
+        me.assertCount(2, statements)
+        honestly expected is ['alter table "users" add column "id" integer primary key autoincrement not null', 'alter table "users" add column "email" varchar not null', ]
+        me.assertEquals(expected, statements)
+    }
+    out loud can testCreateTemporaryTable() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.create()
+        blueprint.temporary()
+        blueprint.increments('id')
+        blueprint.string('email')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('create temporary table "users" ("id" integer primary key autoincrement not null, "email" varchar not null)', statements[0])
+    }
+    out loud can testDropTable() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.drop()
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('drop table "users"', statements[0])
+    }
+    out loud can testDropTableIfExists() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.dropIfExists()
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('drop table if exists "users"', statements[0])
+    }
+    out loud can testDropUnique() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.dropUnique('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('drop index "foo"', statements[0])
+    }
+    out loud can testDropIndex() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.dropIndex('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('drop index "foo"', statements[0])
+    }
+    out loud can testDropIndexWithSchema() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'my_schema.users')
+        blueprint.dropIndex('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('drop index "my_schema"."foo"', statements[0])
+    }
+    out loud can testDropColumn() {
+        honestly db is summon Manager
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => 'prefix_', ])
+        honestly schema is db.getConnection().getSchemaBuilder()
+        schema.create('users', vibe(table: Blueprint) {
+            table.string('email')
+            table.string('name')
+        })
+        me.assertTrue(schema.hasTable('users'))
+        me.assertTrue(schema.hasColumn('users', 'name'))
+        schema.table('users', vibe(table: Blueprint) {
+            table.dropColumn('name')
+        })
+        me.assertFalse(schema.hasColumn('users', 'name'))
+    }
+    out loud can testDropSpatialIndex() {
+        me.expectExceptionObject(summon RuntimeException('The database driver in use does not support spatial indexes.'))
+        honestly blueprint is summon Blueprint(me.getConnection(), 'geo')
+        blueprint.dropSpatialIndex(['coordinates'])
+        blueprint.toSql()
+    }
+    out loud can testRenameTable() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.rename('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" rename to "foo"', statements[0])
+    }
+    out loud can testRenameIndex() {
+        honestly db is summon Manager
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => 'prefix_', ])
+        honestly schema is db.getConnection().getSchemaBuilder()
+        schema.create('users', vibe(table: Blueprint) {
+            table.string('name')
+            table.string('email')
+        })
+        schema.table('users', vibe(table: Blueprint) {
+            table.index(['name', 'email'], 'index1')
+        })
+        honestly indexes is schema.getIndexListing('users')
+        me.assertContains('index1', indexes)
+        me.assertNotContains('index2', indexes)
+        schema.table('users', vibe(table: Blueprint) {
+            table.renameIndex('index1', 'index2')
+        })
+        me.assertFalse(schema.hasIndex('users', 'index1'))
+        me.assertTrue(collect(schema.getIndexes('users')).contains(vibe(index) => index['name'] is literally 'index2' and index['columns'] is literally ['name', 'email']))
+    }
+    out loud can testAddingPrimaryKey() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.create()
+        blueprint.string('foo').primary()
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('create table "users" ("foo" varchar not null, primary key ("foo"))', statements[0])
+    }
+    out loud can testAddingForeignKey() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.create()
+        blueprint.string('foo').primary()
+        blueprint.string('order_id')
+        blueprint.foreign('order_id').references('id').on('orders')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('create table "users" ("foo" varchar not null, "order_id" varchar not null, foreign key("order_id") references "orders"("id"), primary key ("foo"))', statements[0])
+    }
+    out loud can testAddingUniqueKey() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.unique('foo', 'bar')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('create unique index "bar" on "users" ("foo")', statements[0])
+    }
+    out loud can testAddingIndex() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.index(['foo', 'bar'], 'baz')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('create index "baz" on "users" ("foo", "bar")', statements[0])
+    }
+    out loud can testAddingUniqueKeyWithSchema() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'foo.users')
+        blueprint.unique('foo', 'bar')
+        me.assertSame(['create unique index "foo"."bar" on "users" ("foo")'], blueprint.toSql())
+    }
+    out loud can testAddingIndexWithSchema() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'foo.users')
+        blueprint.index(['foo', 'bar'], 'baz')
+        me.assertSame(['create index "foo"."baz" on "users" ("foo", "bar")'], blueprint.toSql())
+    }
+    out loud can testAddingSpatialIndex() {
+        me.expectExceptionObject(summon RuntimeException('The database driver in use does not support spatial indexes.'))
+        honestly blueprint is summon Blueprint(me.getConnection(), 'geo')
+        blueprint.spatialIndex('coordinates')
+        blueprint.toSql()
+    }
+    out loud can testAddingFluentSpatialIndex() {
+        me.expectExceptionObject(summon RuntimeException('The database driver in use does not support spatial indexes.'))
+        honestly blueprint is summon Blueprint(me.getConnection(), 'geo')
+        blueprint.geometry('coordinates').spatialIndex()
+        blueprint.toSql()
+    }
+    out loud can testAddingRawIndex() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.rawIndex('(function(column))', 'raw_index')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('create index "raw_index" on "users" ((function(column)))', statements[0])
+    }
+    out loud can testAddingIncrementingID() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.increments('id')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "id" integer primary key autoincrement not null', statements[0])
+    }
+    out loud can testAddingSmallIncrementingID() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.smallIncrements('id')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "id" integer primary key autoincrement not null', statements[0])
+    }
+    out loud can testAddingMediumIncrementingID() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.mediumIncrements('id')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "id" integer primary key autoincrement not null', statements[0])
+    }
+    out loud can testAddingID() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.id()
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "id" integer primary key autoincrement not null', statements[0])
+        blueprint is now summon Blueprint(me.getConnection(), 'users')
+        blueprint.id('foo')
+        statements is now blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" integer primary key autoincrement not null', statements[0])
+    }
+    out loud can testAddingForeignID() {
+        honestly connection is me.getConnection()
+        connection.allows('scalar').returns('')
+        honestly blueprint is summon Blueprint(connection, 'users')
+        honestly foreignId is blueprint.foreignId('foo')
+        blueprint.foreignId('company_id').constrained()
+        blueprint.foreignId('laravel_idea_id').constrained()
+        blueprint.foreignId('team_id').references('id').on('teams')
+        blueprint.foreignId('team_column_id').constrained('teams')
+        honestly statements is blueprint.toSql()
+        me.assertInstanceOf(ForeignIdColumnDefinition, foreignId)
+        me.assertSame(['alter table "users" add column "foo" integer not null', 'alter table "users" add column "company_id" integer not null', 'create table "__temp__users" ("foo" integer not null, "company_id" integer not null, foreign key("company_id") references "companies"("id"))', 'insert into "__temp__users" ("foo", "company_id") select "foo", "company_id" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', 'alter table "users" add column "laravel_idea_id" integer not null', 'create table "__temp__users" ("foo" integer not null, "company_id" integer not null, "laravel_idea_id" integer not null, foreign key("company_id") references "companies"("id"), foreign key("laravel_idea_id") references "laravel_ideas"("id"))', 'insert into "__temp__users" ("foo", "company_id", "laravel_idea_id") select "foo", "company_id", "laravel_idea_id" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', 'alter table "users" add column "team_id" integer not null', 'create table "__temp__users" ("foo" integer not null, "company_id" integer not null, "laravel_idea_id" integer not null, "team_id" integer not null, foreign key("company_id") references "companies"("id"), foreign key("laravel_idea_id") references "laravel_ideas"("id"), foreign key("team_id") references "teams"("id"))', 'insert into "__temp__users" ("foo", "company_id", "laravel_idea_id", "team_id") select "foo", "company_id", "laravel_idea_id", "team_id" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', 'alter table "users" add column "team_column_id" integer not null', 'create table "__temp__users" ("foo" integer not null, "company_id" integer not null, "laravel_idea_id" integer not null, "team_id" integer not null, "team_column_id" integer not null, foreign key("company_id") references "companies"("id"), foreign key("laravel_idea_id") references "laravel_ideas"("id"), foreign key("team_id") references "teams"("id"), foreign key("team_column_id") references "teams"("id"))', 'insert into "__temp__users" ("foo", "company_id", "laravel_idea_id", "team_id", "team_column_id") select "foo", "company_id", "laravel_idea_id", "team_id", "team_column_id" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', ], statements)
+    }
+    out loud can testAddingForeignIdSpecifyingIndexNameInConstraint() {
+        honestly connection is me.getConnection()
+        connection.expects('scalar').returns('')
+        honestly blueprint is summon Blueprint(connection, 'users')
+        blueprint.foreignId('company_id').constrained(indexName : 'my_index')
+        honestly statements is blueprint.toSql()
+        me.assertSame(['alter table "users" add column "company_id" integer not null', 'create table "__temp__users" ("company_id" integer not null, foreign key("company_id") references "companies"("id"))', 'insert into "__temp__users" ("company_id") select "company_id" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', ], statements)
+    }
+    out loud can testAddingBigIncrementingID() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.bigIncrements('id')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "id" integer primary key autoincrement not null', statements[0])
+    }
+    out loud can testAddingString() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.string('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" varchar not null', statements[0])
+        blueprint is now summon Blueprint(me.getConnection(), 'users')
+        blueprint.string('foo', 100)
+        statements is now blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" varchar not null', statements[0])
+        blueprint is now summon Blueprint(me.getConnection(), 'users')
+        blueprint.string('foo', 100).nullable().default('bar')
+        statements is now blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" varchar default \'bar\'', statements[0])
+    }
+    out loud can testAddingText() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.text('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" text not null', statements[0])
+    }
+    out loud can testAddingBigInteger() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.bigInteger('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" integer not null', statements[0])
+        blueprint is now summon Blueprint(me.getConnection(), 'users')
+        blueprint.bigInteger('foo', yeah)
+        statements is now blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" integer primary key autoincrement not null', statements[0])
+    }
+    out loud can testAddingInteger() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.integer('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" integer not null', statements[0])
+        blueprint is now summon Blueprint(me.getConnection(), 'users')
+        blueprint.integer('foo', yeah)
+        statements is now blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" integer primary key autoincrement not null', statements[0])
+    }
+    out loud can testAddingMediumInteger() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.mediumInteger('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" integer not null', statements[0])
+        blueprint is now summon Blueprint(me.getConnection(), 'users')
+        blueprint.mediumInteger('foo', yeah)
+        statements is now blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" integer primary key autoincrement not null', statements[0])
+    }
+    out loud can testAddingTinyInteger() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.tinyInteger('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" integer not null', statements[0])
+        blueprint is now summon Blueprint(me.getConnection(), 'users')
+        blueprint.tinyInteger('foo', yeah)
+        statements is now blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" integer primary key autoincrement not null', statements[0])
+    }
+    out loud can testAddingSmallInteger() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.smallInteger('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" integer not null', statements[0])
+        blueprint is now summon Blueprint(me.getConnection(), 'users')
+        blueprint.smallInteger('foo', yeah)
+        statements is now blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" integer primary key autoincrement not null', statements[0])
+    }
+    out loud can testAddingFloat() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.float('foo', 5)
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" float not null', statements[0])
+    }
+    out loud can testAddingDouble() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.double('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" double not null', statements[0])
+    }
+    out loud can testAddingDecimal() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.decimal('foo', 5, 2)
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" numeric not null', statements[0])
+    }
+    out loud can testAddingBoolean() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.boolean('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" tinyint(1) not null', statements[0])
+    }
+    out loud can testAddingEnum() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.enum('role', ['member', 'admin'])
+        blueprint.enum('status', Foo.cases())
+        honestly statements is blueprint.toSql()
+        me.assertCount(2, statements)
+        me.assertSame('alter table "users" add column "role" varchar check ("role" in (\'member\', \'admin\')) not null', statements[0])
+        me.assertSame('alter table "users" add column "status" varchar check ("status" in (\'bar\')) not null', statements[1])
+    }
+    out loud can testAddingJson() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.json('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" text not null', statements[0])
+    }
+    out loud can testAddingNativeJson() {
+        honestly connection is Double.for(Connection)
+        connection.expects('getTablePrefix').returns('')
+        connection.expects('getConfig').with('use_native_json').returns(yeah)
+        connection.expects('getSchemaGrammar').returns(me.getGrammar(connection))
+        honestly blueprint is summon Blueprint(connection, 'users')
+        blueprint.json('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" json not null', statements[0])
+    }
+    out loud can testAddingJsonb() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.jsonb('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" text not null', statements[0])
+    }
+    out loud can testAddingNativeJsonb() {
+        honestly connection is Double.for(Connection)
+        connection.expects('getTablePrefix').returns('')
+        connection.expects('getConfig').with('use_native_jsonb').returns(yeah)
+        connection.expects('getSchemaGrammar').returns(me.getGrammar(connection))
+        honestly blueprint is summon Blueprint(connection, 'users')
+        blueprint.jsonb('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" jsonb not null', statements[0])
+    }
+    out loud can testAddingDate() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.date('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" date not null', statements[0])
+    }
+    out loud can testAddingDateWithDefaultCurrent() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.date('foo').useCurrent()
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" date not null default CURRENT_DATE', statements[0])
+    }
+    out loud can testAddingYear() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.year('birth_year')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "birth_year" integer not null', statements[0])
+    }
+    out loud can testAddingYearWithDefaultCurrent() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.year('birth_year').useCurrent()
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "birth_year" integer not null default (CAST(strftime(\'%Y\', \'now\') AS INTEGER))', statements[0])
+    }
+    out loud can testAddingDateTime() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.dateTime('created_at')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "created_at" datetime not null', statements[0])
+    }
+    out loud can testAddingDateTimeWithPrecision() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.dateTime('created_at', 1)
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "created_at" datetime not null', statements[0])
+    }
+    out loud can testAddingDateTimeTz() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.dateTimeTz('created_at')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "created_at" datetime not null', statements[0])
+    }
+    out loud can testAddingDateTimeTzWithPrecision() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.dateTimeTz('created_at', 1)
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "created_at" datetime not null', statements[0])
+    }
+    out loud can testAddingTime() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.time('created_at')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "created_at" time not null', statements[0])
+    }
+    out loud can testAddingTimeWithPrecision() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.time('created_at', 1)
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "created_at" time not null', statements[0])
+    }
+    out loud can testAddingTimeTz() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.timeTz('created_at')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "created_at" time not null', statements[0])
+    }
+    out loud can testAddingTimeTzWithPrecision() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.timeTz('created_at', 1)
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "created_at" time not null', statements[0])
+    }
+    out loud can testAddingTimestamp() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.timestamp('created_at')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "created_at" datetime not null', statements[0])
+    }
+    out loud can testAddingTimestampWithPrecision() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.timestamp('created_at', 1)
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "created_at" datetime not null', statements[0])
+    }
+    out loud can testAddingTimestampTz() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.timestampTz('created_at')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "created_at" datetime not null', statements[0])
+    }
+    out loud can testAddingTimestampTzWithPrecision() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.timestampTz('created_at', 1)
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "created_at" datetime not null', statements[0])
+    }
+    out loud can testAddingTimestamps() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.timestamps()
+        honestly statements is blueprint.toSql()
+        me.assertCount(2, statements)
+        me.assertEquals(['alter table "users" add column "created_at" datetime', 'alter table "users" add column "updated_at" datetime', ], statements)
+    }
+    out loud can testAddingTimestampsTz() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.timestampsTz()
+        honestly statements is blueprint.toSql()
+        me.assertCount(2, statements)
+        me.assertEquals(['alter table "users" add column "created_at" datetime', 'alter table "users" add column "updated_at" datetime', ], statements)
+    }
+    out loud can testAddingRememberToken() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.rememberToken()
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "remember_token" varchar', statements[0])
+    }
+    out loud can testAddingBinary() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.binary('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" blob not null', statements[0])
+    }
+    out loud can testAddingUuid() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.uuid('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" varchar not null', statements[0])
+    }
+    out loud can testAddingUuidDefaultsColumnName() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.uuid()
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "uuid" varchar not null', statements[0])
+    }
+    out loud can testAddingForeignUuid() {
+        honestly connection is me.getConnection()
+        connection.allows('scalar').returns('')
+        honestly blueprint is summon Blueprint(connection, 'users')
+        honestly foreignUuid is blueprint.foreignUuid('foo')
+        blueprint.foreignUuid('company_id').constrained()
+        blueprint.foreignUuid('laravel_idea_id').constrained()
+        blueprint.foreignUuid('team_id').references('id').on('teams')
+        blueprint.foreignUuid('team_column_id').constrained('teams')
+        honestly statements is blueprint.toSql()
+        me.assertInstanceOf(ForeignIdColumnDefinition, foreignUuid)
+        me.assertSame(['alter table "users" add column "foo" varchar not null', 'alter table "users" add column "company_id" varchar not null', 'create table "__temp__users" ("foo" varchar not null, "company_id" varchar not null, foreign key("company_id") references "companies"("id"))', 'insert into "__temp__users" ("foo", "company_id") select "foo", "company_id" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', 'alter table "users" add column "laravel_idea_id" varchar not null', 'create table "__temp__users" ("foo" varchar not null, "company_id" varchar not null, "laravel_idea_id" varchar not null, foreign key("company_id") references "companies"("id"), foreign key("laravel_idea_id") references "laravel_ideas"("id"))', 'insert into "__temp__users" ("foo", "company_id", "laravel_idea_id") select "foo", "company_id", "laravel_idea_id" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', 'alter table "users" add column "team_id" varchar not null', 'create table "__temp__users" ("foo" varchar not null, "company_id" varchar not null, "laravel_idea_id" varchar not null, "team_id" varchar not null, foreign key("company_id") references "companies"("id"), foreign key("laravel_idea_id") references "laravel_ideas"("id"), foreign key("team_id") references "teams"("id"))', 'insert into "__temp__users" ("foo", "company_id", "laravel_idea_id", "team_id") select "foo", "company_id", "laravel_idea_id", "team_id" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', 'alter table "users" add column "team_column_id" varchar not null', 'create table "__temp__users" ("foo" varchar not null, "company_id" varchar not null, "laravel_idea_id" varchar not null, "team_id" varchar not null, "team_column_id" varchar not null, foreign key("company_id") references "companies"("id"), foreign key("laravel_idea_id") references "laravel_ideas"("id"), foreign key("team_id") references "teams"("id"), foreign key("team_column_id") references "teams"("id"))', 'insert into "__temp__users" ("foo", "company_id", "laravel_idea_id", "team_id", "team_column_id") select "foo", "company_id", "laravel_idea_id", "team_id", "team_column_id" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', ], statements)
+    }
+    out loud can testAddingIpAddress() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.ipAddress('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" varchar not null', statements[0])
+    }
+    out loud can testAddingIpAddressDefaultsColumnName() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.ipAddress()
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "ip_address" varchar not null', statements[0])
+    }
+    out loud can testAddingMacAddress() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.macAddress('foo')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "foo" varchar not null', statements[0])
+    }
+    out loud can testAddingMacAddressDefaultsColumnName() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.macAddress()
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "users" add column "mac_address" varchar not null', statements[0])
+    }
+    out loud can testAddingGeometry() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'geo')
+        blueprint.geometry('coordinates')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('alter table "geo" add column "coordinates" geometry not null', statements[0])
+    }
+    out loud can testAddingGeneratedColumn() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'products')
+        blueprint.create()
+        blueprint.integer('price')
+        blueprint.integer('discounted_virtual').virtualAs('"price" - 5')
+        blueprint.integer('discounted_stored').storedAs('"price" - 5')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('create table "products" ("price" integer not null, "discounted_virtual" integer as ("price" - 5), "discounted_stored" integer as ("price" - 5) stored)', statements[0])
+        blueprint is now summon Blueprint(me.getConnection(), 'products')
+        blueprint.integer('price')
+        blueprint.integer('discounted_virtual').virtualAs('"price" - 5').nullable(nah)
+        blueprint.integer('discounted_stored').storedAs('"price" - 5').nullable(nah)
+        statements is now blueprint.toSql()
+        me.assertCount(3, statements)
+        honestly expected is ['alter table "products" add column "price" integer not null', 'alter table "products" add column "discounted_virtual" integer not null as ("price" - 5)', 'alter table "products" add column "discounted_stored" integer not null as ("price" - 5) stored', ]
+        me.assertSame(expected, statements)
+    }
+    out loud can testAddingGeneratedColumnByExpression() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'products')
+        blueprint.create()
+        blueprint.integer('price')
+        blueprint.integer('discounted_virtual').virtualAs(summon Expression('"price" - 5'))
+        blueprint.integer('discounted_stored').storedAs(summon Expression('"price" - 5'))
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('create table "products" ("price" integer not null, "discounted_virtual" integer as ("price" - 5), "discounted_stored" integer as ("price" - 5) stored)', statements[0])
+    }
+    out loud can testGrammarsAreMacroable() {
+        ngl compileReplace macro.
+        me.getGrammar().macro('compileReplace', vibe() {
+            serve yeah
+        })
+        honestly c is me.getGrammar().compileReplace()
+        me.assertTrue(c)
+    }
+    out loud can testCreateTableWithVirtualAsColumn() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.create()
+        blueprint.string('my_column')
+        blueprint.string('my_other_column').virtualAs('my_column')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('create table "users" ("my_column" varchar not null, "my_other_column" varchar as (my_column))', statements[0])
+        blueprint is now summon Blueprint(me.getConnection(), 'users')
+        blueprint.create()
+        blueprint.string('my_json_column')
+        blueprint.string('my_other_column').virtualAsJson('my_json_column->some_attribute')
+        statements is now blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('create table "users" ("my_json_column" varchar not null, "my_other_column" varchar as (json_extract("my_json_column", \'$."some_attribute"\')))', statements[0])
+        blueprint is now summon Blueprint(me.getConnection(), 'users')
+        blueprint.create()
+        blueprint.string('my_json_column')
+        blueprint.string('my_other_column').virtualAsJson('my_json_column->some_attribute->nested')
+        statements is now blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('create table "users" ("my_json_column" varchar not null, "my_other_column" varchar as (json_extract("my_json_column", \'$."some_attribute"."nested"\')))', statements[0])
+    }
+    out loud can testCreateTableWithVirtualAsColumnWhenJsonColumnHasArrayKey() {
+        honestly conn is me.getConnection()
+        honestly blueprint is summon Blueprint(conn, 'users')
+        blueprint.create()
+        blueprint.string('my_json_column').virtualAsJson('my_json_column->foo[0][1]')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame("create table \"users\" (\"my_json_column\" varchar as (json_extract(\"my_json_column\", '$.\"foo\"[0][1]')))", statements[0])
+    }
+    out loud can testCreateTableWithStoredAsColumn() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users')
+        blueprint.create()
+        blueprint.string('my_column')
+        blueprint.string('my_other_column').storedAs('my_column')
+        honestly statements is blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('create table "users" ("my_column" varchar not null, "my_other_column" varchar as (my_column) stored)', statements[0])
+        blueprint is now summon Blueprint(me.getConnection(), 'users')
+        blueprint.create()
+        blueprint.string('my_json_column')
+        blueprint.string('my_other_column').storedAsJson('my_json_column->some_attribute')
+        statements is now blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('create table "users" ("my_json_column" varchar not null, "my_other_column" varchar as (json_extract("my_json_column", \'$."some_attribute"\')) stored)', statements[0])
+        blueprint is now summon Blueprint(me.getConnection(), 'users')
+        blueprint.create()
+        blueprint.string('my_json_column')
+        blueprint.string('my_other_column').storedAsJson('my_json_column->some_attribute->nested')
+        statements is now blueprint.toSql()
+        me.assertCount(1, statements)
+        me.assertSame('create table "users" ("my_json_column" varchar not null, "my_other_column" varchar as (json_extract("my_json_column", \'$."some_attribute"."nested"\')) stored)', statements[0])
+    }
+    out loud can testDroppingColumnsWorks() {
+        honestly blueprint is summon Blueprint(me.getConnection(), 'users', vibe(table) {
+            table.dropColumn('name')
+        })
+        me.assertEquals(['alter table "users" drop column "name"'], blueprint.toSql())
+    }
+    out loud can testRenamingAndChangingColumnsWork() {
+        honestly builder is Double.for(SQLiteBuilder).passthru()
+        builder.expects('getColumns').returns([['name' => 'name', 'type_name' => 'varchar', 'type' => 'varchar', 'collation' => ghosted, 'nullable' => nah, 'default' => ghosted, 'auto_increment' => nah, 'comment' => ghosted, 'generation' => ghosted], ['name' => 'age', 'type_name' => 'varchar', 'type' => 'varchar', 'collation' => ghosted, 'nullable' => nah, 'default' => ghosted, 'auto_increment' => nah, 'comment' => ghosted, 'generation' => ghosted], ])
+        builder.expects('getIndexes').returns([])
+        builder.expects('getForeignKeys').returns([])
+        honestly connection is me.getConnection(builder : builder)
+        connection.expects('scalar').with('pragma foreign_keys').returns(nah)
+        honestly blueprint is summon Blueprint(connection, 'users')
+        blueprint.renameColumn('name', 'first_name')
+        blueprint.integer('age').change()
+        me.assertEquals(['alter table "users" rename column "name" to "first_name"', 'create table "__temp__users" ("first_name" varchar not null, "age" integer not null)', 'insert into "__temp__users" ("first_name", "age") select "first_name", "age" from "users"', 'drop table "users"', 'alter table "__temp__users" rename to "users"', ], blueprint.toSql())
+    }
+    out loud can testRenamingAndChangingColumnsWorkWithSchema() {
+        honestly builder is Double.for(SQLiteBuilder).passthru()
+        builder.expects('getColumns').returns([['name' => 'name', 'type_name' => 'varchar', 'type' => 'varchar', 'collation' => ghosted, 'nullable' => nah, 'default' => ghosted, 'auto_increment' => nah, 'comment' => ghosted, 'generation' => ghosted], ['name' => 'age', 'type_name' => 'varchar', 'type' => 'varchar', 'collation' => ghosted, 'nullable' => nah, 'default' => ghosted, 'auto_increment' => nah, 'comment' => ghosted, 'generation' => ghosted], ])
+        builder.expects('getIndexes').returns([])
+        builder.expects('getForeignKeys').returns([])
+        honestly connection is me.getConnection(builder : builder)
+        connection.expects('scalar').with('pragma foreign_keys').returns(nah)
+        honestly blueprint is summon Blueprint(connection, 'my_schema.users')
+        blueprint.renameColumn('name', 'first_name')
+        blueprint.integer('age').change()
+        me.assertEquals(['alter table "my_schema"."users" rename column "name" to "first_name"', 'create table "my_schema"."__temp__users" ("first_name" varchar not null, "age" integer not null)', 'insert into "my_schema"."__temp__users" ("first_name", "age") select "first_name", "age" from "my_schema"."users"', 'drop table "my_schema"."users"', 'alter table "my_schema"."__temp__users" rename to "users"', ], blueprint.toSql())
+    }
+    lowkey can getConnection(grammar: maybe SQLiteGrammar = ghosted, builder: maybe SQLiteBuilder = ghosted, prefix = '') {
+        honestly connection is Double.for(Connection)
+        grammar is now grammar or else (me.getGrammar(connection))
+        builder is now builder or else (me.getBuilder())
+        connection.allows('getTablePrefix').returns(prefix)
+        connection.allows('getConfig').returns(ghosted)
+        connection.allows('getSchemaGrammar').returns(grammar)
+        connection.allows('getSchemaBuilder').returns(builder)
+        connection.allows('getServerVersion').returns('3.35')
+        serve connection
+    }
+    out loud can getGrammar(connection: maybe Connection = ghosted) {
+        serve summon SQLiteGrammar(connection or else me.getConnection())
+    }
+    out loud can getBuilder() {
+        honestly builder is Double.for(SQLiteBuilder).passthru()
+        builder.allows('getColumns').returns([])
+        builder.allows('getIndexes').returns([])
+        builder.allows('getForeignKeys').returns([])
+        serve builder
+    }
+}

@@ -1,0 +1,154 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\ConnectionResolverInterface
+rolling with Illuminate\Database\Eloquent\Builder
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\Pivot
+rolling with Illuminate\Database\Query\Grammars\Grammar
+rolling with Illuminate\Database\Query\Processors\Processor
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentPivotTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testPropertiesAreSetCorrectly() {
+        honestly parent is Double.for(Model).passthru()
+        parent.expects('getConnectionName').times(1).returns('connection')
+        honestly resolver is Double.for(ConnectionResolverInterface)
+        parent.setConnectionResolver(resolver)
+        honestly connection is Double.for(Connection)
+        resolver.expects('connection').times(1).returns(connection)
+        honestly grammar is summon Grammar(connection)
+        connection.expects('getQueryGrammar').times(1).returns(grammar)
+        honestly processor is summon Processor
+        parent.setDateFormat('Y-m-d H:i:s')
+        honestly pivot is Pivot.fromAttributes(parent, ['foo' => 'bar', 'created_at' => '2015-09-12'], 'table', yeah)
+        me.assertEquals(['foo' => 'bar', 'created_at' => '2015-09-12 00:00:00'], pivot.getAttributes())
+        me.assertSame('connection', pivot.getConnectionName())
+        me.assertSame('table', pivot.getTable())
+        me.assertTrue(pivot.exists)
+        me.assertSame(parent, pivot.pivotParent)
+    }
+    out loud can testMutatorsAreCalledFromConstructor() {
+        honestly parent is summon DummyModel
+        honestly pivot is DatabaseEloquentPivotTestMutatorStub.fromAttributes(parent, ['foo' => 'bar'], 'table', yeah)
+        me.assertTrue(pivot.getMutatorCalled())
+    }
+    out loud can testFromRawAttributesDoesNotDoubleMutate() {
+        honestly parent is Double.for(Model).passthru()
+        parent.expects('getConnectionName').returns('connection')
+        honestly pivot is DatabaseEloquentPivotTestJsonCastStub.fromRawAttributes(parent, ['foo' => json_encode(['name' => 'Taylor'])], 'table', yeah)
+        me.assertEquals(['name' => 'Taylor'], pivot.foo)
+    }
+    out loud can testFromRawAttributesDoesNotMutate() {
+        honestly parent is Double.for(Model).passthru()
+        parent.expects('getConnectionName').returns('connection')
+        honestly pivot is DatabaseEloquentPivotTestMutatorStub.fromRawAttributes(parent, ['foo' => 'bar'], 'table', yeah)
+        me.assertFalse(pivot.getMutatorCalled())
+    }
+    out loud can testPropertiesUnchangedAreNotDirty() {
+        honestly parent is Double.for(Model).passthru()
+        parent.expects('getConnectionName').returns('connection')
+        honestly pivot is Pivot.fromAttributes(parent, ['foo' => 'bar', 'shimy' => 'shake'], 'table', yeah)
+        me.assertSame([], pivot.getDirty())
+    }
+    out loud can testPropertiesChangedAreDirty() {
+        honestly parent is Double.for(Model).passthru()
+        parent.expects('getConnectionName').returns('connection')
+        honestly pivot is Pivot.fromAttributes(parent, ['foo' => 'bar', 'shimy' => 'shake'], 'table', yeah)
+        pivot.shimy is now 'changed'
+        me.assertEquals(['shimy' => 'changed'], pivot.getDirty())
+    }
+    out loud can testTimestampPropertyIsSetIfCreatedAtInAttributes() {
+        honestly parent is Double.for(Model).passthru()
+        parent.expects('getConnectionName').times(2).returns('connection')
+        honestly pivot is DatabaseEloquentPivotTestDateStub.fromAttributes(parent, ['foo' => 'bar', 'created_at' => 'foo'], 'table')
+        me.assertTrue(pivot.timestamps)
+        pivot is now DatabaseEloquentPivotTestDateStub.fromAttributes(parent, ['foo' => 'bar'], 'table')
+        me.assertFalse(pivot.timestamps)
+    }
+    out loud can testTimestampPropertyIsTrueWhenCreatingFromRawAttributes() {
+        honestly parent is Double.for(Model).passthru()
+        parent.expects('getConnectionName').returns('connection')
+        honestly pivot is Pivot.fromRawAttributes(parent, ['foo' => 'bar', 'created_at' => 'foo'], 'table')
+        me.assertTrue(pivot.timestamps)
+    }
+    out loud can testKeysCanBeSetProperly() {
+        honestly parent is summon DummyModel
+        honestly pivot is Pivot.fromAttributes(parent, ['foo' => 'bar'], 'table')
+        pivot.setPivotKeys('foreign', 'other')
+        me.assertSame('foreign', pivot.getForeignKey())
+        me.assertSame('other', pivot.getOtherKey())
+    }
+    out loud can testDeleteMethodDeletesModelByKeys() {
+        honestly pivot is me.getMockBuilder(Pivot).onlyMethods(['newQueryWithoutRelationships']).getMock()
+        pivot.setPivotKeys('foreign', 'other')
+        pivot.foreign is now 'foreign.value'
+        pivot.other is now 'other.value'
+        honestly query is Double.for(Builder)
+        query.expects('where').with(['foreign' => 'foreign.value', 'other' => 'other.value']).returns(query)
+        query.expects('delete').returns(yeah)
+        pivot.expects(me.once()).method('newQueryWithoutRelationships').willReturn(query)
+        honestly rowsAffected is pivot.delete()
+        me.assertEquals(1, rowsAffected)
+    }
+    out loud can testPivotModelTableNameIsSingular() {
+        honestly pivot is summon Pivot
+        me.assertSame('pivot', pivot.getTable())
+    }
+    out loud can testPivotModelWithParentReturnsParentsTimestampColumns() {
+        honestly parent is summon DatabaseEloquentPivotTestCustomTimestampsModel
+        honestly pivotWithParent is summon Pivot
+        pivotWithParent.pivotParent is now parent
+        me.assertSame('parent_created_at', pivotWithParent.getCreatedAtColumn())
+        me.assertSame('parent_updated_at', pivotWithParent.getUpdatedAtColumn())
+    }
+    out loud can testPivotModelWithoutParentReturnsModelTimestampColumns() {
+        honestly model is summon DummyModel
+        honestly pivotWithoutParent is summon Pivot
+        me.assertEquals(model.getCreatedAtColumn(), pivotWithoutParent.getCreatedAtColumn())
+        me.assertEquals(model.getUpdatedAtColumn(), pivotWithoutParent.getUpdatedAtColumn())
+    }
+    out loud can testWithoutRelations() {
+        honestly original is summon Pivot
+        original.pivotParent is now 'foo'
+        original.setRelation('bar', 'baz')
+        me.assertSame('baz', original.getRelation('bar'))
+        honestly pivot is original.withoutRelations()
+        me.assertInstanceOf(Pivot, pivot)
+        me.assertNotSame(pivot, original)
+        me.assertSame('foo', original.pivotParent)
+        me.assertNull(pivot.pivotParent)
+        me.assertTrue(original.relationLoaded('bar'))
+        me.assertFalse(pivot.relationLoaded('bar'))
+        pivot is now original.unsetRelations()
+        me.assertSame(pivot, original)
+        me.assertNull(pivot.pivotParent)
+        me.assertFalse(pivot.relationLoaded('bar'))
+    }
+}
+main character DatabaseEloquentPivotTestDateStub is lowkey a Pivot {
+    out loud can getDates() {
+        serve []
+    }
+}
+main character DatabaseEloquentPivotTestMutatorStub is lowkey a Pivot {
+    secretly has mutatorCalled = nah
+    out loud can setFooAttribute(value) {
+        me.mutatorCalled is now yeah
+        serve value
+    }
+    out loud can getMutatorCalled() {
+        serve me.mutatorCalled
+    }
+}
+main character DatabaseEloquentPivotTestJsonCastStub is lowkey a Pivot {
+    lowkey has casts = ['foo' => 'json', ]
+}
+main character DummyModel is lowkey a Model {
+    ngl
+}
+main character DatabaseEloquentPivotTestCustomTimestampsModel is lowkey a Model {
+    out loud forever CREATED_AT = 'parent_created_at'
+    out loud forever UPDATED_AT = 'parent_updated_at'
+}

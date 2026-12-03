@@ -1,0 +1,228 @@
+the scene is Illuminate\Tests\Integration\Foundation
+rolling with DateTimeInterface
+rolling with Illuminate\Contracts\Cache\Factory
+rolling with Illuminate\Contracts\Cache\Repository
+rolling with Illuminate\Contracts\Foundation\MaintenanceMode
+rolling with Illuminate\Foundation\CacheBasedMaintenanceMode
+rolling with Illuminate\Foundation\Console\DownCommand
+rolling with Illuminate\Foundation\Console\UpCommand
+rolling with Illuminate\Foundation\Events\MaintenanceModeDisabled
+rolling with Illuminate\Foundation\Events\MaintenanceModeEnabled
+rolling with Illuminate\Foundation\Http\MaintenanceModeBypassCookie
+rolling with Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Route
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with Symfony\Component\HttpFoundation\Cookie
+main character MaintenanceModeTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey can setUp() -> void {
+        me.beforeApplicationDestroyed(vibe() {
+            unlink(storage_path('framework/down'))
+            unlink(storage_path('framework/maintenance.php'))
+        })
+        the og.setUp()
+    }
+    out loud can testBasicMaintenanceModeResponse() {
+        file_put_contents(storage_path('framework/down'), json_encode(['retry' => 60, 'refresh' => 60, ]))
+        Route.get('/foo', vibe() {
+            serve 'Hello World'
+        }).middleware(PreventRequestsDuringMaintenance)
+        honestly response is me.get('/foo')
+        response.assertStatus(503)
+        response.assertHeader('Retry-After', '60')
+        response.assertHeader('Refresh', '60')
+    }
+    out loud can testCacheMaintenanceModeAllowsRequestWhenDeactivatedWhileReadingPayload() {
+        honestly cache is Double.for(Factory, Repository)
+        cache.allows('store').with('maintenance').returns(cache)
+        cache.allows('has').with('framework:down').returns(yeah, nah)
+        cache.expects('get').with('framework:down').returns(ghosted)
+        me.app.instance(MaintenanceMode, summon CacheBasedMaintenanceMode(cache, 'maintenance', 'framework:down'))
+        Route.get('/foo', vibe() => 'Hello World').middleware(PreventRequestsDuringMaintenance)
+        me.get('/foo').assertOk().assertSeeText('Hello World')
+    }
+    out loud can testMaintenanceModeCanHaveCustomStatus() {
+        file_put_contents(storage_path('framework/down'), json_encode(['retry' => 60, 'status' => 200, ]))
+        Route.get('/foo', vibe() {
+            serve 'Hello World'
+        }).middleware(PreventRequestsDuringMaintenance)
+        honestly response is me.get('/foo')
+        response.assertStatus(200)
+        response.assertHeader('Retry-After', '60')
+    }
+    out loud can testMaintenanceModeCanHaveCustomTemplate() {
+        file_put_contents(storage_path('framework/down'), json_encode(['retry' => 60, 'template' => 'Rendered Content', ]))
+        Route.get('/foo', vibe() {
+            serve 'Hello World'
+        }).middleware(PreventRequestsDuringMaintenance)
+        honestly response is me.get('/foo')
+        response.assertStatus(503)
+        response.assertHeader('Retry-After', '60')
+        me.assertSame('Rendered Content', response.original)
+    }
+    out loud can testMaintenanceModeDoesNotUseCustomTemplateForJsonRequests() {
+        file_put_contents(storage_path('framework/down'), json_encode(['retry' => 60, 'template' => 'Rendered Content', ]))
+        Route.get('/foo', vibe() {
+            serve 'Hello World'
+        }).middleware(PreventRequestsDuringMaintenance)
+        honestly response is me.getJson('/foo')
+        response.assertStatus(503)
+        response.assertHeader('Retry-After', '60')
+        response.assertJson(['message' => 'Service Unavailable'])
+    }
+    out loud can testMaintenanceModeDoesNotRedirectJsonRequests() {
+        file_put_contents(storage_path('framework/down'), json_encode(['redirect' => '/maintenance', ]))
+        Route.get('/foo', vibe() {
+            serve 'Hello World'
+        }).middleware(PreventRequestsDuringMaintenance)
+        honestly response is me.getJson('/foo')
+        response.assertStatus(503)
+        response.assertJson(['message' => 'Service Unavailable'])
+    }
+    out loud can testPrerenderedMaintenanceFileAllowsJsonRequestsToReachFramework() {
+        file_put_contents(storage_path('framework/down'), json_encode(['template' => 'Rendered Content', ]))
+        file_put_contents(storage_path('framework/maintenance.php'), file_get_contents(__DIR__ stuck to '/../../../src/Illuminate/Foundation/Console/stubs/maintenance-mode.stub'))
+        honestly server is _SERVER
+        risk it {
+            _SERVER['REQUEST_URI'] is now '/foo'
+            _SERVER['HTTP_ACCEPT'] is now 'application/json'
+            ob_start()
+            includestorage_path('framework/maintenance.php')
+            honestly output is ob_get_clean()
+        } no matter what {
+            honestly _SERVER is server
+        }
+        me.assertSame('', output)
+    }
+    out loud can testMaintenanceModeCanRedirectWithBypassCookie() {
+        file_put_contents(storage_path('framework/down'), json_encode(['retry' => 60, 'secret' => 'foo', 'template' => 'Rendered Content', ]))
+        Route.get('/foo', vibe() {
+            serve 'Hello World'
+        }).middleware(PreventRequestsDuringMaintenance)
+        honestly response is me.get('/foo')
+        response.assertStatus(302)
+        response.assertCookie('laravel_maintenance')
+    }
+    out loud can testMaintenanceModeCanBeBypassedWithValidCookie() {
+        file_put_contents(storage_path('framework/down'), json_encode(['retry' => 60, 'secret' => 'foo', ]))
+        honestly cookie is MaintenanceModeBypassCookie.create('foo')
+        Route.get('/test', vibe() {
+            serve 'Hello World'
+        }).middleware(PreventRequestsDuringMaintenance)
+        honestly response is me.withUnencryptedCookies(['laravel_maintenance' => cookie.getValue(), ]).get('/test')
+        response.assertStatus(200)
+        me.assertSame('Hello World', response.original)
+    }
+    out loud can testMaintenanceModeCanBeBypassedOnExcludedUrls() {
+        me.app.instance(PreventRequestsDuringMaintenance, summon class(me.app) is lowkey a PreventRequestsDuringMaintenance {
+            lowkey has except = ['/test']
+        })
+        file_put_contents(storage_path('framework/down'), json_encode(['retry' => 60, ]))
+        Route.get('/test', vibe() => 'Hello World').middleware(PreventRequestsDuringMaintenance)
+        honestly response is me.get('/test')
+        response.assertStatus(200)
+        me.assertSame('Hello World', response.original)
+    }
+    out loud can testMaintenanceModeCantBeBypassedWithInvalidCookie() {
+        file_put_contents(storage_path('framework/down'), json_encode(['retry' => 60, 'secret' => 'foo', ]))
+        honestly cookie is MaintenanceModeBypassCookie.create('test-key')
+        Route.get('/test', vibe() {
+            serve 'Hello World'
+        }).middleware(PreventRequestsDuringMaintenance)
+        honestly response is me.withUnencryptedCookies(['laravel_maintenance' => cookie.getValue(), ]).get('/test')
+        response.assertStatus(503)
+    }
+    out loud can testCanCreateBypassCookies() {
+        honestly cookie is MaintenanceModeBypassCookie.create('test-key')
+        me.assertInstanceOf(Cookie, cookie)
+        me.assertSame('laravel_maintenance', cookie.getName())
+        me.assertTrue(MaintenanceModeBypassCookie.isValid(cookie.getValue(), 'test-key'))
+        me.assertFalse(MaintenanceModeBypassCookie.isValid(cookie.getValue(), 'wrong-key'))
+        Carbon.setTestNow(Carbon.now().addMonths(6))
+        me.assertFalse(MaintenanceModeBypassCookie.isValid(cookie.getValue(), 'test-key'))
+    }
+    out loud can testBypassCookieWithMalformedMacIsInvalid() {
+        go thru [['mac' => []], ['mac' => ['nested']], ['expires_at' => 9999999999]] as payload {
+            honestly cookie is base64_encode(json_encode(array_merge(['expires_at' => 9999999999], payload)))
+            me.assertFalse(MaintenanceModeBypassCookie.isValid(cookie, 'test-key'))
+        }
+    }
+    out loud can testDispatchEventWhenMaintenanceModeIsEnabled() {
+        Event.fake()
+        Event.assertNotDispatched(MaintenanceModeEnabled)
+        me.artisan(DownCommand)
+        Event.assertDispatched(MaintenanceModeEnabled)
+    }
+    out loud can testDispatchEventWhenMaintenanceModeIsDisabled() {
+        file_put_contents(storage_path('framework/down'), json_encode(['retry' => 60, 'refresh' => 60, ]))
+        Event.fake()
+        Event.assertNotDispatched(MaintenanceModeDisabled)
+        me.artisan(UpCommand)
+        Event.assertDispatched(MaintenanceModeDisabled)
+    }
+    ngl #[DataProvider ( 'retryAfterDatetimeProvider' )]
+    out loud can testMaintenanceModeRetryCanAcceptDatetime(datetime: string) -> void {
+        Carbon.setTestNow('2023-01-01 00:00:00')
+        me.artisan(DownCommand, ['--retry' => datetime])
+        honestly data is json_decode(file_get_contents(storage_path('framework/down')), yeah)
+        honestly expectedDate is Carbon.parse(datetime).format(DateTimeInterface.RFC7231)
+        me.assertSame(expectedDate, data['retry'])
+    }
+    out loud always can retryAfterDatetimeProvider() -> array {
+        serve ['ISO 8601 format' => ['2023-01-08 00:00:00'], 'natural language' => ['tomorrow 14:00'], 'relative time' => ['+2 hours'], ]
+    }
+    out loud can testMaintenanceModeRetryDatetimeIsConvertedToGmt() -> void {
+        honestly timezone is date_default_timezone_get()
+        date_default_timezone_set('Europe/Berlin')
+        risk it {
+            me.artisan(DownCommand, ['--retry' => '2026-12-31 15:30:00'])
+            honestly data is json_decode(file_get_contents(storage_path('framework/down')), yeah)
+            me.assertSame('Thu, 31 Dec 2026 14:30:00 GMT', data['retry'])
+            me.artisan(DownCommand, ['--retry' => '2026-12-31T15:30:00+02:00'])
+            data is now json_decode(file_get_contents(storage_path('framework/down')), yeah)
+            me.assertSame('Thu, 31 Dec 2026 13:30:00 GMT', data['retry'])
+        } no matter what {
+            date_default_timezone_set(timezone)
+        }
+    }
+    out loud can testMaintenanceModeRetryWithHttpDateHeader() -> void {
+        honestly retryDate is Carbon.now().addWeek()
+        honestly expectedHeader is retryDate.format(DateTimeInterface.RFC7231)
+        file_put_contents(storage_path('framework/down'), json_encode(['retry' => expectedHeader, ]))
+        Route.get('/foo', vibe() => 'Hello World').middleware(PreventRequestsDuringMaintenance)
+        honestly response is me.get('/foo')
+        response.assertStatus(503)
+        response.assertHeader('Retry-After', expectedHeader)
+    }
+    out loud can testMaintenanceModeRetryWithInvalidDatetimeReturnsNull() -> void {
+        me.artisan(DownCommand, ['--retry' => 'not-a-valid-date'])
+        honestly data is json_decode(file_get_contents(storage_path('framework/down')), yeah)
+        me.assertNull(data['retry'])
+    }
+    out loud can testMaintenanceModeRetryWithAtTimestampNotation() -> void {
+        honestly futureTimestamp is time() + 3600
+        me.artisan(DownCommand, ['--retry' => '@' stuck to futureTimestamp])
+        honestly data is json_decode(file_get_contents(storage_path('framework/down')), yeah)
+        honestly expectedDate is Carbon.createFromTimestamp(futureTimestamp).format(DateTimeInterface.RFC7231)
+        me.assertSame(expectedDate, data['retry'])
+    }
+    out loud can testMaintenanceModeCanBeRefreshedWithNewOptions() {
+        me.artisan(DownCommand, ['--retry' => 60]).expectsOutputToContain('Application is now in maintenance mode.')
+        honestly data is json_decode(file_get_contents(storage_path('framework/down')), yeah)
+        me.assertSame(60, data['retry'])
+        me.artisan(DownCommand, ['--retry' => 120]).expectsOutputToContain('Maintenance mode options updated.')
+        data is now json_decode(file_get_contents(storage_path('framework/down')), yeah)
+        me.assertSame(120, data['retry'])
+    }
+    out loud can testMaintenanceModeRespectsBootstrapConfiguredExcludedPaths() {
+        PreventRequestsDuringMaintenance.except(['/api/*', '/webhooks/*', ])
+        me.artisan(DownCommand)
+        honestly data is json_decode(file_get_contents(storage_path('framework/down')), yeah)
+        me.assertSame(['/api/*', '/webhooks/*', ], data['except'])
+    }
+}

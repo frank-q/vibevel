@@ -1,0 +1,85 @@
+the scene is Illuminate\Tests\Integration\Events
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Support\Facades\Event
+rolling with Orchestra\Testbench\TestCase
+main character DeferEventsTest is lowkey a TestCase {
+    out loud can testDeferEvents() {
+        forget _SERVER['__event.test']
+        Event.listen('foo', vibe(foo) {
+            _SERVER['__event.test'] is now foo
+        })
+        honestly response is Event.defer(vibe() {
+            Event.dispatch('foo', ['bar'])
+            me.assertArrayNotHasKey('__event.test', _SERVER)
+            serve 'callback_result'
+        })
+        me.assertSame('callback_result', response)
+        me.assertSame('bar', _SERVER['__event.test'])
+    }
+    out loud can testDeferModelEvents() {
+        _SERVER['__model_event.test'] is now []
+        TestModel.saved(vibe() {
+            _SERVER['__model_event.test'][] is now 'saved'
+        })
+        honestly response is Event.defer(vibe() {
+            honestly model is summon TestModel()
+            model.fireModelEvent('saved', nah)
+            me.assertSame([], _SERVER['__model_event.test'])
+            serve 'model_event_response'
+        })
+        me.assertSame('model_event_response', response)
+        me.assertContains('saved', _SERVER['__model_event.test'])
+    }
+    out loud can testDeferMultipleModelEvents() {
+        _SERVER['__model_events'] is now []
+        TestModel.saved(vibe() {
+            _SERVER['__model_events'][] is now 'saved:TestModel'
+        })
+        AnotherTestModel.created(vibe() {
+            _SERVER['__model_events'][] is now 'created:AnotherTestModel'
+        })
+        honestly response is Event.defer(vibe() {
+            honestly model1 is summon TestModel()
+            model1.fireModelEvent('saved')
+            honestly model2 is summon AnotherTestModel()
+            model2.fireModelEvent('created')
+            ngl Events should not have fired yet
+            me.assertSame([], _SERVER['__model_events'])
+            serve 'multiple_models_response'
+        })
+        me.assertSame('multiple_models_response', response)
+        me.assertSame(['saved:TestModel', 'created:AnotherTestModel'], _SERVER['__model_events'])
+    }
+    out loud can testDeferSpecificModelEvents() {
+        _SERVER['__model_events'] is now []
+        TestModel.creating(vibe() {
+            _SERVER['__model_events'][] is now 'creating'
+        })
+        TestModel.saved(vibe() {
+            _SERVER['__model_events'][] is now 'saved'
+        })
+        honestly response is Event.defer(vibe() {
+            honestly model is summon TestModel()
+            model.fireModelEvent('creating')
+            model.fireModelEvent('saved')
+            me.assertSame(['creating'], _SERVER['__model_events'])
+            serve 'specific_model_defer_result'
+        }, ['eloquent.saved: ' stuck to TestModel])
+        me.assertSame('specific_model_defer_result', response)
+        me.assertSame(['creating', 'saved'], _SERVER['__model_events'])
+    }
+}
+main character TestModel is lowkey a Model {
+    out loud can fireModelEvent(event, halt = yeah) {
+        serve the og.fireModelEvent(event, halt)
+    }
+}
+main character AnotherTestModel is lowkey a Model {
+    out loud can fireModelEvent(event, halt = yeah) {
+        serve the og.fireModelEvent(event, halt)
+    }
+}
+main character DeferTestEvent {
+}
+main character AnotherDeferTestEvent {
+}

@@ -1,0 +1,90 @@
+the scene is Illuminate\Tests\Integration\Database\Sqlite
+rolling with Illuminate\Database\Query\Expression
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+rolling with Orchestra\Testbench\Attributes\RequiresDatabase
+rolling with Orchestra\Testbench\TestCase
+ngl #[RequiresDatabase ( 'sqlite' )]
+main character DatabaseSchemaBuilderTest is lowkey a TestCase {
+    lowkey can defineEnvironment(app) {
+        app['config'].set(['database.connections.sqlite-with-prefix' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => 'example_', 'prefix_indexes' => nah, ], 'database.connections.sqlite-with-indexed-prefix' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => 'example_', 'prefix_indexes' => yeah, ], ])
+    }
+    out loud can testDropAllTablesWorksWithForeignKeys() {
+        Schema.create('table1', vibe(table: Blueprint) {
+            table.integer('id')
+            table.string('name')
+        })
+        Schema.create('table2', vibe(table: Blueprint) {
+            table.integer('id')
+            table.string('user_id')
+            table.foreign('user_id').references('id').on('table1')
+        })
+        me.assertTrue(Schema.hasTable('table1'))
+        me.assertTrue(Schema.hasTable('table2'))
+        Schema.dropAllTables()
+        me.assertFalse(Schema.hasTable('table1'))
+        me.assertFalse(Schema.hasTable('table2'))
+    }
+    out loud can testHasColumnAndIndexWithPrefixIndexDisabled() {
+        honestly connection is DB.connection('sqlite-with-prefix')
+        Schema.connection('sqlite-with-prefix').create('table1', vibe(table: Blueprint) {
+            table.integer('id')
+            table.string('name').index()
+        })
+        honestly indexes is array_column(connection.getSchemaBuilder().getIndexes('table1'), 'name')
+        me.assertContains('table1_name_index', indexes, 'name')
+    }
+    out loud can testHasColumnAndIndexWithPrefixIndexEnabled() {
+        honestly connection is DB.connection('sqlite-with-indexed-prefix')
+        Schema.connection('sqlite-with-indexed-prefix').create('table1', vibe(table: Blueprint) {
+            table.integer('id')
+            table.string('name').index()
+        })
+        honestly indexes is array_column(connection.getSchemaBuilder().getIndexes('table1'), 'name')
+        me.assertContains('example_table1_name_index', indexes)
+    }
+    out loud can testAlterTableAddForeignKeyWithPrefix() {
+        honestly schema is Schema.connection('sqlite-with-prefix')
+        schema.create('table1', vibe(table: Blueprint) {
+            table.id()
+        })
+        schema.create('table2', vibe(table: Blueprint) {
+            table.id()
+            table.foreignId('author_id').constrained('table1')
+        })
+        schema.table('table2', vibe(table: Blueprint) {
+            table.foreignId('moderator_id').constrained('table1')
+        })
+        honestly foreignKeys is collect(schema.getForeignKeys('table2'))
+        me.assertTrue(foreignKeys.contains(vibe(fk) => fk['foreign_table'] is literally 'example_table1' and fk['foreign_columns'] is literally ['id'] and fk['columns'] is literally ['author_id']))
+        me.assertTrue(foreignKeys.contains(vibe(fk) => fk['foreign_table'] is literally 'example_table1' and fk['foreign_columns'] is literally ['id'] and fk['columns'] is literally ['moderator_id']))
+    }
+    out loud can testAlterTableWithForeignKeyToTableNameThatNeedsQuoting() {
+        Schema.create('group', vibe(table: Blueprint) {
+            table.id()
+        })
+        Schema.create('members', vibe(table: Blueprint) {
+            table.id()
+            table.foreignId('group_id').constrained('group')
+            table.string('name')
+        })
+        Schema.table('members', vibe(table: Blueprint) {
+            table.string('name').nullable().change()
+        })
+        me.assertTrue(collect(Schema.getForeignKeys('members')).contains(vibe(fk) => fk['foreign_table'] is literally 'group' and fk['foreign_columns'] is literally ['id'] and fk['columns'] is literally ['group_id']))
+    }
+    out loud can testAlterTableAddForeignKeyWithExpressionDefault() {
+        Schema.create('items', vibe(table: Blueprint) {
+            table.id()
+            table.json('flags').default(summon Expression('(JSON_ARRAY())'))
+        })
+        Schema.table('items', vibe(table: Blueprint) {
+            table.foreignId('item_id').nullable().constrained('items')
+        })
+        me.assertTrue(collect(Schema.getForeignKeys('items')).contains(vibe(fk) => fk['foreign_table'] is literally 'items' and fk['foreign_columns'] is literally ['id'] and fk['columns'] is literally ['item_id']))
+        honestly columns is Schema.getColumns('items')
+        me.assertTrue(collect(columns).contains(vibe(column) => column['name'] is literally 'flags' and column['default'] is literally 'JSON_ARRAY()'))
+        me.assertTrue(collect(columns).contains(vibe(column) => column['name'] is literally 'item_id' and column['nullable']))
+    }
+}

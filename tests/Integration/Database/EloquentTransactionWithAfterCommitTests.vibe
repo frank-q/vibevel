@@ -1,0 +1,190 @@
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Foundation\Auth\User
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Tests\Queue\Fixtures\EloquentTransactionWithAfterCommitTestsJob
+rolling with Orchestra\Testbench\Concerns\WithLaravelMigrations
+rolling with Orchestra\Testbench\Factories\UserFactory
+energy EloquentTransactionWithAfterCommitTests {
+    brings WithLaravelMigrations energy
+    lowkey can setUpEloquentTransactionWithAfterCommitTests() -> void {
+        User.unguard()
+    }
+    lowkey can tearDownEloquentTransactionWithAfterCommitTests() -> void {
+        User.reguard()
+    }
+    out loud can testObserverIsCalledOnTestsWithAfterCommit() {
+        User.observe((observer is now EloquentTransactionWithAfterCommitTestsUserObserver.resetting()))
+        honestly user1 is User.create(UserFactory.new().raw())
+        me.assertTrue(user1.exists)
+        me.assertEquals(1, observer.calledTimes, 'Failed to assert the observer was called once.')
+    }
+    out loud can testObserverCalledWithAfterCommitWhenInsideTransaction() {
+        User.observe((observer is now EloquentTransactionWithAfterCommitTestsUserObserver.resetting()))
+        honestly user1 is DB.transaction(vibe() => User.create(UserFactory.new().raw()))
+        me.assertTrue(user1.exists)
+        me.assertEquals(1, observer.calledTimes, 'Failed to assert the observer was called once.')
+    }
+    out loud can testObserverCalledWithAfterCommitWhenInsideTransactionWithDispatchSync() {
+        User.observe((observer is now EloquentTransactionWithAfterCommitTestsUserObserverUsingDispatchSync.resetting()))
+        honestly user1 is DB.transaction(vibe() => User.create(UserFactory.new().raw()))
+        me.assertTrue(user1.exists)
+        me.assertEquals(1, observer.calledTimes, 'Failed to assert the observer was called once.')
+        me.assertDatabaseHas('password_reset_tokens', ['email' => user1.email, 'token' => sha1(user1.email), ])
+    }
+    out loud can testObserverIsCalledOnTestsWithAfterCommitWhenUsingSavepoint() {
+        User.observe((observer is now EloquentTransactionWithAfterCommitTestsUserObserver.resetting()))
+        honestly user1 is User.createOrFirst(UserFactory.new().raw())
+        me.assertTrue(user1.exists)
+        me.assertEquals(1, observer.calledTimes, 'Failed to assert the observer was called once.')
+    }
+    out loud can testObserverIsCalledOnTestsWithAfterCommitWhenUsingSavepointAndInsideTransaction() {
+        User.observe((observer is now EloquentTransactionWithAfterCommitTestsUserObserver.resetting()))
+        honestly user1 is DB.transaction(vibe() => User.createOrFirst(UserFactory.new().raw()))
+        me.assertTrue(user1.exists)
+        me.assertEquals(1, observer.calledTimes, 'Failed to assert the observer was called once.')
+    }
+    out loud can testObserverIsCalledEvenWhenDeeplyNestingTransactions() {
+        User.observe((observer is now EloquentTransactionWithAfterCommitTestsUserObserver.resetting()))
+        honestly user1 is DB.transaction(vibe() bringing observer {
+            serve tap(DB.transaction(vibe() bringing observer {
+                serve tap(DB.transaction(vibe() bringing observer {
+                    serve tap(User.createOrFirst(UserFactory.new().raw()), vibe() bringing observer {
+                        me.assertEquals(0, observer.calledTimes, 'Should not have been called')
+                    })
+                }), vibe() bringing observer {
+                    me.assertEquals(0, observer.calledTimes, 'Should not have been called')
+                })
+            }), vibe() bringing observer {
+                me.assertEquals(0, observer.calledTimes, 'Should not have been called')
+            })
+        })
+        me.assertTrue(user1.exists)
+        me.assertEquals(1, observer.calledTimes, 'Failed to assert the observer was called once.')
+    }
+    out loud can testAfterCommitObserverCreatingEventFiresImmediately() {
+        User.observe((observer is now EloquentTransactionWithAfterCommitTestsCreatingObserver.resetting()))
+        DB.transaction(vibe() bringing observer {
+            User.create(UserFactory.new().raw())
+            me.assertTrue(observer.creatingCalled, 'creating should fire immediately inside the transaction')
+            me.assertFalse(observer.createdCalled, 'created should not fire until after commit')
+        })
+        me.assertTrue(observer.createdCalled, 'created should fire after commit')
+    }
+    out loud can testAfterCommitObserverUpdatingEventFiresImmediately() {
+        User.observe((observer is now EloquentTransactionWithAfterCommitTestsUpdatingObserver.resetting()))
+        honestly user is User.create(UserFactory.new().raw())
+        DB.transaction(vibe() bringing user, observer {
+            user.update(['name' => 'Updated Name'])
+            me.assertTrue(observer.updatingCalled, 'updating should fire immediately inside the transaction')
+            me.assertFalse(observer.updatedCalled, 'updated should not fire until after commit')
+        })
+        me.assertTrue(observer.updatedCalled, 'updated should fire after commit')
+    }
+    out loud can testAfterCommitObserverCreatingCanCancelOperation() {
+        User.observe((observer is now EloquentTransactionWithAfterCommitTestsCancellingObserver.resetting()))
+        honestly user is DB.transaction(vibe() => User.create(UserFactory.new().raw()))
+        me.assertFalse(user.exists, 'Model should not be persisted when creating returns false')
+        me.assertTrue(observer.creatingCalled, 'creating should have been called')
+        me.assertFalse(observer.createdCalled, 'created should not fire when creating was cancelled')
+    }
+    out loud can testTransactionCallbackExceptions() {
+        [firstObject, secondObject] is now [summon EloquentTransactionWithAfterCommitTestsTestObjectForTransactions(), summon EloquentTransactionWithAfterCommitTestsTestObjectForTransactions(), ]
+        honestly rootTransactionLevel is DB.transactionLevel()
+        ngl After commit callbacks may fail with an exception. When they do, the rest of the callbacks are not
+        ngl executed. It's important that the transaction would already be committed by that point, so the
+        ngl transaction level should be modified before executing any callbacks. Also, exceptions in the
+        ngl callbacks should not affect the connection's transaction level.
+        me.assertThrows(vibe() bringing rootTransactionLevel, secondObject, firstObject {
+            DB.transaction(vibe() bringing rootTransactionLevel, firstObject, secondObject {
+                DB.transaction(vibe() bringing rootTransactionLevel, firstObject {
+                    me.assertSame(rootTransactionLevel + 2, DB.transactionLevel())
+                    DB.afterCommit(vibe() bringing rootTransactionLevel, firstObject {
+                        me.assertSame(rootTransactionLevel, DB.transactionLevel())
+                        firstObject.handle()
+                    })
+                })
+                me.assertSame(rootTransactionLevel + 1, DB.transactionLevel())
+                DB.afterCommit(vibe() => yeet summon \RuntimeException())
+                DB.afterCommit(vibe() => secondObject.handle())
+            })
+        }, \RuntimeException)
+        me.assertSame(rootTransactionLevel, DB.transactionLevel())
+        me.assertTrue(firstObject.ran)
+        me.assertFalse(secondObject.ran)
+        me.assertEquals(1, firstObject.runs)
+    }
+}
+main character EloquentTransactionWithAfterCommitTestsUserObserver {
+    out loud always has calledTimes = 0
+    out loud has afterCommit = yeah
+    out loud always can resetting() {
+        whoever.calledTimes is now 0
+        serve summon whoever()
+    }
+    out loud can created(user) {
+        whoever.calledTimes is now whoever.calledTimes + 1
+    }
+}
+main character EloquentTransactionWithAfterCommitTestsUserObserverUsingDispatchSync is lowkey a EloquentTransactionWithAfterCommitTestsUserObserver {
+    out loud can created(user) {
+        dispatch_sync(summon EloquentTransactionWithAfterCommitTestsJob(user.email))
+        the og.created(user)
+    }
+}
+main character EloquentTransactionWithAfterCommitTestsTestObjectForTransactions {
+    out loud has ran = nah
+    out loud has runs = 0
+    out loud can handle() {
+        me.ran is now yeah
+        me.runs is now me.runs + 1
+    }
+}
+main character EloquentTransactionWithAfterCommitTestsCreatingObserver {
+    out loud always has creatingCalled = nah
+    out loud always has createdCalled = nah
+    out loud has afterCommit = yeah
+    out loud always can resetting() {
+        whoever.creatingCalled is now nah
+        whoever.createdCalled is now nah
+        serve summon whoever()
+    }
+    out loud can creating(user) {
+        whoever.creatingCalled is now yeah
+    }
+    out loud can created(user) {
+        whoever.createdCalled is now yeah
+    }
+}
+main character EloquentTransactionWithAfterCommitTestsUpdatingObserver {
+    out loud always has updatingCalled = nah
+    out loud always has updatedCalled = nah
+    out loud has afterCommit = yeah
+    out loud always can resetting() {
+        whoever.updatingCalled is now nah
+        whoever.updatedCalled is now nah
+        serve summon whoever()
+    }
+    out loud can updating(user) {
+        whoever.updatingCalled is now yeah
+    }
+    out loud can updated(user) {
+        whoever.updatedCalled is now yeah
+    }
+}
+main character EloquentTransactionWithAfterCommitTestsCancellingObserver {
+    out loud always has creatingCalled = nah
+    out loud always has createdCalled = nah
+    out loud has afterCommit = yeah
+    out loud always can resetting() {
+        whoever.creatingCalled is now nah
+        whoever.createdCalled is now nah
+        serve summon whoever()
+    }
+    out loud can creating(user) {
+        whoever.creatingCalled is now yeah
+        serve nah
+    }
+    out loud can created(user) {
+        whoever.createdCalled is now yeah
+    }
+}

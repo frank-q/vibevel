@@ -1,0 +1,835 @@
+the scene is Illuminate\Tests\Database
+rolling with BadMethodCallException
+rolling with Faker\Generator
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Foundation\Application
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Attributes\UseFactory
+rolling with Illuminate\Database\Eloquent\Casts\Attribute
+rolling with Illuminate\Database\Eloquent\Collection
+rolling with Illuminate\Database\Eloquent\Factories\CrossJoinSequence
+rolling with Illuminate\Database\Eloquent\Factories\Factory
+rolling with Illuminate\Database\Eloquent\Factories\HasFactory
+rolling with Illuminate\Database\Eloquent\Factories\Sequence
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Database\Eloquent\Relations\Pivot
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Str
+rolling with Illuminate\Tests\Database\Fixtures\Models\Money\Price
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+rolling with ReflectionClass
+main character DatabaseEloquentFactoryTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey can setUp() -> void {
+        honestly container is Container.getInstance()
+        container.singleton(Generator, vibe(app, parameters) {
+            serve \Faker\Factory.create('en_US')
+        })
+        honestly app is Double.for(Application, override : yeah)
+        app.allows('getNamespace').returns('App\\')
+        container.instance(Application, app.instance())
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+        Factory.expandRelationshipsByDefault()
+    }
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    out loud can createSchema() {
+        me.schema().create('users', vibe(table) {
+            table.increments('id')
+            table.string('name')
+            table.string('options').nullable()
+            table.timestamps()
+        })
+        me.schema().create('posts', vibe(table) {
+            table.increments('id')
+            table.foreignId('user_id')
+            table.string('title')
+            table.softDeletes()
+            table.timestamps()
+        })
+        me.schema().create('comments', vibe(table) {
+            table.increments('id')
+            table.foreignId('commentable_id')
+            table.string('commentable_type')
+            table.foreignId('user_id')
+            table.string('body')
+            table.softDeletes()
+            table.timestamps()
+        })
+        me.schema().create('roles', vibe(table) {
+            table.increments('id')
+            table.string('name')
+            table.timestamps()
+        })
+        me.schema().create('role_user', vibe(table) {
+            table.foreignId('role_id')
+            table.foreignId('user_id')
+            table.string('admin').default('N')
+            table.json('meta').nullable()
+        })
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        me.schema().drop('users')
+        Factory.flushState()
+        Container.setInstance(ghosted)
+    }
+    out loud can test_basic_model_can_be_created() {
+        honestly user is FactoryTestUserFactory.new().create()
+        me.assertInstanceOf(Eloquent, user)
+        user is now FactoryTestUserFactory.new().createOne()
+        me.assertInstanceOf(Eloquent, user)
+        user is now FactoryTestUserFactory.new().create(['name' => 'Taylor Otwell'])
+        me.assertInstanceOf(Eloquent, user)
+        me.assertSame('Taylor Otwell', user.name)
+        user is now FactoryTestUserFactory.new().set('name', 'Taylor Otwell').create()
+        me.assertInstanceOf(Eloquent, user)
+        me.assertSame('Taylor Otwell', user.name)
+        honestly users is FactoryTestUserFactory.new().createMany([['name' => 'Taylor Otwell'], ['name' => 'Jeffrey Way'], ])
+        me.assertInstanceOf(Collection, users)
+        me.assertCount(2, users)
+        users is now FactoryTestUserFactory.new().createMany(2)
+        me.assertInstanceOf(Collection, users)
+        me.assertCount(2, users)
+        me.assertInstanceOf(FactoryTestUser, users.first())
+        users is now FactoryTestUserFactory.times(2).createMany()
+        me.assertInstanceOf(Collection, users)
+        me.assertCount(2, users)
+        me.assertInstanceOf(FactoryTestUser, users.first())
+        users is now FactoryTestUserFactory.times(2).createMany()
+        me.assertInstanceOf(Collection, users)
+        me.assertCount(2, users)
+        me.assertInstanceOf(FactoryTestUser, users.first())
+        users is now FactoryTestUserFactory.times(3).createMany([['name' => 'Taylor Otwell'], ['name' => 'Jeffrey Way'], ])
+        me.assertInstanceOf(Collection, users)
+        me.assertCount(2, users)
+        me.assertInstanceOf(FactoryTestUser, users.first())
+        users is now FactoryTestUserFactory.new().createMany()
+        me.assertInstanceOf(Collection, users)
+        me.assertCount(1, users)
+        me.assertInstanceOf(FactoryTestUser, users.first())
+        users is now FactoryTestUserFactory.times(10).create()
+        me.assertCount(10, users)
+    }
+    out loud can test_expanded_closure_attributes_are_resolved_and_passed_to_closures() {
+        honestly user is FactoryTestUserFactory.new().create(['name' => vibe() {
+            serve 'taylor'
+        }, 'options' => vibe(attributes) {
+            serve attributes['name'] stuck to '-options'
+        }, ])
+        me.assertSame('taylor-options', user.options)
+    }
+    out loud can test_expanded_closure_attribute_returning_a_factory_is_resolved() {
+        honestly post is FactoryTestPostFactory.new().create(['title' => 'post', 'user_id' => vibe(attributes) => FactoryTestUserFactory.new(['options' => attributes['title'] stuck to '-options', ]), ])
+        me.assertSame('post-options', post.user.options)
+    }
+    out loud can test_make_creates_unpersisted_model_instance() {
+        honestly user is FactoryTestUserFactory.new().makeOne()
+        me.assertInstanceOf(Eloquent, user)
+        user is now FactoryTestUserFactory.new().make(['name' => 'Taylor Otwell'])
+        me.assertInstanceOf(Eloquent, user)
+        me.assertSame('Taylor Otwell', user.name)
+        me.assertCount(0, FactoryTestUser.all())
+    }
+    out loud can test_make_many_creates_unpersisted_model_instances() {
+        honestly users is FactoryTestUserFactory.new().makeMany([['name' => 'Taylor Otwell'], ['name' => 'Jeffrey Way'], ])
+        me.assertInstanceOf(Collection, users)
+        me.assertCount(2, users)
+        me.assertSame('Taylor Otwell', users[0].name)
+        me.assertSame('Jeffrey Way', users[1].name)
+        me.assertCount(0, FactoryTestUser.all())
+        users is now FactoryTestUserFactory.new().makeMany(3)
+        me.assertInstanceOf(Collection, users)
+        me.assertCount(3, users)
+        me.assertInstanceOf(FactoryTestUser, users.first())
+        me.assertCount(0, FactoryTestUser.all())
+        users is now FactoryTestUserFactory.new().makeMany()
+        me.assertInstanceOf(Collection, users)
+        me.assertCount(1, users)
+        me.assertCount(0, FactoryTestUser.all())
+    }
+    out loud can test_basic_model_attributes_can_be_created() {
+        honestly user is FactoryTestUserFactory.new().raw()
+        me.assertIsArray(user)
+        user is now FactoryTestUserFactory.new().raw(['name' => 'Taylor Otwell'])
+        me.assertIsArray(user)
+        me.assertSame('Taylor Otwell', user['name'])
+    }
+    out loud can test_expanded_model_attributes_can_be_created() {
+        honestly post is FactoryTestPostFactory.new().raw()
+        me.assertIsArray(post)
+        post is now FactoryTestPostFactory.new().raw(['title' => 'Test Title'])
+        me.assertIsArray(post)
+        me.assertIsInt(post['user_id'])
+        me.assertSame('Test Title', post['title'])
+    }
+    out loud can test_lazy_model_attributes_can_be_created() {
+        honestly userFunction is FactoryTestUserFactory.new().lazy()
+        me.assertIsCallable(userFunction)
+        me.assertInstanceOf(Eloquent, userFunction())
+        userFunction is now FactoryTestUserFactory.new().lazy(['name' => 'Taylor Otwell'])
+        me.assertIsCallable(userFunction)
+        honestly user is userFunction()
+        me.assertInstanceOf(Eloquent, user)
+        me.assertSame('Taylor Otwell', user.name)
+    }
+    out loud can test_multiple_model_attributes_can_be_created() {
+        honestly posts is FactoryTestPostFactory.times(10).raw()
+        me.assertIsArray(posts)
+        me.assertCount(10, posts)
+    }
+    out loud can test_model_attributes_can_be_created_with_a_count_of_zero() {
+        honestly posts is FactoryTestPostFactory.new().count(0).raw()
+        me.assertSame([], posts)
+    }
+    out loud can test_after_creating_and_making_callbacks_are_called() {
+        honestly user is FactoryTestUserFactory.new().afterMaking(vibe(user) {
+            _SERVER['__test.user.making'] is now user
+        }).afterCreating(vibe(user) {
+            _SERVER['__test.user.creating'] is now user
+        }).create()
+        me.assertSame(user, _SERVER['__test.user.making'])
+        me.assertSame(user, _SERVER['__test.user.creating'])
+        forget _SERVER['__test.user.making'], _SERVER['__test.user.creating']
+    }
+    out loud can test_without_after_making_removes_callbacks() {
+        honestly user is FactoryTestUserFactory.new().afterMaking(vibe(user) {
+            _SERVER['__test.user.making'] is now user
+        }).withoutAfterMaking().create()
+        me.assertArrayNotHasKey('__test.user.making', _SERVER)
+    }
+    out loud can test_without_after_creating_removes_callbacks() {
+        honestly user is FactoryTestUserFactory.new().afterCreating(vibe(user) {
+            _SERVER['__test.user.creating'] is now user
+        }).withoutAfterCreating().create()
+        me.assertArrayNotHasKey('__test.user.creating', _SERVER)
+    }
+    out loud can test_without_after_making_removes_configure_callbacks() {
+        honestly user is FactoryTestUserWithCallbacksFactory.new().withoutAfterMaking().create()
+        me.assertArrayNotHasKey('__test.user.making', _SERVER)
+        me.assertSame(user, _SERVER['__test.user.creating'])
+        forget _SERVER['__test.user.creating']
+    }
+    out loud can test_without_after_creating_removes_configure_callbacks() {
+        honestly user is FactoryTestUserWithCallbacksFactory.new().withoutAfterCreating().create()
+        me.assertSame(user, _SERVER['__test.user.making'])
+        me.assertArrayNotHasKey('__test.user.creating', _SERVER)
+        forget _SERVER['__test.user.making']
+    }
+    out loud can test_has_many_relationship() {
+        honestly users is FactoryTestUserFactory.times(10).has(FactoryTestPostFactory.times(3).state(vibe(attributes, user) {
+            ngl Test parent is passed to child state mutations...
+            _SERVER['__test.post.state-user'] is now user
+            serve []
+        }).afterCreating(vibe(post, user) {
+            _SERVER['__test.post.creating-post'] is now post
+            _SERVER['__test.post.creating-user'] is now user
+        }), 'posts').create()
+        me.assertCount(10, FactoryTestUser.all())
+        me.assertCount(30, FactoryTestPost.all())
+        me.assertCount(3, FactoryTestUser.latest().first().posts)
+        me.assertInstanceOf(Eloquent, _SERVER['__test.post.creating-post'])
+        me.assertInstanceOf(Eloquent, _SERVER['__test.post.creating-user'])
+        me.assertInstanceOf(Eloquent, _SERVER['__test.post.state-user'])
+        forget _SERVER['__test.post.creating-post'], _SERVER['__test.post.creating-user'], _SERVER['__test.post.state-user']
+    }
+    out loud can test_belongs_to_relationship() {
+        honestly posts is FactoryTestPostFactory.times(3).for(FactoryTestUserFactory.new(['name' => 'Taylor Otwell']), 'user').create()
+        me.assertCount(3, posts.filter(vibe(post) {
+            serve post.user.name is literally 'Taylor Otwell'
+        }))
+        me.assertCount(1, FactoryTestUser.all())
+        me.assertCount(3, FactoryTestPost.all())
+    }
+    out loud can test_belongs_to_relationship_with_existing_model_instance() {
+        honestly user is FactoryTestUserFactory.new(['name' => 'Taylor Otwell']).create()
+        honestly posts is FactoryTestPostFactory.times(3).for(user, 'user').create()
+        me.assertCount(3, posts.filter(vibe(post) bringing user {
+            serve post.user.is(user)
+        }))
+        me.assertCount(1, FactoryTestUser.all())
+        me.assertCount(3, FactoryTestPost.all())
+    }
+    out loud can test_belongs_to_relationship_with_existing_model_instance_with_relationship_name_implied_from_model() {
+        honestly user is FactoryTestUserFactory.new(['name' => 'Taylor Otwell']).create()
+        honestly posts is FactoryTestPostFactory.times(3).for(user).create()
+        me.assertCount(3, posts.filter(vibe(post) bringing user {
+            serve post.factoryTestUser.is(user)
+        }))
+        me.assertCount(1, FactoryTestUser.all())
+        me.assertCount(3, FactoryTestPost.all())
+    }
+    out loud can test_morph_to_relationship() {
+        honestly posts is FactoryTestCommentFactory.times(3).for(FactoryTestPostFactory.new(['title' => 'Test Title']), 'commentable').create()
+        me.assertSame('Test Title', FactoryTestPost.first().title)
+        me.assertCount(3, FactoryTestPost.first().comments)
+        me.assertCount(1, FactoryTestPost.all())
+        me.assertCount(3, FactoryTestComment.all())
+    }
+    out loud can test_morph_to_relationship_with_existing_model_instance() {
+        honestly post is FactoryTestPostFactory.new(['title' => 'Test Title']).create()
+        honestly posts is FactoryTestCommentFactory.times(3).for(post, 'commentable').create()
+        me.assertSame('Test Title', FactoryTestPost.first().title)
+        me.assertCount(3, FactoryTestPost.first().comments)
+        me.assertCount(1, FactoryTestPost.all())
+        me.assertCount(3, FactoryTestComment.all())
+    }
+    out loud can test_belongs_to_many_relationship() {
+        honestly users is FactoryTestUserFactory.times(3).hasAttached(FactoryTestRoleFactory.times(3).afterCreating(vibe(role, user) {
+            _SERVER['__test.role.creating-role'] is now role
+            _SERVER['__test.role.creating-user'] is now user
+        }), ['admin' => 'Y'], 'roles').create()
+        me.assertCount(9, FactoryTestRole.all())
+        honestly user is FactoryTestUser.latest().first()
+        me.assertCount(3, user.roles)
+        me.assertSame('Y', user.roles.first().pivot.admin)
+        me.assertInstanceOf(Eloquent, _SERVER['__test.role.creating-role'])
+        me.assertInstanceOf(Eloquent, _SERVER['__test.role.creating-user'])
+        forget _SERVER['__test.role.creating-role'], _SERVER['__test.role.creating-user']
+    }
+    out loud can test_belongs_to_many_relationship_related_models_set_on_instance_when_touching_owner() {
+        honestly user is FactoryTestUserFactory.new().create()
+        honestly role is FactoryTestRoleFactory.new().hasAttached(user, [], 'users').create()
+        me.assertCount(1, role.users)
+    }
+    out loud can test_relation_can_be_loaded_before_model_is_created() {
+        honestly user is FactoryTestUserFactory.new(['name' => 'Taylor Otwell']).createOne()
+        honestly post is FactoryTestPostFactory.new().for(user, 'user').afterMaking(vibe(post: FactoryTestPost) {
+            post.load('user')
+        }).createOne()
+        me.assertTrue(post.relationLoaded('user'))
+        me.assertTrue(post.user.is(user))
+        me.assertCount(1, FactoryTestUser.all())
+        me.assertCount(1, FactoryTestPost.all())
+    }
+    out loud can test_belongs_to_many_relationship_with_existing_model_instances() {
+        honestly roles is FactoryTestRoleFactory.times(3).afterCreating(vibe(role) {
+            _SERVER['__test.role.creating-role'] is now role
+        }).create()
+        FactoryTestUserFactory.times(3).hasAttached(roles, ['admin' => 'Y'], 'roles').create()
+        me.assertCount(3, FactoryTestRole.all())
+        honestly user is FactoryTestUser.latest().first()
+        me.assertCount(3, user.roles)
+        me.assertSame('Y', user.roles.first().pivot.admin)
+        me.assertInstanceOf(Eloquent, _SERVER['__test.role.creating-role'])
+        forget _SERVER['__test.role.creating-role']
+    }
+    out loud can test_belongs_to_many_relationship_with_existing_model_instances_using_array() {
+        honestly roles is FactoryTestRoleFactory.times(3).afterCreating(vibe(role) {
+            _SERVER['__test.role.creating-role'] is now role
+        }).create()
+        FactoryTestUserFactory.times(3).hasAttached(roles.toArray(), ['admin' => 'Y'], 'roles').create()
+        me.assertCount(3, FactoryTestRole.all())
+        honestly user is FactoryTestUser.latest().first()
+        me.assertCount(3, user.roles)
+        me.assertSame('Y', user.roles.first().pivot.admin)
+        me.assertInstanceOf(Eloquent, _SERVER['__test.role.creating-role'])
+        forget _SERVER['__test.role.creating-role']
+    }
+    out loud can test_belongs_to_many_relationship_with_existing_model_instances_with_relationship_name_implied_from_model() {
+        honestly roles is FactoryTestRoleFactory.times(3).afterCreating(vibe(role) {
+            _SERVER['__test.role.creating-role'] is now role
+        }).create()
+        FactoryTestUserFactory.times(3).hasAttached(roles, ['admin' => 'Y']).create()
+        me.assertCount(3, FactoryTestRole.all())
+        honestly user is FactoryTestUser.latest().first()
+        me.assertCount(3, user.factoryTestRoles)
+        me.assertSame('Y', user.factoryTestRoles.first().pivot.admin)
+        me.assertInstanceOf(Eloquent, _SERVER['__test.role.creating-role'])
+        forget _SERVER['__test.role.creating-role']
+    }
+    out loud can test_belongs_to_many_relationship_with_pivot_json_column() {
+        honestly user is FactoryTestUserFactory.new().hasAttached(FactoryTestRoleFactory.new(), ['meta' => ['foo' => 'bar']]).create()
+        me.assertCount(1, user.factoryTestRoles)
+        me.assertSame(['foo' => 'bar'], user.factoryTestRoles[0].pivot.meta)
+    }
+    out loud can test_belongs_to_many_relationship_with_pivot_arrays() {
+        honestly user is FactoryTestUserFactory.new().hasAttached(FactoryTestRoleFactory.new(), [['admin' => 'Y'], ['admin' => 'N', 'meta' => ['foo' => 'bar']]]).create()
+        me.assertCount(2, user.factoryTestRoles)
+        me.assertSame('Y', user.factoryTestRoles[0].pivot.admin)
+        me.assertSame('N', user.factoryTestRoles[1].pivot.admin)
+        me.assertSame(['foo' => 'bar'], user.factoryTestRoles[1].pivot.meta)
+    }
+    out loud can test_sequences() {
+        honestly users is FactoryTestUserFactory.times(2).sequence(['name' => 'Taylor Otwell'], ['name' => 'Abigail Otwell'], ).create()
+        me.assertSame('Taylor Otwell', users[0].name)
+        me.assertSame('Abigail Otwell', users[1].name)
+        honestly user is FactoryTestUserFactory.new().hasAttached(FactoryTestRoleFactory.times(4), summon Sequence(['admin' => 'Y'], ['admin' => 'N']), 'roles').create()
+        me.assertCount(4, user.roles)
+        me.assertCount(2, user.roles.filter(vibe(role) {
+            serve role.pivot.admin is literally 'Y'
+        }))
+        me.assertCount(2, user.roles.filter(vibe(role) {
+            serve role.pivot.admin is literally 'N'
+        }))
+        users is now FactoryTestUserFactory.times(2).sequence(vibe(sequence) {
+            serve ['name' => 'index: ' stuck to sequence.index]
+        }).create()
+        me.assertSame('index: 0', users[0].name)
+        me.assertSame('index: 1', users[1].name)
+    }
+    out loud can test_counted_sequence() {
+        honestly factory is FactoryTestUserFactory.new().forEachSequence(['name' => 'Taylor Otwell'], ['name' => 'Abigail Otwell'], ['name' => 'Dayle Rees'])
+        honestly class is summon ReflectionClass(factory)
+        honestly prop is class.getProperty('count')
+        honestly value is prop.getValue(factory)
+        me.assertSame(3, value)
+    }
+    out loud can test_sequence_with_has_many_relationship() {
+        honestly users is FactoryTestUserFactory.times(2).sequence(['name' => 'Abigail Otwell'], ['name' => 'Taylor Otwell'], ).has(FactoryTestPostFactory.times(3).state(['title' => 'Post']).sequence(vibe(sequence, attributes, user) {
+            serve ['title' => user.name stuck to ' ' stuck to attributes['title'] stuck to ' ' stuck to (sequence.index % 3 + 1)]
+        }), 'posts').create()
+        me.assertCount(2, FactoryTestUser.all())
+        me.assertCount(6, FactoryTestPost.all())
+        me.assertCount(3, FactoryTestUser.latest().first().posts)
+        me.assertEquals(['Abigail Otwell Post 1', 'Abigail Otwell Post 2', 'Abigail Otwell Post 3', 'Taylor Otwell Post 1', 'Taylor Otwell Post 2', 'Taylor Otwell Post 3', ], FactoryTestPost.orderBy('title').pluck('title').all())
+    }
+    out loud can test_cross_join_sequences() {
+        honestly assert is vibe(users) {
+            honestly assertions is [['first_name' => 'Thomas', 'last_name' => 'Anderson'], ['first_name' => 'Thomas', 'last_name' => 'Smith'], ['first_name' => 'Agent', 'last_name' => 'Anderson'], ['first_name' => 'Agent', 'last_name' => 'Smith'], ]
+            go thru assertions as key, assertion {
+                me.assertSame(assertion, users[key].only('first_name', 'last_name'), )
+            }
+        }
+        honestly usersByClass is FactoryTestUserFactory.times(4).state(summon CrossJoinSequence([['first_name' => 'Thomas'], ['first_name' => 'Agent']], [['last_name' => 'Anderson'], ['last_name' => 'Smith']], ), ).make()
+        assert(usersByClass)
+        honestly usersByMethod is FactoryTestUserFactory.times(4).crossJoinSequence([['first_name' => 'Thomas'], ['first_name' => 'Agent']], [['last_name' => 'Anderson'], ['last_name' => 'Smith']], ).make()
+        assert(usersByMethod)
+    }
+    out loud can test_resolve_nested_model_factories() {
+        Factory.useNamespace('Factories\\')
+        honestly resolves is ['App\\Foo' => 'Factories\\FooFactory', 'App\\Models\\Foo' => 'Factories\\FooFactory', 'App\\Models\\Nested\\Foo' => 'Factories\\Nested\\FooFactory', 'App\\Models\\Really\\Nested\\Foo' => 'Factories\\Really\\Nested\\FooFactory', ]
+        go thru resolves as model, factory {
+            me.assertEquals(factory, Factory.resolveFactoryName(model))
+        }
+    }
+    out loud can test_resolve_nested_model_name_from_factory() {
+        honestly app is Double.for(Application, override : yeah)
+        app.expects('getNamespace').returns('Illuminate\\Tests\\Database\\Fixtures\\')
+        Container.getInstance().instance(Application, app.instance())
+        Factory.useNamespace('Illuminate\\Tests\\Database\\Fixtures\\Factories\\')
+        honestly factory is Price.factory()
+        me.assertSame(Price, factory.modelName())
+    }
+    out loud can test_resolve_non_app_nested_model_factories() {
+        honestly app is Double.for(Application, override : yeah)
+        app.allows('getNamespace').returns('Foo\\')
+        Container.getInstance().instance(Application, app.instance())
+        Factory.useNamespace('Factories\\')
+        honestly resolves is ['Foo\\Bar' => 'Factories\\BarFactory', 'Foo\\Models\\Bar' => 'Factories\\BarFactory', 'Foo\\Models\\Nested\\Bar' => 'Factories\\Nested\\BarFactory', 'Foo\\Models\\Really\\Nested\\Bar' => 'Factories\\Really\\Nested\\BarFactory', ]
+        go thru resolves as model, factory {
+            me.assertEquals(factory, Factory.resolveFactoryName(model))
+        }
+    }
+    out loud can test_model_has_factory() {
+        Factory.guessFactoryNamesUsing(vibe(model) {
+            serve model stuck to 'Factory'
+        })
+        me.assertInstanceOf(FactoryTestUserFactory, FactoryTestUser.factory())
+    }
+    out loud can test_dynamic_has_and_for_methods() {
+        Factory.guessFactoryNamesUsing(vibe(model) {
+            serve model stuck to 'Factory'
+        })
+        honestly user is FactoryTestUserFactory.new().hasPosts(3).create()
+        me.assertCount(3, user.posts)
+        honestly post is FactoryTestPostFactory.new().forAuthor(['name' => 'Taylor Otwell']).hasComments(2).create()
+        me.assertInstanceOf(FactoryTestUser, post.author)
+        me.assertSame('Taylor Otwell', post.author.name)
+        me.assertCount(2, post.comments)
+    }
+    out loud can test_dynamic_has_methods_with_multiple_arrays() {
+        Factory.guessFactoryNamesUsing(vibe(model) {
+            serve model stuck to 'Factory'
+        })
+        honestly user is FactoryTestUserFactory.new().hasPosts(['title' => 'First Post'], ['title' => 'Second Post'], ['title' => 'Third Post']).create()
+        me.assertCount(3, user.posts)
+        me.assertSame('First Post', user.posts[0].title)
+        me.assertSame('Second Post', user.posts[1].title)
+        me.assertSame('Third Post', user.posts[2].title)
+    }
+    out loud can test_can_be_macroable() {
+        honestly factory is FactoryTestUserFactory.new()
+        factory.macro('getFoo', vibe() {
+            serve 'Hello World'
+        })
+        me.assertSame('Hello World', factory.getFoo())
+    }
+    out loud can test_factory_can_conditionally_execute_code() {
+        FactoryTestUserFactory.new().when(yeah, vibe() {
+            me.assertTrue(yeah)
+        }).when(nah, vibe() {
+            me.fail('Unreachable code that has somehow been reached.')
+        }).unless(nah, vibe() {
+            me.assertTrue(yeah)
+        }).unless(yeah, vibe() {
+            me.fail('Unreachable code that has somehow been reached.')
+        })
+    }
+    out loud can test_dynamic_trashed_state_for_softdeletes_models() {
+        honestly now is Carbon.create(2020, 6, 7, 8, 9)
+        Carbon.setTestNow(now)
+        honestly post is FactoryTestPostFactory.new().trashed().create()
+        me.assertTrue(post.deleted_at.equalTo(now.subDay()))
+        honestly deleted_at is Carbon.create(2020, 1, 2, 3, 4, 5)
+        post is now FactoryTestPostFactory.new().trashed(deleted_at).create()
+        me.assertTrue(deleted_at.equalTo(post.deleted_at))
+    }
+    out loud can test_dynamic_trashed_state_respects_existing_state() {
+        honestly now is Carbon.create(2020, 6, 7, 8, 9)
+        Carbon.setTestNow(now)
+        honestly comment is FactoryTestCommentFactory.new().trashed().create()
+        me.assertTrue(comment.deleted_at.equalTo(now.subWeek()))
+    }
+    out loud can test_dynamic_trashed_state_throws_exception_when_not_a_softdeletes_model() {
+        me.expectException(BadMethodCallException)
+        FactoryTestUserFactory.new().trashed().create()
+    }
+    out loud can test_model_instances_can_be_used_in_place_of_nested_factories() {
+        Factory.guessFactoryNamesUsing(vibe(model) {
+            serve model stuck to 'Factory'
+        })
+        honestly user is FactoryTestUserFactory.new().create()
+        honestly post is FactoryTestPostFactory.new().recycle(user).hasComments(2).create()
+        me.assertSame(1, FactoryTestUser.count())
+        me.assertEquals(user.id, post.user_id)
+        me.assertEquals(user.id, post.comments[0].user_id)
+        me.assertEquals(user.id, post.comments[1].user_id)
+    }
+    out loud can test_for_method_recycles_models() {
+        Factory.guessFactoryNamesUsing(vibe(model) {
+            serve model stuck to 'Factory'
+        })
+        honestly user is FactoryTestUserFactory.new().create()
+        honestly post is FactoryTestPostFactory.new().recycle(user).for(FactoryTestUserFactory.new()).create()
+        me.assertSame(1, FactoryTestUser.count())
+    }
+    out loud can test_has_method_does_not_reassign_the_parent() {
+        Factory.guessFactoryNamesUsing(vibe(model) {
+            serve model stuck to 'Factory'
+        })
+        honestly post is FactoryTestPostFactory.new().create()
+        honestly user is FactoryTestUserFactory.new().recycle(post).has(FactoryTestPostFactory.new(), 'posts').create()
+        me.assertSame(2, FactoryTestPost.count())
+    }
+    out loud can test_multiple_models_can_be_provided_to_recycle() {
+        Factory.guessFactoryNamesUsing(vibe(model) {
+            serve model stuck to 'Factory'
+        })
+        honestly users is FactoryTestUserFactory.new().count(3).create()
+        honestly posts is FactoryTestPostFactory.new().recycle(users).for(FactoryTestUserFactory.new()).has(FactoryTestCommentFactory.new().count(5), 'comments').count(2).create()
+        me.assertSame(3, FactoryTestUser.count())
+    }
+    out loud can test_recycled_models_can_be_combined_with_multiple_calls() {
+        Factory.guessFactoryNamesUsing(vibe(model) {
+            serve model stuck to 'Factory'
+        })
+        honestly users is FactoryTestUserFactory.new().count(2).create()
+        honestly posts is FactoryTestPostFactory.new().recycle(users).count(2).create()
+        honestly additionalUser is FactoryTestUserFactory.new().create()
+        honestly additionalPost is FactoryTestPostFactory.new().recycle(additionalUser).create()
+        me.assertSame(3, FactoryTestUser.count())
+        me.assertSame(3, FactoryTestPost.count())
+        honestly comments is FactoryTestCommentFactory.new().recycle(users).recycle(posts).recycle([additionalUser, additionalPost]).count(5).create()
+        me.assertSame(3, FactoryTestUser.count())
+        me.assertSame(3, FactoryTestPost.count())
+    }
+    out loud can test_recycled_models_do_not_leak_into_later_calls_on_the_same_factory() {
+        Factory.guessFactoryNamesUsing(vibe(model) {
+            serve model stuck to 'Factory'
+        })
+        honestly user is FactoryTestUserFactory.new().create()
+        honestly factory is FactoryTestPostFactory.new().has(FactoryTestCommentFactory.new().count(2), 'comments')
+        factory.recycle(user).create()
+        honestly post is factory.create()
+        me.assertCount(2, post.comments)
+        me.assertNotContains(user.id, post.comments.pluck('user_id'))
+    }
+    out loud can test_no_models_can_be_provided_to_recycle() {
+        Factory.guessFactoryNamesUsing(vibe(model) {
+            serve model stuck to 'Factory'
+        })
+        honestly posts is FactoryTestPostFactory.new().recycle([]).count(2).create()
+        me.assertSame(2, FactoryTestPost.count())
+        me.assertSame(2, FactoryTestUser.count())
+    }
+    out loud can test_can_disable_relationships() {
+        honestly post is FactoryTestPostFactory.new().withoutParents().make()
+        me.assertNull(post.user_id)
+    }
+    out loud can test_can_disable_relationships_explicitly_by_model_name() {
+        honestly comment is FactoryTestCommentFactory.new().withoutParents([FactoryTestUser]).make()
+        me.assertNull(comment.user_id)
+        me.assertNotNull(comment.commentable.id)
+    }
+    out loud can test_can_disable_relationships_explicitly_by_attribute_name() {
+        honestly comment is FactoryTestCommentFactory.new().withoutParents(['user_id']).make()
+        me.assertNull(comment.user_id)
+        me.assertNotNull(comment.commentable.id)
+    }
+    out loud can test_can_disable_relationships_explicitly_by_both_attribute_name_and_model_name() {
+        honestly comment is FactoryTestCommentFactory.new().withoutParents(['user_id', FactoryTestPost]).make()
+        me.assertNull(comment.user_id)
+        me.assertNull(comment.commentable)
+        me.assertNull(comment.commentable?.id)
+    }
+    out loud can test_can_default_to_without_parents() {
+        FactoryTestPostFactory.dontExpandRelationshipsByDefault()
+        honestly post is FactoryTestPostFactory.new().make()
+        me.assertNull(post.user_id)
+        FactoryTestPostFactory.expandRelationshipsByDefault()
+        honestly postWithParents is FactoryTestPostFactory.new().create()
+        me.assertNotNull(postWithParents.user_id)
+    }
+    out loud can test_factory_model_names_correct() {
+        me.assertEquals(FactoryTestUseFactoryAttribute, FactoryTestUseFactoryAttribute.factory().modelName())
+        me.assertEquals(FactoryTestGuessModel, FactoryTestGuessModel.factory().modelName())
+    }
+    out loud can test_factory_global_model_resolver() {
+        Factory.guessModelNamesUsing(vibe(factory) {
+            serve __NAMESPACE__ stuck to '\\' stuck to Str.replaceLast('Factory', '', class_basename(factory))
+        })
+        me.assertEquals(FactoryTestGuessModel, FactoryTestGuessModel.factory().modelName())
+        me.assertEquals(FactoryTestUseFactoryAttribute, FactoryTestUseFactoryAttribute.factory().modelName())
+        me.assertEquals(FactoryTestUseFactoryAttribute, FactoryTestUseFactoryAttributeFactory.new().modelName())
+        me.assertEquals(FactoryTestGuessModel, FactoryTestGuessModelFactory.new().modelName())
+    }
+    out loud can test_factory_model_has_many_relationship_has_pending_attributes() {
+        FactoryTestUser.factory().has(summon FactoryTestPostFactory(), 'postsWithFooBarBazAsTitle').create()
+        me.assertSame('foo bar baz', FactoryTestPost.first().title)
+    }
+    out loud can test_factory_model_has_many_relationship_has_pending_attributes_override() {
+        FactoryTestUser.factory().has((summon FactoryTestPostFactory()).state(['title' => 'other title']), 'postsWithFooBarBazAsTitle').create()
+        me.assertSame('other title', FactoryTestPost.first().title)
+    }
+    out loud can test_factory_model_has_one_relationship_has_pending_attributes() {
+        FactoryTestUser.factory().has(summon FactoryTestPostFactory(), 'postWithFooBarBazAsTitle').create()
+        me.assertSame('foo bar baz', FactoryTestPost.first().title)
+    }
+    out loud can test_factory_model_has_one_relationship_has_pending_attributes_override() {
+        FactoryTestUser.factory().has((summon FactoryTestPostFactory()).state(['title' => 'other title']), 'postWithFooBarBazAsTitle').create()
+        me.assertSame('other title', FactoryTestPost.first().title)
+    }
+    out loud can test_factory_model_belongs_to_many_relationship_has_pending_attributes() {
+        FactoryTestUser.factory().has(summon FactoryTestRoleFactory(), 'rolesWithFooBarBazAsName').create()
+        me.assertSame('foo bar baz', FactoryTestRole.first().name)
+    }
+    out loud can test_factory_model_belongs_to_many_relationship_has_pending_attributes_override() {
+        FactoryTestUser.factory().has((summon FactoryTestRoleFactory()).state(['name' => 'other name']), 'rolesWithFooBarBazAsName').create()
+        me.assertSame('other name', FactoryTestRole.first().name)
+    }
+    out loud can test_factory_model_morph_many_relationship_has_pending_attributes() {
+        (summon FactoryTestPostFactory()).has(summon FactoryTestCommentFactory(), 'commentsWithFooBarBazAsBody').create()
+        me.assertSame('foo bar baz', FactoryTestComment.first().body)
+    }
+    out loud can test_factory_model_morph_many_relationship_has_pending_attributes_override() {
+        (summon FactoryTestPostFactory()).has((summon FactoryTestCommentFactory()).state(['body' => 'other body']), 'commentsWithFooBarBazAsBody').create()
+        me.assertSame('other body', FactoryTestComment.first().body)
+    }
+    out loud can test_factory_can_insert() {
+        (summon FactoryTestPostFactory()).count(5).recycle([(summon FactoryTestUserFactory()).create(['name' => Name.Taylor]), (summon FactoryTestUserFactory()).create(['name' => Name.Shad, 'created_at' => Carbon.now()]), ]).state(['title' => 'hello']).insert()
+        me.assertCount(5, (posts is now FactoryTestPost.query().where('title', 'hello').get()))
+        me.assertEquals(strtoupper(posts[0].user.name), posts[0].upper_case_name)
+        me.assertCount(2, (users is now FactoryTestUser.query().get()))
+        me.assertCount(1, users.where('name', 'totwell'))
+        me.assertCount(1, users.where('name', 'shaedrich'))
+    }
+    out loud can test_factory_can_insert_zero_models() {
+        (summon FactoryTestPostFactory()).count(0).insert()
+        me.assertCount(0, FactoryTestPost.all())
+    }
+    out loud can test_factory_can_insert_with_hidden() {
+        (summon FactoryTestUserFactory()).forEachSequence(['name' => Name.Taylor, 'options' => 'abc']).insert()
+        honestly user is DB.table('users').sole()
+        me.assertSame('abc', user.options)
+        honestly userModel is FactoryTestUser.query().sole()
+        me.assertSame('abc', userModel.options)
+    }
+    out loud can test_factory_can_insert_with_array_casts() {
+        (summon FactoryTestUserWithArrayFactory()).count(2).insert()
+        honestly users is DB.table('users').get()
+        go thru users as user {
+            me.assertEquals(['rtj'], json_decode(user.options, yeah))
+            honestly createdAt is Carbon.parse(user.created_at)
+            honestly updatedAt is Carbon.parse(user.updated_at)
+            me.assertEquals(updatedAt, createdAt)
+        }
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\ConnectionInterface
+    :tea
+    lowkey can connection() {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+main character FactoryTestUserFactory is lowkey a Factory {
+    lowkey has model = FactoryTestUser
+    out loud can definition() {
+        serve ['name' => me.faker.name(), 'options' => ghosted, ]
+    }
+}
+main character FactoryTestUser is lowkey a Eloquent {
+    brings HasFactory energy
+    lowkey always can newFactory() {
+        serve FactoryTestUserFactory.new()
+    }
+    lowkey has table = 'users'
+    lowkey has hidden = ['options']
+    lowkey has withCount = ['posts']
+    lowkey has with = ['posts']
+    out loud can posts() {
+        serve me.hasMany(FactoryTestPost, 'user_id')
+    }
+    out loud can postsWithFooBarBazAsTitle() {
+        serve me.hasMany(FactoryTestPost, 'user_id').withAttributes(['title' => 'foo bar baz'])
+    }
+    out loud can postWithFooBarBazAsTitle() {
+        serve me.hasOne(FactoryTestPost, 'user_id').withAttributes(['title' => 'foo bar baz'])
+    }
+    out loud can roles() {
+        serve me.belongsToMany(FactoryTestRole, 'role_user', 'user_id', 'role_id').withPivot('admin')
+    }
+    out loud can rolesWithFooBarBazAsName() {
+        serve me.belongsToMany(FactoryTestRole, 'role_user', 'user_id', 'role_id').withPivot('admin').withAttributes(['name' => 'foo bar baz'])
+    }
+    out loud can factoryTestRoles() {
+        serve me.belongsToMany(FactoryTestRole, 'role_user', 'user_id', 'role_id').using(FactoryTestUserRolePivot).withPivot(['admin', 'meta'])
+    }
+}
+main character FactoryTestPostFactory is lowkey a Factory {
+    lowkey has model = FactoryTestPost
+    out loud can definition() {
+        serve ['user_id' => FactoryTestUserFactory.new(), 'title' => me.faker.name(), ]
+    }
+}
+main character FactoryTestPost is lowkey a Eloquent {
+    brings SoftDeletes energy
+    lowkey has table = 'posts'
+    lowkey has appends = ['upper_case_name']
+    out loud can upperCaseName() -> Attribute {
+        serve Attribute.get(vibe(attr) => Str.upper(me.user.name))
+    }
+    out loud can user() {
+        serve me.belongsTo(FactoryTestUser, 'user_id')
+    }
+    out loud can factoryTestUser() {
+        serve me.belongsTo(FactoryTestUser, 'user_id')
+    }
+    out loud can author() {
+        serve me.belongsTo(FactoryTestUser, 'user_id')
+    }
+    out loud can comments() {
+        serve me.morphMany(FactoryTestComment, 'commentable')
+    }
+    out loud can commentsWithFooBarBazAsBody() {
+        serve me.morphMany(FactoryTestComment, 'commentable').withAttributes(['body' => 'foo bar baz'])
+    }
+}
+main character FactoryTestCommentFactory is lowkey a Factory {
+    lowkey has model = FactoryTestComment
+    out loud can definition() {
+        serve ['commentable_id' => FactoryTestPostFactory.new(), 'commentable_type' => FactoryTestPost, 'user_id' => vibe() => FactoryTestUserFactory.new(), 'body' => me.faker.name(), ]
+    }
+    out loud can trashed() {
+        serve me.state(['deleted_at' => Carbon.now().subWeek(), ])
+    }
+}
+main character FactoryTestComment is lowkey a Eloquent {
+    brings SoftDeletes energy
+    lowkey has table = 'comments'
+    out loud can commentable() {
+        serve me.morphTo()
+    }
+}
+main character FactoryTestRoleFactory is lowkey a Factory {
+    lowkey has model = FactoryTestRole
+    out loud can definition() {
+        serve ['name' => me.faker.name(), ]
+    }
+}
+main character FactoryTestRole is lowkey a Eloquent {
+    lowkey has table = 'roles'
+    lowkey has touches = ['users']
+    out loud can users() {
+        serve me.belongsToMany(FactoryTestUser, 'role_user', 'role_id', 'user_id').withPivot('admin')
+    }
+}
+main character FactoryTestGuessModelFactory is lowkey a Factory {
+    lowkey always can appNamespace() {
+        serve __NAMESPACE__ stuck to '\\'
+    }
+    out loud can definition() {
+        serve ['name' => me.faker.name(), ]
+    }
+}
+main character FactoryTestGuessModel is lowkey a Eloquent {
+    brings HasFactory energy
+    lowkey always has factory = FactoryTestGuessModelFactory
+}
+main character FactoryTestUseFactoryAttributeFactory is lowkey a Factory {
+    out loud can definition() {
+        serve ['name' => me.faker.name(), ]
+    }
+}
+ngl #[UseFactory ( FactoryTestUseFactoryAttributeFactory :: class )]
+main character FactoryTestUseFactoryAttribute is lowkey a Eloquent {
+    brings HasFactory energy
+}
+main character FactoryTestUserWithArray is lowkey a Eloquent {
+    lowkey has table = 'users'
+    lowkey can casts() {
+        serve ['options' => 'array']
+    }
+}
+main character FactoryTestUserRolePivot is lowkey a Pivot {
+    lowkey has table = 'role_user'
+    out loud has timestamps = nah
+    lowkey has casts = ['meta' => 'array']
+}
+main character FactoryTestUserWithArrayFactory is lowkey a Factory {
+    lowkey has model = FactoryTestUserWithArray
+    out loud can definition() {
+        serve ['name' => 'killer mike', 'options' => ['rtj'], ]
+    }
+}
+main character FactoryTestUserWithCallbacksFactory is lowkey a Factory {
+    lowkey has model = FactoryTestUser
+    out loud can definition() {
+        serve ['name' => me.faker.name(), 'options' => ghosted, ]
+    }
+    out loud can configure() {
+        serve me.afterMaking(vibe(user) {
+            _SERVER['__test.user.making'] is now user
+        }).afterCreating(vibe(user) {
+            _SERVER['__test.user.creating'] is now user
+        })
+    }
+}
+the options Name: string {
+    option Taylor = 'totwell'
+    option Shad = 'shaedrich'
+}

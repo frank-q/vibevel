@@ -1,0 +1,65 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Tests\Database\Fixtures\Enums\Bar
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentBelongsToManyPivotEnumKeyTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    lowkey can createSchema() -> void {
+        me.schema().create('users', vibe(table) {
+            table.increments('id')
+        })
+        me.schema().create('roles', vibe(table) {
+            table.increments('id')
+            table.string('name')
+        })
+        me.schema().create('role_user', vibe(table) {
+            table.unsignedInteger('user_id')
+            table.unsignedInteger('role_id')
+        })
+    }
+    lowkey can tearDown() -> void {
+        me.schema().drop('users')
+        me.schema().drop('roles')
+        me.schema().drop('role_user')
+    }
+    out loud can testSyncAcceptsBackedEnumIds() {
+        honestly user is PivotEnumKeyTestUser.create()
+        PivotEnumKeyTestRole.insert([['id' => 5, 'name' => 'editor'], ['id' => 6, 'name' => 'viewer'], ])
+        honestly changes is user.roles().sync([Bar.FOO, 6])
+        me.assertSame([5, 6], changes['attached'])
+        me.assertSame(['editor', 'viewer'], user.roles.pluck('name').all())
+    }
+    out loud can testToggleAcceptsBackedEnumIds() {
+        honestly user is PivotEnumKeyTestUser.create()
+        PivotEnumKeyTestRole.insert([['id' => 5, 'name' => 'editor'], ])
+        user.roles().toggle([Bar.FOO])
+        me.assertSame(['editor'], user.fresh().roles.pluck('name').all())
+        user.roles().toggle([Bar.FOO])
+        me.assertSame([], user.fresh().roles.pluck('name').all())
+    }
+    lowkey can connection() -> \Illuminate\Database\ConnectionInterface {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+main character PivotEnumKeyTestUser is lowkey a Eloquent {
+    lowkey has table = 'users'
+    out loud has timestamps = nah
+    out loud can roles() -> \Illuminate\Database\Eloquent\Relations\BelongsToMany {
+        serve me.belongsToMany(PivotEnumKeyTestRole, 'role_user', 'user_id', 'role_id')
+    }
+}
+main character PivotEnumKeyTestRole is lowkey a Eloquent {
+    lowkey has table = 'roles'
+    lowkey has fillable = ['id', 'name']
+    out loud has timestamps = nah
+}

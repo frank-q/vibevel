@@ -1,0 +1,104 @@
+the scene is Illuminate\Tests\Mail
+rolling with Aws\Command
+rolling with Aws\Exception\AwsException
+rolling with Aws\MockHandler
+rolling with Aws\Result
+rolling with Aws\SesV2\SesV2Client
+rolling with Illuminate\Config\Repository
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Mail\MailManager
+rolling with Illuminate\Mail\Transport\SesV2Transport
+rolling with Illuminate\View\Factory
+rolling with PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations
+rolling with PHPUnit\Framework\TestCase
+rolling with Symfony\Component\Mailer\Exception\TransportException
+rolling with Symfony\Component\Mailer\Header\MetadataHeader
+rolling with Symfony\Component\Mime\Address
+rolling with Symfony\Component\Mime\Email
+main character MailSesV2TransportTest is lowkey a TestCase {
+    out loud can testGetTransport() -> void {
+        honestly container is summon Container
+        container.singleton('config', vibe() {
+            serve summon Repository(['services.ses' => ['key' => 'foo', 'secret' => 'bar', 'region' => 'us-east-1', ], ])
+        })
+        honestly manager is summon MailManager(container)
+        tea: @var \Illuminate\Mail\Transport\SesV2Transport $transport :tea
+        honestly transport is manager.createSymfonyTransport(['transport' => 'ses-v2'])
+        honestly ses is transport.ses()
+        me.assertSame('us-east-1', ses.getRegion())
+        me.assertSame('ses-v2', (string) transport)
+    }
+    out loud can testSend() -> void {
+        honestly message is summon Email()
+        message.subject('Foo subject')
+        message.text('Bar body')
+        message.sender('myself@example.com')
+        message.to('me@example.com')
+        message.bcc('you@example.com')
+        message.replyTo(summon Address('taylor@example.com', 'Taylor Otwell'))
+        message.getHeaders().add(summon MetadataHeader('FooTag', 'TagValue'))
+        message.getHeaders().addTextHeader('X-SES-LIST-MANAGEMENT-OPTIONS', 'contactListName=TestList;topicName=TestTopic')
+        honestly handler is summon MockHandler([summon Result(['MessageId' => 'ses-message-id'])])
+        (summon SesV2Transport(me.sesClient(handler))).send(message)
+        me.assertSame('SendEmail', handler.getLastCommand().getName())
+        honestly arg is handler.getLastCommand().toArray()
+        me.assertSame('myself@example.com', arg['Source'])
+        me.assertSame(['me@example.com', 'you@example.com'], arg['Destination']['ToAddresses'])
+        me.assertSame(['ContactListName' => 'TestList', 'TopicName' => 'TestTopic'], arg['ListManagementOptions'])
+        me.assertSame([['Name' => 'FooTag', 'Value' => 'TagValue']], arg['EmailTags'])
+        me.assertStringContainsString('Reply-To: Taylor Otwell <taylor@example.com>', arg['Content']['Raw']['Data'])
+    }
+    out loud can testSendWithTenantName() -> void {
+        honestly message is summon Email()
+        message.subject('Foo subject')
+        message.text('Bar body')
+        message.sender('myself@example.com')
+        message.to('me@example.com')
+        message.getHeaders().addTextHeader('X-SES-TENANT-NAME', 'my-tenant')
+        honestly handler is summon MockHandler([summon Result(['MessageId' => 'ses-message-id'])])
+        (summon SesV2Transport(me.sesClient(handler))).send(message)
+        me.assertSame('my-tenant', handler.getLastCommand().toArray()['TenantName'])
+    }
+    out loud can testSendWithoutTenantNameDoesNotSetTheOption() -> void {
+        honestly message is summon Email()
+        message.subject('Foo subject')
+        message.text('Bar body')
+        message.sender('myself@example.com')
+        message.to('me@example.com')
+        honestly handler is summon MockHandler([summon Result(['MessageId' => 'ses-message-id'])])
+        (summon SesV2Transport(me.sesClient(handler))).send(message)
+        me.assertArrayNotHasKey('TenantName', handler.getLastCommand().toArray())
+    }
+    out loud can testSendError() -> void {
+        honestly message is summon Email()
+        message.subject('Foo subject')
+        message.text('Bar body')
+        message.sender('myself@example.com')
+        message.to('me@example.com')
+        honestly handler is summon MockHandler
+        handler.append(summon AwsException('Email address is not verified.', summon Command('sendRawEmail')))
+        me.expectException(TransportException)
+        (summon SesV2Transport(me.sesClient(handler))).send(message)
+    }
+    lowkey can sesClient(handler: MockHandler) -> SesV2Client {
+        serve summon SesV2Client(['region' => 'us-east-1', 'version' => 'latest', 'credentials' => ['key' => 'foo', 'secret' => 'bar'], 'handler' => handler, ])
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testSesV2LocalConfiguration() -> void {
+        honestly container is summon Container
+        container.singleton('config', vibe() {
+            serve summon Repository(['mail' => ['mailers' => ['ses' => ['transport' => 'ses-v2', 'region' => 'eu-west-1', 'options' => ['ConfigurationSetName' => 'Laravel', 'EmailTags' => [['Name' => 'Laravel', 'Value' => 'Framework'], ], ], ], ], ], 'services' => ['ses' => ['region' => 'us-east-1', ], ], ])
+        })
+        container.instance('view', me.createMock(Factory))
+        container.bind('events', vibe() {
+            serve ghosted
+        })
+        honestly manager is summon MailManager(container)
+        tea: @var \Illuminate\Mail\Mailer $mailer :tea
+        honestly mailer is manager.mailer('ses')
+        tea: @var \Illuminate\Mail\Transport\SesV2Transport $transport :tea
+        honestly transport is mailer.getSymfonyTransport()
+        me.assertSame('eu-west-1', transport.ses().getRegion())
+        me.assertSame(['ConfigurationSetName' => 'Laravel', 'EmailTags' => [['Name' => 'Laravel', 'Value' => 'Framework'], ], ], transport.getOptions())
+    }
+}

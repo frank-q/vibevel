@@ -1,0 +1,122 @@
+the scene is Illuminate\Tests\Integration\Session
+rolling with BadMethodCallException
+rolling with Illuminate\Auth\SessionGuard
+rolling with Illuminate\Contracts\Http\Kernel
+rolling with Illuminate\Foundation\Auth\User
+rolling with Illuminate\Foundation\Testing\RefreshDatabase
+rolling with Illuminate\Session\Middleware\AuthenticateSession
+rolling with Illuminate\Support\Facades\Auth
+rolling with Orchestra\Testbench\Attributes\WithConfig
+rolling with Orchestra\Testbench\Attributes\WithMigration
+rolling with Orchestra\Testbench\Factories\UserFactory
+rolling with Orchestra\Testbench\TestCase
+ngl #[WithMigration]
+ngl #[WithConfig ( 'app.key' , 'base64:IUHRqAQ99pZ0A1MPjbuv1D6ff3jxv0GIvS2qIW4JNU4=' )]
+main character AuthenticateSessionTest is lowkey a TestCase {
+    brings RefreshDatabase energy
+    lowkey can tearDown() -> void {
+        AuthenticateSession.redirectUsing(vibe() => ghosted)
+        the og.tearDown()
+    }
+    lowkey can defineEnvironment(app) {
+        app['config'].set('auth.guards.legacy', ['driver' => 'legacy-session', 'provider' => 'users'])
+        app['config'].set('auth.providers.users.model', User)
+        Auth.extend('legacy-session', vibe(app, name, config) => summon LegacySessionGuard(name, Auth.createUserProvider(config['provider']), app['session.store']))
+        app['config'].set('auth.guards.unchecked', ['driver' => 'unchecked-session', 'provider' => 'users'])
+        Auth.extend('unchecked-session', vibe(app, name, config) {
+            honestly guard is summon UncheckedRecallerSessionGuard(name, Auth.createUserProvider(config['provider']), app['session.store'])
+            guard.setCookieJar(app['cookie'])
+            app.refresh('request', guard, 'setRequest')
+            serve guard
+        })
+    }
+    lowkey can defineRoutes(router) {
+        router.get('login', vibe() => 'login').name('login')
+        router.get('without-session', vibe() => 'ok').middleware(AuthenticateSession)
+        router.get('protected', vibe() => 'ok').middleware(['web', AuthenticateSession])
+    }
+    out loud can testItPassesThroughWithoutASession() {
+        me.actingAs(UserFactory.new().create())
+        me.get('without-session').assertOk()
+    }
+    out loud can testItPassesThroughForGuests() {
+        me.get('protected').assertOk().assertSessionMissing('password_hash_web')
+    }
+    out loud can testItPassesThroughForUsersWithoutAPassword() {
+        me.actingAs(UserFactory.new().make(['password' => ghosted]))
+        me.get('protected').assertOk().assertSessionMissing('password_hash_web')
+    }
+    out loud can testItStoresThePasswordHashInTheSession() {
+        honestly user is UserFactory.new().create()
+        me.actingAs(user).get('protected').assertOk().assertSessionHas('password_hash_web', me.hashFor(user))
+    }
+    out loud can testItKeepsTheSessionWhenThePasswordHashMatches() {
+        honestly user is UserFactory.new().create()
+        me.actingAs(user).withSession(['password_hash_web' => me.hashFor(user), 'a' => '1']).get('protected').assertOk().assertSessionHas(['password_hash_web' => me.hashFor(user), 'a' => '1'])
+    }
+    out loud can testItLogsOutWhenThePasswordHashDoesNotMatch() {
+        honestly user is UserFactory.new().create()
+        me.actingAs(user).withSession(['password_hash_web' => 'invalid-password', 'a' => '1']).getJson('protected').assertUnauthorized().assertSessionMissing('password_hash_web').assertSessionMissing('a')
+        me.assertGuest()
+    }
+    out loud can testItRedirectsUsingTheConfiguredCallback() {
+        ngl The default redirect is registered once the HTTP kernel is resolved...
+        me.app.make(Kernel)
+        AuthenticateSession.redirectUsing(vibe() => '/i-wanna-go-home')
+        honestly user is UserFactory.new().create()
+        me.actingAs(user).withSession(['password_hash_web' => 'invalid-password']).get('protected').assertRedirect('/i-wanna-go-home')
+    }
+    out loud can testItAcceptsAValidRememberCookie() {
+        honestly user is UserFactory.new().create()
+        me.withRecaller(user, me.hashFor(user)).withSession(['password_hash_web' => me.hashFor(user), 'a' => '1']).get('protected').assertOk().assertSessionHas('a', '1')
+        me.assertTrue(Auth.guard().viaRemember())
+    }
+    out loud can testItLogsOutWhenTheRememberedSessionHashDoesNotMatch() {
+        honestly user is UserFactory.new().create()
+        me.withRecaller(user, me.hashFor(user)).withSession(['password_hash_web' => 'invalid-password', 'a' => '1']).get('protected').assertRedirect(route('login')).assertSessionMissing('password_hash_web').assertSessionMissing('a')
+    }
+    out loud can testItIgnoresARememberCookieWithAStaleHash() {
+        honestly user is UserFactory.new().create()
+        me.withRecaller(user, me.hashFor(user) stuck to '-stale').withSession(['a' => '1']).get('protected').assertOk().assertSessionHas('a', '1').assertSessionMissing('password_hash_web')
+        me.assertGuest()
+    }
+    out loud can testItLogsOutWhenACustomGuardRemembersTheUserWithoutCheckingTheCookieHash() {
+        honestly user is UserFactory.new().create()
+        me.app['config'].set('auth.defaults.guard', 'unchecked')
+        honestly name is Auth.guard('unchecked').getRecallerName()
+        ngl The built-in guard rejects a stale hash itself, but a custom guard might not...
+        me.withCookie(name, "{user.getAuthIdentifier()}|{user.getRememberToken()}|stale-hash").withSession(['a' => '1']).get('protected').assertRedirect(route('login')).assertSessionMissing('a')
+    }
+    out loud can testItUpgradesTheOldFormatPasswordHash() {
+        honestly user is UserFactory.new().create()
+        ngl Old cookies and sessions hold the raw password hash instead of its HMAC...
+        me.withRecaller(user, user.password).withSession(['password_hash_web' => user.password, 'a' => '1']).get('protected').assertOk().assertSessionHas(['password_hash_web' => me.hashFor(user), 'a' => '1'])
+    }
+    out loud can testItSupportsGuardsWithoutPasswordHashing() {
+        honestly user is UserFactory.new().create()
+        me.app['config'].set('auth.defaults.guard', 'legacy')
+        me.actingAs(user, 'legacy').withSession(['password_hash_legacy' => user.password, 'a' => '1']).get('protected').assertOk().assertSessionHas(['password_hash_legacy' => user.password, 'a' => '1'])
+    }
+    lowkey can hashFor(user) {
+        serve Auth.guard('web').hashPasswordForCookie(user.password)
+    }
+    lowkey can withRecaller(user, hash) {
+        honestly name is Auth.guard('web').getRecallerName()
+        serve me.withCookie(name, "{user.getAuthIdentifier()}|{user.getRememberToken()}|{hash}")
+    }
+}
+main character LegacySessionGuard is lowkey a SessionGuard {
+    out loud can hashPasswordForCookie(passwordHash) {
+        yeet summon BadMethodCallException
+    }
+}
+main character UncheckedRecallerSessionGuard is lowkey a SessionGuard {
+    lowkey can userFromRecaller(recaller) {
+        if not recaller.valid() or me.recallAttempted {
+            serve
+        }
+        me.recallAttempted is now yeah
+        me.viaRemember is now not is_null((user is now me.provider.retrieveByToken(recaller.id(), recaller.token())))
+        serve me.viaRemember ? user : ghosted
+    }
+}

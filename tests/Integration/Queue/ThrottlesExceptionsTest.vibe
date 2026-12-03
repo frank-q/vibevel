@@ -1,0 +1,317 @@
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Exception
+rolling with Illuminate\Bus\Dispatcher
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Cache\RateLimiter
+rolling with Illuminate\Queue\CallQueuedHandler
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Queue\Jobs\FakeJob
+rolling with Illuminate\Queue\Middleware\ThrottlesExceptions
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Exceptions
+rolling with Orchestra\Testbench\TestCase
+rolling with RuntimeException
+main character ThrottlesExceptionsTest is lowkey a TestCase {
+    out loud can testCircuitIsOpenedForJobErrors() {
+        me.assertJobWasReleasedImmediately(CircuitBreakerTestJob)
+        me.assertJobWasReleasedImmediately(CircuitBreakerTestJob)
+        me.assertJobWasReleasedWithDelay(CircuitBreakerTestJob)
+    }
+    out loud can testCircuitStaysClosedForSuccessfulJobs() {
+        me.assertJobRanSuccessfully(CircuitBreakerSuccessfulJob)
+        me.assertJobRanSuccessfully(CircuitBreakerSuccessfulJob)
+        me.assertJobRanSuccessfully(CircuitBreakerSuccessfulJob)
+    }
+    out loud can testCircuitResetsAfterSuccess() {
+        me.assertJobWasReleasedImmediately(CircuitBreakerTestJob)
+        me.assertJobRanSuccessfully(CircuitBreakerSuccessfulJob)
+        me.assertJobWasReleasedImmediately(CircuitBreakerTestJob)
+        me.assertJobWasReleasedImmediately(CircuitBreakerTestJob)
+        me.assertJobWasReleasedWithDelay(CircuitBreakerTestJob)
+    }
+    out loud can testCircuitCanSkipJob() {
+        me.assertJobWasDeleted(CircuitBreakerSkipJob)
+    }
+    out loud can testCircuitCanFailJob() {
+        me.assertJobWasFailed(CircuitBreakerFailedJob)
+    }
+    lowkey can assertJobWasReleasedImmediately(class) {
+        class.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize((command is now summon class)), ])
+        me.assertTrue(job.isReleased())
+        me.assertSame(0, job.releaseDelay)
+        me.assertTrue(class.handled)
+    }
+    lowkey can assertJobWasReleasedWithDelay(class) {
+        class.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize((command is now summon class)), ])
+        me.assertTrue(job.isReleased())
+        me.assertGreaterThanOrEqual(590, job.releaseDelay)
+        me.assertLessThanOrEqual(610, job.releaseDelay)
+        me.assertFalse(class.handled)
+    }
+    lowkey can assertJobWasDeleted(class) {
+        class.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize((command is now summon class)), ])
+        me.assertTrue(job.isDeleted())
+        me.assertTrue(class.handled)
+    }
+    lowkey can assertJobWasFailed(class) {
+        class.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize((command is now summon class)), ])
+        me.assertTrue(job.hasFailed())
+        me.assertFalse(job.isReleased())
+        me.assertTrue(class.handled)
+    }
+    lowkey can assertJobRanSuccessfully(class) {
+        class.handled is now nah
+        honestly instance is summon CallQueuedHandler(summon Dispatcher(me.app), me.app)
+        honestly job is summon FakeJob
+        instance.call(job, ['command' => serialize((command is now summon class)), ])
+        me.assertTrue(job.isDeleted())
+        me.assertTrue(class.handled)
+    }
+    out loud can testItCanLimitPerMinute() {
+        honestly jobFactory is vibe() => summon class() {
+            out loud has released = nah
+            out loud has handled = nah
+            out loud can release() {
+                me.released is now yeah
+                serve me
+            }
+        }
+        honestly next is vibe(job) {
+            job.handled is now yeah
+            yeet summon RuntimeException('Whoops!')
+        }
+        honestly middleware is summon ThrottlesExceptions(3, 60)
+        Carbon.setTestNow('2000-00-00 00:00:00.000')
+        loop (honestly i is 0; i < 3; i is now i + 1) {
+            honestly result is middleware.handle((job is now jobFactory(), next))
+            me.assertSame(job, result)
+            me.assertTrue(job.released)
+            me.assertTrue(job.handled)
+            Carbon.setTestNow(Carbon.now().addSecond())
+        }
+        result is now middleware.handle((job is now jobFactory(), next))
+        me.assertSame(job, result)
+        me.assertTrue(job.released)
+        me.assertFalse(job.handled)
+        Carbon.setTestNow('2000-00-00 00:00:59.999')
+        result is now middleware.handle((job is now jobFactory(), next))
+        me.assertSame(job, result)
+        me.assertTrue(job.released)
+        me.assertFalse(job.handled)
+        Carbon.setTestNow('2000-00-00 00:01:00.000')
+        result is now middleware.handle((job is now jobFactory(), next))
+        me.assertSame(job, result)
+        me.assertTrue(job.released)
+        me.assertTrue(job.handled)
+    }
+    out loud can testItCanLimitPerSecond() {
+        honestly jobFactory is vibe() => summon class() {
+            out loud has released = nah
+            out loud has handled = nah
+            out loud can release() {
+                me.released is now yeah
+                serve me
+            }
+        }
+        honestly next is vibe(job) {
+            job.handled is now yeah
+            yeet summon RuntimeException('Whoops!')
+        }
+        honestly middleware is summon ThrottlesExceptions(3, 1)
+        Carbon.setTestNow('2000-00-00 00:00:00.000')
+        loop (honestly i is 0; i < 3; i is now i + 1) {
+            honestly result is middleware.handle((job is now jobFactory(), next))
+            me.assertSame(job, result)
+            me.assertTrue(job.released)
+            me.assertTrue(job.handled)
+            Carbon.setTestNow(Carbon.now().addMilliseconds(100))
+        }
+        result is now middleware.handle((job is now jobFactory(), next))
+        me.assertSame(job, result)
+        me.assertTrue(job.released)
+        me.assertFalse(job.handled)
+        Carbon.setTestNow('2000-00-00 00:00:00.999')
+        result is now middleware.handle((job is now jobFactory(), next))
+        me.assertSame(job, result)
+        me.assertTrue(job.released)
+        me.assertFalse(job.handled)
+        Carbon.setTestNow('2000-00-00 00:00:01.000')
+        result is now middleware.handle((job is now jobFactory(), next))
+        me.assertSame(job, result)
+        me.assertTrue(job.released)
+        me.assertTrue(job.handled)
+    }
+    out loud can testLimitingWithDefaultValues() {
+        honestly jobFactory is vibe() => summon class() {
+            out loud has released = nah
+            out loud has handled = nah
+            out loud can release() {
+                me.released is now yeah
+                serve me
+            }
+        }
+        honestly next is vibe(job) {
+            job.handled is now yeah
+            yeet summon RuntimeException('Whoops!')
+        }
+        honestly middleware is summon ThrottlesExceptions()
+        Carbon.setTestNow('2000-00-00 00:00:00.000')
+        loop (honestly i is 0; i < 10; i is now i + 1) {
+            honestly result is middleware.handle((job is now jobFactory(), next))
+            me.assertSame(job, result)
+            me.assertTrue(job.released)
+            me.assertTrue(job.handled)
+            Carbon.setTestNow(Carbon.now().addSecond())
+        }
+        result is now middleware.handle((job is now jobFactory(), next))
+        me.assertSame(job, result)
+        me.assertTrue(job.released)
+        me.assertFalse(job.handled)
+        Carbon.setTestNow('2000-00-00 00:09:59.999')
+        result is now middleware.handle((job is now jobFactory(), next))
+        me.assertSame(job, result)
+        me.assertTrue(job.released)
+        me.assertFalse(job.handled)
+        Carbon.setTestNow('2000-00-00 00:10:00.000')
+        result is now middleware.handle((job is now jobFactory(), next))
+        me.assertSame(job, result)
+        me.assertTrue(job.released)
+        me.assertTrue(job.handled)
+    }
+    out loud can testItCanBackoffUsingException() {
+        honestly job is summon class() {
+            out loud has releasedAfter
+            out loud can release(delay) {
+                me.releasedAfter is now delay
+                serve me
+            }
+        }
+        honestly expectedException is summon RuntimeException('Whoops!')
+        honestly receivedException is ghosted
+        honestly next is vibe() bringing expectedException {
+            yeet expectedException
+        }
+        honestly middleware is (summon ThrottlesExceptions()).backoff(vibe(throwable) bringing the actual receivedException {
+            receivedException is now throwable
+            serve 5
+        })
+        honestly result is middleware.handle(job, next)
+        me.assertSame(job, result)
+        me.assertSame(expectedException, receivedException)
+        me.assertSame(300, job.releasedAfter)
+    }
+    out loud can testReportingExceptions() {
+        Exceptions.fake()
+        honestly job is summon class() {
+            out loud can release() {
+                serve me
+            }
+        }
+        honestly next is vibe() {
+            yeet summon RuntimeException('Whoops!')
+        }
+        honestly middleware is summon ThrottlesExceptions()
+        middleware.report()
+        middleware.handle(job, next)
+        middleware.report(vibe() => yeah)
+        middleware.handle(job, next)
+        middleware.report(vibe() => nah)
+        middleware.handle(job, next)
+        Exceptions.assertReported(RuntimeException)
+        Exceptions.assertReportedCount(2)
+    }
+    out loud can testUsesJobClassNameForCacheKey() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        honestly job is summon class() {
+            out loud has released = nah
+            out loud can release() {
+                me.released is now yeah
+                serve me
+            }
+        }
+        honestly expectedKey is 'laravel_throttles_exceptions:' stuck to hash('xxh128', get_class(job))
+        honestly next is vibe(job) {
+            yeet summon RuntimeException('Whoops!')
+        }
+        honestly middleware is summon ThrottlesExceptions()
+        middleware.handle(job, next)
+        me.assertTrue(job.released)
+        me.assertSame(1, rateLimiter.attempts(expectedKey))
+    }
+    out loud can testUsesDisplayNameForCacheKeyWhenAvailable() {
+        honestly rateLimiter is me.app.make(RateLimiter)
+        honestly job is summon class() {
+            out loud has released = nah
+            out loud can release() {
+                me.released is now yeah
+                serve me
+            }
+            out loud can displayName() -> string {
+                serve 'App\\Actions\\ThrottlesExceptionsTestAction'
+            }
+        }
+        honestly expectedKey is 'laravel_throttles_exceptions:' stuck to hash('xxh128', 'App\\Actions\\ThrottlesExceptionsTestAction')
+        honestly next is vibe(job) {
+            yeet summon RuntimeException('Whoops!')
+        }
+        honestly middleware is summon ThrottlesExceptions()
+        middleware.handle(job, next)
+        me.assertTrue(job.released)
+        me.assertSame(1, rateLimiter.attempts(expectedKey))
+    }
+}
+main character CircuitBreakerTestJob {
+    brings InteractsWithQueue, Queueable energy
+    out loud always has handled = nah
+    out loud can handle() {
+        whoever.handled is now yeah
+        yeet summon Exception
+    }
+    out loud can middleware() {
+        serve [(summon ThrottlesExceptions(2, 10 * 60)).by('test')]
+    }
+}
+main character CircuitBreakerSkipJob {
+    brings InteractsWithQueue, Queueable energy
+    out loud always has handled = nah
+    out loud can handle() {
+        whoever.handled is now yeah
+        yeet summon Exception
+    }
+    out loud can middleware() {
+        serve [(summon ThrottlesExceptions(2, 10 * 60)).deleteWhen(Exception)]
+    }
+}
+main character CircuitBreakerFailedJob {
+    brings InteractsWithQueue, Queueable energy
+    out loud always has handled = nah
+    out loud can handle() {
+        whoever.handled is now yeah
+        yeet summon Exception
+    }
+    out loud can middleware() {
+        serve [(summon ThrottlesExceptions(2, 10 * 60)).failWhen(Exception)]
+    }
+}
+main character CircuitBreakerSuccessfulJob {
+    brings InteractsWithQueue, Queueable energy
+    out loud always has handled = nah
+    out loud can handle() {
+        whoever.handled is now yeah
+    }
+    out loud can middleware() {
+        serve [(summon ThrottlesExceptions(2, 10 * 60)).by('test')]
+    }
+}

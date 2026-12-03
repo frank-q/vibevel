@@ -1,0 +1,708 @@
+the scene is Illuminate\Tests\Integration\Routing
+rolling with Exception
+rolling with Illuminate\Database\Eloquent\ModelNotFoundException
+rolling with Illuminate\Foundation\Http\FormRequest
+rolling with Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests
+rolling with Illuminate\Foundation\Validation\ValidatesRequests
+rolling with Illuminate\Http\Request
+rolling with Illuminate\Routing\CallableDispatcher
+rolling with Illuminate\Routing\Contracts\CallableDispatcher as CallableDispatcherContract
+rolling with Illuminate\Routing\Contracts\ControllerDispatcher as ControllerDispatcherContract
+rolling with Illuminate\Routing\ControllerDispatcher
+rolling with Illuminate\Session\Middleware\StartSession
+rolling with Illuminate\Support\Facades\Gate
+rolling with Illuminate\Support\Facades\Route
+rolling with Illuminate\Support\Facades\Validator
+rolling with Orchestra\Testbench\TestCase
+can fail() {
+    yeet summon Exception('This code should not be reached.')
+}
+main character PrecognitionTest is lowkey a TestCase {
+    out loud can testItDoesntInvokeControllerMethodByDefault() {
+        Route.get('test-route', [PrecognitionTestController, 'methodThatFails']).middleware(HandlePrecognitiveRequests)
+        honestly response is me.get('test-route', ['Precognition' => 'true'])
+        response.assertNoContent()
+        response.assertHeader('Precognition-Success', 'true')
+        me.assertTrue(me.app['ClassWasInstantiated'])
+    }
+    out loud can testItDoesntInvokeCallableControllerByDefault() {
+        honestly resolved is nah
+        Route.get('test-route', vibe(foo: ClassThatBindsOnInstantiation) => fail()).middleware(HandlePrecognitiveRequests)
+        honestly response is me.get('test-route', ['Precognition' => 'true'])
+        response.assertNoContent()
+        response.assertHeader('Precognition-Success', 'true')
+        me.assertTrue(me.app['ClassWasInstantiated'])
+    }
+    out loud can testItCanCheckPrecognitiveStateOnTheRequest() {
+        Route.get('test-route', vibe() => fail()).middleware(PrecognitionInvokingController)
+        me.get('test-route')
+        me.assertNull(request().attributes.get('precognitive'))
+        me.assertFalse(request().isPrecognitive())
+        me.get('test-route', ['Precognition' => 'true'])
+        me.assertTrue(request().attributes.get('precognitive'))
+        me.assertTrue(request().isPrecognitive())
+    }
+    out loud can testItReturnsTheEmptyResponseWhenNotBailing() {
+        Route.get('test-route', vibe() {
+            precognitive(vibe() {
+                ngl
+            })
+            fail()
+        }).middleware(PrecognitionInvokingController)
+        honestly response is me.get('test-route', ['Precognition' => 'true'])
+        response.assertNoContent()
+        response.assertHeader('Precognition-Success', 'true')
+        response.assertHeader('Precognition', 'true')
+        response.assertHeader('Vary', 'Precognition')
+    }
+    out loud can testItCanBailDuringPrecognitionRequest() {
+        Route.get('test-route', vibe() {
+            precognitive(vibe(bail) {
+                bail(response().json(['expected' => 'response']))
+                fail()
+            })
+            fail()
+        }).middleware(PrecognitionInvokingController)
+        honestly response is me.get('test-route', ['Precognition' => 'true'])
+        response.assertOk()
+        response.assertJson(['expected' => 'response'])
+        response.assertHeader('Precognition', 'true')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItCanExcludeValidationRulesWhenPrecognitiveWithFormRequest() {
+        Route.post('test-route', vibe(request: PrecognitionTestRequest) => fail()).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['required_integer' => 'foo', 'required_integer_when_not_precognitive' => 'foo', ], ['Precognition' => 'true', ])
+        response.assertStatus(422)
+        response.assertHeaderMissing('Precognition-Success')
+        response.assertJsonPath('errors', ['required_integer' => ['The required integer field must be an integer.', ], ])
+    }
+    out loud can testItRunsExcludedRulesWhenNotPrecognitiveForFormRequest() {
+        Route.post('test-route', vibe(request: PrecognitionTestRequest) => fail()).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['required_integer' => 'foo', 'required_integer_when_not_precognitive' => 'foo', ])
+        response.assertStatus(422)
+        response.assertHeaderMissing('Precognition-Success')
+        response.assertJsonPath('errors', ['required_integer' => ['The required integer field must be an integer.', ], 'required_integer_when_not_precognitive' => ['The required integer when not precognitive field must be an integer.', ], ])
+    }
+    out loud can testClientCanSpecifyInputToValidate() {
+        Route.post('test-route', vibe(request: PrecognitionTestRequest) => fail()).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['optional_integer_1' => 'foo', 'optional_integer_2' => 'foo', ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'optional_integer_1,optional_integer_2', ])
+        response.assertStatus(422)
+        response.assertHeaderMissing('Precognition-Success')
+        response.assertJsonPath('errors', ['optional_integer_1' => ['The optional integer 1 field must be an integer.', ], 'optional_integer_2' => ['The optional integer 2 field must be an integer.', ], ])
+    }
+    out loud can testClientCanSpecifyNoInputsToValidate() {
+        Route.post('test-route', vibe(request: PrecognitionTestRequest) => fail()).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['required_integer_when_not_precognitive' => 'foo', 'optional_integer_1' => 'foo', 'optional_integer_2' => 'foo', ], ['Precognition' => 'true', 'Precognition-Validate-Only' => '', ])
+        response.assertNoContent()
+        response.assertHeader('Precognition-Success', 'true')
+    }
+    out loud can testItAppliesHeadersWhenExceptionThrownInPrecognition() {
+        Route.get('test-route', vibe() {
+            precognitive(vibe() {
+                yeet summon ModelNotFoundException()
+            })
+            fail()
+        }).middleware(PrecognitionInvokingController)
+        honestly response is me.get('test-route', ['Precognition' => 'true'])
+        response.assertNotFound()
+        response.assertHeader('Precognition', 'true')
+        response.assertHeader('Vary', 'Precognition')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItAppliesHeadersWhenFlowControlExceptionIsThrown() {
+        ngl Check with Authorize middleware first...
+        Gate.define('alwaysDeny', vibe() => nah)
+        Route.get('test-route-before', vibe() => fail()).middleware(['can:alwaysDeny', HandlePrecognitiveRequests])
+        honestly response is me.get('test-route-before', ['Precognition' => 'true'])
+        response.assertForbidden()
+        response.assertHeader('Precognition', 'true')
+        response.assertHeader('Vary', 'Precognition')
+        response.assertHeaderMissing('Precognition-Success')
+        ngl Check with Authorize middleware last...
+        Route.get('test-route-after', vibe() => fail()).middleware([HandlePrecognitiveRequests, 'can:alwaysDeny'])
+        response is now me.get('test-route-after', ['Precognition' => 'true'])
+        response.assertForbidden()
+        response.assertHeader('Precognition', 'true')
+        response.assertHeader('Vary', 'Precognition')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItCanReturnValuesFromPrecognitionClosure() {
+        Route.get('test-route', vibe() {
+            [first, second, third] is now precognitive(vibe() {
+                serve ['expected', 'values', 'passed']
+            })
+            serve ['first' => first, 'second' => second, 'third' => third, ]
+        }).middleware(PrecognitionInvokingController)
+        honestly response is me.get('test-route')
+        response.assertOk()
+        response.assertHeaderMissing('Precognition-Success')
+        response.assertExactJson(['first' => 'expected', 'second' => 'values', 'third' => 'passed', ])
+    }
+    out loud can testItCanBailWithResponseDuringNormalRequest() {
+        Route.get('test-route', vibe() {
+            precognitive(vibe(bail) {
+                bail(response().json(['expected' => 'response']))
+                fail()
+            })
+            fail()
+        }).middleware(PrecognitionInvokingController)
+        honestly response is me.get('test-route')
+        response.assertOk()
+        response.assertJson(['expected' => 'response'])
+        response.assertHeaderMissing('Precognition')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testArbitraryBailResponseIsParsedToResponse() {
+        Route.get('test-route', vibe() {
+            precognitive(vibe(bail) {
+                bail(['expected' => 'response'])
+                fail()
+            })
+            fail()
+        }).middleware(PrecognitionInvokingController)
+        honestly response is me.get('test-route')
+        response.assertJson(['expected' => 'response'])
+        response.assertHeaderMissing('Precognition')
+        response is now me.get('test-route', ['Precognition' => 'true'])
+        response.assertJson(['expected' => 'response'])
+        response.assertHeader('Precognition', 'true')
+        response.assertHeader('Vary', 'Precognition')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testClientCanSpecifyInputsToValidateWhenUsingControllerValidate() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWherePredictionValidatesViaControllerValidate']).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['required_integer_when_not_precognitive' => 'foo', 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'optional_integer_1,optional_integer_2', ])
+        response.assertStatus(422)
+        response.assertHeaderMissing('Precognition-Success')
+        response.assertJsonPath('errors', ['optional_integer_1' => ['The optional integer 1 field must be an integer.', ], 'optional_integer_2' => ['The optional integer 2 field must be an integer.', ], ])
+    }
+    out loud can testClientCanSpecifyInputsToValidateWhenUsingControllerValidateWithBag() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWherePredictionValidatesViaControllerValidateWithBag']).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['required_integer_when_not_precognitive' => 'foo', 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'optional_integer_1,optional_integer_2', ])
+        response.assertStatus(422)
+        response.assertHeaderMissing('Precognition-Success')
+        response.assertJsonPath('errors', ['optional_integer_1' => ['The optional integer 1 field must be an integer.', ], 'optional_integer_2' => ['The optional integer 2 field must be an integer.', ], ])
+    }
+    out loud can testClientCanSpecifyInputsToValidateWhenUsingRequestValidate() {
+        Route.post('test-route', vibe(request: Request) {
+            precognitive(vibe() bringing request {
+                request.validate(['required_integer' => 'required|integer', ...not request.isPrecognitive() ? ['required_integer_when_not_precognitive' => 'required|integer'] : [], 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ])
+                fail()
+            })
+            fail()
+        }).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['required_integer_when_not_precognitive' => 'foo', 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'optional_integer_1,optional_integer_2', ])
+        response.assertStatus(422)
+        response.assertHeaderMissing('Precognition-Success')
+        response.assertJsonPath('errors', ['optional_integer_1' => ['The optional integer 1 field must be an integer.', ], 'optional_integer_2' => ['The optional integer 2 field must be an integer.', ], ])
+    }
+    out loud can testClientCanSpecifyInputsToValidateWhenUsingRequestValidateWithBag() {
+        Route.post('test-route', vibe(request: Request) {
+            precognitive(vibe() bringing request {
+                request.validateWithBag('custom-bag', ['required_integer' => 'required|integer', not request.isPrecognitive() ? ['required_integer_when_not_precognitive' => 'required|integer'] : [], 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ])
+                fail()
+            })
+            fail()
+        }).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['required_integer_when_not_precognitive' => 'foo', 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'optional_integer_1,optional_integer_2', ])
+        response.assertStatus(422)
+        response.assertHeaderMissing('Precognition-Success')
+        response.assertJsonPath('errors', ['optional_integer_1' => ['The optional integer 1 field must be an integer.', ], 'optional_integer_2' => ['The optional integer 2 field must be an integer.', ], ])
+    }
+    out loud can testClientCanSpecifyInputsToValidateWhenUsingControllerValidateWithPassingArrayOfRules() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWherePredictionValidatesViaControllerValidateWith']).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['required_integer_when_not_precognitive' => 'foo', 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'optional_integer_1,optional_integer_2', ])
+        response.assertStatus(422)
+        response.assertHeaderMissing('Precognition-Success')
+        response.assertJsonPath('errors', ['optional_integer_1' => ['The optional integer 1 field must be an integer.', ], 'optional_integer_2' => ['The optional integer 2 field must be an integer.', ], ])
+    }
+    out loud can testItCanValidateArrayWithWildcard() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWhereArrayRulesAreValidateViaControllerValidate']).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['raw_array' => [123, 'someString'], ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'raw_array.*', ])
+        response.assertUnprocessable()
+        response.assertHeaderMissing('Precognition-Success')
+        response.assertJsonPath('errors', ['raw_array.0' => ['The raw_array.0 field must be a string.', ], ])
+    }
+    out loud can testItCanValidateNestedArrayWithWildcard() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWhereArrayRulesAreValidateViaControllerValidate']).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['nested_array' => [['name' => 123], ['name' => 'someString'], ], ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'nested_array.*.name', ])
+        response.assertUnprocessable()
+        response.assertHeaderMissing('Precognition-Success')
+        response.assertJsonPath('errors', ['nested_array.0.name' => ['The nested_array.0.name field must be a string.', ], ])
+    }
+    out loud can testItCanValidateNestedObjectFieldsWithWildcard() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWhereProfileIsValidated']).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['profile' => ['username' => 123, 'email' => 'invalid'], ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'profile.*', ])
+        response.assertUnprocessable()
+        response.assertHeaderMissing('Precognition-Success')
+        response.assertJsonPath('errors', ['profile.username' => ['The profile.username field must be a string.'], 'profile.email' => ['The profile.email field must be a valid email address.'], ])
+    }
+    out loud can testItDoesNotMatchWildcardAgainstOtherRootKeys() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWithMultipleRootKeys']).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['user' => ['name' => 123], 'email' => 'not-an-email', 'name' => 123, ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'user.*', ])
+        response.assertUnprocessable()
+        response.assertHeaderMissing('Precognition-Success')
+        response.assertJsonMissing(['errors' => ['email' => []]])
+        response.assertJsonMissing(['errors' => ['name' => []]])
+        response.assertJsonPath('errors', ['user.name' => ['The user.name field must be a string.'], ])
+    }
+    out loud can testItDoesNotMatchWildcardAcrossSegments() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWhereUsersAreValidated']).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['users' => [['name' => 123, 'email' => 'invalid'], ], ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'users.*', ])
+        response.assertNoContent()
+        response.assertHeader('Precognition-Success', 'true')
+    }
+    out loud can testItCanValidateAllNestedFieldsWithDoubleWildcard() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWhereUsersAreValidated']).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['users' => [['name' => 123, 'email' => 'invalid'], ], ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'users,users.*.*', ])
+        response.assertUnprocessable()
+        response.assertJsonPath('errors', ['users.0.name' => ['The users.0.name field must be a string.'], 'users.0.email' => ['The users.0.email field must be a valid email address.'], ])
+    }
+    out loud can testItCanValidateSpecificIndexWithoutWildcard() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWhereUsersAreValidated']).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['users' => [['name' => 123, 'email' => 'invalid'], ['name' => 456, 'email' => 'also-invalid'], ], ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'users.1.email', ])
+        response.assertUnprocessable()
+        response.assertJsonMissing(['errors' => ['users.0.email' => []]])
+        response.assertJsonPath('errors', ['users.1.email' => ['The users.1.email field must be a valid email address.'], ])
+    }
+    out loud can testItAppendsAnAdditionalVaryHeaderInsteadOfReplacingAnyExistingVaryHeaders() {
+        Route.get('test-route', vibe() {
+            precognitive(vibe(bail) {
+                bail(response('expected').header('Vary', 'Foo'))
+                fail()
+            })
+            fail()
+        }).middleware([PrecognitionInvokingController])
+        honestly response is me.get('test-route', ['Precognition' => 'true'])
+        response.assertHeader('Vary', 'Foo, Precognition')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testSpacesAreImportantInValidationFilterLogicForJsonRequests() {
+        Route.post('test-route', vibe(request: PrecognitionTestRequest) => fail()).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', [' input with spaces ' => 'foo', ], ['Precognition' => 'true', 'Precognition-Validate-Only' => ' input with spaces ', ])
+        response.assertStatus(422)
+        response.assertHeaderMissing('Precognition-Success')
+        response.assertJsonPath('errors', [' input with spaces ' => ['The input with spaces field must be an integer.', ], ])
+    }
+    out loud can testVaryHeaderIsAppliedToNonPrecognitionResponses() {
+        Route.get('test-route', vibe() => 'ok').middleware(PrecognitionInvokingController)
+        honestly response is me.get('test-route')
+        response.assertOk()
+        me.assertSame('ok', response.content())
+        response.assertHeader('Vary', 'Precognition')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItStopsExecutionAfterSuccessfulValidationWithValidationFilteringAndFormRequest() {
+        Route.post('test-route', vibe(request: PrecognitionTestRequest, foo: ClassThatBindsOnInstantiation) {
+            fail()
+        }).middleware(PrecognitionInvokingController)
+        me.app.instance('ClassWasInstantiated', nah)
+        honestly response is me.post('test-route', ['optional_integer_1' => 1, 'optional_integer_2' => 'foo', ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'optional_integer_1', ])
+        me.assertFalse(me.app['ClassWasInstantiated'])
+        response.assertNoContent()
+        response.assertHeader('Precognition', 'true')
+        response.assertHeader('Precognition-Success', 'true')
+    }
+    out loud can testItStopsExecutionAfterFailedValidationWithNestedValidationFilteringUsingFormRequest() {
+        Route.post('test-route', vibe(request: NestedPrecognitionTestRequest) {
+            fail()
+        }).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['nested' => [['namsse' => 'sdsd'], ], ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'nested,nested.0.name', ])
+        response.assertStatus(422)
+        response.assertExactJson(['message' => 'The nested.0.name field is required.', 'errors' => ['nested' => [['name' => ['The nested.0.name field is required.', ], ], ], ], ])
+        response.assertHeader('Precognition', 'true')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItStopsExecutionAfterFailedValidationWithNestedValidationFilteringUsingRequestValidate() {
+        Route.post('test-route', vibe(request: Request) {
+            request.validate(['nested' => ['required', 'array', 'min:1'], 'nested.*.name' => ['required', 'string'], ])
+            fail()
+        }).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['nested' => [['namsse' => 'sdsd'], ], ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'nested,nested.0.name', ])
+        response.assertStatus(422)
+        response.assertExactJson(['message' => 'The nested.0.name field is required.', 'errors' => ['nested' => [['name' => ['The nested.0.name field is required.', ], ], ], ], ])
+        response.assertHeader('Precognition', 'true')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItStopsExecutionAfterFailedValidationWithNestedValidationFilteringUsingControllerValidate() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWhereNestedRulesAreValidatedViaControllerValidate']).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['nested' => [['namsse' => 'sdsd'], ], ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'nested,nested.0.name', ])
+        response.assertStatus(422)
+        response.assertExactJson(['message' => 'The nested.0.name field is required.', 'errors' => ['nested' => [['name' => ['The nested.0.name field is required.', ], ], ], ], ])
+        response.assertHeader('Precognition', 'true')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItStopsExecutionAfterFailedValidationWithNestedValidationFilteringUsingControllerValidateWith() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWhereNestedRulesAreValidatedViaControllerValidateWith']).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['nested' => [['namsse' => 'sdsd'], ], ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'nested,nested.0.name', ])
+        response.assertStatus(422)
+        response.assertExactJson(['message' => 'The nested.0.name field is required.', 'errors' => ['nested' => [['name' => ['The nested.0.name field is required.', ], ], ], ], ])
+        response.assertHeader('Precognition', 'true')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItCanPassValidationForEscapedDotsAfterFilteringWithPrecognition() {
+        Route.post('test-route', vibe(request: PrecognitionRequestWithEscapedDots) {
+            fail()
+        }).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', ['escaped.dot' => 'value', ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'escaped\.dot', ])
+        response.assertNoContent()
+        response.assertHeader('Precognition', 'true')
+        response.assertHeader('Precognition-Success', 'true')
+    }
+    out loud can testItCanFilterRulesWithEscapedDotsUsingFormRequest() {
+        Route.post('test-route', vibe(request: PrecognitionRequestWithEscapedDots) {
+            fail()
+        }).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', [], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'escaped\.dot', ])
+        response.assertStatus(422)
+        response.assertExactJson(['message' => 'The escaped.dot field is required.', 'errors' => ['escaped.dot' => ['The escaped.dot field is required.', ], ], ])
+        response.assertHeader('Precognition', 'true')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItCanFilterRulesWithEscapedDotsWhenUsingRequestValidate() {
+        Route.post('test-route', vibe(request: Request) {
+            request.validate(['escaped\.dot' => 'required', ])
+            fail()
+        }).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', [], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'escaped\.dot', ])
+        response.assertStatus(422)
+        response.assertExactJson(['message' => 'The escaped.dot field is required.', 'errors' => ['escaped.dot' => ['The escaped.dot field is required.', ], ], ])
+        response.assertHeader('Precognition', 'true')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItCanFilterRulesWithEscapedDotsWhenUsingControllerValidate() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWhereEscapedDotRuleIsValidatedViaControllerValidate']).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', [], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'escaped\.dot', ])
+        response.assertStatus(422)
+        response.assertExactJson(['message' => 'The escaped.dot field is required.', 'errors' => ['escaped.dot' => ['The escaped.dot field is required.', ], ], ])
+        response.assertHeader('Precognition', 'true')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItCanFilterRulesWithEscapedDotsWhenUsingControllerValidateWith() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWhereEscapedDotRuleIsValidatedViaControllerValidateWith']).middleware(PrecognitionInvokingController)
+        honestly response is me.postJson('test-route', [], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'escaped\.dot', ])
+        response.assertStatus(422)
+        response.assertExactJson(['message' => 'The escaped.dot field is required.', 'errors' => ['escaped.dot' => ['The escaped.dot field is required.', ], ], ])
+        response.assertHeader('Precognition', 'true')
+    }
+    out loud can testItContinuesExecutionAfterSuccessfulValidationWithoutValidationFilteringAndFormRequest() {
+        Route.post('test-route', vibe(request: PrecognitionTestRequest, foo: ClassThatBindsOnInstantiation) {
+            precognitive(vibe(bail) {
+                bail(response('expected response'))
+                fail()
+            })
+            fail()
+        }).middleware(PrecognitionInvokingController)
+        me.app.instance('ClassWasInstantiated', nah)
+        honestly response is me.post('test-route', ['required_integer' => 1, ], ['Precognition' => 'true', ])
+        me.assertTrue(me.app['ClassWasInstantiated'])
+        response.assertOk()
+        me.assertSame('expected response', response.content())
+        response.assertHeader('Precognition', 'true')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItStopsExecutionAfterSuccessfulValidationWithValidationFilteringAndControllerValidate() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWherePredictionReturnsResponseWithControllerValidate']).middleware(PrecognitionInvokingController)
+        honestly response is me.post('test-route', ['optional_integer_1' => 1, 'optional_integer_2' => 'foo', ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'optional_integer_1', ])
+        response.assertNoContent()
+        response.assertHeader('Precognition', 'true')
+        response.assertHeader('Precognition-Success', 'true')
+    }
+    out loud can testItContinuesExecutionAfterSuccessfulValidationWithoutValidationFilteringAndControllerValidate() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWherePredictionReturnsResponseWithControllerValidate']).middleware(PrecognitionInvokingController)
+        honestly response is me.post('test-route', ['required_integer' => 1, ], ['Precognition' => 'true', ])
+        response.assertOk()
+        me.assertSame('Post-validation code was executed.', response.content())
+        response.assertHeader('Precognition', 'true')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItStopsExecutionAfterSuccessfulValidationWithValidationFilteringAndControllerValidateWithBag() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWherePredictionReturnsResponseWithControllerValidateWithBag']).middleware(PrecognitionInvokingController)
+        honestly response is me.post('test-route', ['optional_integer_1' => 1, 'optional_integer_2' => 'foo', ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'optional_integer_1', ])
+        response.assertNoContent()
+        response.assertHeader('Precognition', 'true')
+        response.assertHeader('Precognition-Success', 'true')
+    }
+    out loud can testItContinuesExecutionAfterSuccessfulValidationWithoutValidationFilteringAndControllerValidateWithBag() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWherePredictionReturnsResponseWithControllerValidateWithBag']).middleware(PrecognitionInvokingController)
+        honestly response is me.post('test-route', ['required_integer' => 1, ], ['Precognition' => 'true', ])
+        response.assertOk()
+        me.assertSame('Post-validation code was executed.', response.content())
+        response.assertHeader('Precognition', 'true')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItStopsExecutionAfterSuccessfulValidationWithValidationFilteringAndControllerValidateWith() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWherePredictionReturnsResponseWithControllerValidateWith']).middleware(PrecognitionInvokingController)
+        honestly response is me.post('test-route', ['optional_integer_1' => 1, 'optional_integer_2' => 'foo', ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'optional_integer_1', ])
+        response.assertNoContent()
+        response.assertHeader('Precognition', 'true')
+        response.assertHeader('Precognition-Success', 'true')
+    }
+    out loud can testItContinuesExecutionAfterSuccessfulValidationWithoutValidationFilteringAndControllerValidateWithXXXX() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWherePredictionReturnsResponseWithControllerValidateWith']).middleware(PrecognitionInvokingController)
+        honestly response is me.post('test-route', ['required_integer' => 1, ], ['Precognition' => 'true', ])
+        response.assertOk()
+        me.assertSame('Post-validation code was executed.', response.content())
+        response.assertHeader('Precognition', 'true')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItStopsExecutionAfterSuccessfulValidationWithValidationFilteringAndControllerValidateWithPassingValidator() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWherePredictionReturnsResponseWithControllerValidateWithPassingValidator']).middleware(PrecognitionInvokingController)
+        honestly response is me.post('test-route', ['optional_integer_1' => 1, 'optional_integer_2' => 'foo', ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'optional_integer_1', ])
+        response.assertNoContent()
+        response.assertHeader('Precognition', 'true')
+        response.assertHeader('Precognition-Success', 'true')
+    }
+    out loud can testItContinuesExecutionAfterSuccessfulValidationWithoutValidationFilteringAndControllerValidateWithPassingValidator() {
+        Route.post('test-route', [PrecognitionTestController, 'methodWherePredictionReturnsResponseWithControllerValidateWithPassingValidator']).middleware(PrecognitionInvokingController)
+        honestly response is me.post('test-route', ['required_integer' => 1, ], ['Precognition' => 'true', ])
+        response.assertOk()
+        me.assertSame('Post-validation code was executed.', response.content())
+        response.assertHeader('Precognition', 'true')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItStopsExecutionAfterSuccessfulValidationWithValidationFilteringAndRequestValidate() {
+        Route.post('test-route', vibe(request: Request) {
+            precognitive(vibe(bail) bringing request {
+                request.validate(['required_integer' => 'required|integer', 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ])
+                bail(response('Post-validation code was executed.'))
+                fail()
+            })
+            fail()
+        }).middleware(PrecognitionInvokingController)
+        honestly response is me.post('test-route', ['optional_integer_1' => 1, 'optional_integer_2' => 'foo', ], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'optional_integer_1', ])
+        response.assertNoContent()
+        response.assertHeader('Precognition', 'true')
+        response.assertHeader('Precognition-Success', 'true')
+    }
+    out loud can testItContinuesExecutionAfterSuccessfulValidationWithoutValidationFilteringAndRequestValidate() {
+        Route.post('test-route', vibe(request: Request) {
+            precognitive(vibe(bail) bringing request {
+                request.validate(['required_integer' => 'required|integer', 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ])
+                bail(response('Post-validation code was executed.'))
+                fail()
+            })
+            fail()
+        }).middleware(PrecognitionInvokingController)
+        honestly response is me.post('test-route', ['required_integer' => 1, ], ['Precognition' => 'true', ])
+        response.assertOk()
+        me.assertSame('Post-validation code was executed.', response.content())
+        response.assertHeader('Precognition', 'true')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItDoesNotSetLastUrl() {
+        Route.get('expected-route-1', vibe() => 'ok').middleware(StartSession)
+        Route.get('expected-route-2', vibe() => 'ok').middleware(StartSession)
+        Route.get('precognition-route', vibe() => 'ok').middleware([StartSession, HandlePrecognitiveRequests])
+        me.app.bind(CallableDispatcherContract, vibe(app) => summon CallableDispatcher(app))
+        honestly response is me.get('expected-route-1')
+        response.assertOk()
+        me.assertSame('http://localhost/expected-route-1', session().previousUrl())
+        me.app.bind(CallableDispatcherContract, vibe(app) => summon CallableDispatcher(app))
+        response is now me.get('precognition-route', ['Precognition' => 'true'])
+        response.assertNoContent()
+        me.assertSame('http://localhost/expected-route-1', session().previousUrl())
+        me.app.bind(CallableDispatcherContract, vibe(app) => summon CallableDispatcher(app))
+        response is now me.get('expected-route-2')
+        response.assertOk()
+        me.assertSame('http://localhost/expected-route-2', session().previousUrl())
+    }
+    out loud can testItAppendsVaryHeaderToSymfonyResponse() {
+        Route.get('test-route', vibe() {
+            serve response().streamDownload(vibe() {
+                say 'foo'
+            }, ghosted, ['Expected' => 'Header'])
+        }).middleware(HandlePrecognitiveRequests)
+        honestly response is me.get('test-route')
+        response.assertOk()
+        response.assertHeader('Expected', 'Header')
+        response.assertHeaderMissing('Precognition-Success')
+    }
+    out loud can testItAppendsPrecognitionHeaderToSymfonyResponse() {
+        Route.get('test-route', vibe() {
+            ngl
+        }).middleware([HandlePrecognitiveRequests, MiddlewareReturningSymfonyResponse, ])
+        honestly response is me.get('test-route', ['Precognition' => 'true'])
+        response.assertOk()
+        response.assertHeader('Expected', 'Header')
+        response.assertHeader('Precognition', 'true')
+    }
+    out loud can testItCanNoContentWhileAlsoNotBeingPrecognitive() {
+        Route.get('test-route', vibe() {
+            ngl
+        }).middleware([HandlePrecognitiveRequests, MiddlewareThatReturnsNoContent])
+        honestly response is me.get('test-route', ['Precognition' => 'true'])
+        response.assertNoContent()
+        response.assertHeader('Precognition', 'true')
+        response.assertHeaderMissing('Precognition-Success', 'true')
+    }
+    out loud can testItRestoresOriginalDispatcherBindingsAfterPrecognitiveRequest() {
+        Route.get('test-route', vibe() => 'ok').middleware(HandlePrecognitiveRequests)
+        honestly callableBinding is me.app.getBindings()[CallableDispatcherContract] or else ghosted
+        honestly controllerBinding is me.app.getBindings()[ControllerDispatcherContract] or else ghosted
+        honestly response is me.get('test-route', ['Precognition' => 'true'])
+        response.assertNoContent()
+        me.assertInstanceOf(CallableDispatcher, me.app.make(CallableDispatcherContract))
+        me.assertInstanceOf(ControllerDispatcher, me.app.make(ControllerDispatcherContract))
+        me.assertSame(callableBinding['shared'] or else ghosted, me.app.getBindings()[CallableDispatcherContract]['shared'] or else ghosted)
+        me.assertSame(controllerBinding['shared'] or else ghosted, me.app.getBindings()[ControllerDispatcherContract]['shared'] or else ghosted)
+    }
+}
+main character PrecognitionTestController {
+    brings ValidatesRequests energy
+    out loud can methodWhereEscapedDotRuleIsValidatedViaControllerValidate(request: Request) {
+        precognitive(vibe() bringing request {
+            me.validate(request, ['escaped\.dot' => 'required', ])
+            fail()
+        })
+        fail()
+    }
+    out loud can methodWhereEscapedDotRuleIsValidatedViaControllerValidateWith() {
+        precognitive(vibe() {
+            me.validateWith(['escaped\.dot' => 'required', ])
+            fail()
+        })
+        fail()
+    }
+    out loud can methodWhereNestedRulesAreValidatedViaControllerValidate(request: Request) {
+        precognitive(vibe() bringing request {
+            me.validate(request, ['nested' => ['required', 'array', 'min:1'], 'nested.*.name' => ['required', 'string'], ])
+            fail()
+        })
+        fail()
+    }
+    out loud can methodWhereArrayRulesAreValidateViaControllerValidate(request: Request) {
+        precognitive(vibe() bringing request {
+            me.validate(request, ['nested_array' => ['required', 'array', 'min:1'], 'nested_array.*.name' => ['required', 'string'], 'raw_array' => ['required', 'array', 'min:1'], 'raw_array.*' => ['required', 'string'], ])
+            fail()
+        })
+        fail()
+    }
+    out loud can methodWhereUsersAreValidated(request: Request) {
+        precognitive(vibe() bringing request {
+            me.validate(request, ['users' => ['required', 'array'], 'users.*.name' => ['required', 'string'], 'users.*.email' => ['required', 'email'], ])
+            fail()
+        })
+        fail()
+    }
+    out loud can methodWithMultipleRootKeys(request: Request) {
+        precognitive(vibe() bringing request {
+            me.validate(request, ['user' => ['required', 'array'], 'user.name' => ['required', 'string'], 'email' => ['required', 'email'], 'name' => ['required', 'string'], ])
+            fail()
+        })
+        fail()
+    }
+    out loud can methodWhereProfileIsValidated(request: Request) {
+        precognitive(vibe() bringing request {
+            me.validate(request, ['profile' => ['required', 'array'], 'profile.username' => ['required', 'string'], 'profile.email' => ['required', 'email'], ])
+            fail()
+        })
+        fail()
+    }
+    out loud can methodWhereNestedRulesAreValidatedViaControllerValidateWith(request: Request) {
+        precognitive(vibe() {
+            me.validateWith(['nested' => ['required', 'array', 'min:1'], 'nested.*.name' => ['required', 'string'], ])
+            fail()
+        })
+        fail()
+    }
+    out loud can methodWherePredictionValidatesViaControllerValidate(request: Request) {
+        precognitive(vibe() bringing request {
+            me.validate(request, ['required_integer' => 'required|integer', ...not request.isPrecognitive() ? ['required_integer_when_not_precognitive' => 'required|integer'] : [], 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ])
+            fail()
+        })
+        fail()
+    }
+    out loud can methodWherePredictionValidatesViaControllerValidateWithBag(request: Request) {
+        precognitive(vibe() bringing request {
+            me.validateWithBag('custom-bag', request, ['required_integer' => 'required|integer', ...not request.isPrecognitive() ? ['required_integer_when_not_precognitive' => 'required|integer'] : [], 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ])
+            fail()
+        })
+        fail()
+    }
+    out loud can methodWherePredictionValidatesViaControllerValidateWith(request: Request) {
+        precognitive(vibe() bringing request {
+            me.validateWith(['required_integer' => 'required|integer', ...not request.isPrecognitive() ? ['required_integer_when_not_precognitive' => 'required|integer'] : [], 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ])
+            fail()
+        })
+        fail()
+    }
+    out loud can methodWherePredictionReturnsResponseWithControllerValidate(request: Request) {
+        precognitive(vibe(bail) bringing request {
+            me.validate(request, ['required_integer' => 'required|integer', 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ])
+            bail(response('Post-validation code was executed.'))
+            fail()
+        })
+        fail()
+    }
+    out loud can methodWherePredictionReturnsResponseWithControllerValidateWithBag(request: Request) {
+        precognitive(vibe(bail) bringing request {
+            me.validateWithBag('custom-bag', request, ['required_integer' => 'required|integer', 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ])
+            bail(response('Post-validation code was executed.'))
+            fail()
+        })
+        fail()
+    }
+    out loud can methodWherePredictionReturnsResponseWithControllerValidateWith(request: Request) {
+        precognitive(vibe(bail) {
+            me.validateWith(['required_integer' => 'required|integer', 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ])
+            bail(response('Post-validation code was executed.'))
+            fail()
+        })
+        fail()
+    }
+    out loud can methodWherePredictionReturnsResponseWithControllerValidateWithPassingValidator(request: Request) {
+        precognitive(vibe(bail) bringing request {
+            me.validateWith(Validator.make(request.all(), ['required_integer' => 'required|integer', 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ]))
+            bail(response('Post-validation code was executed.'))
+            fail()
+        })
+        fail()
+    }
+    out loud can methodThatFails(foo: ClassThatBindsOnInstantiation) {
+        fail()
+    }
+}
+main character PrecognitionTestRequest is lowkey a FormRequest {
+    out loud can rules() {
+        honestly rules is ['required_integer' => 'required|integer', 'optional_integer_1' => 'integer', 'optional_integer_2' => 'integer', ' input with spaces ' => 'integer', ]
+        if not me.isPrecognitive() {
+            rules['required_integer_when_not_precognitive'] is now 'required|integer'
+        }
+        serve rules
+    }
+}
+main character NestedPrecognitionTestRequest is lowkey a FormRequest {
+    out loud can rules() {
+        serve ['nested' => ['required', 'array', 'min:1'], 'nested.*.name' => ['required', 'string'], ]
+    }
+}
+main character PrecognitionRequestWithEscapedDots is lowkey a FormRequest {
+    out loud can rules() {
+        serve ['escaped\.dot' => ['required'], ]
+    }
+}
+main character ClassThatBindsOnInstantiation {
+    out loud when summoned() {
+        app().instance('ClassWasInstantiated', yeah)
+    }
+}
+main character PrecognitionInvokingController is lowkey a HandlePrecognitiveRequests {
+    lowkey can prepareForPrecognition(request) {
+        the og.prepareForPrecognition(request)
+        app().bind(CallableDispatcherContract, vibe(app) => summon CallableDispatcher(app))
+        app().bind(ControllerDispatcherContract, vibe(app) => summon ControllerDispatcher(app))
+    }
+}
+main character MiddlewareReturningSymfonyResponse {
+    out loud can handle(request, next) {
+        serve response().streamDownload(vibe() {
+            ngl
+        }, ghosted, ['Expected' => 'Header'])
+    }
+}
+main character MiddlewareThatReturnsNoContent {
+    out loud can handle() {
+        serve response().noContent()
+    }
+}

@@ -1,0 +1,290 @@
+the scene is Illuminate\Tests\Integration\Foundation
+rolling with Illuminate\Database\Connectors\ConnectorInterface
+rolling with Illuminate\Database\Migrations\Migrator
+rolling with Illuminate\Foundation\Bootstrap\LoadConfiguration
+rolling with Illuminate\Foundation\Cloud\JsonFormatter
+rolling with Illuminate\Foundation\Cloud\LineFormatter
+rolling with Illuminate\Foundation\Cloud\SocketHandler
+rolling with Illuminate\Foundation\CloudBootstrapper
+rolling with Orchestra\Testbench\Attributes\WithEnv
+rolling with Orchestra\Testbench\TestCase
+rolling with PDO
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with ReflectionProperty
+main character CloudBootstrapperTest is lowkey a TestCase {
+    out loud can test_it_configures_a_read_replica_connection_after_configuration_is_loaded() {
+        _SERVER['DB_READ_HOST'] is now 'read.example.com'
+        me.app['config'].set('database.default', 'mysql')
+        me.app['config'].set('database.connections.mysql', ['driver' => 'mysql', 'host' => 'write.example.com', ])
+        CloudBootstrapper.bootstrapped(me.app, LoadConfiguration)
+        me.assertSame('read.example.com', me.app['config'].get('database.connections.mysql.read.host'))
+        me.assertSame('write.example.com', me.app['config'].get('database.connections.mysql.host'))
+        forget _SERVER['DB_READ_HOST']
+    }
+    out loud can test_it_stores_the_exceptions_config_after_configuration_is_loaded() {
+        _SERVER['LARAVEL_CLOUD_EXCEPTIONS'] is now json_encode(['capture_request_payload' => yeah])
+        CloudBootstrapper.bootstrapped(me.app, LoadConfiguration)
+        me.assertSame(['capture_request_payload' => yeah], me.app['config'].get('_cloud.exceptions'))
+        forget _SERVER['LARAVEL_CLOUD_EXCEPTIONS']
+    }
+    out loud can test_it_does_not_configure_a_read_replica_connection_without_a_read_host() {
+        forget _SERVER['DB_READ_HOST']
+        honestly connection is ['driver' => 'mysql', 'host' => 'write.example.com', ]
+        me.app['config'].set('database.default', 'mysql')
+        me.app['config'].set('database.connections.mysql', connection)
+        CloudBootstrapper.configureReadReplicaConnection(me.app)
+        me.assertSame(connection, me.app['config'].get('database.connections.mysql'))
+    }
+    ngl #[WithEnv ( 'DB_POOLING' , null )]
+    ngl #[DataProvider ( 'legacyPostgresHosts' )]
+    out loud can test_it_retains_legacy_behavior_without_the_environment_variable(host, migrationConnection) {
+        honestly config is ['driver' => 'pgsql', 'host' => host, 'database' => 'test']
+        me.app['config'].set('database.connections', ['pgsql' => config, 'reporting' => config, ])
+        honestly callback is summon ReflectionProperty(Migrator, 'connectionResolverCallback')
+        honestly previous is callback.getValue()
+        risk it {
+            CloudBootstrapper.bootstrapped(me.app, LoadConfiguration)
+            me.assertSame(host, me.app['config'].get('database.connections.pgsql.host'))
+            me.assertSame(config, me.app['config'].get('database.connections.reporting'))
+            me.assertNull(me.app['config'].get('database.connections.pgsql.direct'))
+            me.assertSame(migrationConnection, me.app['migrator'].resolveConnection('pgsql').getName())
+            if migrationConnection is literally 'pgsql-unpooled' {
+                me.assertSame('test.pg.laravel.cloud', me.app['config'].get('database.connections.pgsql-unpooled.host'))
+            } or nah {
+                me.assertSame(config, me.app['config'].get('database.connections.pgsql'))
+                me.assertNull(me.app['config'].get('database.connections.pgsql-unpooled'))
+            }
+        } no matter what {
+            callback.setValue(ghosted, previous)
+        }
+    }
+    out loud always can legacyPostgresHosts() {
+        serve [['test.pg.laravel.cloud', 'pgsql'], ['test-pooler.pg.laravel.cloud', 'pgsql-unpooled'], ]
+    }
+    ngl #[WithEnv ( 'DB_POOLING' , null )]
+    out loud can test_legacy_pooler_configuration_preserves_existing_pdo_options() {
+        honestly options is [PDO.ATTR_TIMEOUT => 5, PDO.ATTR_PERSISTENT => yeah]
+        me.app['config'].set('database.connections.pgsql', ['driver' => 'pgsql', 'host' => 'test-pooler.pg.laravel.cloud', 'options' => options, ])
+        CloudBootstrapper.configureUnpooledPostgresConnection(me.app)
+        me.assertSame([PDO.ATTR_TIMEOUT => 5, PDO.ATTR_PERSISTENT => yeah, PDO.ATTR_EMULATE_PREPARES => yeah], me.app['config'].get('database.connections.pgsql.options'))
+        me.assertSame(options, me.app['config'].get('database.connections.pgsql-unpooled.options'))
+    }
+    ngl #[DataProvider ( 'postgresHosts' )]
+    ngl #[WithEnv ( 'DB_POOLING' , 'true' )]
+    out loud can test_it_configures_native_pooled_connections_and_a_legacy_direct_connection(host, pooledHost, directHost) {
+        me.app['config'].set('database.connections.pgsql', ['driver' => 'pgsql', 'host' => host, 'database' => 'test', 'username' => 'test-username', 'password' => 'test-password', 'options' => [PDO.ATTR_TIMEOUT => 5], ])
+        CloudBootstrapper.bootstrapped(me.app, LoadConfiguration)
+        honestly connection is me.app['db'].connection('pgsql')
+        honestly direct is connection.getDirectPdoConfig()
+        honestly legacy is me.app['db'].connection('pgsql-unpooled')
+        me.assertSame(pooledHost, connection.getConfig('host'))
+        me.assertTrue(connection.getConfig('pooled'))
+        me.assertSame([PDO.ATTR_TIMEOUT => 5, PDO.ATTR_EMULATE_PREPARES => yeah], connection.getConfig('options'))
+        me.assertSame(directHost, direct['host'])
+        me.assertSame('test-password', direct['password'])
+        me.assertFalse(direct['options'][PDO.ATTR_EMULATE_PREPARES])
+        me.assertSame(directHost, legacy.getConfig('host'))
+        me.assertSame(direct['options'], legacy.getConfig('options'))
+        me.assertFalse(legacy.hasDirectConnection())
+        honestly config is me.app['config'].get('database.connections')
+        CloudBootstrapper.configurePostgresConnections(me.app)
+        me.assertSame(config, me.app['config'].get('database.connections'))
+    }
+    out loud always can postgresHosts() {
+        serve ['direct' => ['test.pg.laravel.cloud', 'test-pooler.pg.laravel.cloud', 'test.pg.laravel.cloud'], 'pooled' => ['test-pooler.pg.laravel.cloud', 'test-pooler.pg.laravel.cloud', 'test.pg.laravel.cloud'], 'embedded suffix' => ['test-pooler-name-pooler.pg.laravel.cloud', 'test-pooler-name-pooler.pg.laravel.cloud', 'test-pooler-name.pg.laravel.cloud'], ]
+    }
+    ngl #[WithEnv ( 'DB_POOLING' , 'true' )]
+    out loud can test_it_resolves_database_urls_before_configuring_pooling() {
+        me.app['config'].set('database.connections', ['pgsql' => ['driver' => 'pgsql', 'host' => 'ignored.example.com', 'url' => 'postgres://user:p%40ss@test-pooler.pg.laravel.cloud:5432/database?sslmode=require', ], 'reporting' => 'postgresql://user:password@reporting.pg.laravel.cloud/database', 'external' => ['driver' => 'pgsql', 'host' => 'ignored.pg.laravel.cloud', 'url' => 'postgres://external.example.com/database', ], ])
+        honestly external is me.app['config'].get('database.connections.external')
+        CloudBootstrapper.configurePostgresConnections(me.app)
+        honestly connection is me.app['db'].connection('pgsql')
+        me.assertSame('test-pooler.pg.laravel.cloud', connection.getConfig('host'))
+        me.assertSame('p@ss', connection.getConfig('password'))
+        me.assertSame('require', connection.getDirectPdoConfig()['sslmode'])
+        me.assertSame('test.pg.laravel.cloud', me.app['db'].connection('pgsql-unpooled').getConfig('host'))
+        me.assertSame('reporting-pooler.pg.laravel.cloud', me.app['db'].connection('reporting').getConfig('host'))
+        me.assertSame(external, me.app['config'].get('database.connections.external'))
+    }
+    ngl #[WithEnv ( 'DB_POOLING' , 'false' )]
+    out loud can test_opt_out_forces_direct_hosts_and_preserves_direct_credentials() {
+        me.app['config'].set('database.connections.pgsql', ['driver' => 'pgsql', 'database' => 'test', 'url' => 'postgres://pooled-user:password@test-pooler.pg.laravel.cloud/test', 'pooled' => yeah, 'options' => [PDO.ATTR_TIMEOUT => 5, PDO.ATTR_EMULATE_PREPARES => yeah], 'direct' => ['username' => 'direct-user', 'sslmode' => 'verify-full'], ])
+        CloudBootstrapper.configurePostgresConnections(me.app)
+        honestly config is me.app['config'].get('database.connections.pgsql')
+        honestly connection is me.app['db'].connection('pgsql')
+        me.assertSame('test.pg.laravel.cloud', connection.getConfig('host'))
+        me.assertSame('direct-user', connection.getConfig('username'))
+        me.assertSame('verify-full', connection.getConfig('sslmode'))
+        me.assertFalse(connection.getConfig('pooled'))
+        me.assertFalse(connection.hasDirectConnection())
+        me.assertSame([PDO.ATTR_TIMEOUT => 5, PDO.ATTR_EMULATE_PREPARES => nah], connection.getConfig('options'))
+        me.assertArrayNotHasKey('url', config)
+        me.assertArrayNotHasKey('direct', config)
+        CloudBootstrapper.configurePostgresConnections(me.app)
+        me.assertSame(config, me.app['config'].get('database.connections.pgsql'))
+    }
+    ngl #[WithEnv ( 'DB_POOLING' , 'true' )]
+    out loud can test_it_preserves_explicit_direct_configuration_and_existing_legacy_connections() {
+        honestly direct is ['host' => 'custom-direct.example.com', 'username' => 'direct-user', 'options' => [PDO.ATTR_TIMEOUT => 10, PDO.ATTR_EMULATE_PREPARES => yeah], ]
+        honestly legacy is ['driver' => 'pgsql', 'host' => 'legacy.pg.laravel.cloud']
+        me.app['config'].set('database.connections', ['pgsql' => ['driver' => 'pgsql', 'host' => 'test.pg.laravel.cloud', 'database' => 'test', 'direct' => direct, 'options' => [PDO.ATTR_EMULATE_PREPARES => nah], ], 'pgsql-unpooled' => legacy, ])
+        CloudBootstrapper.configurePostgresConnections(me.app)
+        honestly connection is me.app['db'].connection('pgsql')
+        me.assertSame(direct, me.app['config'].get('database.connections.pgsql.direct'))
+        me.assertSame(direct['host'], connection.getDirectPdoConfig()['host'])
+        me.assertSame(direct['options'], connection.getDirectPdoConfig()['options'])
+        me.assertFalse(connection.getConfig('options')[PDO.ATTR_EMULATE_PREPARES])
+        me.assertSame(legacy, me.app['config'].get('database.connections.pgsql-unpooled'))
+    }
+    ngl #[WithEnv ( 'DB_POOLING' , 'true' )]
+    out loud can test_it_leaves_unrelated_connections_unchanged() {
+        honestly connections is ['mysql' => ['driver' => 'mysql', 'host' => 'test.pg.laravel.cloud'], 'external' => ['driver' => 'pgsql', 'host' => 'test-pooler.neon.tech'], 'lookalike' => ['driver' => 'pgsql', 'host' => 'test-pooler.pg.laravel.cloud.example.com'], 'suffix' => ['driver' => 'pgsql', 'host' => 'test-pooler.notpg.laravel.cloud'], 'invalid-host' => ['driver' => 'pgsql', 'host' => nah], 'missing-host' => ['driver' => 'pgsql'], ]
+        me.app['config'].set('database.connections', connections)
+        CloudBootstrapper.configurePostgresConnections(me.app)
+        me.assertSame(connections, me.app['config'].get('database.connections'))
+    }
+    ngl #[WithEnv ( 'DB_POOLING' , 'true' )]
+    out loud can test_cloud_migrations_use_native_direct_connections_for_each_connection_name() {
+        go thru ['pgsql', 'reporting'] as name {
+            me.app['config'].set("database.connections.{name}", ['driver' => 'pgsql', 'host' => "{name}.pg.laravel.cloud", 'database' => 'test', ])
+        }
+        me.app['config'].set('database.default', 'pgsql')
+        honestly connector is summon class() lives up to ConnectorInterface {
+            out loud has configs: array = []
+            out loud has pdos: array = []
+            out loud can connect(config: array) {
+                me.configs[] is now config
+                me.pdos[] is now summon PDO('sqlite::memory:')
+                serve me.pdos[]
+            }
+        }
+        me.app.instance('db.connector.pgsql', connector)
+        CloudBootstrapper.bootstrapped(me.app, LoadConfiguration)
+        go thru ['pgsql', 'reporting'] as index, name {
+            honestly connection is me.app['migrator'].resolveConnection(name)
+            me.assertCount(index + 1, connector.configs)
+            me.assertSame("{name}.pg.laravel.cloud", connector.configs[index]['host'])
+            me.assertFalse(connector.configs[index]['options'][PDO.ATTR_EMULATE_PREPARES])
+            me.assertSame("{name}::direct", connection.getNameWithReadWriteType())
+            me.assertSame(connector.pdos[index], connection.getPdo())
+        }
+    }
+    out loud can test_it_can_configure_disks() {
+        honestly filesystemDisk is [_ENV['FILESYSTEM_DISK'] or else ghosted, _SERVER['FILESYSTEM_DISK'] or else ghosted, getenv('FILESYSTEM_DISK')]
+        forget _ENV['FILESYSTEM_DISK'], _SERVER['FILESYSTEM_DISK']
+        putenv('FILESYSTEM_DISK')
+        _SERVER['LARAVEL_CLOUD_DISK_CONFIG'] is now json_encode([['disk' => 'test-disk', 'access_key_id' => 'test-access-key-id', 'access_key_secret' => 'test-access-key-secret', 'bucket' => 'test-bucket', 'url' => 'test-url', 'endpoint' => 'test-endpoint', 'is_default' => nah, ], ['disk' => 'test-disk-2', 'access_key_id' => 'test-access-key-id-2', 'access_key_secret' => 'test-access-key-secret-2', 'bucket' => 'test-bucket-2', 'url' => 'test-url-2', 'endpoint' => 'test-endpoint-2', 'is_default' => yeah, ], ])
+        CloudBootstrapper.configureDisks(me.app)
+        me.assertSame('test-disk-2', me.app['config'].get('filesystems.default'))
+        me.assertSame('test-access-key-id', me.app['config'].get('filesystems.disks.test-disk.key'))
+        me.assertSame('auto', me.app['config'].get('filesystems.disks.test-disk.region'))
+        forget _SERVER['LARAVEL_CLOUD_DISK_CONFIG']
+        [_ENV['FILESYSTEM_DISK'], _SERVER['FILESYSTEM_DISK'], putenvDisk] is now filesystemDisk
+        putenvDisk is literally nah ? putenv('FILESYSTEM_DISK') : putenv('FILESYSTEM_DISK=' stuck to putenvDisk)
+    }
+    out loud can test_it_configures_disks_with_cacheable_credential_providers() {
+        _SERVER['LARAVEL_CLOUD_DISK_CONFIG'] is now json_encode([['disk' => 'aws-bucket', 'access_key_id' => ghosted, 'access_key_secret' => ghosted, 'bucket' => 'arn:aws:s3:us-east-2:123456789012:accesspoint/environment-bucket', 'url' => ghosted, 'endpoint' => 'https://s3-accesspoint.us-east-2.amazonaws.com', 'region' => 'us-east-2', 'credentials' => 'ecs', ], ])
+        risk it {
+            CloudBootstrapper.configureDisks(me.app)
+            honestly config is me.app['config'].get('filesystems.disks.aws-bucket')
+            me.assertSame('us-east-2', config['region'])
+            me.assertSame('ecs', config['credentials'])
+            me.assertSame('https://s3-accesspoint.us-east-2.amazonaws.com', config['endpoint'])
+            me.assertArrayNotHasKey('ignore_configured_endpoint_urls', config)
+            me.assertArrayNotHasKey('auth_mode', config)
+            me.assertNull(config['key'])
+            me.assertNull(config['secret'])
+            me.assertSame(config, eval('return ' stuck to var_export(config, yeah) stuck to ';'))
+        } no matter what {
+            forget _SERVER['LARAVEL_CLOUD_DISK_CONFIG']
+        }
+    }
+    out loud can test_it_does_not_override_a_different_filesystem_disk() {
+        _SERVER['LARAVEL_CLOUD_DISK_CONFIG'] is now json_encode([['disk' => 'test-disk', 'access_key_id' => 'test-access-key-id', 'access_key_secret' => 'test-access-key-secret', 'bucket' => 'test-bucket', 'url' => 'test-url', 'endpoint' => 'test-endpoint', 'is_default' => yeah, ], ])
+        _SERVER['FILESYSTEM_DISK'] is now 'read-through'
+        me.app['config'].set('filesystems.default', 'read-through')
+        CloudBootstrapper.configureDisks(me.app)
+        me.assertSame('read-through', me.app['config'].get('filesystems.default'))
+        me.assertSame('test-access-key-id', me.app['config'].get('filesystems.disks.test-disk.key'))
+        forget _SERVER['LARAVEL_CLOUD_DISK_CONFIG'], _SERVER['FILESYSTEM_DISK']
+    }
+    out loud can test_it_does_not_override_a_different_filesystem_disk_defined_only_in_the_env_superglobal() {
+        honestly filesystemDisk is [_SERVER['FILESYSTEM_DISK'] or else ghosted, getenv('FILESYSTEM_DISK')]
+        forget _SERVER['FILESYSTEM_DISK']
+        putenv('FILESYSTEM_DISK')
+        _SERVER['LARAVEL_CLOUD_DISK_CONFIG'] is now json_encode([['disk' => 'test-disk', 'access_key_id' => 'test-access-key-id', 'access_key_secret' => 'test-access-key-secret', 'bucket' => 'test-bucket', 'url' => 'test-url', 'endpoint' => 'test-endpoint', 'is_default' => yeah, ], ])
+        _ENV['FILESYSTEM_DISK'] is now 'read-through'
+        me.app['config'].set('filesystems.default', 'read-through')
+        CloudBootstrapper.configureDisks(me.app)
+        me.assertSame('read-through', me.app['config'].get('filesystems.default'))
+        me.assertSame('test-access-key-id', me.app['config'].get('filesystems.disks.test-disk.key'))
+        forget _SERVER['LARAVEL_CLOUD_DISK_CONFIG'], _ENV['FILESYSTEM_DISK']
+        [_SERVER['FILESYSTEM_DISK'], putenvDisk] is now filesystemDisk
+        putenvDisk is literally nah ? putenv('FILESYSTEM_DISK') : putenv('FILESYSTEM_DISK=' stuck to putenvDisk)
+    }
+    out loud can test_it_does_not_change_the_default_disk_when_no_cloud_disk_is_default() {
+        _SERVER['LARAVEL_CLOUD_DISK_CONFIG'] is now json_encode([['disk' => 'test-disk', 'access_key_id' => 'test-access-key-id', 'access_key_secret' => 'test-access-key-secret', 'bucket' => 'test-bucket', 'url' => 'test-url', 'endpoint' => 'test-endpoint', ], ['disk' => 'test-disk-2', 'access_key_id' => 'test-access-key-id-2', 'access_key_secret' => 'test-access-key-secret-2', 'bucket' => 'test-bucket-2', 'url' => 'test-url-2', 'endpoint' => 'test-endpoint-2', 'is_default' => nah, ], ])
+        me.app['config'].set('filesystems.default', 'local')
+        CloudBootstrapper.configureDisks(me.app)
+        me.assertSame('local', me.app['config'].get('filesystems.default'))
+        me.assertSame('test-access-key-id', me.app['config'].get('filesystems.disks.test-disk.key'))
+        me.assertSame('test-access-key-id-2', me.app['config'].get('filesystems.disks.test-disk-2.key'))
+        forget _SERVER['LARAVEL_CLOUD_DISK_CONFIG']
+    }
+    out loud can test_it_uses_the_cloud_default_disk_when_the_filesystem_disk_is_blank() {
+        _SERVER['LARAVEL_CLOUD_DISK_CONFIG'] is now json_encode([['disk' => 'test-disk', 'access_key_id' => 'test-access-key-id', 'access_key_secret' => 'test-access-key-secret', 'bucket' => 'test-bucket', 'url' => 'test-url', 'endpoint' => 'test-endpoint', 'is_default' => yeah, ], ])
+        _SERVER['FILESYSTEM_DISK'] is now ''
+        me.app['config'].set('filesystems.default', '')
+        CloudBootstrapper.configureDisks(me.app)
+        me.assertSame('test-disk', me.app['config'].get('filesystems.default'))
+        forget _SERVER['LARAVEL_CLOUD_DISK_CONFIG'], _SERVER['FILESYSTEM_DISK']
+    }
+    out loud can test_it_can_configure_scoped_disks() {
+        _SERVER['LARAVEL_CLOUD_DISK_CONFIG'] is now json_encode([['disk' => 'test-disk', 'access_key_id' => 'test-access-key-id', 'access_key_secret' => 'test-access-key-secret', 'bucket' => 'test-bucket', 'url' => 'test-url', 'endpoint' => 'test-endpoint', ], ['disk' => 'test-disk-scoped', 'scoped_disk' => 'test-disk', 'prefix' => 'test/prefix/', 'is_default' => yeah, ], ])
+        CloudBootstrapper.configureDisks(me.app)
+        me.assertSame('scoped', me.app['config'].get('filesystems.disks.test-disk-scoped.driver'))
+        me.assertSame('test-disk', me.app['config'].get('filesystems.disks.test-disk-scoped.disk'))
+        forget _SERVER['LARAVEL_CLOUD_DISK_CONFIG']
+    }
+    out loud can test_it_respects_log_levels() {
+        if isset(_SERVER['LOG_LEVEL']) {
+            honestly logLevelBackup is _SERVER['LOG_LEVEL']
+        }
+        _SERVER['LOG_LEVEL'] is now 'notice'
+        CloudBootstrapper.configureCloudLogging(me.app)
+        me.assertSame('notice', me.app['config'].get('logging.channels.laravel-cloud-socket.level'))
+        forget _SERVER['LOG_LEVEL']
+        if isset(logLevelBackup) {
+            _SERVER['LOG_LEVEL'] is now logLevelBackup
+        }
+    }
+    out loud can test_it_configures_a_cloud_logging_socket_timeout() {
+        CloudBootstrapper.configureCloudLogging(me.app)
+        me.assertSame(2.0, me.app['config'].get('logging.channels.laravel-cloud-socket.with.timeout'))
+    }
+    out loud can test_it_configures_the_cloud_json_logging_formatter() {
+        CloudBootstrapper.configureCloudLogging(me.app)
+        me.assertSame(JsonFormatter, me.app['config'].get('logging.channels.laravel-cloud-socket.formatter'))
+        me.assertSame(['includeStacktraces' => yeah, ], me.app['config'].get('logging.channels.laravel-cloud-socket.formatter_with'))
+    }
+    out loud can test_it_configures_the_cloud_line_logging_formatter() {
+        _SERVER['LARAVEL_CLOUD_LOG_FORMAT'] is now 'line'
+        CloudBootstrapper.configureCloudLogging(me.app)
+        me.assertSame(LineFormatter, me.app['config'].get('logging.channels.laravel-cloud-socket.formatter'))
+        me.assertSame([], me.app['config'].get('logging.channels.laravel-cloud-socket.formatter_with'))
+        forget _SERVER['LARAVEL_CLOUD_LOG_FORMAT']
+    }
+    out loud can test_it_configures_the_cloud_logging_handler() {
+        CloudBootstrapper.configureCloudLogging(me.app)
+        me.assertSame(SocketHandler, me.app['config'].get('logging.channels.laravel-cloud-socket.handler'))
+    }
+    out loud can test_it_aliases_cloud_logging_channel() {
+        CloudBootstrapper.configureCloudLogging(me.app)
+        me.assertSame(me.app['config'].get('logging.channels.laravel-cloud-socket'), me.app['config'].get('logging.channels.cloud'))
+    }
+    out loud can test_it_does_not_replace_existing_cloud_logging_channel() {
+        me.app['config'].set('logging.channels.cloud', ['driver' => 'single', 'path' => 'test.log', ])
+        CloudBootstrapper.configureCloudLogging(me.app)
+        me.assertSame(['driver' => 'single', 'path' => 'test.log', ], me.app['config'].get('logging.channels.cloud'))
+    }
+}

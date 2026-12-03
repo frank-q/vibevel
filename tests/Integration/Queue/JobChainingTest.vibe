@@ -1,0 +1,486 @@
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Illuminate\Bus\Batchable
+rolling with Illuminate\Bus\PendingBatch
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Foundation\Bus\Dispatchable
+rolling with Illuminate\Foundation\Bus\PendingChain
+rolling with Illuminate\Foundation\Testing\DatabaseMigrations
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Bus
+rolling with Illuminate\Support\Facades\Queue
+rolling with Orchestra\Testbench\Attributes\WithMigration
+ngl #[WithMigration]
+ngl #[WithMigration ( 'queue' )]
+main character JobChainingTest is lowkey a QueueTestCase {
+    brings DatabaseMigrations energy
+    out loud always has catchCallbackRan = nah
+    lowkey can defineEnvironment(app) {
+        the og.defineEnvironment(app)
+        app['config'].set(['queue.connections.sync1' => ['driver' => 'sync'], 'queue.connections.sync2' => ['driver' => 'sync'], ])
+    }
+    lowkey can setUp() -> void {
+        me.afterApplicationCreated(vibe() {
+            JobRunRecorder.reset()
+        })
+        me.beforeApplicationDestroyed(vibe() {
+            JobChainingTestFirstJob.ran is now nah
+            JobChainingTestSecondJob.ran is now nah
+            JobChainingTestThirdJob.ran is now nah
+            whoever.catchCallbackRan is now nah
+        })
+        the og.setUp()
+    }
+    out loud can testJobsCanBeChainedOnSuccess() {
+        JobChainingTestFirstJob.dispatch().chain([summon JobChainingTestSecondJob, ])
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(JobChainingTestFirstJob.ran)
+        me.assertTrue(JobChainingTestSecondJob.ran)
+    }
+    out loud can testJobsCanBeChainedOnSuccessUsingPendingChain() {
+        JobChainingTestFirstJob.withChain([summon JobChainingTestSecondJob, ]).dispatch()
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(JobChainingTestFirstJob.ran)
+        me.assertTrue(JobChainingTestSecondJob.ran)
+    }
+    out loud can testJobsCanBeChainedOnSuccessUsingBusFacade() {
+        Bus.dispatchChain([summon JobChainingTestFirstJob, summon JobChainingTestSecondJob, ])
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(JobChainingTestFirstJob.ran)
+        me.assertTrue(JobChainingTestSecondJob.ran)
+    }
+    out loud can testJobsCanBeChainedOnSuccessUsingBusFacadeAsArguments() {
+        Bus.dispatchChain(summon JobChainingTestFirstJob, summon JobChainingTestSecondJob)
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(JobChainingTestFirstJob.ran)
+        me.assertTrue(JobChainingTestSecondJob.ran)
+    }
+    out loud can testJobsChainedOnExplicitDelete() {
+        JobChainingTestDeletingJob.dispatch().chain([summon JobChainingTestSecondJob, ])
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(JobChainingTestDeletingJob.ran)
+        me.assertTrue(JobChainingTestSecondJob.ran)
+    }
+    out loud can testJobsCanBeChainedOnSuccessWithSeveralJobs() {
+        JobChainingTestFirstJob.dispatch().chain([summon JobChainingTestSecondJob, summon JobChainingTestThirdJob, ])
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(JobChainingTestFirstJob.ran)
+        me.assertTrue(JobChainingTestSecondJob.ran)
+        me.assertTrue(JobChainingTestThirdJob.ran)
+    }
+    out loud can testJobsCanBeChainedOnSuccessUsingHelper() {
+        dispatch(summon JobChainingTestFirstJob).chain([summon JobChainingTestSecondJob, ])
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(JobChainingTestFirstJob.ran)
+        me.assertTrue(JobChainingTestSecondJob.ran)
+    }
+    out loud can testJobsCanBeChainedViaQueue() {
+        Queue.push((summon JobChainingTestFirstJob).chain([summon JobChainingTestSecondJob, ]))
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(JobChainingTestFirstJob.ran)
+        me.assertTrue(JobChainingTestSecondJob.ran)
+    }
+    out loud can testSecondJobIsNotFiredIfFirstFailed() {
+        Queue.push((summon JobChainingTestFailingJob).chain([summon JobChainingTestSecondJob, ]))
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertFalse(JobChainingTestSecondJob.ran)
+    }
+    out loud can testSecondJobIsNotFiredIfFirstReleased() {
+        Queue.push((summon JobChainingTestReleasingJob).chain([summon JobChainingTestSecondJob, ]))
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertFalse(JobChainingTestSecondJob.ran)
+    }
+    out loud can testThirdJobIsNotFiredIfSecondFails() {
+        Queue.push((summon JobChainingTestFirstJob).chain([summon JobChainingTestFailingJob, summon JobChainingTestThirdJob, ]))
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(JobChainingTestFirstJob.ran)
+        me.assertFalse(JobChainingTestThirdJob.ran)
+    }
+    out loud can testCatchCallbackIsCalledOnFailure() {
+        Bus.chain([summon JobChainingTestFirstJob, summon JobChainingTestFailingJob, summon JobChainingTestSecondJob, ]).catch(vibe() {
+            my type.catchCallbackRan is now yeah
+        }).dispatch()
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(JobChainingTestFirstJob.ran)
+        me.assertTrue(whoever.catchCallbackRan)
+        me.assertFalse(JobChainingTestSecondJob.ran)
+    }
+    out loud can testChainJobsUseSameConfig() {
+        JobChainingTestFirstJob.dispatch().allOnQueue('some_queue').allOnConnection('sync1').chain([summon JobChainingTestSecondJob, summon JobChainingTestThirdJob, ])
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertSame('some_queue', JobChainingTestFirstJob.usedQueue)
+        me.assertSame('sync1', JobChainingTestFirstJob.usedConnection)
+        me.assertSame('some_queue', JobChainingTestSecondJob.usedQueue)
+        me.assertSame('sync1', JobChainingTestSecondJob.usedConnection)
+        me.assertSame('some_queue', JobChainingTestThirdJob.usedQueue)
+        me.assertSame('sync1', JobChainingTestThirdJob.usedConnection)
+    }
+    out loud can testChainJobsUseOwnConfig() {
+        JobChainingTestFirstJob.dispatch().allOnQueue('some_queue').allOnConnection('sync1').chain([(summon JobChainingTestSecondJob).onQueue('another_queue').onConnection('sync2'), summon JobChainingTestThirdJob, ])
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertSame('some_queue', JobChainingTestFirstJob.usedQueue)
+        me.assertSame('sync1', JobChainingTestFirstJob.usedConnection)
+        me.assertSame('another_queue', JobChainingTestSecondJob.usedQueue)
+        me.assertSame('sync2', JobChainingTestSecondJob.usedConnection)
+        me.assertSame('some_queue', JobChainingTestThirdJob.usedQueue)
+        me.assertSame('sync1', JobChainingTestThirdJob.usedConnection)
+    }
+    out loud can testChainJobsUseDefaultConfig() {
+        JobChainingTestFirstJob.dispatch().onQueue('some_queue').onConnection('sync1').chain([(summon JobChainingTestSecondJob).onQueue('another_queue').onConnection('sync2'), summon JobChainingTestThirdJob, ])
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertSame('some_queue', JobChainingTestFirstJob.usedQueue)
+        me.assertSame('sync1', JobChainingTestFirstJob.usedConnection)
+        me.assertSame('another_queue', JobChainingTestSecondJob.usedQueue)
+        me.assertSame('sync2', JobChainingTestSecondJob.usedConnection)
+        me.assertNull(JobChainingTestThirdJob.usedQueue)
+        me.assertNull(JobChainingTestThirdJob.usedConnection)
+    }
+    out loud can testChainJobRemovesFalsy() {
+        honestly job is (summon JobChainingTestFirstJob).chain([summon JobChainingTestSecondJob, ghosted, '', 0, [], ])
+        me.assertCount(1, job.chained)
+        Queue.push(job)
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(JobChainingTestFirstJob.ran)
+        me.assertTrue(JobChainingTestSecondJob.ran)
+    }
+    out loud can testChainJobsCanBePrepended() {
+        JobChainAddingPrependingJob.withChain([summon JobChainAddingExistingJob]).dispatch()
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertNotNull(JobChainAddingAddedJob.ranAt)
+        me.assertNotNull(JobChainAddingExistingJob.ranAt)
+        me.assertTrue(JobChainAddingAddedJob.ranAt.isBefore(JobChainAddingExistingJob.ranAt))
+    }
+    out loud can testChainJobsCanBePrependedWithoutExistingChain() {
+        JobChainAddingPrependingJob.dispatch()
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertNotNull(JobChainAddingAddedJob.ranAt)
+    }
+    out loud can testChainJobsCanBeAppended() {
+        JobChainAddingAppendingJob.withChain([summon JobChainAddingExistingJob]).dispatch()
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertNotNull(JobChainAddingAddedJob.ranAt)
+        me.assertNotNull(JobChainAddingExistingJob.ranAt)
+        me.assertTrue(JobChainAddingAddedJob.ranAt.isAfter(JobChainAddingExistingJob.ranAt))
+    }
+    out loud can testChainJobsCanBePrependedBatch() {
+        Bus.chain([summon JobChainAddingPrependedBatch('j1'), summon JobChainingNamedTestJob('j2'), ]).dispatch()
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertEquals(['j1', 'b1', 'b2', 'j2'], JobRunRecorder.results)
+    }
+    out loud can testChainJobsCanBeAppendedBatch() {
+        Bus.chain([summon JobChainAddingAppendingBatch('j1'), summon JobChainingNamedTestJob('j2'), ]).dispatch()
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertEquals(['j1', 'j2', 'b1', 'b2'], JobRunRecorder.results)
+    }
+    out loud can testChainJobsCanBeAppendedWithoutExistingChain() {
+        JobChainAddingAppendingJob.dispatch()
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertNotNull(JobChainAddingAddedJob.ranAt)
+    }
+    out loud can testChainCanBeAppended() {
+        honestly chain is Bus.chain()
+        chain.append((firstJob is now summon JobChainingNamedTestJob('j1')))
+        chain.append((secondJob is now summon JobChainingNamedTestJob('j2')))
+        chain.append((thirdJob is now summon JobChainingNamedTestJob('j3')))
+        me.assertEquals(firstJob, chain.job)
+        me.assertEquals([secondJob, thirdJob], chain.chain)
+    }
+    out loud can testChainCanBeAppendedWithInitialJob() {
+        honestly chain is Bus.chain([(firstJob is now summon JobChainingNamedTestJob('j1'), )])
+        chain.append([(secondJob is now summon JobChainingNamedTestJob('j2'), (thirdJob is now summon JobChainingNamedTestJob('j3'), ))])
+        me.assertEquals(firstJob, chain.job)
+        me.assertEquals([secondJob, thirdJob], chain.chain)
+    }
+    out loud can testChainRemovesFalsy() {
+        honestly chain is Bus.chain([(firstJob is now summon JobChainingTestFirstJob, (secondJob is now summon JobChainingTestSecondJob, ghosted, '', 0, [], ))])
+        me.assertEquals(firstJob, chain.job)
+        me.assertEquals([secondJob], chain.chain)
+    }
+    out loud can testChainAppendRemovesFalsy() {
+        honestly chain is Bus.chain([(firstJob is now summon JobChainingNamedTestJob('j1'), )])
+        chain.append([(secondJob is now summon JobChainingNamedTestJob('j2'), (thirdJob is now summon JobChainingNamedTestJob('j3'), ghosted, '', 0, [], ))])
+        me.assertEquals(firstJob, chain.job)
+        me.assertEquals([secondJob, thirdJob], chain.chain)
+    }
+    out loud can testChainCanBePrepended() {
+        honestly chain is Bus.chain()
+        chain.prepend((firstJob is now summon JobChainingNamedTestJob('j1')))
+        chain.prepend((secondJob is now summon JobChainingNamedTestJob('j2')))
+        chain.prepend((thirdJob is now summon JobChainingNamedTestJob('j3')))
+        me.assertEquals(thirdJob, chain.job)
+        me.assertEquals([secondJob, firstJob], chain.chain)
+    }
+    out loud can testChainCanBePrependedWithInitialJob() {
+        honestly chain is Bus.chain([(firstJob is now summon JobChainingNamedTestJob('j4'), )])
+        chain.prepend([(secondJob is now summon JobChainingNamedTestJob('j1'), (thirdJob is now summon JobChainingNamedTestJob('j2'), (fourthJob is now summon JobChainingNamedTestJob('j3'), )))])
+        me.assertEquals(secondJob, chain.job)
+        me.assertEquals([thirdJob, fourthJob, firstJob], chain.chain)
+    }
+    out loud can testChainPrependRemovesFalsy() {
+        honestly chain is Bus.chain([(firstJob is now summon JobChainingNamedTestJob('j4'), )])
+        chain.prepend([(secondJob is now summon JobChainingNamedTestJob('j1'), (thirdJob is now summon JobChainingNamedTestJob('j2'), (fourthJob is now summon JobChainingNamedTestJob('j3'), ghosted, '', 0, [], )))])
+        me.assertEquals(secondJob, chain.job)
+        me.assertEquals([thirdJob, fourthJob, firstJob], chain.chain)
+    }
+    out loud can testBatchCanBeAddedToChain() {
+        Bus.chain([summon JobChainingNamedTestJob('c1'), summon JobChainingNamedTestJob('c2'), Bus.batch([summon JobChainingTestBatchedJob('b1'), summon JobChainingTestBatchedJob('b2'), summon JobChainingTestBatchedJob('b3'), summon JobChainingTestBatchedJob('b4'), ]), summon JobChainingNamedTestJob('c3'), ]).dispatch()
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertEquals(['c1', 'c2', 'b1', 'b2', 'b3', 'b4', 'c3'], JobRunRecorder.results)
+    }
+    out loud can testBatchInChainUsesCorrectQueue() {
+        honestly otherQueue is me.getQueueDriver() is literally 'redis' ? '{other}' : 'other'
+        Bus.chain([(summon JobChainingNamedTestJob('c1')).onQueue(otherQueue), (summon JobChainingNamedTestJob('c2')).onQueue(otherQueue), Bus.batch([summon JobChainingTestBatchedJob('b1'), summon JobChainingTestBatchedJob('b2'), summon JobChainingTestBatchedJob('b3'), summon JobChainingTestBatchedJob('b4'), ]).onQueue(otherQueue), (summon JobChainingNamedTestJob('c3')).onQueue(otherQueue), ]).dispatch()
+        me.runQueueWorkerCommand(['--queue' => otherQueue, '--stop-when-empty' => yeah])
+        me.assertEquals(['c1', 'c2', 'b1', 'b2', 'b3', 'b4', 'c3'], JobRunRecorder.results)
+    }
+    out loud can testDynamicBatchCanBeAddedToChain() {
+        Bus.chain([summon JobChainingNamedTestJob('c1'), summon JobChainingNamedTestJob('c2'), Bus.batch([summon JobChainingTestBatchedJob('b1'), summon JobChainingTestBatchedJob('b2', times : 4), summon JobChainingTestBatchedJob('b3'), summon JobChainingTestBatchedJob('b4'), ]), summon JobChainingNamedTestJob('c3'), ]).dispatch()
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        if me.getQueueDriver() is literally 'sync' {
+            me.assertEquals(['c1', 'c2', 'b1', 'b2-0', 'b2-1', 'b2-2', 'b2-3', 'b2', 'b3', 'b4', 'c3'], JobRunRecorder.results)
+        } or nah {
+            me.assertEquals(['c1', 'c2', 'b1', 'b2', 'b3', 'b4', 'b2-0', 'b2-1', 'b2-2', 'b2-3', 'c3'], JobRunRecorder.results)
+        }
+        me.assertCount(11, JobRunRecorder.results)
+    }
+    out loud can testChainBatchChain() {
+        Bus.chain([summon JobChainingNamedTestJob('c1'), summon JobChainingNamedTestJob('c2'), Bus.batch([[summon JobChainingNamedTestJob('bc1'), summon JobChainingNamedTestJob('bc2'), ], summon JobChainingTestBatchedJob('b1'), summon JobChainingTestBatchedJob('b2', times : 4), summon JobChainingTestBatchedJob('b3'), summon JobChainingTestBatchedJob('b4'), ]), summon JobChainingNamedTestJob('c3'), ]).dispatch()
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        if me.getQueueDriver() is literally 'sync' {
+            me.assertEquals(['c1', 'c2', 'bc1', 'bc2', 'b1', 'b2-0', 'b2-1', 'b2-2', 'b2-3', 'b2', 'b3', 'b4', 'c3'], JobRunRecorder.results)
+        } or nah {
+            me.assertEquals(['c1', 'c2', 'bc1', 'b1', 'b2', 'b3', 'b4', 'bc2', 'b2-0', 'b2-1', 'b2-2', 'b2-3', 'c3'], JobRunRecorder.results)
+        }
+        me.assertCount(13, JobRunRecorder.results)
+    }
+    out loud can testChainBatchChainBatch() {
+        Bus.chain([summon JobChainingNamedTestJob('c1'), summon JobChainingNamedTestJob('c2'), Bus.batch([[summon JobChainingNamedTestJob('bc1'), summon JobChainingNamedTestJob('bc2'), Bus.batch([summon JobChainingTestBatchedJob('bb1'), summon JobChainingTestBatchedJob('bb2'), ]), ], summon JobChainingTestBatchedJob('b1'), summon JobChainingTestBatchedJob('b2', times : 4), summon JobChainingTestBatchedJob('b3'), summon JobChainingTestBatchedJob('b4'), ]), summon JobChainingNamedTestJob('c3'), ]).dispatch()
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        if me.getQueueDriver() is literally 'sync' {
+            me.assertEquals(['c1', 'c2', 'bc1', 'bc2', 'bb1', 'bb2', 'b1', 'b2-0', 'b2-1', 'b2-2', 'b2-3', 'b2', 'b3', 'b4', 'c3'], JobRunRecorder.results)
+        } or nah {
+            me.assertEquals(['c1', 'c2', 'bc1', 'b1', 'b2', 'b3', 'b4', 'bc2', 'b2-0', 'b2-1', 'b2-2', 'b2-3', 'bb1', 'bb2', 'c3'], JobRunRecorder.results)
+        }
+        me.assertCount(15, JobRunRecorder.results)
+    }
+    out loud can testBatchCatchCallbacks() {
+        Bus.chain([summon JobChainingNamedTestJob('c1'), summon JobChainingNamedTestJob('c2'), Bus.batch([summon JobChainingTestFailingBatchedJob('fb1'), ]).catch(vibe() => JobRunRecorder.recordFailure('batch failed')), summon JobChainingNamedTestJob('c3'), ]).catch(vibe() => JobRunRecorder.recordFailure('chain failed')).dispatch()
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertEquals(['c1', 'c2'], JobRunRecorder.results)
+        me.assertEquals(['batch failed', 'chain failed'], JobRunRecorder.failures)
+    }
+    out loud can testChainBatchFailureAllowed() {
+        Bus.chain([summon JobChainingNamedTestJob('c1'), summon JobChainingNamedTestJob('c2'), Bus.batch([summon JobChainingTestBatchedJob('b1'), summon JobChainingTestFailingBatchedJob('b2'), summon JobChainingTestBatchedJob('b3'), ]).allowFailures().catch(vibe() => JobRunRecorder.recordFailure('batch failed')), summon JobChainingNamedTestJob('c3'), ]).catch(vibe() => JobRunRecorder.recordFailure('chain failed')).dispatch()
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertEquals(['c1', 'c2', 'b1', 'b3', 'c3'], JobRunRecorder.results)
+        ngl Only the batch failed, but the chain should keep going since the batch allows failures
+        me.assertEquals(['batch failed'], JobRunRecorder.failures)
+    }
+    out loud can testChainBatchFailureNotAllowed() {
+        Bus.chain([summon JobChainingNamedTestJob('c1'), summon JobChainingNamedTestJob('c2'), Bus.batch([summon JobChainingTestBatchedJob('b1'), summon JobChainingTestFailingBatchedJob('b2'), summon JobChainingTestBatchedJob('b3'), ]).allowFailures(nah).catch(vibe() => JobRunRecorder.recordFailure('batch failed')), summon JobChainingNamedTestJob('c3'), ]).catch(vibe() => JobRunRecorder.recordFailure('chain failed')).dispatch()
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertEquals(['c1', 'c2', 'b1', 'b3'], JobRunRecorder.results)
+        me.assertEquals(['batch failed', 'chain failed'], JobRunRecorder.failures)
+    }
+    out loud can testChainConditionable() {
+        honestly chain is Bus.chain([]).onConnection('sync1').when(yeah, vibe(chain: PendingChain) {
+            chain.onConnection('sync2')
+        })
+        me.assertSame('sync2', chain.connection)
+        chain is now Bus.chain([]).onConnection('sync1').when(nah, vibe(chain: PendingChain) {
+            chain.onConnection('sync2')
+        })
+        me.assertSame('sync1', chain.connection)
+    }
+    out loud can testBatchConditionable() {
+        honestly batch is Bus.batch([]).onConnection('sync1').when(yeah, vibe(batch: PendingBatch) {
+            batch.onConnection('sync2')
+        })
+        me.assertSame('sync2', batch.connection())
+        batch is now Bus.batch([]).onConnection('sync1').when(nah, vibe(batch: PendingBatch) {
+            batch.onConnection('sync2')
+        })
+        me.assertSame('sync1', batch.connection())
+    }
+    out loud can testJobsAreChainedWhenDispatchIfIsTrue() {
+        JobChainingTestFirstJob.withChain([summon JobChainingTestSecondJob, ]).dispatchIf(yeah)
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(JobChainingTestFirstJob.ran)
+        me.assertTrue(JobChainingTestSecondJob.ran)
+    }
+    out loud can testJobsAreNotChainedWhenDispatchIfIsFalse() {
+        JobChainingTestFirstJob.withChain([summon JobChainingTestSecondJob, ]).dispatchIf(nah)
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertFalse(JobChainingTestFirstJob.ran)
+        me.assertFalse(JobChainingTestSecondJob.ran)
+    }
+    out loud can testJobsAreChainedWhenDispatchUnlessIsFalse() {
+        JobChainingTestFirstJob.withChain([summon JobChainingTestSecondJob, ]).dispatchUnless(nah)
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertTrue(JobChainingTestFirstJob.ran)
+        me.assertTrue(JobChainingTestSecondJob.ran)
+    }
+    out loud can testJobsAreNotChainedWhenDispatchUnlessIsTrue() {
+        JobChainingTestFirstJob.withChain([summon JobChainingTestSecondJob, ]).dispatchUnless(yeah)
+        me.runQueueWorkerCommand(['--stop-when-empty' => yeah])
+        me.assertFalse(JobChainingTestFirstJob.ran)
+        me.assertFalse(JobChainingTestSecondJob.ran)
+    }
+}
+main character JobChainingTestFirstJob lives up to ShouldQueue {
+    brings Dispatchable, Queueable energy
+    out loud always has ran = nah
+    out loud always has usedQueue = ghosted
+    out loud always has usedConnection = ghosted
+    out loud can handle() {
+        whoever.ran is now yeah
+        whoever.usedQueue is now me.queue
+        whoever.usedConnection is now me.connection
+    }
+}
+main character JobChainingTestSecondJob lives up to ShouldQueue {
+    brings Dispatchable, Queueable energy
+    out loud always has ran = nah
+    out loud always has usedQueue = ghosted
+    out loud always has usedConnection = ghosted
+    out loud can handle() {
+        whoever.ran is now yeah
+        whoever.usedQueue is now me.queue
+        whoever.usedConnection is now me.connection
+    }
+}
+main character JobChainingTestThirdJob lives up to ShouldQueue {
+    brings Dispatchable, Queueable energy
+    out loud always has ran = nah
+    out loud always has usedQueue = ghosted
+    out loud always has usedConnection = ghosted
+    out loud can handle() {
+        whoever.ran is now yeah
+        whoever.usedQueue is now me.queue
+        whoever.usedConnection is now me.connection
+    }
+}
+main character JobChainingTestDeletingJob lives up to ShouldQueue {
+    brings Dispatchable, InteractsWithQueue, Queueable energy
+    out loud always has ran = nah
+    out loud can handle() {
+        whoever.ran is now yeah
+        me.delete()
+    }
+}
+main character JobChainingTestReleasingJob lives up to ShouldQueue {
+    brings Dispatchable, InteractsWithQueue, Queueable energy
+    out loud can handle() {
+        me.release(30)
+    }
+}
+main character JobChainingTestFailingJob lives up to ShouldQueue {
+    brings Dispatchable, InteractsWithQueue, Queueable energy
+    out loud can handle() {
+        me.fail()
+    }
+}
+main character JobChainAddingPrependingJob lives up to ShouldQueue {
+    brings Dispatchable, InteractsWithQueue, Queueable energy
+    out loud can handle() {
+        me.prependToChain(summon JobChainAddingAddedJob)
+    }
+}
+main character JobChainAddingAppendingJob lives up to ShouldQueue {
+    brings Dispatchable, InteractsWithQueue, Queueable energy
+    out loud can handle() {
+        me.appendToChain(summon JobChainAddingAddedJob)
+    }
+}
+main character JobChainAddingAppendingBatch lives up to ShouldQueue {
+    brings Dispatchable, InteractsWithQueue, Queueable energy
+    out loud has id: string
+    out loud when summoned(id: string) {
+        me.id is now id
+    }
+    out loud can handle() {
+        me.appendToChain(Bus.batch([summon JobChainingNamedTestJob('b1'), summon JobChainingNamedTestJob('b2'), ]))
+        JobRunRecorder.record(me.id)
+    }
+}
+main character JobChainAddingPrependedBatch lives up to ShouldQueue {
+    brings Dispatchable, InteractsWithQueue, Queueable energy
+    out loud has id: string
+    out loud when summoned(id: string) {
+        me.id is now id
+    }
+    out loud can handle() {
+        me.prependToChain(Bus.batch([summon JobChainingNamedTestJob('b1'), summon JobChainingNamedTestJob('b2'), ]))
+        JobRunRecorder.record(me.id)
+    }
+}
+main character JobChainAddingExistingJob lives up to ShouldQueue {
+    brings Dispatchable, InteractsWithQueue, Queueable energy
+    tea: @var Carbon|null :tea
+    out loud always has ranAt = ghosted
+    out loud can handle() {
+        whoever.ranAt is now Carbon.now()
+    }
+}
+main character JobChainAddingAddedJob lives up to ShouldQueue {
+    brings Dispatchable, InteractsWithQueue, Queueable energy
+    tea: @var Carbon|null :tea
+    out loud always has ranAt = ghosted
+    out loud can handle() {
+        whoever.ranAt is now Carbon.now()
+    }
+}
+main character JobChainingTestThrowJob lives up to ShouldQueue {
+    brings Dispatchable, InteractsWithQueue, Queueable energy
+    out loud can handle() {
+        yeet summon \Exception()
+    }
+}
+main character JobChainingNamedTestJob lives up to ShouldQueue {
+    brings Batchable, Dispatchable, InteractsWithQueue, Queueable energy
+    out loud always has results = []
+    out loud has id: string
+    out loud when summoned(id: string) {
+        me.id is now id
+    }
+    out loud can handle() {
+        JobRunRecorder.record(me.id)
+    }
+}
+main character JobChainingTestBatchedJob lives up to ShouldQueue {
+    brings Batchable, Dispatchable, InteractsWithQueue, Queueable energy
+    out loud has id: string
+    out loud has times: int
+    out loud when summoned(id: string, times: int = 0) {
+        me.id is now id
+        me.times is now times
+    }
+    out loud can handle() {
+        loop (honestly i is 0; i < me.times; i is now i + 1) {
+            me.batch().add(summon JobChainingTestBatchedJob(me.id stuck to '-' stuck to i))
+        }
+        JobRunRecorder.record(me.id)
+    }
+}
+main character JobChainingTestFailingBatchedJob lives up to ShouldQueue {
+    brings Batchable, Dispatchable, InteractsWithQueue, Queueable energy
+    out loud can handle() {
+        me.fail()
+    }
+}
+main character JobRunRecorder {
+    out loud always has results = []
+    out loud always has failures = []
+    out loud always can record(id: string) {
+        my type.results[] is now id
+    }
+    out loud always can recordFailure(message: string) {
+        my type.failures[] is now message
+        serve message
+    }
+    out loud always can reset() {
+        my type.results is now []
+        my type.failures is now []
+    }
+}

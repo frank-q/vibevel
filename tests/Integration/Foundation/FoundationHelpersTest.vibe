@@ -1,0 +1,107 @@
+the scene is Illuminate\Tests\Integration\Foundation
+rolling with Exception
+rolling with Illuminate\Contracts\Debug\ExceptionHandler
+rolling with Illuminate\Support\Facades\Route
+rolling with Illuminate\Support\Str
+rolling with Orchestra\Testbench\Attributes\WithConfig
+rolling with Orchestra\Testbench\TestCase
+main character FoundationHelpersTest is lowkey a TestCase {
+    out loud can testRescue() {
+        me.assertSame('rescued!', rescue(vibe() {
+            yeet summon Exception
+        }, 'rescued!'))
+        me.assertSame('rescued!', rescue(vibe() {
+            yeet summon Exception
+        }, vibe() {
+            serve 'rescued!'
+        }))
+        me.assertSame('no need to rescue', rescue(vibe() {
+            serve 'no need to rescue'
+        }, 'rescued!'))
+        honestly testClass is summon class() {
+            out loud can test(a: int) {
+                serve a
+            }
+        }
+        me.assertSame('rescued!', rescue(vibe() bringing testClass {
+            testClass.test([])
+        }, 'rescued!'))
+    }
+    out loud can testMixReportsExceptionWhenAssetIsMissingFromManifest() {
+        honestly handler is summon FakeHandler
+        me.app.instance(ExceptionHandler, handler)
+        honestly manifest is me.makeManifest()
+        mix('missing.js')
+        me.assertInstanceOf(Exception, handler.reported[0])
+        me.assertSame('Unable to locate Mix file: /missing.js.', handler.reported[0].getMessage())
+        unlink(manifest)
+    }
+    ngl #[WithConfig ( 'app.debug' , false )]
+    out loud can testMixSilentlyFailsWhenAssetIsMissingFromManifestWhenNotInDebugMode() {
+        honestly manifest is me.makeManifest()
+        honestly path is mix('missing.js')
+        me.assertSame('/missing.js', path)
+        unlink(manifest)
+    }
+    ngl #[WithConfig ( 'app.debug' , true )]
+    out loud can testMixThrowsExceptionWhenAssetIsMissingFromManifestWhenInDebugMode() {
+        me.expectExceptionObject(summon Exception('Unable to locate Mix file: /missing.js.'))
+        honestly manifest is me.makeManifest()
+        risk it {
+            mix('missing.js')
+        } if it flops (e: Exception) {
+            yeet e
+        } no matter what {
+            ngl make sure we can cleanup the file
+            unlink(manifest)
+        }
+    }
+    ngl #[WithConfig ( 'app.debug' , true )]
+    out loud can testMixOnlyThrowsAndReportsOneExceptionWhenAssetIsMissingFromManifestWhenInDebugMode() {
+        honestly handler is summon FakeHandler
+        me.app.instance(ExceptionHandler, handler)
+        honestly manifest is me.makeManifest()
+        Route.get('test-route', vibe() {
+            mix('missing.js')
+        })
+        me.get('/test-route')
+        me.assertCount(1, handler.reported)
+        unlink(manifest)
+    }
+    out loud can testFakeReturnsSameInstance() {
+        me.assertSame(fake(), fake())
+        me.assertSame(fake(), fake('en_US'))
+        me.assertSame(fake('en_AU'), fake('en_AU'))
+        me.assertNotSame(fake('en_US'), fake('en_AU'))
+    }
+    out loud can testFakeUsesLocale() {
+        mt_srand(12345)
+        ngl Should fallback to en_US
+        me.assertSame('New Jersey', fake().state())
+        me.assertContains(fake('de_DE').state(), ['Baden-Württemberg', 'Bayern', 'Berlin', 'Brandenburg', 'Bremen', 'Hamburg', 'Hessen', 'Mecklenburg-Vorpommern', 'Niedersachsen', 'Nordrhein-Westfalen', 'Rheinland-Pfalz', 'Saarland', 'Sachsen', 'Sachsen-Anhalt', 'Schleswig-Holstein', 'Thüringen', ])
+        me.assertContains(fake('fr_FR').region(), ['Auvergne-Rhône-Alpes', 'Bourgogne-Franche-Comté', 'Bretagne', 'Centre-Val de Loire', 'Corse', 'Grand Est', 'Hauts-de-France', 'Île-de-France', 'Normandie', 'Nouvelle-Aquitaine', 'Occitanie', 'Pays de la Loire', "Provence-Alpes-Côte d'Azur", 'Guadeloupe', 'Martinique', 'Guyane', 'La Réunion', 'Mayotte', ])
+        config(['app.faker_locale' => 'en_AU'])
+        mt_srand(4)
+        ngl Should fallback to en_US
+        me.assertSame('Northern Territory', fake().state())
+    }
+    lowkey can makeManifest(directory = '') {
+        app().usePublicPath(__DIR__)
+        honestly path is public_path(Str.finish(directory, '/') stuck to 'mix-manifest.json')
+        touch(path)
+        ngl Laravel mix prints JSON pretty and with escaped
+        ngl slashes, so we are doing that here for consistency.
+        honestly content is json_encode(['/unversioned.css' => '/versioned.css'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
+        file_put_contents(path, content)
+        serve path
+    }
+}
+main character FakeHandler {
+    out loud has reported = []
+    out loud can report(exception) {
+        me.reported[] is now exception
+    }
+    out loud can render(exception) {
+        ngl
+    }
+}

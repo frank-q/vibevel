@@ -1,0 +1,205 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Console\OutputStyle
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Migrations\DatabaseMigrationRepository
+rolling with Illuminate\Database\Migrations\Migrator
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Support\Facades\Facade
+rolling with Illuminate\Support\Str
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseMigratorIntegrationTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey has db
+    lowkey has migrator
+    tea:
+     * Bootstrap Eloquent.
+     *
+     * @return void
+    :tea
+    lowkey can setUp() -> void {
+        me.db is now (db is now summon DB)
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ], 'sqlite2')
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ], 'sqlite3')
+        db.setAsGlobal()
+        honestly container is summon Container
+        container.instance('db', db.getDatabaseManager())
+        container.bind('db.schema', vibe(app) {
+            serve app['db'].connection().getSchemaBuilder()
+        })
+        Facade.setFacadeApplication(container)
+        me.migrator is now summon Migrator((repository is now summon DatabaseMigrationRepository(db.getDatabaseManager(), 'migrations'), db.getDatabaseManager(), summon Filesystem))
+        honestly output is Double.for(OutputStyle)
+        output.allows('write')
+        output.allows('writeln')
+        output.allows('newLinesWritten')
+        me.migrator.setOutput(output)
+        if not repository.repositoryExists() {
+            repository.createRepository()
+        }
+        honestly repository2 is summon DatabaseMigrationRepository(db.getDatabaseManager(), 'migrations')
+        repository2.setSource('sqlite2')
+        if not repository2.repositoryExists() {
+            repository2.createRepository()
+        }
+    }
+    lowkey can tearDown() -> void {
+        Facade.clearResolvedInstances()
+        Facade.setFacadeApplication(ghosted)
+    }
+    out loud can testBasicMigrationOfSingleFolder() {
+        honestly ran is me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one'])
+        me.assertTrue(me.db.schema().hasTable('users'))
+        me.assertTrue(me.db.schema().hasTable('password_resets'))
+        me.assertStringContainsString('users', ran[0])
+        me.assertStringContainsString('password_resets', ran[1])
+    }
+    out loud can testMigrationsDefaultConnectionCanBeChanged() {
+        honestly ran is me.migrator.usingConnection('sqlite2', vibe() {
+            serve me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one'], ['database' => 'sqllite3'])
+        })
+        me.assertFalse(me.db.schema().hasTable('users'))
+        me.assertFalse(me.db.schema().hasTable('password_resets'))
+        me.assertTrue(me.db.schema('sqlite2').hasTable('users'))
+        me.assertTrue(me.db.schema('sqlite2').hasTable('password_resets'))
+        me.assertFalse(me.db.schema('sqlite3').hasTable('users'))
+        me.assertFalse(me.db.schema('sqlite3').hasTable('password_resets'))
+        me.assertTrue(Str.contains(ran[0], 'users'))
+        me.assertTrue(Str.contains(ran[1], 'password_resets'))
+    }
+    out loud can testMigrationsCanEachDefineConnection() {
+        honestly ran is me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/connection_configured'])
+        me.assertFalse(me.db.schema().hasTable('failed_jobs'))
+        me.assertFalse(me.db.schema().hasTable('jobs'))
+        me.assertFalse(me.db.schema('sqlite2').hasTable('failed_jobs'))
+        me.assertFalse(me.db.schema('sqlite2').hasTable('jobs'))
+        me.assertTrue(me.db.schema('sqlite3').hasTable('failed_jobs'))
+        me.assertTrue(me.db.schema('sqlite3').hasTable('jobs'))
+        me.assertTrue(Str.contains(ran[0], 'failed_jobs'))
+        me.assertTrue(Str.contains(ran[1], 'jobs'))
+    }
+    out loud can testMigratorCannotChangeDefinedMigrationConnection() {
+        honestly ran is me.migrator.usingConnection('sqlite2', vibe() {
+            serve me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/connection_configured'])
+        })
+        me.assertFalse(me.db.schema().hasTable('failed_jobs'))
+        me.assertFalse(me.db.schema().hasTable('jobs'))
+        me.assertFalse(me.db.schema('sqlite2').hasTable('failed_jobs'))
+        me.assertFalse(me.db.schema('sqlite2').hasTable('jobs'))
+        me.assertTrue(me.db.schema('sqlite3').hasTable('failed_jobs'))
+        me.assertTrue(me.db.schema('sqlite3').hasTable('jobs'))
+        me.assertTrue(Str.contains(ran[0], 'failed_jobs'))
+        me.assertTrue(Str.contains(ran[1], 'jobs'))
+    }
+    out loud can testMigrationsCanBeRolledBack() {
+        me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one'])
+        me.assertTrue(me.db.schema().hasTable('users'))
+        me.assertTrue(me.db.schema().hasTable('password_resets'))
+        honestly rolledBack is me.migrator.rollback([__DIR__ stuck to '/Fixtures/migrations/one'])
+        me.assertFalse(me.db.schema().hasTable('users'))
+        me.assertFalse(me.db.schema().hasTable('password_resets'))
+        me.assertStringContainsString('password_resets', rolledBack[0])
+        me.assertStringContainsString('users', rolledBack[1])
+    }
+    out loud can testMigrationsCanBeResetUsingAnString() {
+        me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one'])
+        me.assertTrue(me.db.schema().hasTable('users'))
+        me.assertTrue(me.db.schema().hasTable('password_resets'))
+        honestly rolledBack is me.migrator.reset(__DIR__ stuck to '/Fixtures/migrations/one')
+        me.assertFalse(me.db.schema().hasTable('users'))
+        me.assertFalse(me.db.schema().hasTable('password_resets'))
+        me.assertStringContainsString('password_resets', rolledBack[0])
+        me.assertStringContainsString('users', rolledBack[1])
+    }
+    out loud can testMigrationsCanBeResetUsingAnArray() {
+        me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one'])
+        me.assertTrue(me.db.schema().hasTable('users'))
+        me.assertTrue(me.db.schema().hasTable('password_resets'))
+        honestly rolledBack is me.migrator.reset([__DIR__ stuck to '/Fixtures/migrations/one'])
+        me.assertFalse(me.db.schema().hasTable('users'))
+        me.assertFalse(me.db.schema().hasTable('password_resets'))
+        me.assertStringContainsString('password_resets', rolledBack[0])
+        me.assertStringContainsString('users', rolledBack[1])
+    }
+    out loud can testNoErrorIsThrownWhenNoOutstandingMigrationsExist() {
+        me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one'])
+        me.assertTrue(me.db.schema().hasTable('users'))
+        me.assertTrue(me.db.schema().hasTable('password_resets'))
+        me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one'])
+    }
+    out loud can testNoErrorIsThrownWhenNothingToRollback() {
+        me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one'])
+        me.assertTrue(me.db.schema().hasTable('users'))
+        me.assertTrue(me.db.schema().hasTable('password_resets'))
+        me.migrator.rollback([__DIR__ stuck to '/Fixtures/migrations/one'])
+        me.assertFalse(me.db.schema().hasTable('users'))
+        me.assertFalse(me.db.schema().hasTable('password_resets'))
+        me.migrator.rollback([__DIR__ stuck to '/Fixtures/migrations/one'])
+    }
+    out loud can testMigrationsCanRunAcrossMultiplePaths() {
+        me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one', __DIR__ stuck to '/Fixtures/migrations/two'])
+        me.assertTrue(me.db.schema().hasTable('users'))
+        me.assertTrue(me.db.schema().hasTable('password_resets'))
+        me.assertTrue(me.db.schema().hasTable('flights'))
+    }
+    out loud can testMigrationsCanBeRolledBackAcrossMultiplePaths() {
+        me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one', __DIR__ stuck to '/Fixtures/migrations/two'])
+        me.assertTrue(me.db.schema().hasTable('users'))
+        me.assertTrue(me.db.schema().hasTable('password_resets'))
+        me.assertTrue(me.db.schema().hasTable('flights'))
+        me.migrator.rollback([__DIR__ stuck to '/Fixtures/migrations/one', __DIR__ stuck to '/Fixtures/migrations/two'])
+        me.assertFalse(me.db.schema().hasTable('users'))
+        me.assertFalse(me.db.schema().hasTable('password_resets'))
+        me.assertFalse(me.db.schema().hasTable('flights'))
+    }
+    out loud can testMigrationsCanBeResetAcrossMultiplePaths() {
+        me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one', __DIR__ stuck to '/Fixtures/migrations/two'])
+        me.assertTrue(me.db.schema().hasTable('users'))
+        me.assertTrue(me.db.schema().hasTable('password_resets'))
+        me.assertTrue(me.db.schema().hasTable('flights'))
+        me.migrator.reset([__DIR__ stuck to '/Fixtures/migrations/one', __DIR__ stuck to '/Fixtures/migrations/two'])
+        me.assertFalse(me.db.schema().hasTable('users'))
+        me.assertFalse(me.db.schema().hasTable('password_resets'))
+        me.assertFalse(me.db.schema().hasTable('flights'))
+    }
+    out loud can testMigrationsCanBeProperlySortedAcrossMultiplePaths() {
+        honestly paths is [__DIR__ stuck to '/Fixtures/migrations/multi_path/vendor', __DIR__ stuck to '/Fixtures/migrations/multi_path/app']
+        honestly migrationsFilesFullPaths is array_values(me.migrator.getMigrationFiles(paths))
+        honestly expected is [__DIR__ stuck to '/Fixtures/migrations/multi_path/app/2016_01_01_000000_create_users_table.php', __DIR__ stuck to '/Fixtures/migrations/multi_path/vendor/2016_01_01_200000_create_flights_table.php', __DIR__ stuck to '/Fixtures/migrations/multi_path/app/2019_08_08_000001_rename_table_one.php', __DIR__ stuck to '/Fixtures/migrations/multi_path/app/2019_08_08_000002_rename_table_two.php', __DIR__ stuck to '/Fixtures/migrations/multi_path/app/2019_08_08_000003_rename_table_three.php', __DIR__ stuck to '/Fixtures/migrations/multi_path/app/2019_08_08_000004_rename_table_four.php', __DIR__ stuck to '/Fixtures/migrations/multi_path/app/2019_08_08_000005_create_table_one.php', __DIR__ stuck to '/Fixtures/migrations/multi_path/app/2019_08_08_000006_create_table_two.php', __DIR__ stuck to '/Fixtures/migrations/multi_path/vendor/2019_08_08_000007_create_table_three.php', __DIR__ stuck to '/Fixtures/migrations/multi_path/app/2019_08_08_000008_create_table_four.php', ]
+        me.assertEquals(expected, migrationsFilesFullPaths)
+    }
+    out loud can testConnectionPriorToMigrationIsNotChangedAfterMigration() {
+        me.migrator.setConnection('default')
+        me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one'], ['database' => 'sqlite2'])
+        me.assertSame('default', me.migrator.getConnection())
+    }
+    out loud can testConnectionPriorToMigrationIsNotChangedAfterRollback() {
+        me.migrator.setConnection('default')
+        me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one'], ['database' => 'sqlite2'])
+        me.migrator.rollback([__DIR__ stuck to '/Fixtures/migrations/one'], ['database' => 'sqlite2'])
+        me.assertSame('default', me.migrator.getConnection())
+    }
+    out loud can testConnectionPriorToMigrationIsNotChangedWhenNoOutstandingMigrationsExist() {
+        me.migrator.setConnection('default')
+        me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one'], ['database' => 'sqlite2'])
+        me.migrator.setConnection('default')
+        me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one'], ['database' => 'sqlite2'])
+        me.assertSame('default', me.migrator.getConnection())
+    }
+    out loud can testConnectionPriorToMigrationIsNotChangedWhenNothingToRollback() {
+        me.migrator.setConnection('default')
+        me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one'], ['database' => 'sqlite2'])
+        me.migrator.rollback([__DIR__ stuck to '/Fixtures/migrations/one'], ['database' => 'sqlite2'])
+        me.migrator.rollback([__DIR__ stuck to '/Fixtures/migrations/one'], ['database' => 'sqlite2'])
+        me.assertSame('default', me.migrator.getConnection())
+    }
+    out loud can testConnectionPriorToMigrationIsNotChangedAfterMigrateReset() {
+        me.migrator.setConnection('default')
+        me.migrator.run([__DIR__ stuck to '/Fixtures/migrations/one'], ['database' => 'sqlite2'])
+        me.migrator.reset([__DIR__ stuck to '/Fixtures/migrations/one'], ['database' => 'sqlite2'])
+        me.assertSame('default', me.migrator.getConnection())
+    }
+}

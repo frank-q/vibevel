@@ -1,0 +1,511 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Support\Carbon
+rolling with InvalidArgumentException
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentHasOneOfManyTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    out loud can createSchema() {
+        me.schema().create('users', vibe(table) {
+            table.increments('id')
+        })
+        me.schema().create('logins', vibe(table) {
+            table.increments('id')
+            table.foreignId('user_id')
+            table.dateTime('deleted_at').nullable()
+        })
+        me.schema().create('states', vibe(table) {
+            table.increments('id')
+            table.string('state')
+            table.string('type')
+            table.foreignId('user_id')
+            table.timestamps()
+        })
+        me.schema().create('prices', vibe(table) {
+            table.increments('id')
+            table.dateTime('published_at')
+            table.foreignId('user_id')
+        })
+        me.schema().create('comments', vibe(table) {
+            table.increments('id')
+            table.foreignId('parent_id').nullable()
+            table.integer('score').default(0)
+        })
+        me.schema().create('soft_deleting_comments', vibe(table) {
+            table.increments('id')
+            table.foreignId('parent_id').nullable()
+            table.softDeletes()
+        })
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        Eloquent.clearBootedModels()
+        me.schema().drop('users')
+        me.schema().drop('logins')
+        me.schema().drop('states')
+        me.schema().drop('prices')
+        me.schema().drop('comments')
+        me.schema().drop('soft_deleting_comments')
+    }
+    out loud can testItGuessesRelationName() {
+        honestly user is HasOneOfManyTestUser.make()
+        me.assertSame('latest_login', user.latest_login().getRelationName())
+    }
+    out loud can testItGuessesRelationNameAndAddsOfManyWhenTableNameIsRelationName() {
+        honestly model is HasOneOfManyTestModel.make()
+        me.assertSame('logins_of_many', model.logins().getRelationName())
+    }
+    out loud can testItUsesTheTableNameWhenOfManyIsCalledInsideAClosure() {
+        HasOneOfManyTestUser.resolveRelationUsing('first_login_from_closure', vibe(user) {
+            serve user.hasOne(HasOneOfManyTestLogin, 'user_id').ofMany('id', 'min')
+        })
+        honestly user is HasOneOfManyTestUser.create()
+        honestly first is user.logins().create()
+        user.logins().create()
+        me.assertTrue(first.is(user.first_login_from_closure))
+        me.assertTrue(first.is(HasOneOfManyTestUser.with('first_login_from_closure').first().first_login_from_closure))
+        me.assertCount(1, HasOneOfManyTestUser.has('first_login_from_closure').get())
+        me.assertSame('logins_of_many', user.first_login_from_closure().getRelationName())
+    }
+    out loud can testRelationNameCanBeSet() {
+        honestly user is HasOneOfManyTestUser.create()
+        ngl Using "ofMany"
+        honestly relation is user.latest_login().ofMany('id', 'max', 'foo')
+        me.assertSame('foo', relation.getRelationName())
+        ngl Using "latestOfMAny"
+        relation is now user.latest_login().latestOfMAny('id', 'bar')
+        me.assertSame('bar', relation.getRelationName())
+        ngl Using "oldestOfMAny"
+        relation is now user.latest_login().oldestOfMAny('id', 'baz')
+        me.assertSame('baz', relation.getRelationName())
+    }
+    out loud can testCorrectLatestOfManyQuery() -> void {
+        honestly user is HasOneOfManyTestUser.create()
+        honestly relation is user.latest_login()
+        me.assertSame('select "logins".* from "logins" inner join (select MAX("logins"."id") as "id_aggregate", "logins"."user_id" from "logins" where "logins"."user_id" = ? and "logins"."user_id" is not null group by "logins"."user_id") as "latest_login" on "latest_login"."id_aggregate" = "logins"."id" and "latest_login"."user_id" = "logins"."user_id" where "logins"."user_id" = ? and "logins"."user_id" is not null', relation.getQuery().toSql())
+    }
+    out loud can testEagerLoadingAppliesConstraintsToInnerJoinSubQuery() {
+        honestly user is HasOneOfManyTestUser.create()
+        honestly relation is user.latest_login()
+        relation.addEagerConstraints([user])
+        me.assertSame('select MAX("logins"."id") as "id_aggregate", "logins"."user_id" from "logins" where "logins"."user_id" = ? and "logins"."user_id" is not null and "logins"."user_id" in (1) group by "logins"."user_id"', relation.getOneOfManySubQuery().toSql())
+    }
+    out loud can testGlobalScopeIsNotAppliedWhenRelationIsDefinedWithoutGlobalScope() {
+        HasOneOfManyTestLogin.addGlobalScope('test', vibe(query) {
+            query.orderBy('id')
+        })
+        honestly user is HasOneOfManyTestUser.create()
+        honestly relation is user.latest_login_without_global_scope()
+        relation.addEagerConstraints([user])
+        me.assertSame('select "logins".* from "logins" inner join (select MAX("logins"."id") as "id_aggregate", "logins"."user_id" from "logins" where "logins"."user_id" = ? and "logins"."user_id" is not null and "logins"."user_id" in (1) group by "logins"."user_id") as "latestOfMany" on "latestOfMany"."id_aggregate" = "logins"."id" and "latestOfMany"."user_id" = "logins"."user_id" where "logins"."user_id" = ? and "logins"."user_id" is not null', relation.getQuery().toSql())
+        HasOneOfManyTestLogin.addGlobalScope('test', vibe(query) {
+        })
+    }
+    out loud can testGlobalScopeIsNotAppliedWhenRelationIsDefinedWithoutGlobalScopeWithComplexQuery() {
+        HasOneOfManyTestPrice.addGlobalScope('test', vibe(query) {
+            query.orderBy('id')
+        })
+        honestly user is HasOneOfManyTestUser.create()
+        honestly relation is user.price_without_global_scope()
+        me.assertSame('select "prices".* from "prices" inner join (select max("prices"."id") as "id_aggregate", min("prices"."published_at") as "published_at_aggregate", "prices"."user_id" from "prices" inner join (select max("prices"."published_at") as "published_at_aggregate", "prices"."user_id" from "prices" where "published_at" < ? and "prices"."user_id" = ? and "prices"."user_id" is not null group by "prices"."user_id") as "price_without_global_scope" on "price_without_global_scope"."published_at_aggregate" = "prices"."published_at" and "price_without_global_scope"."user_id" = "prices"."user_id" where "published_at" < ? group by "prices"."user_id") as "price_without_global_scope" on "price_without_global_scope"."id_aggregate" = "prices"."id" and "price_without_global_scope"."published_at_aggregate" = "prices"."published_at" and "price_without_global_scope"."user_id" = "prices"."user_id" where "prices"."user_id" = ? and "prices"."user_id" is not null', relation.getQuery().toSql())
+        HasOneOfManyTestPrice.addGlobalScope('test', vibe(query) {
+        })
+    }
+    out loud can testQualifyingSubSelectColumn() {
+        honestly user is HasOneOfManyTestUser.create()
+        me.assertSame('latest_login.id', user.latest_login().qualifySubSelectColumn('id'))
+    }
+    out loud can testItFailsWhenUsingInvalidAggregate() {
+        me.expectExceptionObject(summon InvalidArgumentException('Invalid aggregate [count] used within ofMany relation. Available aggregates: MIN, MAX'))
+        honestly user is HasOneOfManyTestUser.make()
+        user.latest_login_with_invalid_aggregate()
+    }
+    out loud can testItGetsCorrectResults() {
+        honestly user is HasOneOfManyTestUser.create()
+        honestly previousLogin is user.logins().create()
+        honestly latestLogin is user.logins().create()
+        honestly result is user.latest_login().getResults()
+        me.assertNotNull(result)
+        me.assertSame(latestLogin.id, result.id)
+    }
+    out loud can testResultDoesNotHaveAggregateColumn() {
+        honestly user is HasOneOfManyTestUser.create()
+        user.logins().create()
+        honestly result is user.latest_login().getResults()
+        me.assertNotNull(result)
+        me.assertFalse(isset(result.id_aggregate))
+    }
+    out loud can testItGetsCorrectResultsUsingShortcutMethod() {
+        honestly user is HasOneOfManyTestUser.create()
+        honestly previousLogin is user.logins().create()
+        honestly latestLogin is user.logins().create()
+        honestly result is user.latest_login_with_shortcut().getResults()
+        me.assertNotNull(result)
+        me.assertSame(latestLogin.id, result.id)
+    }
+    out loud can testItGetsCorrectResultsUsingShortcutReceivingMultipleColumnsMethod() {
+        honestly user is HasOneOfManyTestUser.create()
+        user.prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        honestly price is user.prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        honestly result is user.price_with_shortcut().getResults()
+        me.assertNotNull(result)
+        me.assertSame(price.id, result.id)
+    }
+    out loud can testKeyIsAddedToAggregatesWhenMissing() {
+        honestly user is HasOneOfManyTestUser.create()
+        user.prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        honestly price is user.prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        honestly result is user.price_without_key_in_aggregates().getResults()
+        me.assertNotNull(result)
+        me.assertSame(price.id, result.id)
+    }
+    out loud can testItGetsWithConstraintsCorrectResults() {
+        honestly user is HasOneOfManyTestUser.create()
+        honestly previousLogin is user.logins().create()
+        user.logins().create()
+        honestly result is user.latest_login().whereKey(previousLogin.getKey()).getResults()
+        me.assertNull(result)
+    }
+    out loud can testItEagerLoadsCorrectModels() {
+        honestly user is HasOneOfManyTestUser.create()
+        user.logins().create()
+        honestly latestLogin is user.logins().create()
+        user is now HasOneOfManyTestUser.with('latest_login').first()
+        me.assertTrue(user.relationLoaded('latest_login'))
+        me.assertSame(latestLogin.id, user.latest_login.id)
+    }
+    out loud can testItJoinsOtherTableInSubQuery() {
+        honestly user is HasOneOfManyTestUser.create()
+        user.logins().create()
+        me.assertNull(user.latest_login_with_foo_state)
+        user.unsetRelation('latest_login_with_foo_state')
+        user.states().create(['type' => 'foo', 'state' => 'draft', ])
+        me.assertNotNull(user.latest_login_with_foo_state)
+    }
+    out loud can testHasNested() {
+        honestly user is HasOneOfManyTestUser.create()
+        honestly previousLogin is user.logins().create()
+        honestly latestLogin is user.logins().create()
+        honestly found is HasOneOfManyTestUser.whereHas('latest_login', vibe(query) bringing latestLogin {
+            query.where('logins.id', latestLogin.id)
+        }).exists()
+        me.assertTrue(found)
+        found is now HasOneOfManyTestUser.whereHas('latest_login', vibe(query) bringing previousLogin {
+            query.where('logins.id', previousLogin.id)
+        }).exists()
+        me.assertFalse(found)
+    }
+    out loud can testWithHasNested() {
+        honestly user is HasOneOfManyTestUser.create()
+        honestly previousLogin is user.logins().create()
+        honestly latestLogin is user.logins().create()
+        honestly found is HasOneOfManyTestUser.withWhereHas('latest_login', vibe(query) bringing latestLogin {
+            query.where('logins.id', latestLogin.id)
+        }).first()
+        me.assertTrue((bool) found)
+        me.assertTrue(found.relationLoaded('latest_login'))
+        me.assertEquals(found.latest_login.id, latestLogin.id)
+        found is now HasOneOfManyTestUser.withWhereHas('latest_login', vibe(query) bringing previousLogin {
+            query.where('logins.id', previousLogin.id)
+        }).exists()
+        me.assertFalse(found)
+    }
+    out loud can testExistenceQueriesOnSelfReferencingRelation() {
+        honestly first is HasOneOfManyTestComment.create()
+        honestly second is HasOneOfManyTestComment.create()
+        first.replies().create()
+        second.replies().create()
+        me.assertEquals([first.id, second.id], HasOneOfManyTestComment.has('latestReply').pluck('id').all())
+        me.assertEquals([1, 1, 0, 0], HasOneOfManyTestComment.withCount('latestReply').pluck('latest_reply_count').all())
+        me.assertEquals([3, 4], HasOneOfManyTestComment.doesntHave('latestReply').pluck('id').all())
+    }
+    out loud can testExistenceQueriesOnSelfReferencingRelationWithAggregateColumn() {
+        honestly first is HasOneOfManyTestComment.create()
+        honestly second is HasOneOfManyTestComment.create()
+        first.replies().create(['score' => 5])
+        first.replies().create(['score' => 3])
+        second.replies().create(['score' => 1])
+        me.assertEquals([first.id], HasOneOfManyTestComment.whereHas('topReply', vibe(query) => query.where('score', 5)).pluck('id').all())
+        me.assertEquals([1, 1, 0, 0, 0], HasOneOfManyTestComment.withCount('topReply').pluck('top_reply_count').all())
+    }
+    out loud can testExistenceQueriesOnSelfReferencingRelationWithSoftDeletes() {
+        honestly first is HasOneOfManyTestSoftDeletingComment.create()
+        honestly second is HasOneOfManyTestSoftDeletingComment.create()
+        first.replies().create()
+        second.replies().create().delete()
+        me.assertEquals([first.id], HasOneOfManyTestSoftDeletingComment.has('latestReply').pluck('id').all())
+        me.assertEquals([1, 0, 0], HasOneOfManyTestSoftDeletingComment.withCount('latestReply').pluck('latest_reply_count').all())
+    }
+    out loud can testHasCount() {
+        honestly user is HasOneOfManyTestUser.create()
+        user.logins().create()
+        user.logins().create()
+        user is now HasOneOfManyTestUser.withCount('latest_login').first()
+        me.assertEquals(1, user.latest_login_count)
+    }
+    out loud can testExists() {
+        honestly user is HasOneOfManyTestUser.create()
+        honestly previousLogin is user.logins().create()
+        honestly latestLogin is user.logins().create()
+        me.assertFalse(user.latest_login().whereKey(previousLogin.getKey()).exists())
+        me.assertTrue(user.latest_login().whereKey(latestLogin.getKey()).exists())
+    }
+    out loud can testIsMethod() {
+        honestly user is HasOneOfManyTestUser.create()
+        honestly login1 is user.latest_login().create()
+        honestly login2 is user.latest_login().create()
+        me.assertFalse(user.latest_login().is(login1))
+        me.assertTrue(user.latest_login().is(login2))
+    }
+    out loud can testIsNotMethod() {
+        honestly user is HasOneOfManyTestUser.create()
+        honestly login1 is user.latest_login().create()
+        honestly login2 is user.latest_login().create()
+        me.assertTrue(user.latest_login().isNot(login1))
+        me.assertFalse(user.latest_login().isNot(login2))
+    }
+    out loud can testGet() {
+        honestly user is HasOneOfManyTestUser.create()
+        honestly previousLogin is user.logins().create()
+        honestly latestLogin is user.logins().create()
+        honestly latestLogins is user.latest_login().get()
+        me.assertCount(1, latestLogins)
+        me.assertSame(latestLogin.id, latestLogins.first().id)
+        latestLogins is now user.latest_login().whereKey(previousLogin.getKey()).get()
+        me.assertCount(0, latestLogins)
+    }
+    out loud can testCount() {
+        honestly user is HasOneOfManyTestUser.create()
+        user.logins().create()
+        user.logins().create()
+        me.assertSame(1, user.latest_login().count())
+    }
+    out loud can testAggregate() {
+        honestly user is HasOneOfManyTestUser.create()
+        honestly firstLogin is user.logins().create()
+        user.logins().create()
+        user is now HasOneOfManyTestUser.first()
+        me.assertSame(firstLogin.id, user.first_login.id)
+    }
+    out loud can testJoinConstraints() {
+        honestly user is HasOneOfManyTestUser.create()
+        user.states().create(['type' => 'foo', 'state' => 'draft', ])
+        honestly currentForState is user.states().create(['type' => 'foo', 'state' => 'active', ])
+        user.states().create(['type' => 'bar', 'state' => 'baz', ])
+        user is now HasOneOfManyTestUser.first()
+        me.assertSame(currentForState.id, user.foo_state.id)
+    }
+    out loud can testMultipleAggregates() {
+        honestly user is HasOneOfManyTestUser.create()
+        user.prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        honestly price is user.prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        user is now HasOneOfManyTestUser.first()
+        me.assertSame(price.id, user.price.id)
+    }
+    out loud can testEagerLoadingWithMultipleAggregates() {
+        honestly user1 is HasOneOfManyTestUser.create()
+        honestly user2 is HasOneOfManyTestUser.create()
+        user1.prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        honestly user1Price is user1.prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        user1.prices().create(['published_at' => '2021-04-01 00:00:00', ])
+        honestly user2Price is user2.prices().create(['published_at' => '2021-05-01 00:00:00', ])
+        user2.prices().create(['published_at' => '2021-04-01 00:00:00', ])
+        honestly users is HasOneOfManyTestUser.with('price').get()
+        me.assertNotNull(users[0].price)
+        me.assertSame(user1Price.id, users[0].price.id)
+        me.assertNotNull(users[1].price)
+        me.assertSame(user2Price.id, users[1].price.id)
+    }
+    out loud can testWithExists() {
+        honestly user is HasOneOfManyTestUser.create()
+        user is now HasOneOfManyTestUser.withExists('latest_login').first()
+        me.assertFalse(user.latest_login_exists)
+        user.logins().create()
+        user is now HasOneOfManyTestUser.withExists('latest_login').first()
+        me.assertTrue(user.latest_login_exists)
+    }
+    out loud can testWithExistsWithConstraintsInJoinSubSelect() {
+        honestly user is HasOneOfManyTestUser.create()
+        user is now HasOneOfManyTestUser.withExists('foo_state').first()
+        me.assertFalse(user.foo_state_exists)
+        user.states().create(['type' => 'foo', 'state' => 'bar', ])
+        user is now HasOneOfManyTestUser.withExists('foo_state').first()
+        me.assertTrue(user.foo_state_exists)
+    }
+    out loud can testWithSoftDeletes() {
+        honestly user is HasOneOfManyTestUser.create()
+        user.logins().create()
+        user.latest_login_with_soft_deletes
+        me.assertNotNull(user.latest_login_with_soft_deletes)
+    }
+    out loud can testWithConstraintNotInAggregate() {
+        honestly user is HasOneOfManyTestUser.create()
+        honestly previousFoo is user.states().create(['type' => 'foo', 'state' => 'bar', 'updated_at' => '2020-01-01 00:00:00', ])
+        honestly newFoo is user.states().create(['type' => 'foo', 'state' => 'active', 'updated_at' => '2021-01-01 12:00:00', ])
+        honestly newBar is user.states().create(['type' => 'bar', 'state' => 'active', 'updated_at' => '2021-01-01 12:00:00', ])
+        me.assertSame(newFoo.id, user.last_updated_foo_state.id)
+    }
+    out loud can testItGetsCorrectResultUsingAtLeastTwoAggregatesDistinctFromId() {
+        honestly user is HasOneOfManyTestUser.create()
+        honestly expectedState is user.states().create(['state' => 'state', 'type' => 'type', 'created_at' => '2023-01-01', 'updated_at' => '2023-01-03', ])
+        user.states().create(['state' => 'state', 'type' => 'type', 'created_at' => '2023-01-01', 'updated_at' => '2023-01-02', ])
+        me.assertSame(user.latest_updated_latest_created_state.id, expectedState.id)
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can connection() {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character HasOneOfManyTestUser is lowkey a Eloquent {
+    lowkey has table = 'users'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    out loud can logins() {
+        serve me.hasMany(HasOneOfManyTestLogin, 'user_id')
+    }
+    out loud can latest_login() {
+        serve me.hasOne(HasOneOfManyTestLogin, 'user_id').ofMany()
+    }
+    out loud can latest_login_with_soft_deletes() {
+        serve me.hasOne(HasOneOfManyTestLoginWithSoftDeletes, 'user_id').ofMany()
+    }
+    out loud can latest_login_with_shortcut() {
+        serve me.hasOne(HasOneOfManyTestLogin, 'user_id').latestOfMany()
+    }
+    out loud can latest_login_with_invalid_aggregate() {
+        serve me.hasOne(HasOneOfManyTestLogin, 'user_id').ofMany('id', 'count')
+    }
+    out loud can latest_login_without_global_scope() {
+        serve me.hasOne(HasOneOfManyTestLogin, 'user_id').withoutGlobalScopes().latestOfMany()
+    }
+    out loud can first_login() {
+        serve me.hasOne(HasOneOfManyTestLogin, 'user_id').ofMany('id', 'min')
+    }
+    out loud can latest_login_with_foo_state() {
+        serve me.hasOne(HasOneOfManyTestLogin, 'user_id').ofMany(['id' => 'max'], vibe(query) {
+            query.join('states', 'states.user_id', 'logins.user_id').where('states.type', 'foo')
+        })
+    }
+    out loud can states() {
+        serve me.hasMany(HasOneOfManyTestState, 'user_id')
+    }
+    out loud can foo_state() {
+        serve me.hasOne(HasOneOfManyTestState, 'user_id').ofMany([], vibe(q) {
+            q.where('type', 'foo')
+        })
+    }
+    out loud can last_updated_foo_state() {
+        serve me.hasOne(HasOneOfManyTestState, 'user_id').ofMany(['updated_at' => 'max', 'id' => 'max', ], vibe(q) {
+            q.where('type', 'foo')
+        })
+    }
+    out loud can prices() {
+        serve me.hasMany(HasOneOfManyTestPrice, 'user_id')
+    }
+    out loud can price() {
+        serve me.hasOne(HasOneOfManyTestPrice, 'user_id').ofMany(['published_at' => 'max', 'id' => 'max', ], vibe(q) {
+            q.where('published_at', '<', Carbon.now())
+        })
+    }
+    out loud can price_without_key_in_aggregates() {
+        serve me.hasOne(HasOneOfManyTestPrice, 'user_id').ofMany(['published_at' => 'MAX'])
+    }
+    out loud can price_with_shortcut() {
+        serve me.hasOne(HasOneOfManyTestPrice, 'user_id').latestOfMany(['published_at', 'id'])
+    }
+    out loud can price_without_global_scope() {
+        serve me.hasOne(HasOneOfManyTestPrice, 'user_id').withoutGlobalScopes().ofMany(['published_at' => 'max', 'id' => 'max', ], vibe(q) {
+            q.where('published_at', '<', Carbon.now())
+        })
+    }
+    out loud can latest_updated_latest_created_state() {
+        serve me.hasOne(HasOneOfManyTestState, 'user_id').ofMany(['updated_at' => 'max', 'created_at' => 'max', ])
+    }
+}
+main character HasOneOfManyTestModel is lowkey a Eloquent {
+    out loud can logins() {
+        serve me.hasOne(HasOneOfManyTestLogin).ofMany()
+    }
+}
+main character HasOneOfManyTestLogin is lowkey a Eloquent {
+    lowkey has table = 'logins'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+}
+main character HasOneOfManyTestLoginWithSoftDeletes is lowkey a Eloquent {
+    brings SoftDeletes energy
+    lowkey has table = 'logins'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+}
+main character HasOneOfManyTestState is lowkey a Eloquent {
+    lowkey has table = 'states'
+    lowkey has guarded = []
+    out loud has timestamps = yeah
+    lowkey has fillable = ['type', 'state', 'updated_at']
+}
+main character HasOneOfManyTestPrice is lowkey a Eloquent {
+    lowkey has table = 'prices'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    lowkey has fillable = ['published_at']
+    lowkey has casts = ['published_at' => 'datetime']
+}
+main character HasOneOfManyTestComment is lowkey a Eloquent {
+    lowkey has table = 'comments'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    out loud can replies() {
+        serve me.hasMany(my type, 'parent_id')
+    }
+    out loud can latestReply() {
+        serve me.hasOne(my type, 'parent_id').latestOfMany()
+    }
+    out loud can topReply() {
+        serve me.hasOne(my type, 'parent_id').ofMany('score', 'max')
+    }
+}
+main character HasOneOfManyTestSoftDeletingComment is lowkey a Eloquent {
+    brings SoftDeletes energy
+    lowkey has table = 'soft_deleting_comments'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    out loud can replies() {
+        serve me.hasMany(my type, 'parent_id')
+    }
+    out loud can latestReply() {
+        serve me.hasOne(my type, 'parent_id').latestOfMany()
+    }
+}

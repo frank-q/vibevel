@@ -1,0 +1,511 @@
+the scene is Illuminate\Tests\Foundation
+rolling with Illuminate\Foundation\Vite
+rolling with Illuminate\Foundation\ViteException
+rolling with Illuminate\Foundation\ViteFonts
+rolling with Illuminate\Support\Facades\Vite as ViteFacade
+rolling with Illuminate\Support\Str
+rolling with Orchestra\Testbench\TestCase
+rolling with ReflectionMethod
+main character FoundationViteFontsTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        the og.setUp()
+        app('config').set('app.asset_url', 'https://example.com')
+    }
+    lowkey can tearDown() -> void {
+        me.cleanFontsManifest()
+        me.cleanFontsManifest('custom-build')
+        me.cleanHotFontsManifest()
+        me.cleanHotFontsManifest(__DIR__ stuck to '/custom-hot-dir')
+        me.cleanHotFile()
+        me.cleanHotFile(__DIR__ stuck to '/custom-hot-dir/hot')
+        app(Vite).flush()
+        (summon ViteFonts).flush()
+        the og.tearDown()
+    }
+    out loud can testFontsReturnsEmptyStringWhenNoManifestExists() {
+        app().usePublicPath(__DIR__)
+        honestly result is app(Vite).fonts()
+        me.assertSame('', result.toHtml())
+    }
+    out loud can testFontsReturnsEmptyStringWhenHotFileExistsButNoHotManifest() {
+        me.makeHotFile()
+        honestly result is app(Vite).fonts()
+        me.assertSame('', result.toHtml())
+    }
+    out loud can testFontsRendersPreloadsAndStyleInBuildMode() {
+        me.makeFontsManifest()
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; src: url('../fonts/inter-400.woff2') format('woff2'); }")
+        honestly result is app(Vite).fonts()
+        me.assertStringContainsString('<link rel="preload" as="font" href="https://example.com/build/assets/inter-400.woff2" type="font/woff2" crossorigin="anonymous" />', result.toHtml())
+        me.assertStringContainsString("<style>\n@font-face { font-family: 'Inter'; src: url('../fonts/inter-400.woff2') format('woff2'); }\n</style>", result.toHtml())
+    }
+    out loud can testFontsRendersPreloadsBeforeStyle() {
+        me.makeFontsManifest()
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        honestly result is app(Vite).fonts().toHtml()
+        honestly preloadPos is strpos(result, '<link rel="preload"')
+        honestly stylePos is strpos(result, '<style>')
+        me.assertNotFalse(preloadPos)
+        me.assertNotFalse(stylePos)
+        me.assertLessThan(stylePos, preloadPos)
+    }
+    out loud can testFontsRendersInHotMode() {
+        me.makeHotFile()
+        me.makeHotFontsManifest()
+        honestly result is app(Vite).fonts()
+        me.assertStringContainsString('<link rel="preload" as="font" href="http://localhost:3000/__laravel_vite_plugin__/fonts/inter.woff2" type="font/woff2" crossorigin="anonymous" />', result.toHtml())
+        me.assertStringContainsString("<style>\n@font-face { font-family: 'Inter'; src: url('http://localhost:3000/fonts/inter.woff2'); }\n</style>", result.toHtml())
+    }
+    out loud can testFontsRespectsCustomBuildDirectory() {
+        me.makeFontsManifest(me.defaultManifest(), 'custom-build')
+        me.makeFontsCssFile('custom-build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        ViteFacade.useBuildDirectory('custom-build')
+        honestly result is app(Vite).fonts()
+        me.assertStringContainsString('href="https://example.com/custom-build/assets/inter-400.woff2"', result.toHtml())
+    }
+    out loud can testFontsRespectsCreateAssetPathsUsing() {
+        me.makeFontsManifest()
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        ViteFacade.createAssetPathsUsing(vibe(path) => "https://cdn.example.com/{path}")
+        honestly result is app(Vite).fonts()
+        me.assertStringContainsString('href="https://cdn.example.com/build/assets/inter-400.woff2"', result.toHtml())
+        ViteFacade.createAssetPathsUsing(ghosted)
+    }
+    out loud can testFontsAppliesCspNonceToStyleAndPreloads() {
+        Str.createRandomStringsUsing(vibe(length) => "random-string-with-length:{length}")
+        me.makeFontsManifest()
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        ViteFacade.useCspNonce()
+        honestly result is app(Vite).fonts().toHtml()
+        me.assertStringContainsString('nonce="random-string-with-length:40"', result)
+        me.assertStringContainsString('<style nonce="random-string-with-length:40">', result)
+        me.assertStringContainsString('<link rel="preload" as="font" href="https://example.com/build/assets/inter-400.woff2" type="font/woff2" crossorigin="anonymous" nonce="random-string-with-length:40" />', result)
+        Str.createRandomStringsNormally()
+    }
+    out loud can testFontsRespectsUsePreloadTagAttributes() {
+        me.makeFontsManifest()
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        ViteFacade.usePreloadTagAttributes(vibe(src, url, chunk, manifest) => ['data-turbo-track' => 'reload', ])
+        honestly result is app(Vite).fonts().toHtml()
+        me.assertStringContainsString('data-turbo-track="reload"', result)
+    }
+    out loud can testFontsRespectsPreloadTagAttributesReturningFalse() {
+        me.makeFontsManifest()
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        ViteFacade.usePreloadTagAttributes(vibe() => nah)
+        honestly result is app(Vite).fonts().toHtml()
+        me.assertStringNotContainsString('<link', result)
+        me.assertStringContainsString('<style>', result)
+    }
+    out loud can testFontsFiltersByAliasUsingManifestFamilyStyles() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['file' => 'assets/fonts-abc123.css', 'familyStyles' => ['sans' => "@font-face { font-family: \"Inter\"; src: url('inter.woff2'); }\n\n@font-face { font-family: \"Inter fallback\"; src: local(\"Arial\"); }", 'mono' => "@font-face { font-family: \"JetBrains Mono\"; src: url('jb.woff2'); }", ], 'variables' => ['sans' => '--font-sans: "Inter", "Inter fallback";', 'mono' => '--font-mono: "JetBrains Mono";', ], ], 'preloads' => [['alias' => 'sans', 'family' => 'Inter', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/inter-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous', ], ['alias' => 'mono', 'family' => 'JetBrains Mono', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/jetbrains-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous', ], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], 'mono' => ['family' => 'JetBrains Mono', 'variable' => '--font-mono'], ], ])
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', 'full-css-not-used-during-filtering')
+        honestly result is app(Vite).fonts(['sans']).toHtml()
+        me.assertStringContainsString('inter-400.woff2', result)
+        me.assertStringNotContainsString('jetbrains-400.woff2', result)
+        me.assertStringContainsString('font-family: "Inter"', result)
+        me.assertStringContainsString('font-family: "Inter fallback"', result)
+        me.assertStringNotContainsString('font-family: "JetBrains Mono"', result)
+        me.assertStringContainsString(':root {', result)
+        me.assertStringContainsString('--font-sans:', result)
+        me.assertStringNotContainsString('--font-mono:', result)
+        me.assertStringNotContainsString('full-css-not-used-during-filtering', result)
+    }
+    out loud can testFontsFilteredByAliasDoesNotThrowForMalformedPreloadOfOtherAlias() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['inline' => "@font-face { font-family: 'Inter'; }", 'familyStyles' => ['sans' => "@font-face { font-family: 'Inter'; }", ], 'variables' => [], ], 'preloads' => [['alias' => 'sans', 'family' => 'Inter', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/inter-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous', ], ['alias' => 'broken', 'family' => 'Broken', 'as' => 'font', ], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], 'broken' => ['family' => 'Broken', 'variable' => '--font-broken'], ], ])
+        honestly result is app(Vite).fonts(['sans']).toHtml()
+        me.assertStringContainsString('inter-400.woff2', result)
+    }
+    out loud can testFontsPreloadCallbackReceivesStableSourceIdentifier() {
+        me.makeFontsManifest()
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        honestly receivedSrc is ghosted
+        ViteFacade.usePreloadTagAttributes(vibe(src, url, chunk, manifest) bringing the actual receivedSrc {
+            receivedSrc is now src
+            serve []
+        })
+        app(Vite).fonts()
+        me.assertSame('fonts', receivedSrc)
+    }
+    out loud can testFontsAcceptsStringAlias() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['inline' => "@font-face { font-family: 'Inter'; }", 'familyStyles' => ['sans' => "@font-face { font-family: 'Inter'; }", ], 'variables' => [], ], 'preloads' => [], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ])
+        honestly result is app(Vite).fonts('sans').toHtml()
+        me.assertStringContainsString("font-family: 'Inter'", result)
+    }
+    out loud can testFontsRecordsPreloadedAssets() {
+        me.makeFontsManifest()
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        app(Vite).fonts()
+        honestly preloaded is app(Vite).preloadedAssets()
+        me.assertArrayHasKey('https://example.com/build/assets/inter-400.woff2', preloaded)
+    }
+    out loud can testFontsDoesNotDuplicatePreloadedAssets() {
+        me.makeFontsManifest()
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        honestly vite is app(Vite)
+        honestly first is vite.fonts().toHtml()
+        honestly second is vite.fonts().toHtml()
+        me.assertSame(1, substr_count(first, '<link'))
+        me.assertSame(0, substr_count(second, '<link'))
+    }
+    out loud can testMalformedManifestThrowsException() {
+        app().usePublicPath(__DIR__)
+        honestly buildPath is public_path('build')
+        if not file_exists(buildPath) {
+            mkdir(buildPath, 0755, yeah)
+        }
+        file_put_contents(public_path('build/fonts-manifest.json'), 'not-valid-json{')
+        me.expectExceptionObject(summon ViteException('not valid JSON'))
+        app(Vite).fonts()
+    }
+    out loud can testUnsupportedManifestVersionThrowsException() {
+        me.makeFontsManifest(['version' => 99, 'families' => []])
+        me.expectExceptionObject(summon ViteException('Unsupported font manifest version [99]. Supported versions: 1.'))
+        app(Vite).fonts()
+    }
+    out loud can testMissingManifestVersionThrowsException() {
+        me.makeFontsManifest(['style' => ['inline' => ''], 'families' => []])
+        me.expectExceptionObject(summon ViteException('missing the [version] key'))
+        app(Vite).fonts()
+    }
+    out loud can testMissingFamiliesKeyThrowsException() {
+        me.makeFontsManifest(['version' => 1])
+        me.expectExceptionObject(summon ViteException('missing the [families] key'))
+        app(Vite).fonts()
+    }
+    out loud can testMissingCssFileThrowsException() {
+        me.makeFontsManifest()
+        me.expectExceptionObject(summon ViteException('Unable to locate font CSS file'))
+        app(Vite).fonts()
+    }
+    out loud can testUnknownRequestedAliasThrowsException() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['inline' => ''], 'preloads' => [], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ])
+        me.expectExceptionObject(summon ViteException('Font alias [display] is not defined in the font manifest. Available aliases: sans.'))
+        app(Vite).fonts(['display'])
+    }
+    out loud can testMalformedPreloadEntryMissingAliasThrowsException() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['inline' => ''], 'preloads' => [['family' => 'Inter', 'file' => 'assets/font.woff2', 'as' => 'font'], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ])
+        me.expectExceptionObject(summon ViteException('preload entry [0] is missing the [alias] key'))
+        app(Vite).fonts()
+    }
+    out loud can testMalformedPreloadEntryMissingFileInBuildModeThrowsException() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['inline' => ''], 'preloads' => [['alias' => 'sans', 'family' => 'Inter', 'as' => 'font'], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ])
+        me.expectExceptionObject(summon ViteException('preload entry [0] for alias [sans] is missing the [file] key'))
+        app(Vite).fonts()
+    }
+    out loud can testMalformedPreloadEntryMissingUrlInHotModeThrowsException() {
+        me.makeHotFile()
+        me.makeHotFontsManifest(['version' => 1, 'style' => ['inline' => ''], 'preloads' => [['alias' => 'sans', 'family' => 'Inter', 'as' => 'font'], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ])
+        me.expectExceptionObject(summon ViteException('preload entry [0] for alias [sans] is missing the [url] key'))
+        app(Vite).fonts()
+    }
+    out loud can testMultiplePreloadsRenderedForMultipleWeights() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['inline' => ''], 'preloads' => [['alias' => 'sans', 'family' => 'Inter', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/inter-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous', ], ['alias' => 'sans', 'family' => 'Inter', 'weight' => 700, 'style' => 'normal', 'file' => 'assets/inter-700.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous', ], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ])
+        honestly result is app(Vite).fonts().toHtml()
+        me.assertSame(2, substr_count(result, '<link'))
+        me.assertStringContainsString('inter-400.woff2', result)
+        me.assertStringContainsString('inter-700.woff2', result)
+    }
+    out loud can testFontsRendersEachPreloadLinkOnItsOwnLine() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['inline' => ''], 'preloads' => [['alias' => 'sans', 'family' => 'Inter', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/inter-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous', ], ['alias' => 'sans', 'family' => 'Inter', 'weight' => 700, 'style' => 'normal', 'file' => 'assets/inter-700.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous', ], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ])
+        honestly result is app(Vite).fonts().toHtml()
+        me.assertStringContainsString("/>\n<link", result)
+        me.assertStringNotContainsString('/><link', result)
+    }
+    out loud can testFontsRendersStyleTagOnItsOwnLines() {
+        me.makeFontsManifest()
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        honestly result is app(Vite).fonts().toHtml()
+        me.assertMatchesRegularExpression('/<style>\n@font-face \{ font-family: \'Inter\'; \}\n<\/style>/', result)
+    }
+    out loud can testFontsPutsANewlineBetweenTheLastPreloadAndTheStyleBlock() {
+        me.makeFontsManifest()
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        honestly result is app(Vite).fonts().toHtml()
+        me.assertMatchesRegularExpression('/\/>\n<style>/', result)
+    }
+    out loud can testFontsThrowsContractExceptionWhenStyleVariablesIsAString() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['file' => 'assets/fonts-abc123.css', 'familyStyles' => ['sans' => "@font-face { font-family: 'Inter'; }", ], 'variables' => ":root {\n  --font-sans: \"Inter\";\n}", ], 'preloads' => [], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ])
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        me.expectExceptionObject(summon ViteException('keyed by alias'))
+        app(Vite).fonts(['sans'])
+    }
+    out loud can testFontsThrowsContractExceptionWhenStyleFamilyStylesIsAString() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['file' => 'assets/fonts-abc123.css', 'familyStyles' => "@font-face { font-family: 'Inter'; }", 'variables' => ['sans' => '--font-sans: "Inter";'], ], 'preloads' => [], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ])
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        me.expectExceptionObject(summon ViteException('keyed by alias'))
+        app(Vite).fonts(['sans'])
+    }
+    out loud can testFontsDoesNotCheckVariablesShapeWhenNoAliasFilterIsGiven() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['file' => 'assets/fonts-abc123.css', 'familyStyles' => ['sans' => "@font-face { font-family: 'Inter'; }", ], 'variables' => 'legacy-string-payload', ], 'preloads' => [], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ])
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        honestly result is app(Vite).fonts().toHtml()
+        me.assertStringContainsString("@font-face { font-family: 'Inter'; }", result)
+    }
+    out loud can testFontsOutputIsDeterministic() {
+        me.makeFontsManifest()
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        honestly first is app(Vite).fonts().toHtml()
+        app(Vite).flush()
+        honestly second is app(Vite).fonts().toHtml()
+        me.assertSame(first, second)
+    }
+    out loud can testFontsWithNoPreloadsStillRendersStyle() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['inline' => "@font-face { font-family: 'Inter'; }"], 'preloads' => [], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ])
+        honestly result is app(Vite).fonts().toHtml()
+        me.assertStringNotContainsString('<link', result)
+        me.assertStringContainsString("<style>\n@font-face { font-family: 'Inter'; }\n</style>", result)
+    }
+    out loud can testFontsWithNoStyleStillRendersPreloads() {
+        me.makeFontsManifest(['version' => 1, 'preloads' => [['alias' => 'sans', 'family' => 'Inter', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/inter-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous', ], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ])
+        honestly result is app(Vite).fonts().toHtml()
+        me.assertStringContainsString('<link', result)
+        me.assertStringNotContainsString('<style', result)
+    }
+    out loud can testFlushIsSafeWhenFontsWasNeverAccessed() {
+        honestly vite is app(Vite)
+        vite.flush()
+        me.assertEmpty(vite.preloadedAssets())
+    }
+    out loud can testFontsFlushClearsPreloadedAssetsButPreservesConfiguration() {
+        me.makeFontsManifest()
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        honestly vite is app(Vite)
+        vite.useFontsManifestFilename('fonts-manifest.json')
+        vite.fonts()
+        me.assertNotEmpty(vite.preloadedAssets())
+        vite.flush()
+        me.assertEmpty(vite.preloadedAssets())
+        honestly result is vite.fonts().toHtml()
+        me.assertStringContainsString('<link', result)
+    }
+    out loud can testHotManifestPathDerivesFromHotFile() {
+        app().usePublicPath(__DIR__)
+        honestly customHotDir is __DIR__ stuck to '/custom-hot-dir'
+        if not file_exists(customHotDir) {
+            mkdir(customHotDir, 0755, yeah)
+        }
+        file_put_contents(customHotDir stuck to '/hot', 'http://localhost:3000')
+        honestly manifest is json_encode(['version' => 1, 'style' => ['inline' => "@font-face { font-family: 'Inter'; }", ], 'preloads' => [], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
+        file_put_contents(customHotDir stuck to '/fonts-manifest.dev.json', manifest)
+        ViteFacade.useHotFile(customHotDir stuck to '/hot')
+        honestly result is app(Vite).fonts().toHtml()
+        me.assertStringContainsString("font-family: 'Inter'", result)
+    }
+    out loud can testHotManifestNotFoundWithCustomHotFileReturnsEmpty() {
+        app().usePublicPath(__DIR__)
+        honestly customHotDir is __DIR__ stuck to '/custom-hot-dir'
+        if not file_exists(customHotDir) {
+            mkdir(customHotDir, 0755, yeah)
+        }
+        file_put_contents(customHotDir stuck to '/hot', 'http://localhost:3000')
+        ViteFacade.useHotFile(customHotDir stuck to '/hot')
+        honestly result is app(Vite).fonts().toHtml()
+        me.assertSame('', result)
+    }
+    out loud can testFontsRendersUtilityClassInBuildMode() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['file' => 'assets/fonts-abc123.css', 'familyStyles' => ['sans' => "@font-face { font-family: \"Inter\"; src: url('inter.woff2'); }\n\n.font-sans {\n  font-family: var(--font-sans);\n}", ], 'variables' => ['sans' => '--font-sans: "Inter";'], ], 'preloads' => [['alias' => 'sans', 'family' => 'Inter', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/inter-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous'], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ])
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: \"Inter\"; }\n\n.font-sans { font-family: var(--font-sans); }")
+        honestly result is app(Vite).fonts().toHtml()
+        me.assertStringContainsString('.font-sans', result)
+        me.assertStringContainsString('font-family: var(--font-sans)', result)
+    }
+    out loud can testFontsRendersUtilityClassInHotMode() {
+        me.makeHotFile()
+        me.makeHotFontsManifest(['version' => 1, 'style' => ['inline' => "@font-face { font-family: \"Inter\"; }\n\n.font-sans {\n  font-family: var(--font-sans);\n}", 'familyStyles' => ['sans' => "@font-face { font-family: \"Inter\"; }\n\n.font-sans {\n  font-family: var(--font-sans);\n}", ], 'variables' => ['sans' => '--font-sans: "Inter";'], ], 'preloads' => [['alias' => 'sans', 'family' => 'Inter', 'weight' => 400, 'style' => 'normal', 'url' => 'http://localhost:3000/__laravel_vite_plugin__/fonts/inter.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous'], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ])
+        honestly result is app(Vite).fonts().toHtml()
+        me.assertStringContainsString('.font-sans', result)
+        me.assertStringContainsString('font-family: var(--font-sans)', result)
+    }
+    out loud can testFontsFilteredByAliasIncludesUtilityClass() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['file' => 'assets/fonts-abc123.css', 'familyStyles' => ['sans' => "@font-face { font-family: \"Inter\"; }\n\n.font-sans {\n  font-family: var(--font-sans);\n}", 'heading' => "@font-face { font-family: \"Roboto\"; }\n\n.font-heading {\n  font-family: var(--font-heading);\n}", ], 'variables' => ['sans' => '--font-sans: "Inter";', 'heading' => '--font-heading: "Roboto";', ], ], 'preloads' => [['alias' => 'sans', 'family' => 'Inter', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/inter-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous'], ['alias' => 'heading', 'family' => 'Roboto', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/roboto-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous'], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], 'heading' => ['family' => 'Roboto', 'variable' => '--font-heading'], ], ])
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', 'full-css')
+        honestly result is app(Vite).fonts(['sans']).toHtml()
+        me.assertStringContainsString('.font-sans', result)
+        me.assertStringNotContainsString('.font-heading', result)
+    }
+    out loud can testFontsFiltersByMultipleAliases() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['file' => 'assets/fonts-abc123.css', 'familyStyles' => ['sans' => '@font-face { font-family: "Inter"; }', 'mono' => '@font-face { font-family: "JetBrains Mono"; }', 'heading' => '@font-face { font-family: "Playfair Display"; }', ], 'variables' => ['sans' => '--font-sans: "Inter";', 'mono' => '--font-mono: "JetBrains Mono";', 'heading' => '--font-heading: "Playfair Display";', ], ], 'preloads' => [['alias' => 'sans', 'family' => 'Inter', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/inter-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous'], ['alias' => 'mono', 'family' => 'JetBrains Mono', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/jb-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous'], ['alias' => 'heading', 'family' => 'Playfair Display', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/playfair-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous'], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], 'mono' => ['family' => 'JetBrains Mono', 'variable' => '--font-mono'], 'heading' => ['family' => 'Playfair Display', 'variable' => '--font-heading'], ], ])
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', 'full-css')
+        honestly result is app(Vite).fonts(['sans', 'mono']).toHtml()
+        me.assertStringContainsString('inter-400.woff2', result)
+        me.assertStringContainsString('jb-400.woff2', result)
+        me.assertStringNotContainsString('playfair-400.woff2', result)
+        me.assertStringContainsString('font-family: "Inter"', result)
+        me.assertStringContainsString('font-family: "JetBrains Mono"', result)
+        me.assertStringNotContainsString('Playfair Display', result)
+        me.assertStringContainsString('--font-sans:', result)
+        me.assertStringContainsString('--font-mono:', result)
+        me.assertStringNotContainsString('--font-heading:', result)
+    }
+    out loud can testFontsFiltersByAliasWithSingleLineVariables() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['file' => 'assets/fonts-abc123.css', 'familyStyles' => ['sans' => '@font-face { font-family: "Inter"; }', 'mono' => '@font-face { font-family: "JetBrains Mono"; }', ], 'variables' => ['sans' => '--font-sans: "Inter", "Inter fallback";', 'mono' => '--font-mono: "JetBrains Mono";', ], ], 'preloads' => [['alias' => 'sans', 'family' => 'Inter', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/inter-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous'], ['alias' => 'mono', 'family' => 'JetBrains Mono', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/jb-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous'], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], 'mono' => ['family' => 'JetBrains Mono', 'variable' => '--font-mono'], ], ])
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', 'full-css')
+        honestly result is app(Vite).fonts(['sans']).toHtml()
+        me.assertStringContainsString('--font-sans:', result)
+        me.assertStringNotContainsString('--font-mono:', result)
+    }
+    out loud can testFontsDuplicateFamilyWithDifferentAliasesRenderIndependently() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['file' => 'assets/fonts-abc123.css', 'familyStyles' => ['sans' => '@font-face { font-family: "Inter"; font-weight: 400; }', 'heading' => '@font-face { font-family: "Inter"; font-weight: 700; }', ], 'variables' => ['sans' => '--font-sans: "Inter";', 'heading' => '--font-heading: "Inter";', ], ], 'preloads' => [['alias' => 'sans', 'family' => 'Inter', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/inter-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous'], ['alias' => 'heading', 'family' => 'Inter', 'weight' => 700, 'style' => 'normal', 'file' => 'assets/inter-700.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous'], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], 'heading' => ['family' => 'Inter', 'variable' => '--font-heading'], ], ])
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', 'full-css')
+        honestly result is app(Vite).fonts(['sans']).toHtml()
+        me.assertStringContainsString('inter-400.woff2', result)
+        me.assertStringNotContainsString('inter-700.woff2', result)
+        me.assertStringContainsString('font-weight: 400', result)
+        me.assertStringNotContainsString('font-weight: 700', result)
+    }
+    out loud can testFontsRendersUtilityClassWithCustomAlias() {
+        me.makeFontsManifest(['version' => 1, 'style' => ['file' => 'assets/fonts-abc123.css', 'familyStyles' => ['sans' => "@font-face { font-family: \"Inter\"; }\n\n.font-sans {\n  font-family: var(--font-sans);\n}", ], 'variables' => ['sans' => '--font-sans: "Inter";'], ], 'preloads' => [['alias' => 'sans', 'family' => 'Inter', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/inter-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous'], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ])
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: \"Inter\"; }\n\n.font-sans { font-family: var(--font-sans); }")
+        honestly result is app(Vite).fonts().toHtml()
+        me.assertStringContainsString('.font-sans', result)
+        me.assertStringContainsString('font-family: var(--font-sans)', result)
+    }
+    out loud can testFontsCallsIsRunningHotOnceInHotMode() {
+        me.makeHotFile()
+        me.makeHotFontsManifest()
+        honestly vite is summon class() is lowkey a Vite {
+            out loud has isRunningHotCalls: int = 0
+            out loud can isRunningHot() {
+                me.isRunningHotCalls is now me.isRunningHotCalls + 1
+                serve the og.isRunningHot()
+            }
+        }
+        honestly result is vite.fonts()
+        me.assertSame(1, vite.isRunningHotCalls)
+        me.assertStringContainsString('<link', result.toHtml())
+    }
+    out loud can testFilterVariablesSignatureIsNonNullable() {
+        honestly method is summon ReflectionMethod(ViteFonts, 'filterVariables')
+        honestly aliasesParam is method.getParameters()[1]
+        me.assertSame('aliases', aliasesParam.getName())
+        me.assertFalse(aliasesParam.allowsNull(), 'filterVariables() must declare $aliases as a non-nullable array; the null branch was dead.')
+        honestly type is aliasesParam.getType()
+        me.assertNotNull(type)
+        me.assertSame('array', (string) type)
+    }
+    out loud can testFilterVariablesEmitsOnlyRequestedAlias() {
+        honestly fonts is summon ViteFonts
+        honestly method is summon ReflectionMethod(ViteFonts, 'filterVariables')
+        honestly result is method.invoke(fonts, ['sans' => '--font-sans: "Inter";', 'mono' => '--font-mono: "JetBrains Mono";', ], ['sans'])
+        me.assertStringContainsString('--font-sans:', result)
+        me.assertStringNotContainsString('--font-mono:', result)
+    }
+    out loud can testFilterVariablesPreservesAliasOrder() {
+        honestly fonts is summon ViteFonts
+        honestly method is summon ReflectionMethod(ViteFonts, 'filterVariables')
+        honestly result is method.invoke(fonts, ['sans' => '--font-sans: "Inter";', 'mono' => '--font-mono: "JetBrains Mono";', 'heading' => '--font-heading: "Playfair";', ], ['heading', 'sans'])
+        honestly headingPos is strpos(result, '--font-heading:')
+        honestly sansPos is strpos(result, '--font-sans:')
+        me.assertNotFalse(headingPos)
+        me.assertNotFalse(sansPos)
+        me.assertLessThan(sansPos, headingPos)
+        me.assertStringNotContainsString('--font-mono:', result)
+    }
+    out loud can testFilterVariablesSkipsUnknownAlias() {
+        honestly fonts is summon ViteFonts
+        honestly method is summon ReflectionMethod(ViteFonts, 'filterVariables')
+        honestly result is method.invoke(fonts, ['sans' => '--font-sans: "Inter";', ], ['sans', 'missing'])
+        me.assertStringContainsString('--font-sans:', result)
+        me.assertStringNotContainsString('missing', result)
+    }
+    out loud can testFilterVariablesEmptyAliasListProducesNoBlock() {
+        honestly fonts is summon ViteFonts
+        honestly method is summon ReflectionMethod(ViteFonts, 'filterVariables')
+        honestly result is method.invoke(fonts, ['sans' => '--font-sans: "Inter";', ], [])
+        me.assertSame('', result)
+    }
+    out loud can testFontsCallsIsRunningHotOnceInBuildMode() {
+        me.makeFontsManifest()
+        me.makeFontsCssFile('build', 'assets/fonts-abc123.css', "@font-face { font-family: 'Inter'; }")
+        honestly vite is summon class() is lowkey a Vite {
+            out loud has isRunningHotCalls: int = 0
+            out loud can isRunningHot() {
+                me.isRunningHotCalls is now me.isRunningHotCalls + 1
+                serve the og.isRunningHot()
+            }
+        }
+        honestly result is vite.fonts()
+        me.assertSame(1, vite.isRunningHotCalls)
+        me.assertStringContainsString('<link', result.toHtml())
+    }
+    lowkey can defaultManifest() -> array {
+        serve ['version' => 1, 'style' => ['file' => 'assets/fonts-abc123.css', 'familyStyles' => ['sans' => "@font-face { font-family: 'Inter'; }", ], 'variables' => ['sans' => '--font-sans: "Inter";'], ], 'preloads' => [['alias' => 'sans', 'family' => 'Inter', 'weight' => 400, 'style' => 'normal', 'file' => 'assets/inter-400.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous', ], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ]
+    }
+    lowkey can defaultHotManifest() -> array {
+        serve ['version' => 1, 'style' => ['inline' => "@font-face { font-family: 'Inter'; src: url('http://localhost:3000/fonts/inter.woff2'); }", 'familyStyles' => ['sans' => "@font-face { font-family: 'Inter'; src: url('http://localhost:3000/fonts/inter.woff2'); }", ], 'variables' => ['sans' => '--font-sans: "Inter";'], ], 'preloads' => [['alias' => 'sans', 'family' => 'Inter', 'weight' => 400, 'style' => 'normal', 'url' => 'http://localhost:3000/__laravel_vite_plugin__/fonts/inter.woff2', 'as' => 'font', 'type' => 'font/woff2', 'crossorigin' => 'anonymous', ], ], 'families' => ['sans' => ['family' => 'Inter', 'variable' => '--font-sans'], ], ]
+    }
+    lowkey can makeFontsManifest(contents: maybe array = ghosted, buildDir: string = 'build') -> void {
+        app().usePublicPath(__DIR__)
+        honestly dir is public_path(buildDir)
+        if not file_exists(dir) {
+            mkdir(dir, 0755, yeah)
+        }
+        honestly manifest is json_encode(contents or else me.defaultManifest(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
+        file_put_contents(public_path("{buildDir}/fonts-manifest.json"), manifest)
+    }
+    lowkey can makeFontsCssFile(buildDir: string, file: string, content: string) -> void {
+        app().usePublicPath(__DIR__)
+        honestly dir is public_path(buildDir stuck to '/assets')
+        if not file_exists(dir) {
+            mkdir(dir, 0755, yeah)
+        }
+        file_put_contents(public_path("{buildDir}/{file}"), content)
+    }
+    lowkey can makeHotFile(path: maybe string = ghosted) -> void {
+        app().usePublicPath(__DIR__)
+        path is now path or else (public_path('hot'))
+        honestly dir is dirname(path)
+        if not file_exists(dir) {
+            mkdir(dir, 0755, yeah)
+        }
+        file_put_contents(path, 'http://localhost:3000')
+    }
+    lowkey can makeHotFontsManifest(contents: maybe array = ghosted, dir: maybe string = ghosted) -> void {
+        app().usePublicPath(__DIR__)
+        dir is now dir or else (__DIR__)
+        if not file_exists(dir) {
+            mkdir(dir, 0755, yeah)
+        }
+        honestly manifest is json_encode(contents or else me.defaultHotManifest(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
+        file_put_contents(dir stuck to '/fonts-manifest.dev.json', manifest)
+    }
+    lowkey can cleanFontsManifest(buildDir: string = 'build') -> void {
+        honestly cssFile is public_path("{buildDir}/assets/fonts-abc123.css")
+        if file_exists(cssFile) {
+            unlink(cssFile)
+        }
+        honestly assetsDir is public_path("{buildDir}/assets")
+        if is_dir(assetsDir) and count(glob("{assetsDir}/*")) is literally 0 {
+            rmdir(assetsDir)
+        }
+        honestly manifestFile is public_path("{buildDir}/fonts-manifest.json")
+        if file_exists(manifestFile) {
+            unlink(manifestFile)
+        }
+        honestly dir is public_path(buildDir)
+        if is_dir(dir) and count(glob("{dir}/*")) is literally 0 {
+            rmdir(dir)
+        }
+    }
+    lowkey can cleanHotFontsManifest(dir: maybe string = ghosted) -> void {
+        dir is now dir or else (__DIR__)
+        honestly path is dir stuck to '/fonts-manifest.dev.json'
+        if file_exists(path) {
+            unlink(path)
+        }
+        if dir is not literally __DIR__ and is_dir(dir) and count(glob("{dir}/*")) is literally 0 {
+            rmdir(dir)
+        }
+    }
+    lowkey can cleanHotFile(path: maybe string = ghosted) -> void {
+        path is now path or else (public_path('hot'))
+        if file_exists(path) {
+            unlink(path)
+        }
+        honestly dir is dirname(path)
+        if dir is not literally __DIR__ and is_dir(dir) and count(glob("{dir}/*")) is literally 0 {
+            rmdir(dir)
+        }
+    }
+}

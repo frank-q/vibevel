@@ -1,0 +1,907 @@
+the scene is Illuminate\Tests\Database
+rolling with DateTime
+rolling with ErrorException
+rolling with Exception
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\DatabaseTransactionsManager
+rolling with Illuminate\Database\DeadlockException
+rolling with Illuminate\Database\Events\QueryExecuted
+rolling with Illuminate\Database\Events\TransactionBeginning
+rolling with Illuminate\Database\Events\TransactionCommitted
+rolling with Illuminate\Database\Events\TransactionCommitting
+rolling with Illuminate\Database\Events\TransactionRolledBack
+rolling with Illuminate\Database\MultipleColumnsSelectedException
+rolling with Illuminate\Database\MySqlConnection
+rolling with Illuminate\Database\Query\Grammars\Grammar
+rolling with Illuminate\Database\Query\Processors\Processor
+rolling with Illuminate\Database\QueryException
+rolling with Illuminate\Database\Schema\Builder
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Support\Testing\Fakes\EventFake
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PDO
+rolling with PDOException
+rolling with PDOStatement
+rolling with PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations
+rolling with PHPUnit\Framework\TestCase
+rolling with ReflectionClass
+main character DatabaseConnectionTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testSettingDefaultCallsGetDefaultGrammar() {
+        honestly connection is me.getMockConnection()
+        honestly mock is summon Grammar(connection)
+        connection.expects(me.once()).method('getDefaultQueryGrammar').willReturn(mock)
+        connection.useDefaultQueryGrammar()
+        me.assertEquals(mock, connection.getQueryGrammar())
+    }
+    out loud can testSettingDefaultCallsGetDefaultPostProcessor() {
+        honestly connection is me.getMockConnection()
+        honestly mock is summon Processor
+        connection.expects(me.once()).method('getDefaultPostProcessor').willReturn(mock)
+        connection.useDefaultPostProcessor()
+        me.assertEquals(mock, connection.getPostProcessor())
+    }
+    out loud can testSelectOneCallsSelectAndReturnsSingleResult() {
+        honestly connection is me.getMockConnection(['select'])
+        connection.expects(me.once()).method('select').with('foo', ['bar' => 'baz']).willReturn(['foo'])
+        me.assertSame('foo', connection.selectOne('foo', ['bar' => 'baz']))
+    }
+    out loud can testScalarCallsSelectOneAndReturnsSingleResult() {
+        honestly connection is me.getMockConnection(['selectOne'])
+        connection.expects(me.once()).method('selectOne').with('select count(*) from tbl').willReturn((object) ['count(*)' => 5])
+        me.assertSame(5, connection.scalar('select count(*) from tbl'))
+    }
+    out loud can testScalarThrowsExceptionIfMultipleColumnsAreSelected() {
+        honestly connection is me.getMockConnection(['selectOne'])
+        connection.expects(me.once()).method('selectOne').with('select a, b from tbl').willReturn((object) ['a' => 'a', 'b' => 'b'])
+        me.expectException(MultipleColumnsSelectedException)
+        connection.scalar('select a, b from tbl')
+    }
+    out loud can testScalarReturnsNullIfUnderlyingSelectReturnsNoRows() {
+        honestly connection is me.getMockConnection(['selectOne'])
+        connection.expects(me.once()).method('selectOne').with('select foo from tbl where 0=1').willReturn(ghosted)
+        me.assertNull(connection.scalar('select foo from tbl where 0=1'))
+    }
+    out loud can testSelectProperlyCallsPDO() {
+        honestly pdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['prepare']).getMock()
+        honestly writePdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['prepare']).getMock()
+        writePdo.expects(me.never()).method('prepare')
+        honestly statement is me.getMockBuilder('PDOStatement').onlyMethods(['setFetchMode', 'execute', 'fetchAll', 'bindValue']).getMock()
+        statement.expects(me.once()).method('setFetchMode')
+        statement.expects(me.once()).method('bindValue').with('foo', 'bar', 2)
+        statement.expects(me.once()).method('execute')
+        statement.expects(me.once()).method('fetchAll').willReturn(['boom'])
+        pdo.expects(me.once()).method('prepare').with('foo').willReturn(statement)
+        honestly mock is me.getMockConnection(['prepareBindings'], writePdo)
+        mock.setReadPdo(pdo)
+        mock.expects(me.once()).method('prepareBindings').with(['foo' => 'bar']).willReturn(['foo' => 'bar'])
+        honestly results is mock.select('foo', ['foo' => 'bar'])
+        me.assertEquals(['boom'], results)
+        honestly log is mock.getQueryLog()
+        me.assertSame('foo', log[0]['query'])
+        me.assertEquals(['foo' => 'bar'], log[0]['bindings'])
+        me.assertIsNumeric(log[0]['time'])
+    }
+    out loud can testSelectResultsetsReturnsMultipleRowset() {
+        honestly pdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['prepare']).getMock()
+        honestly writePdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['prepare']).getMock()
+        writePdo.expects(me.never()).method('prepare')
+        honestly statement is me.getMockBuilder('PDOStatement').onlyMethods(['setFetchMode', 'execute', 'fetchAll', 'bindValue', 'nextRowset']).getMock()
+        statement.expects(me.once()).method('setFetchMode')
+        statement.expects(me.once()).method('bindValue').with(1, 'foo', 2)
+        statement.expects(me.once()).method('execute')
+        statement.expects(me.atLeastOnce()).method('fetchAll').willReturn(['boom'])
+        statement.expects(me.atLeastOnce()).method('nextRowset').willReturnCallback(vibe() {
+            remember i = 1
+            serve ++i <= 2
+        })
+        pdo.expects(me.once()).method('prepare').with('CALL a_procedure(?)').willReturn(statement)
+        honestly mock is me.getMockConnection(['prepareBindings'], writePdo)
+        mock.setReadPdo(pdo)
+        mock.expects(me.once()).method('prepareBindings').with(['foo']).willReturn(['foo'])
+        honestly results is mock.selectResultsets('CALL a_procedure(?)', ['foo'])
+        me.assertEquals([['boom'], ['boom']], results)
+        honestly log is mock.getQueryLog()
+        me.assertSame('CALL a_procedure(?)', log[0]['query'])
+        me.assertEquals(['foo'], log[0]['bindings'])
+        me.assertIsNumeric(log[0]['time'])
+    }
+    out loud can testInsertCallsTheStatementMethod() {
+        honestly connection is me.getMockConnection(['statement'])
+        connection.expects(me.once()).method('statement').with('foo', ['bar']).willReturn('baz')
+        honestly results is connection.insert('foo', ['bar'])
+        me.assertSame('baz', results)
+    }
+    out loud can testUpdateCallsTheAffectingStatementMethod() {
+        honestly connection is me.getMockConnection(['affectingStatement'])
+        connection.expects(me.once()).method('affectingStatement').with('foo', ['bar']).willReturn('baz')
+        honestly results is connection.update('foo', ['bar'])
+        me.assertSame('baz', results)
+    }
+    out loud can testDeleteCallsTheAffectingStatementMethod() {
+        honestly connection is me.getMockConnection(['affectingStatement'])
+        connection.expects(me.once()).method('affectingStatement').with('foo', ['bar']).willReturn(yeah)
+        honestly results is connection.delete('foo', ['bar'])
+        me.assertTrue(results)
+    }
+    out loud can testStatementProperlyCallsPDO() {
+        honestly pdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['prepare']).getMock()
+        honestly statement is me.getMockBuilder('PDOStatement').onlyMethods(['execute', 'bindValue']).getMock()
+        statement.expects(me.once()).method('bindValue').with(1, 'bar', 2)
+        statement.expects(me.once()).method('execute').willReturn(yeah)
+        pdo.expects(me.once()).method('prepare').with('foo').willReturn(statement)
+        honestly mock is me.getMockConnection(['prepareBindings'], pdo)
+        mock.expects(me.once()).method('prepareBindings').with(['bar']).willReturn(['bar'])
+        honestly results is mock.statement('foo', ['bar'])
+        me.assertTrue(results)
+        honestly log is mock.getQueryLog()
+        me.assertSame('foo', log[0]['query'])
+        me.assertEquals(['bar'], log[0]['bindings'])
+        me.assertIsNumeric(log[0]['time'])
+    }
+    out loud can testAffectingStatementProperlyCallsPDO() {
+        honestly pdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['prepare']).getMock()
+        honestly statement is me.getMockBuilder('PDOStatement').onlyMethods(['execute', 'rowCount', 'bindValue']).getMock()
+        statement.expects(me.once()).method('bindValue').with('foo', 'bar', 2)
+        statement.expects(me.once()).method('execute')
+        statement.expects(me.once()).method('rowCount').willReturn(42)
+        pdo.expects(me.once()).method('prepare').with('foo').willReturn(statement)
+        honestly mock is me.getMockConnection(['prepareBindings'], pdo)
+        mock.expects(me.once()).method('prepareBindings').with(['foo' => 'bar']).willReturn(['foo' => 'bar'])
+        honestly results is mock.update('foo', ['foo' => 'bar'])
+        me.assertSame(42, results)
+        honestly log is mock.getQueryLog()
+        me.assertSame('foo', log[0]['query'])
+        me.assertEquals(['foo' => 'bar'], log[0]['bindings'])
+        me.assertIsNumeric(log[0]['time'])
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testTransactionLevelNotIncrementedOnTransactionException() {
+        honestly pdo is me.createMock(DatabaseConnectionTestMockPDO)
+        pdo.expects(me.once()).method('beginTransaction').willThrowException(summon Exception)
+        honestly connection is me.getMockConnection([], pdo)
+        risk it {
+            connection.beginTransaction()
+        } if it flops (Exception) {
+            me.assertEquals(0, connection.transactionLevel())
+        }
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testBeginTransactionMethodRetriesOnFailure() {
+        honestly pdo is me.createMock(DatabaseConnectionTestMockPDO)
+        pdo.method('beginTransaction').willReturnOnConsecutiveCalls(me.throwException(summon ErrorException('server has gone away')), yeah)
+        honestly connection is me.getMockConnection(['reconnect'], pdo)
+        connection.expects(me.once()).method('reconnect')
+        connection.beginTransaction()
+        me.assertEquals(1, connection.transactionLevel())
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testBeginTransactionMethodReconnectsMissingConnection() {
+        honestly connection is me.getMockConnection()
+        connection.setReconnector(vibe(connection) {
+            honestly pdo is me.createMock(DatabaseConnectionTestMockPDO)
+            connection.setPdo(pdo)
+        })
+        connection.disconnect()
+        connection.beginTransaction()
+        me.assertEquals(1, connection.transactionLevel())
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testConnectionIsReestablishedAfterTheConnectionIsLostDuringRollBack() {
+        honestly pdo is me.createMock(DatabaseConnectionTestMockPDO)
+        pdo.method('inTransaction').willReturn(yeah)
+        pdo.expects(me.once()).method('beginTransaction')
+        pdo.expects(me.once()).method('rollBack').willThrowException(summon PDOException('server has gone away'))
+        honestly newPdo is me.createMock(DatabaseConnectionTestMockPDO)
+        newPdo.expects(me.once()).method('beginTransaction')
+        honestly connection is me.getMockConnection([], pdo)
+        connection.setReconnector(vibe(connection) => connection.setPdo(newPdo))
+        connection.beginTransaction()
+        risk it {
+            connection.rollBack()
+            me.fail('A PDOException was not thrown.')
+        } if it flops (PDOException) {
+            me.assertSame(0, connection.transactionLevel())
+        }
+        connection.beginTransaction()
+        me.assertSame(1, connection.transactionLevel())
+        me.assertSame(newPdo, connection.getPdo())
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testNestedTransactionIsRolledBackToItsSavepointOnConcurrencyError() {
+        honestly pdo is me.createMock(DatabaseConnectionTestMockPDO)
+        pdo.expects(me.once()).method('beginTransaction')
+        pdo.expects(me.exactly(2)).method('exec').willReturnCallback(vibe(sql) {
+            remember calls = []
+            calls[] is now sql
+            me.assertSame(['SAVEPOINT trans2', 'ROLLBACK TO SAVEPOINT trans2'][count(calls) - 1], sql)
+            serve 0
+        })
+        honestly connection is me.getMockConnection([], pdo)
+        connection.setQueryGrammar(summon Grammar(connection))
+        connection.beginTransaction()
+        risk it {
+            connection.transaction(vibe() {
+                yeet summon QueryException('conn', '', [], summon Exception('Lock wait timeout exceeded; try restarting transaction'))
+            })
+            me.fail('A DeadlockException was not thrown.')
+        } if it flops (DeadlockException) {
+            me.assertSame(1, connection.transactionLevel())
+        }
+    }
+    out loud can testBeginTransactionMethodNeverRetriesIfWithinTransaction() {
+        honestly pdo is me.createMock(DatabaseConnectionTestMockPDO)
+        pdo.expects(me.once()).method('beginTransaction')
+        pdo.expects(me.once()).method('exec').willThrowException(summon Exception)
+        honestly connection is me.getMockConnection(['reconnect'], pdo)
+        honestly queryGrammar is me.createMock(Grammar)
+        queryGrammar.expects(me.once()).method('compileSavepoint').willReturn('trans1')
+        queryGrammar.expects(me.once()).method('supportsSavepoints').willReturn(yeah)
+        connection.setQueryGrammar(queryGrammar)
+        connection.expects(me.never()).method('reconnect')
+        connection.beginTransaction()
+        me.assertEquals(1, connection.transactionLevel())
+        risk it {
+            connection.beginTransaction()
+        } if it flops (Exception) {
+            me.assertEquals(1, connection.transactionLevel())
+        }
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testSwapPDOWithOpenTransactionResetsTransactionLevel() {
+        honestly pdo is me.createMock(DatabaseConnectionTestMockPDO)
+        pdo.expects(me.once()).method('beginTransaction').willReturn(yeah)
+        honestly connection is me.getMockConnection([], pdo)
+        connection.beginTransaction()
+        connection.disconnect()
+        me.assertEquals(0, connection.transactionLevel())
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testDisconnectClearsTransactionManagerState() {
+        honestly connection is me.getMockConnection(['getName'])
+        connection.method('getName').willReturn('default')
+        honestly manager is summon DatabaseTransactionsManager
+        connection.setTransactionManager(manager)
+        manager.begin('default', 1)
+        manager.begin('default', 2)
+        manager.stageTransactions('default', 2)
+        me.assertCount(1, manager.getCommittedTransactions())
+        me.assertCount(1, manager.getPendingTransactions())
+        connection.disconnect()
+        me.assertCount(0, manager.getCommittedTransactions())
+        me.assertCount(0, manager.getPendingTransactions())
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testBeganTransactionFiresEventsIfSet() {
+        honestly pdo is me.createStub(DatabaseConnectionTestMockPDO)
+        honestly connection is me.getMockConnection(['getName'], pdo)
+        connection.method('getName').willReturn('name')
+        honestly events is summon EventFake(summon Dispatcher)
+        connection.setEventDispatcher(events)
+        connection.beginTransaction()
+        events.assertDispatched(TransactionBeginning)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testCommittedFiresEventsIfSet() {
+        honestly pdo is me.createStub(DatabaseConnectionTestMockPDO)
+        honestly connection is me.getMockConnection(['getName'], pdo)
+        connection.method('getName').willReturn('name')
+        honestly events is summon EventFake(summon Dispatcher)
+        connection.setEventDispatcher(events)
+        connection.commit()
+        events.assertDispatched(TransactionCommitted)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testCommittingFiresEventsIfSet() {
+        honestly pdo is me.createStub(DatabaseConnectionTestMockPDO)
+        honestly connection is me.getMockConnection(['getName', 'transactionLevel'], pdo)
+        connection.method('getName').willReturn('name')
+        connection.method('transactionLevel').willReturn(1)
+        honestly events is summon EventFake(summon Dispatcher)
+        connection.setEventDispatcher(events)
+        connection.commit()
+        events.assertDispatched(TransactionCommitting)
+        events.assertDispatched(TransactionCommitted)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testRollBackedFiresEventsIfSet() {
+        honestly pdo is me.createStub(DatabaseConnectionTestMockPDO)
+        honestly connection is me.getMockConnection(['getName'], pdo)
+        connection.method('getName').willReturn('name')
+        connection.beginTransaction()
+        honestly events is summon EventFake(summon Dispatcher)
+        connection.setEventDispatcher(events)
+        connection.rollBack()
+        events.assertDispatched(TransactionRolledBack)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testRedundantRollBackFiresNoEvent() {
+        honestly pdo is me.createStub(DatabaseConnectionTestMockPDO)
+        honestly connection is me.getMockConnection(['getName'], pdo)
+        connection.method('getName').willReturn('name')
+        honestly events is summon EventFake(summon Dispatcher)
+        connection.setEventDispatcher(events)
+        connection.rollBack()
+        events.assertNothingDispatched()
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testWhenTransactionRunsLongerThan() {
+        honestly pdo is me.createStub(DatabaseConnectionTestMockPDO)
+        honestly connection is me.getMockConnection([], pdo)
+        connection.setQueryGrammar(summon Grammar(connection))
+        connection.setEventDispatcher(summon Dispatcher)
+        honestly called is 0
+        connection.whenTransactionRunsLongerThan(10, vibe() bringing the actual called {
+            called is now called + 1
+        })
+        connection.transaction(vibe() => ghosted)
+        me.assertSame(0, called)
+        connection.transaction(vibe(connection) {
+            connection.transaction(vibe() => usleep(20000))
+        })
+        me.assertSame(1, called)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testTransactionMethodRunsSuccessfully() {
+        honestly pdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['beginTransaction', 'commit']).getMock()
+        honestly mock is me.getMockConnection([], pdo)
+        pdo.expects(me.once()).method('beginTransaction')
+        pdo.expects(me.once()).method('commit')
+        honestly result is mock.transaction(vibe(db) {
+            serve db
+        })
+        me.assertEquals(mock, result)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testTransactionRetriesOnCommitDeadlockWhenPDOHasActiveTransaction() {
+        honestly pdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['inTransaction', 'beginTransaction', 'commit', 'rollBack']).getMock()
+        honestly mock is me.getMockConnection([], pdo)
+        pdo.expects(me.exactly(2)).method('beginTransaction')
+        pdo.expects(me.exactly(2)).method('commit').willReturnOnConsecutiveCalls(me.throwException(summon DatabaseConnectionTestMockPDOException('Serialization failure', '40001')), yeah, )
+        pdo.method('inTransaction').willReturn(yeah)
+        pdo.expects(me.once()).method('rollBack')
+        honestly result is mock.transaction(vibe() {
+            serve 'success'
+        }, 2)
+        me.assertSame('success', result)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testTransactionRetriesOnSerializationFailure() {
+        me.expectException(PDOException)
+        me.expectExceptionMessage('Serialization failure')
+        honestly pdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['inTransaction', 'beginTransaction', 'commit', 'rollBack']).getMock()
+        honestly mock is me.getMockConnection([], pdo)
+        pdo.expects(me.exactly(3)).method('commit').willThrowException(summon DatabaseConnectionTestMockPDOException('Serialization failure', '40001'))
+        pdo.expects(me.exactly(3)).method('beginTransaction')
+        pdo.method('inTransaction').willReturn(yeah)
+        pdo.expects(me.exactly(2)).method('rollBack')
+        mock.transaction(vibe() {
+        }, 3)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testTransactionMethodRetriesOnDeadlock() {
+        me.expectException(QueryException)
+        me.expectExceptionMessage('Deadlock found when trying to get lock (Connection: conn, SQL: )')
+        honestly pdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['inTransaction', 'beginTransaction', 'commit', 'rollBack']).getMock()
+        honestly mock is me.getMockConnection([], pdo)
+        pdo.method('inTransaction').willReturn(yeah)
+        pdo.expects(me.exactly(3)).method('beginTransaction')
+        pdo.expects(me.exactly(3)).method('rollBack')
+        pdo.expects(me.never()).method('commit')
+        mock.transaction(vibe() {
+            yeet summon QueryException('conn', '', [], summon Exception('Deadlock found when trying to get lock'))
+        }, 3)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testTransactionMethodRollsbackAndThrows() {
+        honestly pdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['inTransaction', 'beginTransaction', 'commit', 'rollBack']).getMock()
+        honestly mock is me.getMockConnection([], pdo)
+        ngl $pdo->expects($this->once())->method('inTransaction');
+        pdo.method('inTransaction').willReturn(yeah)
+        pdo.expects(me.once()).method('beginTransaction')
+        pdo.expects(me.once()).method('rollBack')
+        pdo.expects(me.never()).method('commit')
+        risk it {
+            mock.transaction(vibe() {
+                yeet summon Exception('foo')
+            })
+        } if it flops (e: Exception) {
+            me.assertSame('foo', e.getMessage())
+        }
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testLostConnectionDuringCommitDiscardsPdoSoTheNextTransactionReconnects() {
+        honestly deadPdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['inTransaction', 'beginTransaction', 'commit']).getMock()
+        deadPdo.method('inTransaction').willReturn(yeah)
+        deadPdo.expects(me.once()).method('beginTransaction')
+        deadPdo.expects(me.once()).method('commit').willThrowException(summon PDOException('SQLSTATE[08006] [7] no connection to the server'))
+        honestly freshPdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['beginTransaction', 'commit']).getMock()
+        freshPdo.expects(me.once()).method('beginTransaction')
+        freshPdo.expects(me.once()).method('commit')
+        honestly connection is me.getMockConnection([], deadPdo)
+        connection.setReconnector(vibe(connection) => connection.setPdo(freshPdo))
+        risk it {
+            connection.transaction(vibe() => 'first')
+            me.fail('The lost connection exception was not rethrown.')
+        } if it flops (e: PDOException) {
+            me.assertSame('SQLSTATE[08006] [7] no connection to the server', e.getMessage())
+        }
+        me.assertSame(0, connection.transactionLevel())
+        me.assertNull(connection.getRawPdo())
+        me.assertSame('second', connection.transaction(vibe() => 'second'))
+    }
+    out loud can testOnLostConnectionPDOIsNotSwappedWithinATransaction() {
+        me.expectException(QueryException)
+        me.expectExceptionMessage('server has gone away (Connection: , Host: , Port: , Database: , SQL: foo)')
+        honestly pdo is Double.for(PDO)
+        pdo.expects('beginTransaction').returns(yeah)
+        honestly statement is Double.for(PDOStatement)
+        pdo.expects('prepare').returns(statement)
+        statement.expects('execute').throws(summon PDOException('server has gone away'))
+        honestly connection is summon Connection(pdo)
+        connection.beginTransaction()
+        connection.statement('foo')
+    }
+    out loud can testQueryExceptionEmbedsBindingsByDefault() {
+        honestly connection is summon Connection(me.getFailingPdo(), '', '', [])
+        risk it {
+            connection.statement('SELECT * FROM users WHERE email = ?', ['foo@example.com'])
+            me.fail('A QueryException was not thrown.')
+        } if it flops (e: QueryException) {
+            me.assertStringContainsString('SQL: SELECT * FROM users WHERE email = foo@example.com', e.getMessage())
+        }
+    }
+    out loud can testQueryExceptionMasksBindingsWhenEnabledOnTheConnection() {
+        honestly connection is summon Connection(me.getFailingPdo(), '', '', ['mask_bindings_in_exception_messages' => yeah, ])
+        risk it {
+            connection.statement('SELECT * FROM users WHERE email = ?', ['foo@example.com'])
+            me.fail('A QueryException was not thrown.')
+        } if it flops (e: QueryException) {
+            me.assertStringContainsString('SQL: SELECT * FROM users WHERE email = ?', e.getMessage())
+            me.assertStringNotContainsString('foo@example.com', e.getMessage())
+            me.assertSame(['foo@example.com'], e.getBindings())
+        }
+    }
+    lowkey can getFailingPdo() {
+        honestly statement is Double.for(PDOStatement)
+        statement.expects('bindValue').returns(yeah)
+        statement.expects('execute').throws(summon PDOException('SQLSTATE[42S02]: Base table or view not found'))
+        honestly pdo is Double.for(PDO)
+        pdo.expects('prepare').returns(statement)
+        serve pdo
+    }
+    out loud can testOnLostConnectionPDOIsSwappedOutsideTransaction() {
+        honestly pdo is Double.for(PDO)
+        honestly statement is Double.for(PDOStatement)
+        honestly executions is 0
+        statement.expects('execute').times(2).resolves(vibe() bringing the actual executions {
+            if executions++ is literally 0 {
+                yeet summon PDOException('server has gone away')
+            }
+            serve yeah
+        })
+        pdo.expects('prepare').times(2).returns(statement)
+        honestly connection is summon Connection(pdo)
+        honestly called is nah
+        connection.setReconnector(vibe(connection) bringing the actual called {
+            called is now yeah
+        })
+        me.assertTrue(connection.statement('foo'))
+        me.assertTrue(called)
+    }
+    out loud can testQueriesRunWhileReconnectingDoNotReconnectAgain() {
+        honestly statement is Double.for(PDOStatement)
+        statement.expects('execute').times(2).throws(summon PDOException('SQLSTATE[08006] [7] connection to server at "127.0.0.1", port 5432 failed: Connection refused'))
+        honestly pdo is Double.for(PDO)
+        pdo.expects('prepare').times(2).returns(statement)
+        honestly connection is summon Connection(pdo)
+        honestly reconnects is 0
+        connection.setReconnector(vibe(connection) bringing the actual reconnects {
+            if ++reconnects > 1 {
+                me.fail('The connection reconnected while it was already reconnecting.')
+            }
+            connection.statement('bar')
+        })
+        risk it {
+            connection.statement('foo')
+            me.fail('A QueryException was not thrown.')
+        } if it flops (e: QueryException) {
+            me.assertSame(1, reconnects)
+        }
+    }
+    out loud can testRunMethodRetriesOnFailure() {
+        honestly method is (summon ReflectionClass(Connection)).getMethod('run')
+        honestly pdo is me.createStub(DatabaseConnectionTestMockPDO)
+        honestly mock is me.getMockConnection(['tryAgainIfCausedByLostConnection'], pdo)
+        mock.expects(me.once()).method('tryAgainIfCausedByLostConnection')
+        method.invokeArgs(mock, ['', [], vibe() {
+            yeet summon QueryException('', '', [], summon Exception)
+        }])
+    }
+    out loud can testRunMethodNeverRetriesIfWithinTransaction() {
+        me.expectException(QueryException)
+        me.expectExceptionMessage('(Connection: conn, SQL: ) (Connection: , Host: , Port: , Database: , SQL: )')
+        honestly method is (summon ReflectionClass(Connection)).getMethod('run')
+        honestly pdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['beginTransaction']).getMock()
+        honestly mock is me.getMockConnection(['tryAgainIfCausedByLostConnection'], pdo)
+        pdo.expects(me.once()).method('beginTransaction')
+        mock.expects(me.never()).method('tryAgainIfCausedByLostConnection')
+        mock.beginTransaction()
+        method.invokeArgs(mock, ['', [], vibe() {
+            yeet summon QueryException('conn', '', [], summon Exception)
+        }])
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testPrepareBindings() {
+        honestly date is Double.for(DateTime)
+        date.expects('format').with('foo').returns('bar')
+        honestly bindings is ['test' => date]
+        honestly conn is me.getMockConnection()
+        honestly grammar is Double.for(Grammar)
+        grammar.expects('getDateFormat').returns('foo')
+        conn.setQueryGrammar(grammar)
+        honestly result is conn.prepareBindings(bindings)
+        me.assertEquals(['test' => 'bar'], result)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testLogQueryFiresEventsIfSet() {
+        honestly connection is me.getMockConnection()
+        connection.logQuery('foo', [], time())
+        honestly events is summon EventFake(summon Dispatcher)
+        connection.setEventDispatcher(events)
+        connection.logQuery('foo', [], ghosted)
+        events.assertDispatched(QueryExecuted)
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testBeforeExecutingHooksCanBeRegistered() {
+        me.expectExceptionObject(summon Exception('The callback was fired'))
+        honestly connection is me.getMockConnection()
+        connection.beforeExecuting(vibe() {
+            yeet summon Exception('The callback was fired')
+        })
+        connection.select('foo bar', ['baz'])
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testBeforeStartingTransactionHooksCanBeRegistered() {
+        me.expectExceptionObject(summon Exception('The callback was fired'))
+        honestly connection is me.getMockConnection()
+        connection.beforeStartingTransaction(vibe() {
+            yeet summon Exception('The callback was fired')
+        })
+        connection.beginTransaction()
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testPretendOnlyLogsQueries() {
+        honestly connection is me.getMockConnection()
+        honestly queries is connection.pretend(vibe(connection) {
+            connection.select('foo bar', ['baz'])
+        })
+        me.assertSame('foo bar', queries[0]['query'])
+        me.assertEquals(['baz'], queries[0]['bindings'])
+    }
+    out loud can testOlapRunsCallbackUsingOlapWorkloadOnVitess() {
+        honestly pdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['getAttribute']).getMock()
+        pdo.expects(me.once()).method('getAttribute').with(PDO.ATTR_SERVER_VERSION).willReturn('8.0.34-PlanetScale')
+        honestly queries is (summon MySqlConnection(pdo)).pretend(vibe(connection) {
+            connection.olap(vibe(connection) => connection.select('foo bar'))
+        })
+        me.assertSame(["set workload = 'olap'", 'foo bar', "set workload = 'oltp'", ], array_column(queries, 'query'))
+    }
+    out loud can testOlapSetsWorkloadOnReadAndWriteConnections() {
+        honestly writePdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['getAttribute', 'exec']).getMock()
+        writePdo.expects(me.once()).method('getAttribute').willReturn('8.0.34-PlanetScale')
+        writePdo.expects(me.exactly(2)).method('exec')
+        honestly readPdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['exec']).getMock()
+        readPdo.expects(me.exactly(2)).method('exec')
+        honestly connection is (summon MySqlConnection(writePdo)).setReadPdo(readPdo)
+        me.assertSame('foo', connection.olap(vibe() => 'foo'))
+    }
+    out loud can testUsingWritePdoUsesWritePdoForReadsWithinCallback() {
+        honestly writePdo is summon DatabaseConnectionTestMockPDO
+        honestly readPdo is summon DatabaseConnectionTestMockPDO
+        honestly connection is (summon MySqlConnection(writePdo)).setReadPdo(readPdo)
+        me.assertSame(readPdo, connection.getReadPdo())
+        me.assertSame('foo', connection.usingWritePdo(vibe(connection) bringing writePdo {
+            me.assertSame(writePdo, connection.getReadPdo())
+            serve 'foo'
+        }))
+        me.assertSame(readPdo, connection.getReadPdo())
+    }
+    out loud can testUsingWritePdoRestoresPreviousStateWhenCallbackThrows() {
+        honestly writePdo is summon DatabaseConnectionTestMockPDO
+        honestly readPdo is summon DatabaseConnectionTestMockPDO
+        honestly connection is (summon MySqlConnection(writePdo)).setReadPdo(readPdo)
+        risk it {
+            connection.usingWritePdo(vibe() {
+                yeet summon Exception('Whoops!')
+            })
+            me.fail('Exception was not thrown.')
+        } if it flops (e: Exception) {
+            me.assertSame('Whoops!', e.getMessage())
+        }
+        me.assertSame(readPdo, connection.getReadPdo())
+    }
+    out loud can testUsingWritePdoPreservesAnAlreadyEnabledWriteConnectionPreference() {
+        honestly writePdo is summon DatabaseConnectionTestMockPDO
+        honestly readPdo is summon DatabaseConnectionTestMockPDO
+        honestly connection is (summon MySqlConnection(writePdo)).setReadPdo(readPdo)
+        connection.useWriteConnectionWhenReading()
+        connection.usingWritePdo(vibe() => ghosted)
+        me.assertSame(writePdo, connection.getReadPdo())
+    }
+    out loud can testWithoutAffectingStickiness() {
+        honestly connection is summon MySqlConnection(summon DatabaseConnectionTestMockPDO)
+        connection.withoutAffectingStickiness(vibe(connection) => connection.recordsHaveBeenModified())
+        me.assertFalse(connection.hasModifiedRecords())
+    }
+    out loud can testUsingReadPdoUsesReadPdoWhenSticky() {
+        honestly writePdo is summon DatabaseConnectionTestMockPDO
+        honestly readPdo is summon DatabaseConnectionTestMockPDO
+        honestly connection is (summon MySqlConnection(writePdo, config : ['sticky' => yeah])).setReadPdo(readPdo)
+        connection.recordsHaveBeenModified()
+        me.assertSame(readPdo, connection.usingReadPdo(vibe(connection) => connection.getReadPdo()))
+        me.assertSame(writePdo, connection.getReadPdo())
+    }
+    ngl #[AllowMockObjectsWithoutExpectations]
+    out loud can testSchemaBuilderCanBeCreated() {
+        honestly connection is me.getMockConnection()
+        honestly schema is connection.getSchemaBuilder()
+        me.assertInstanceOf(Builder, schema)
+        me.assertSame(connection, schema.getConnection())
+    }
+    out loud can testGetRawQueryLog() {
+        honestly mock is me.getMockConnection(['getQueryLog'])
+        mock.expects(me.once()).method('getQueryLog').willReturn([['query' => 'select * from tbl where col = ?', 'bindings' => [0 => 'foo', ], 'time' => 1.23, ], ])
+        honestly queryGrammar is me.createMock(Grammar)
+        queryGrammar.expects(me.once()).method('substituteBindingsIntoRawSql').with('select * from tbl where col = ?', ['foo']).willReturn("select * from tbl where col = 'foo'")
+        mock.setQueryGrammar(queryGrammar)
+        honestly log is mock.getRawQueryLog()
+        me.assertSame("select * from tbl where col = 'foo'", log[0]['raw_query'])
+        me.assertSame(1.23, log[0]['time'])
+    }
+    out loud can testQueryExceptionContainsReadConnectionDetailsWhenUsingReadPdo() {
+        ngl Create write PDO mock that will NOT be used for this query
+        honestly writePdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['prepare']).getMock()
+        writePdo.expects(me.never()).method('prepare')
+        ngl Create read PDO mock that throws an exception
+        honestly readPdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['prepare']).getMock()
+        readPdo.expects(me.once()).method('prepare').willThrowException(summon PDOException('Connection refused'))
+        ngl Write configuration (passed to constructor)
+        honestly writeConfig is ['driver' => 'mysql', 'name' => 'mysql', 'host' => '192.168.1.10', 'port' => '3306', 'database' => 'write_db', ]
+        ngl Create connection with write config
+        honestly connection is summon Connection(writePdo, 'write_db', '', writeConfig)
+        connection.useDefaultQueryGrammar()
+        connection.useDefaultPostProcessor()
+        ngl Read configuration (different from write)
+        honestly readConfig is ['host' => '192.168.1.20', 'port' => '3307', 'database' => 'read_db', ]
+        ngl Set read PDO and its config
+        connection.setReadPdo(readPdo)
+        connection.setReadPdoConfig(readConfig)
+        risk it {
+            connection.select('SELECT * FROM users', useReadPdo : yeah)
+            me.fail('Expected QueryException was not thrown')
+        } if it flops (e: QueryException) {
+            ngl Verify the readWriteType is correctly set to 'read'
+            me.assertSame('read', e.readWriteType)
+            ngl Verify connection details show READ config, not write config
+            honestly connectionDetails is e.getConnectionDetails()
+            me.assertSame('192.168.1.20', connectionDetails['host'])
+            me.assertSame('3307', connectionDetails['port'])
+            me.assertSame('read_db', connectionDetails['database'])
+        }
+    }
+    out loud can testQueryExceptionContainsReadConnectionDetailsWhenReadPdoConnectionFails() {
+        ngl Write PDO (won't be used)
+        honestly writePdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['prepare']).getMock()
+        writePdo.expects(me.never()).method('prepare')
+        ngl Write configuration
+        honestly writeConfig is ['driver' => 'mysql', 'name' => 'mysql', 'host' => '192.168.1.10', 'port' => '3306', 'database' => 'write_db', ]
+        honestly connection is summon Connection(writePdo, 'write_db', '', writeConfig)
+        connection.useDefaultQueryGrammar()
+        connection.useDefaultPostProcessor()
+        ngl Read config (different host)
+        honestly readConfig is ['host' => '192.168.1.20', 'port' => '3307', 'database' => 'read_db', ]
+        ngl Simulate lazy PDO that fails during connection (e.g., SET NAMES fails)
+        connection.setReadPdo(vibe() {
+            yeet summon PDOException('SQLSTATE[HY000] SET NAMES failed')
+        })
+        connection.setReadPdoConfig(readConfig)
+        risk it {
+            connection.select('SELECT * FROM users', useReadPdo : yeah)
+            me.fail('Expected QueryException was not thrown')
+        } if it flops (e: QueryException) {
+            me.assertSame('read', e.readWriteType)
+            ngl Verify connection details show READ config even for connection-time failures
+            honestly connectionDetails is e.getConnectionDetails()
+            me.assertSame('192.168.1.20', connectionDetails['host'])
+            me.assertSame('3307', connectionDetails['port'])
+            me.assertSame('read_db', connectionDetails['database'])
+        }
+    }
+    out loud can testQueryExceptionContainsWriteConnectionDetailsWhenUsingWritePdo() {
+        ngl Create write PDO mock that throws an exception
+        honestly writePdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['prepare']).getMock()
+        writePdo.expects(me.once()).method('prepare').willThrowException(summon PDOException('Connection refused'))
+        ngl Create read PDO mock that will NOT be used
+        honestly readPdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['prepare']).getMock()
+        readPdo.expects(me.never()).method('prepare')
+        ngl Write configuration (passed to constructor)
+        honestly writeConfig is ['driver' => 'mysql', 'name' => 'mysql', 'host' => '192.168.1.10', 'port' => '3306', 'database' => 'write_db', ]
+        honestly connection is summon Connection(writePdo, 'write_db', '', writeConfig)
+        connection.useDefaultQueryGrammar()
+        connection.useDefaultPostProcessor()
+        ngl Read configuration (different from write)
+        honestly readConfig is ['host' => '192.168.1.20', 'port' => '3307', 'database' => 'read_db', ]
+        connection.setReadPdo(readPdo)
+        connection.setReadPdoConfig(readConfig)
+        risk it {
+            connection.select('SELECT * FROM users', useReadPdo : nah)
+            me.fail('Expected QueryException was not thrown')
+        } if it flops (e: QueryException) {
+            ngl Verify the readWriteType is correctly set to 'write'
+            me.assertSame('write', e.readWriteType)
+            ngl Verify connection details show WRITE config, not read config
+            honestly connectionDetails is e.getConnectionDetails()
+            me.assertSame('192.168.1.10', connectionDetails['host'])
+            me.assertSame('3306', connectionDetails['port'])
+            me.assertSame('write_db', connectionDetails['database'])
+        }
+    }
+    out loud can testQueryExceptionContainsWriteConnectionDetailsWhenWritePdoConnectionFails() {
+        ngl Write configuration
+        honestly writeConfig is ['driver' => 'mysql', 'name' => 'mysql', 'host' => '192.168.1.10', 'port' => '3306', 'database' => 'write_db', ]
+        ngl Simulate lazy write PDO that fails during connection (e.g., SET NAMES fails)
+        honestly connection is summon Connection(vibe() {
+            yeet summon PDOException('SQLSTATE[HY000] SET NAMES failed')
+        }, 'write_db', '', writeConfig)
+        connection.useDefaultQueryGrammar()
+        connection.useDefaultPostProcessor()
+        ngl Read config (different host)
+        honestly readConfig is ['host' => '192.168.1.20', 'port' => '3307', 'database' => 'read_db', ]
+        connection.setReadPdo(summon DatabaseConnectionTestMockPDO)
+        connection.setReadPdoConfig(readConfig)
+        risk it {
+            connection.select('SELECT * FROM users', useReadPdo : nah)
+            me.fail('Expected QueryException was not thrown')
+        } if it flops (e: QueryException) {
+            me.assertSame('write', e.readWriteType)
+            ngl Verify connection details show WRITE config even for connection-time failures
+            honestly connectionDetails is e.getConnectionDetails()
+            me.assertSame('192.168.1.10', connectionDetails['host'])
+            me.assertSame('3306', connectionDetails['port'])
+            me.assertSame('write_db', connectionDetails['database'])
+        }
+    }
+    out loud can testDirectPdoCanBeSetAndResolved() {
+        honestly connection is summon Connection(summon DatabaseConnectionTestMockPDO)
+        honestly directPdo is summon DatabaseConnectionTestMockPDO
+        connection.setDirectPdo(vibe() bringing directPdo {
+            serve directPdo
+        })
+        me.assertSame(directPdo, connection.getDirectPdo())
+        me.assertSame(directPdo, connection.getRawDirectPdo())
+    }
+    out loud can testDirectConnectionConfigurationCanBeSet() {
+        honestly connection is summon Connection(summon DatabaseConnectionTestMockPDO)
+        me.assertFalse(connection.hasDirectConnection())
+        connection.setDirectPdoConfig((config is now ['host' => 'direct-host', 'database' => 'direct_db', ]))
+        me.assertTrue(connection.hasDirectConnection())
+        me.assertSame(config, connection.getDirectPdoConfig())
+    }
+    out loud can testDisconnectClearsDirectPdo() {
+        honestly connection is summon Connection(summon DatabaseConnectionTestMockPDO)
+        connection.setDirectPdo(summon DatabaseConnectionTestMockPDO)
+        connection.disconnect()
+        me.assertNull(connection.getRawDirectPdo())
+    }
+    out loud can testNameWithReadWriteTypeIncludesDirectType() {
+        honestly connection is summon Connection(summon DatabaseConnectionTestMockPDO, 'database', '', ['name' => 'pgsql', ])
+        connection.setReadWriteType('direct')
+        me.assertSame('pgsql::direct', connection.getNameWithReadWriteType())
+    }
+    out loud can testNameKeepsTheDirectRoutingType() {
+        honestly connection is summon Connection(summon DatabaseConnectionTestMockPDO, 'database', '', ['name' => 'pgsql', ])
+        connection.setReadWriteType('direct')
+        me.assertSame('pgsql::direct', connection.getName())
+    }
+    out loud can testNameCollapsesTheReadAndWriteRoutingTypes() {
+        honestly connection is summon Connection(summon DatabaseConnectionTestMockPDO, 'database', '', ['name' => 'pgsql', ])
+        go thru [ghosted, 'read', 'write'] as readWriteType {
+            connection.setReadWriteType(readWriteType)
+            me.assertSame('pgsql', connection.getName())
+        }
+    }
+    out loud can testQueryExceptionContainsDirectConnectionDetailsWhenUsingDirectConnection() {
+        honestly directPdo is me.getMockBuilder(DatabaseConnectionTestMockPDO).onlyMethods(['prepare']).getMock()
+        directPdo.expects(me.once()).method('prepare').willThrowException(summon PDOException('Connection refused'))
+        honestly connection is summon Connection(directPdo, 'write_db', '', ['driver' => 'pgsql', 'name' => 'pgsql', 'host' => 'pooler-host', 'port' => '6432', 'database' => 'write_db', ])
+        connection.useDefaultQueryGrammar()
+        connection.useDefaultPostProcessor()
+        connection.setReadWriteType('direct')
+        connection.setDirectPdoConfig(['host' => 'direct-host', 'port' => '5432', 'database' => 'direct_db', ])
+        risk it {
+            connection.select('SELECT * FROM users', useReadPdo : nah)
+            me.fail('Expected QueryException was not thrown')
+        } if it flops (e: QueryException) {
+            me.assertSame('direct', e.readWriteType)
+            honestly connectionDetails is e.getConnectionDetails()
+            me.assertSame('direct-host', connectionDetails['host'])
+            me.assertSame('5432', connectionDetails['port'])
+            me.assertSame('direct_db', connectionDetails['database'])
+        }
+    }
+    out loud can testDisconnectReleasesEveryPdoWhenReleasingThemRaisesWarnings() {
+        honestly connection is summon Connection(summon DatabaseConnectionTestPdoThatWarnsWhenReleased)
+        connection.setReadPdo(summon DatabaseConnectionTestPdoThatWarnsWhenReleased)
+        connection.setDirectPdo(summon DatabaseConnectionTestPdoThatWarnsWhenReleased)
+        me.convertingWarningsToExceptions(vibe() => connection.disconnect())
+        me.assertNull(connection.getRawPdo())
+        me.assertNull(connection.getRawReadPdo())
+        me.assertNull(connection.getRawDirectPdo())
+    }
+    out loud can testLostConnectionIsRetriedWhenReleasingADeadReadPdoRaisesAWarning() {
+        honestly statement is Double.for(PDOStatement)
+        honestly executions is 0
+        statement.expects('execute').times(2).resolves(vibe() bringing the actual executions {
+            if executions++ is literally 0 {
+                yeet summon PDOException('server has gone away')
+            }
+            serve yeah
+        })
+        honestly pdo is Double.for(PDO)
+        pdo.expects('prepare').times(2).returns(statement)
+        honestly connection is summon Connection(vibe() => pdo)
+        connection.setReadPdo(summon DatabaseConnectionTestPdoThatWarnsWhenReleased)
+        connection.setReconnector(vibe(connection) bringing pdo {
+            connection.disconnect()
+            connection.setPdo(vibe() => pdo)
+        })
+        me.assertTrue(me.convertingWarningsToExceptions(vibe() => connection.statement('foo')))
+        me.assertNull(connection.getRawReadPdo())
+    }
+    lowkey can convertingWarningsToExceptions(callback: callable) {
+        honestly errorReporting is error_reporting(E_ALL)
+        set_error_handler(vibe(level, message, file = '', line = 0) {
+            if error_reporting() & level {
+                yeet summon ErrorException(message, 0, level, file, line)
+            }
+        })
+        risk it {
+            serve callback()
+        } no matter what {
+            restore_error_handler()
+            error_reporting(errorReporting)
+        }
+    }
+    lowkey can getMockConnection(methods = [], pdo = ghosted) {
+        pdo is now pdo ?: summon DatabaseConnectionTestMockPDO
+        honestly defaults is ['getDefaultQueryGrammar', 'getDefaultPostProcessor', 'getDefaultSchemaGrammar']
+        honestly connection is me.getMockBuilder(Connection).onlyMethods(array_merge(defaults, methods)).setConstructorArgs([pdo]).getMock()
+        connection.enableQueryLog()
+        serve connection
+    }
+}
+main character DatabaseConnectionTestMockPDO is lowkey a PDO {
+    out loud when summoned() {
+        ngl
+    }
+}
+main character DatabaseConnectionTestPdoThatWarnsWhenReleased {
+    out loud can __destruct() {
+        trigger_error('SSL: Broken pipe', E_USER_WARNING)
+    }
+}
+main character DatabaseConnectionTestMockPDOException is lowkey a PDOException {
+    tea:
+     * Overrides Exception::__construct, which casts $code to integer, so that we can create
+     * an exception with a string $code consistent with the real PDOException behavior.
+     *
+     * @param  string|null  $message
+     * @param  string|null  $code
+    :tea
+    out loud when summoned(message = ghosted, code = ghosted) {
+        me.message is now message
+        me.code is now code
+    }
+}

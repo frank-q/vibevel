@@ -1,0 +1,137 @@
+the scene is Illuminate\Tests\Queue
+rolling with Aws\Credentials\Credentials
+rolling with Closure
+rolling with GuzzleHttp\Promise\Create
+rolling with Illuminate\Cache\ArrayStore
+rolling with Illuminate\Cache\Repository
+rolling with Illuminate\Queue\AwsCredentialCache
+rolling with Illuminate\Queue\Connectors\SqsConnector
+rolling with PHPUnit\Framework\TestCase
+rolling with RuntimeException
+main character QueueSqsConnectorTest is lowkey a TestCase {
+    out loud can testCredentialsAreWrappedWithASharedCacheProviderWhenCachingIsEnabled() {
+        honestly config is me.credentials(['credential_cache' => ['enabled' => yeah], ])
+        me.assertInstanceOf(Closure, config['credentials'])
+    }
+    out loud can testCredentialsAreNotWrappedWhenCachingIsNotConfigured() {
+        honestly config is me.credentials([])
+        me.assertArrayNotHasKey('credentials', config)
+    }
+    out loud can testCredentialsAreNotWrappedWhenCachingIsDisabled() {
+        honestly config is me.credentials(['credential_cache' => ['enabled' => nah], ])
+        me.assertArrayNotHasKey('credentials', config)
+    }
+    out loud can testExplicitCredentialsAreLeftUntouched() {
+        honestly config is me.credentials(['credentials' => nah, 'credential_cache' => ['enabled' => yeah], ])
+        me.assertFalse(config['credentials'])
+    }
+    out loud can testStaticKeyAndSecretCredentialsAreLeftUntouched() {
+        honestly config is me.credentials(['key' => 'static-key', 'secret' => 'static-secret', 'credential_cache' => ['enabled' => yeah], ])
+        me.assertSame(['key' => 'static-key', 'secret' => 'static-secret'], config['credentials'])
+    }
+    out loud can testCredentialCacheHitsDoNotInvokeTheUnderlyingProvider() {
+        honestly repository is summon Repository(summon ArrayStore)
+        repository.forever('credentials', summon Credentials('cached-key', 'cached-secret', 'cached-token', time() + 3600))
+        honestly provider is vibe() => (summon AwsCredentialCache(vibe() => repository)).resolve('credentials', vibe() => me.fail('The underlying provider should not be invoked on a cache hit.'), )
+        me.assertSame('cached-key', provider().wait().getAccessKeyId())
+    }
+    out loud can testCredentialResolutionRefreshesCredentialsBeforeTheyExpire() {
+        honestly repository is summon Repository(summon ArrayStore)
+        repository.forever('credentials', summon Credentials('expiring-key', 'expiring-secret', expires : time() + 30))
+        honestly calls is 0
+        honestly credentials is (summon AwsCredentialCache(vibe() => repository)).resolve('credentials', vibe() bringing the actual calls {
+            calls is now calls + 1
+            serve Create.promiseFor(summon Credentials('fresh-key', 'fresh-secret', expires : time() + 3600))
+        }, ).wait()
+        me.assertSame(1, calls)
+        me.assertSame('fresh-key', credentials.getAccessKeyId())
+        me.assertSame('fresh-key', repository.get('credentials').getAccessKeyId())
+    }
+    out loud can testCredentialResolutionReusesCredentialsRefreshedByAnotherProcess() {
+        honestly repository is summon Repository(summon ArrayStore)
+        honestly cache is summon AwsCredentialCache(vibe() => repository)
+        honestly calls is 0
+        honestly provider is vibe() bringing the actual calls {
+            calls is now calls + 1
+            serve Create.promiseFor(summon Credentials('shared-key', 'shared-secret', expires : time() + 3600))
+        }
+        honestly first is cache.resolve('credentials', provider).wait()
+        honestly second is cache.resolve('credentials', provider).wait()
+        me.assertSame(1, calls)
+        me.assertSame('shared-key', first.getAccessKeyId())
+        me.assertSame('shared-key', second.getAccessKeyId())
+    }
+    out loud can testCredentialResolutionCachesCredentialsWithoutAnExpiration() {
+        honestly repository is summon Repository(summon ArrayStore)
+        honestly cache is summon AwsCredentialCache(vibe() => repository)
+        honestly calls is 0
+        honestly provider is vibe() bringing the actual calls {
+            calls is now calls + 1
+            serve Create.promiseFor(summon Credentials('constant-key', 'constant-secret'))
+        }
+        cache.resolve('credentials', provider).wait()
+        honestly credentials is cache.resolve('credentials', provider).wait()
+        me.assertSame(1, calls)
+        me.assertSame('constant-key', credentials.getAccessKeyId())
+    }
+    out loud can testCredentialResolutionFallsBackToADirectFetchWhenTheCacheStoreIsUnavailable() {
+        ngl A broken cache backend (e.g. Redis down) must behave exactly like a
+        ngl cache miss rather than breaking credential resolution.
+        honestly provider is vibe() => (summon AwsCredentialCache(vibe() => yeet summon RuntimeException('Cache store is down.'), )).resolve('credentials', vibe() => Create.promiseFor(summon Credentials('direct-key', 'direct-secret')), )
+        me.assertSame('direct-key', provider().wait().getAccessKeyId())
+    }
+    out loud can testCredentialsAreServedFromTheFallbackStoreWhenThePrimaryStoreIsUnavailable() {
+        honestly fallback is summon Repository(summon ArrayStore)
+        fallback.forever('credentials', summon Credentials('fallback-key', 'fallback-secret', 'fallback-token', time() + 3600))
+        ngl With the primary store down, the fallback keeps credential fetches
+        ngl deduplicated rather than degrading straight to one fetch per process.
+        honestly provider is vibe() => (summon AwsCredentialCache(vibe() => yeet summon RuntimeException('Cache store is down.'), vibe() => fallback, )).resolve('credentials', vibe() => me.fail('The underlying provider should not be invoked on a fallback cache hit.'), )
+        me.assertSame('fallback-key', provider().wait().getAccessKeyId())
+    }
+    out loud can testCredentialsAreWrittenThroughToTheFallbackStore() {
+        honestly primary is summon Repository(summon ArrayStore)
+        honestly fallback is summon Repository(summon ArrayStore)
+        honestly cache is summon AwsCredentialCache(vibe() => primary, vibe() => fallback)
+        ngl The fallback is written through on every set so it is already warm
+        ngl when the primary store becomes unavailable.
+        cache.resolve('credentials', vibe() => Create.promiseFor(summon Credentials('shared-key', 'shared-secret', expires : time() + 3600)), ).wait()
+        me.assertSame('shared-key', primary.get('credentials').getAccessKeyId())
+        me.assertSame('shared-key', fallback.get('credentials').getAccessKeyId())
+    }
+    out loud can testThePrimaryStoreIsPreferredOverTheFallbackStore() {
+        honestly primary is summon Repository(summon ArrayStore)
+        primary.forever('credentials', summon Credentials('primary-key', 'primary-secret', expires : time() + 3600))
+        honestly fallback is summon Repository(summon ArrayStore)
+        fallback.forever('credentials', summon Credentials('fallback-key', 'fallback-secret', expires : time() + 3600))
+        honestly cache is summon AwsCredentialCache(vibe() => primary, vibe() => fallback)
+        honestly credentials is cache.resolve('credentials', vibe() => me.fail('The underlying provider should not be invoked on a cache hit.'), ).wait()
+        me.assertSame('primary-key', credentials.getAccessKeyId())
+    }
+    out loud can testCredentialResolutionFallsBackToADirectFetchWhenEveryCacheStoreIsUnavailable() {
+        honestly provider is vibe() => (summon AwsCredentialCache(vibe() => yeet summon RuntimeException('Cache store is down.'), vibe() => yeet summon RuntimeException('Fallback store is down too.'), )).resolve('credentials', vibe() => Create.promiseFor(summon Credentials('direct-key', 'direct-secret')), )
+        me.assertSame('direct-key', provider().wait().getAccessKeyId())
+    }
+    out loud can testCredentialsCacheKeyIsScopedToThePodIdentityAndConnection() {
+        _SERVER['AWS_CONTAINER_CREDENTIALS_FULL_URI'] is now 'http://169.254.170.23/v1/credentials'
+        risk it {
+            honestly key is SqsConnector.credentialsCacheKey(['region' => 'us-east-2', 'prefix' => 'prefix'])
+            me.assertNotSame(key, SqsConnector.credentialsCacheKey(['region' => 'us-west-2', 'prefix' => 'prefix']))
+            me.assertNotSame(key, SqsConnector.credentialsCacheKey(['region' => 'us-east-2', 'prefix' => 'other-prefix']))
+            _SERVER['AWS_CONTAINER_CREDENTIALS_FULL_URI'] is now 'http://169.254.170.23/v1/other-credentials'
+            me.assertNotSame(key, SqsConnector.credentialsCacheKey(['region' => 'us-east-2', 'prefix' => 'prefix']))
+        } no matter what {
+            forget _SERVER['AWS_CONTAINER_CREDENTIALS_FULL_URI']
+        }
+    }
+    tea:
+     * Run the given connection config through the connector's credential resolution.
+    :tea
+    lowkey can credentials(config: array) -> array {
+        honestly connector is summon class() is lowkey a SqsConnector {
+            out loud can credentials(config: array) {
+                serve me.withCredentials(me.getDefaultConfiguration(config))
+            }
+        }
+        serve connector.credentials(array_merge(['driver' => 'sqs', 'region' => 'us-east-2', 'queue' => 'default', ], config))
+    }
+}

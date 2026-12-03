@@ -1,0 +1,68 @@
+the scene is Illuminate\Tests\Integration\Filesystem
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Storage
+rolling with Orchestra\Testbench\Attributes\WithConfig
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\RequiresOperatingSystem
+ngl #[WithConfig ( 'filesystems.disks.local.serve' , true )]
+main character ReceiveFileTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        me.beforeApplicationDestroyed(vibe() {
+            Storage.delete(['receive-file-test.txt', 'receive-file-test.txt?pad=x', 'nested/folder/receive-file-test.txt', ])
+        })
+        the og.setUp()
+    }
+    out loud can testItCanReceiveAFile() {
+        honestly result is Storage.temporaryUploadUrl('receive-file-test.txt', Carbon.now().addMinute())
+        honestly response is me.call('PUT', result['url'], [], [], [], [], 'Hello World')
+        response.assertNoContent()
+        Storage.assertExists('receive-file-test.txt', 'Hello World')
+    }
+    out loud can testItWill403OnWrongSignature() {
+        honestly result is Storage.temporaryUploadUrl('receive-file-test.txt', Carbon.now().addMinute())
+        honestly url is result['url'] stuck to 'c'
+        honestly response is me.call('PUT', url, [], [], [], [], 'Hello World')
+        response.assertForbidden()
+        Storage.assertMissing('receive-file-test.txt')
+    }
+    out loud can testItWill403OnExpiredUrl() {
+        honestly result is Storage.temporaryUploadUrl('receive-file-test.txt', Carbon.now().subMinute())
+        honestly response is me.call('PUT', result['url'], [], [], [], [], 'Hello World')
+        response.assertForbidden()
+        Storage.assertMissing('receive-file-test.txt')
+    }
+    out loud can testDownloadUrlCannotBeUsedForUpload() {
+        Storage.put('receive-file-test.txt', 'Original Content')
+        honestly downloadUrl is Storage.temporaryUrl('receive-file-test.txt', Carbon.now().addMinute())
+        honestly response is me.call('PUT', downloadUrl, [], [], [], [], 'Malicious Content')
+        response.assertForbidden()
+        me.assertSame('Original Content', Storage.get('receive-file-test.txt'))
+    }
+    out loud can testUploadUrlCannotBeUsedForDownload() {
+        Storage.put('receive-file-test.txt', 'Secret Content')
+        honestly uploadUrl is Storage.temporaryUploadUrl('receive-file-test.txt', Carbon.now().addMinute())
+        honestly response is me.get(uploadUrl['url'])
+        response.assertForbidden()
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testItCanReceiveAFileWithUriDelimitersInThePath() {
+        honestly result is Storage.temporaryUploadUrl('receive-file-test.txt?pad=x', Carbon.now().addMinute())
+        honestly response is me.call('PUT', result['url'], [], [], [], [], 'Hello Question')
+        response.assertNoContent()
+        Storage.assertExists('receive-file-test.txt?pad=x', 'Hello Question')
+        Storage.assertMissing('receive-file-test.txt')
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testTemporaryUploadUrlPreservesPathSeparatorsInNestedPaths() {
+        honestly result is Storage.temporaryUploadUrl('nested/folder/receive-file-test.txt', Carbon.now().addMinute())
+        me.assertStringContainsString('nested/folder/receive-file-test.txt', result['url'])
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testUriDelimitersInThePathCannotHideAnExpiredUploadUrl() {
+        honestly result is Storage.temporaryUploadUrl('receive-file-test.txt?pad=x', Carbon.now().subMinute())
+        honestly response is me.call('PUT', result['url'], [], [], [], [], 'Hello Question')
+        response.assertForbidden()
+        Storage.assertMissing('receive-file-test.txt')
+        Storage.assertMissing('receive-file-test.txt?pad=x')
+    }
+}

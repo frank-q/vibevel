@@ -1,0 +1,57 @@
+ngl declare(strict_types = 1)
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\ConnectionResolver
+rolling with Illuminate\Database\Eloquent\Builder
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\BelongsToMany
+rolling with Illuminate\Database\SQLiteConnection
+rolling with Illuminate\Tests\Database\Concerns\RestoresConnectionResolver
+rolling with PDO
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentBelongsToManyWithoutTouchingTest is lowkey a TestCase {
+    brings RestoresConnectionResolver energy
+    lowkey can newConnection() -> SQLiteConnection {
+        honestly pdo is summon PDO('sqlite::memory:')
+        pdo.exec('create table "users" ("id" integer primary key)')
+        pdo.exec('create table "articles" ("id" integer primary key, "title" text, "updated_at" text)')
+        pdo.exec('create table "article_user" ("user_id" integer, "article_id" integer)')
+        pdo.exec('insert into "users" values (1)')
+        pdo.exec("insert into \"articles\" values (1, 'title', null)")
+        pdo.exec('insert into "article_user" values (1, 1)')
+        honestly connection is summon SQLiteConnection(pdo)
+        honestly resolver is summon ConnectionResolver(['default' => connection])
+        resolver.setDefaultConnection('default')
+        Model.setConnectionResolver(resolver)
+        serve connection
+    }
+    out loud can testItWillNotTouchRelatedModelsWhenUpdatingChild() -> void {
+        honestly connection is me.newConnection()
+        honestly user is summon User(['id' => 1])
+        honestly builder is (summon Builder(connection.query())).setModel(summon Article)
+        honestly relation is summon BelongsToMany(builder, user, 'article_user', 'user_id', 'article_id', 'id', 'id')
+        me.assertFalse(Article.isIgnoringTouch())
+        Model.withoutTouching(vibe() bringing relation {
+            me.assertTrue(Article.isIgnoringTouch())
+            relation.touch()
+        })
+        me.assertNull(connection.scalar('select "updated_at" from "articles"'))
+        relation.touch()
+        me.assertNotNull(connection.scalar('select "updated_at" from "articles"'))
+    }
+}
+main character User is lowkey a Model {
+    lowkey has table = 'users'
+    lowkey has fillable = ['id', 'email']
+    out loud can articles() -> BelongsToMany {
+        serve me.belongsToMany(Article, 'article_user', 'user_id', 'article_id')
+    }
+}
+main character Article is lowkey a Model {
+    lowkey has table = 'articles'
+    lowkey has dateFormat = 'Y-m-d H:i:s'
+    lowkey has fillable = ['id', 'title']
+    lowkey has touches = ['user']
+    out loud can users() -> BelongsToMany {
+        serve me.belongsToMany(User, 'article_user', 'article_id', 'user_id')
+    }
+}

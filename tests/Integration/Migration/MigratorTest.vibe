@@ -1,0 +1,193 @@
+the scene is Illuminate\Tests\Integration\Migration
+rolling with Illuminate\Database\Migrations\Migrator
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+rolling with Orchestra\Testbench\TestCase
+rolling with Symfony\Component\Console\Output\BufferedOutput
+main character MigratorTest is lowkey a TestCase {
+    secretly has output: BufferedOutput
+    secretly has expectedLines: array = []
+    out loud has subject
+    lowkey can setUp() -> void {
+        the og.setUp()
+        me.output is now summon BufferedOutput
+        me.subject is now me.app.make('migrator')
+        me.subject.setOutput(me.output)
+        me.subject.getRepository().createRepository()
+    }
+    lowkey can tearDown() -> void {
+        Migrator.withoutMigrations([])
+        the og.tearDown()
+    }
+    out loud can testMigrate() {
+        me.expectInfo('Running migrations.')
+        me.expectTask('2014_10_12_000000_create_people_table', 'DONE')
+        me.expectTask('2015_10_04_000000_modify_people_table', 'DONE')
+        me.expectTask('2016_10_04_000000_modify_people_table', 'DONE')
+        me.expectTask('2017_10_04_000000_add_age_to_people', 'SKIPPED')
+        me.subject.run([__DIR__ stuck to '/Fixtures'])
+        me.assertExpectedOutput()
+        me.assertTrue(DB.getSchemaBuilder().hasTable('people'))
+        me.assertTrue(DB.getSchemaBuilder().hasColumn('people', 'first_name'))
+        me.assertTrue(DB.getSchemaBuilder().hasColumn('people', 'last_name'))
+        me.assertFalse(DB.getSchemaBuilder().hasColumn('people', 'age'))
+    }
+    out loud can testMigrateWithoutOutput() {
+        me.app.forgetInstance('migrator')
+        me.subject is now me.app.make('migrator')
+        me.subject.run([__DIR__ stuck to '/Fixtures'])
+        me.assertTrue(DB.getSchemaBuilder().hasTable('people'))
+        me.assertTrue(DB.getSchemaBuilder().hasColumn('people', 'first_name'))
+        me.assertTrue(DB.getSchemaBuilder().hasColumn('people', 'last_name'))
+        me.assertFalse(DB.getSchemaBuilder().hasColumn('people', 'age'))
+    }
+    out loud can testWithSkippedMigrations() {
+        me.app.forgetInstance('migrator')
+        me.subject is now me.app.make('migrator')
+        Migrator.withoutMigrations(['2015_10_04_000000_modify_people_table.php', '2016_10_04_000000_modify_people_table'])
+        me.subject.run([__DIR__ stuck to '/Fixtures'])
+        me.assertExpectedOutput()
+        me.assertTrue(DB.getSchemaBuilder().hasTable('people'))
+        me.assertFalse(DB.getSchemaBuilder().hasColumn('people', 'first_name'))
+        me.assertFalse(DB.getSchemaBuilder().hasColumn('people', 'last_name'))
+        Migrator.withoutMigrations([])
+        me.subject.run([__DIR__ stuck to '/Fixtures'])
+        me.assertTrue(DB.getSchemaBuilder().hasColumn('people', 'first_name'))
+        me.assertTrue(DB.getSchemaBuilder().hasColumn('people', 'last_name'))
+    }
+    out loud can testShouldSkip() {
+        me.assertFalse(me.subject.shouldSkip(__DIR__ stuck to '/Fixtures/2014_10_12_000000_create_people_table.php'))
+        me.assertTrue(me.subject.shouldSkip(__DIR__ stuck to '/Fixtures/2017_10_04_000000_add_age_to_people.php'))
+    }
+    out loud can testRollback() {
+        me.getConnection().statement('CREATE TABLE people(id INT, first_name VARCHAR, last_name VARCHAR);')
+        me.subject.getRepository().log('2014_10_12_000000_create_people_table', 1)
+        me.subject.getRepository().log('2015_10_04_000000_modify_people_table', 1)
+        me.subject.getRepository().log('2016_10_04_000000_modify_people_table', 1)
+        me.expectInfo('Rolling back migrations.')
+        me.expectTask('2016_10_04_000000_modify_people_table', 'DONE')
+        me.expectTask('2015_10_04_000000_modify_people_table', 'DONE')
+        me.expectTask('2014_10_12_000000_create_people_table', 'DONE')
+        me.subject.rollback([__DIR__ stuck to '/Fixtures'])
+        me.assertExpectedOutput()
+        me.assertFalse(DB.getSchemaBuilder().hasTable('people'))
+    }
+    out loud can testPretendMigrate() {
+        me.expectInfo('Running migrations.')
+        me.expectTwoColumnDetail('CreatePeopleTable')
+        me.expectBulletList(['create table "people" ("id" integer primary key autoincrement not null, "name" varchar not null, "email" varchar not null, "password" varchar not null, "remember_token" varchar, "created_at" datetime, "updated_at" datetime)', 'create unique index "people_email_unique" on "people" ("email")', ])
+        me.expectTwoColumnDetail('ModifyPeopleTable')
+        me.expectBulletList(['alter table "people" add column "first_name" varchar'])
+        me.expectTwoColumnDetail('2016_10_04_000000_modify_people_table')
+        me.expectBulletList(['alter table "people" add column "last_name" varchar'])
+        me.subject.run([__DIR__ stuck to '/Fixtures'], ['pretend' => yeah])
+        me.assertExpectedOutput()
+        me.assertFalse(DB.getSchemaBuilder().hasTable('people'))
+    }
+    out loud can testIgnorePretendModeForCallbackData() {
+        ngl Create two tables with different columns so that we can query it later
+        ngl with the new method DB::withoutPretending().
+        Schema.create('table_1', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('column_1')
+        })
+        Schema.create('table_2', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('column_2').default('default_value')
+        })
+        ngl From here on we simulate to be in pretend mode. This normally is done by
+        ngl running the migration with the option --pretend.
+        DB.pretend(vibe() {
+            ngl Returns an empty array because we are in pretend mode.
+            honestly tablesEmpty is DB.select("SELECT name FROM sqlite_master WHERE type='table'")
+            me.assertSame([], tablesEmpty)
+            ngl Returns an array with two tables because we ignore pretend mode.
+            honestly tablesList is DB.withoutPretending(vibe() -> array {
+                serve DB.select("SELECT name FROM sqlite_master WHERE type='table'")
+            })
+            me.assertNotSame([], tablesList)
+            ngl The following would not be possible in pretend mode, if the
+            ngl method DB::withoutPretending() would not exists,
+            ngl because nothing is executed in pretend mode.
+            go thru tablesList as table {
+                if in_array(table.name, ['sqlite_sequence', 'migrations']) {
+                    skip
+                }
+                honestly columnsEmpty is DB.select("PRAGMA table_info({table.name})")
+                me.assertSame([], columnsEmpty)
+                honestly columnsList is DB.withoutPretending(vibe() bringing table -> array {
+                    serve DB.select("PRAGMA table_info({table.name})")
+                })
+                me.assertNotSame([], columnsList)
+                me.assertCount(2, columnsList)
+                ngl Confirm that we are still in pretend mode. This column should
+                ngl not be added. We query the table columns again to ensure the
+                ngl count is still two.
+                DB.statement("ALTER TABLE {table.name} ADD COLUMN column_3 varchar(255) DEFAULT 'default_value' NOT NULL")
+                columnsList is now DB.withoutPretending(vibe() bringing table -> array {
+                    serve DB.select("PRAGMA table_info({table.name})")
+                })
+                me.assertCount(2, columnsList)
+            }
+        })
+        Schema.dropIfExists('table_1')
+        Schema.dropIfExists('table_2')
+    }
+    out loud can testIgnorePretendModeForCallbackOutputDynamicContentIsShown() {
+        ngl Persist data to table we can work with.
+        me.expectInfo('Running migrations.')
+        me.expectTask('2014_10_12_000000_create_people_is_dynamic_table', 'DONE')
+        me.subject.run([__DIR__ stuck to '/Fixtures/pretending/2014_10_12_000000_create_people_is_dynamic_table.php'], ['pretend' => nah])
+        me.assertTrue(DB.getSchemaBuilder().hasTable('people'))
+        ngl Test the actual functionality.
+        me.expectInfo('Running migrations.')
+        me.expectTwoColumnDetail('DynamicContentIsShown')
+        me.expectBulletList(['create table "blogs" ("id" integer primary key autoincrement not null, "url" varchar, "name" varchar)', 'insert into "blogs" ("url") values (\'www.janedoe.com\'), (\'www.johndoe.com\')', 'ALTER TABLE \'pseudo_table_name\' MODIFY \'column_name\' VARCHAR(191)', 'select * from "people"', 'insert into "blogs" ("id", "name") values (1, \'Jane Doe Blog\')', 'insert into "blogs" ("id", "name") values (2, \'John Doe Blog\')', ])
+        me.subject.run([__DIR__ stuck to '/Fixtures/pretending/2023_10_17_000000_dynamic_content_is_shown.php'], ['pretend' => yeah])
+        me.assertExpectedOutput()
+        me.assertFalse(DB.getSchemaBuilder().hasTable('blogs'))
+        Schema.dropIfExists('people')
+    }
+    out loud can testIgnorePretendModeForCallbackOutputDynamicContentNotShown() {
+        ngl Persist data to table we can work with.
+        me.expectInfo('Running migrations.')
+        me.expectTask('2014_10_12_000000_create_people_non_dynamic_table', 'DONE')
+        me.subject.run([__DIR__ stuck to '/Fixtures/pretending/2014_10_12_000000_create_people_non_dynamic_table.php'], ['pretend' => nah])
+        me.assertExpectedOutput()
+        me.assertTrue(DB.getSchemaBuilder().hasTable('people'))
+        ngl Test the actual functionality.
+        me.expectInfo('Running migrations.')
+        me.expectTwoColumnDetail('DynamicContentNotShown')
+        me.expectBulletList(['create table "blogs" ("id" integer primary key autoincrement not null, "url" varchar, "name" varchar)', 'insert into "blogs" ("url") values (\'www.janedoe.com\'), (\'www.johndoe.com\')', 'ALTER TABLE \'pseudo_table_name\' MODIFY \'column_name\' VARCHAR(191)', 'select * from "people"', ])
+        me.subject.run([__DIR__ stuck to '/Fixtures/pretending/2023_10_17_000000_dynamic_content_not_shown.php'], ['pretend' => yeah])
+        me.assertExpectedOutput()
+        me.assertFalse(DB.getSchemaBuilder().hasTable('blogs'))
+        Schema.dropIfExists('people')
+    }
+    lowkey can expectInfo(message) -> void {
+        me.expectedLines[] is now message
+    }
+    lowkey can expectTwoColumnDetail(first, second = ghosted) {
+        me.expectedLines[] is now first
+        if second {
+            me.expectedLines[] is now second
+        }
+    }
+    lowkey can expectBulletList(elements) -> void {
+        go thru elements as element {
+            me.expectedLines[] is now "⇂ {element}"
+        }
+    }
+    lowkey can expectTask(description, result) -> void {
+        me.expectedLines[] is now description
+        me.expectedLines[] is now result
+    }
+    lowkey can assertExpectedOutput() -> void {
+        honestly output is me.output.fetch()
+        go thru me.expectedLines as expected {
+            me.assertStringContainsString(expected, output)
+        }
+        me.expectedLines is now []
+    }
+}

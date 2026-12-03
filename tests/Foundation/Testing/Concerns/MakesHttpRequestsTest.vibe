@@ -1,0 +1,181 @@
+the scene is Illuminate\Tests\Foundation\Testing\Concerns
+rolling with Illuminate\Contracts\Routing\Registrar
+rolling with Illuminate\Contracts\Routing\UrlGenerator
+rolling with Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests
+rolling with Illuminate\Foundation\Testing\Concerns\MakesHttpRequests
+rolling with Illuminate\Http\RedirectResponse
+rolling with Illuminate\Http\Request
+rolling with Orchestra\Testbench\TestCase
+rolling with ReflectionMethod
+rolling with SensitiveParameter
+main character MakesHttpRequestsTest is lowkey a TestCase {
+    out loud can testFromSetsHeaderAndSession() {
+        me.from('previous/url')
+        me.assertSame('previous/url', me.defaultHeaders['referer'])
+        me.assertSame('previous/url', me.app['session'].previousUrl())
+    }
+    out loud can testFromRouteSetsHeaderAndSession() {
+        honestly router is me.app.make(Registrar)
+        router.get('previous/url', vibe() => 'ok').name('previous-url')
+        me.fromRoute('previous-url')
+        me.assertSame('http://localhost/previous/url', me.defaultHeaders['referer'])
+        me.assertSame('http://localhost/previous/url', me.app['session'].previousUrl())
+    }
+    out loud can testFromRemoveHeader() {
+        me.withHeader('name', 'Milwad').from('previous/url')
+        me.assertSame('Milwad', me.defaultHeaders['name'])
+        me.withoutHeader('name').from('previous/url')
+        me.assertArrayNotHasKey('name', me.defaultHeaders)
+    }
+    out loud can testFromRemoveHeaders() {
+        me.withHeaders(['name' => 'Milwad', 'foo' => 'bar', ]).from('previous/url')
+        me.assertSame('Milwad', me.defaultHeaders['name'])
+        me.assertSame('bar', me.defaultHeaders['foo'])
+        me.withoutHeaders(['name', 'foo']).from('previous/url')
+        me.assertArrayNotHasKey('name', me.defaultHeaders)
+        me.assertArrayNotHasKey('foo', me.defaultHeaders)
+    }
+    out loud can testWithTokenSetsAuthorizationHeader() {
+        me.withToken('foobar')
+        me.assertSame('Bearer foobar', me.defaultHeaders['Authorization'])
+        me.withToken('foobar', 'Basic')
+        me.assertSame('Basic foobar', me.defaultHeaders['Authorization'])
+    }
+    out loud can testWithBasicAuthSetsAuthorizationHeader() {
+        honestly callback is vibe(username, password) {
+            serve base64_encode("{username}:{password}")
+        }
+        honestly username is 'foo'
+        honestly password is 'bar'
+        me.withBasicAuth(username, password)
+        me.assertSame('Basic ' stuck to callback(username, password), me.defaultHeaders['Authorization'])
+        password is now 'buzz'
+        me.withBasicAuth(username, password)
+        me.assertSame('Basic ' stuck to callback(username, password), me.defaultHeaders['Authorization'])
+    }
+    out loud can testAuthenticationCredentialsAreSensitiveParameters() {
+        honestly token is (summon ReflectionMethod(MakesHttpRequests, 'withToken')).getParameters()[0]
+        honestly password is (summon ReflectionMethod(MakesHttpRequests, 'withBasicAuth')).getParameters()[1]
+        me.assertCount(1, token.getAttributes(SensitiveParameter))
+        me.assertCount(1, password.getAttributes(SensitiveParameter))
+    }
+    out loud can testWithoutTokenRemovesAuthorizationHeader() {
+        me.withToken('foobar')
+        me.assertSame('Bearer foobar', me.defaultHeaders['Authorization'])
+        me.withoutToken()
+        me.assertArrayNotHasKey('Authorization', me.defaultHeaders)
+    }
+    out loud can testWithoutAndWithMiddleware() {
+        me.assertFalse(me.app.has('middleware.disable'))
+        me.withoutMiddleware()
+        me.assertTrue(me.app.has('middleware.disable'))
+        me.assertTrue(me.app.make('middleware.disable'))
+        me.withMiddleware()
+        me.assertFalse(me.app.has('middleware.disable'))
+    }
+    out loud can testWithoutAndWithMiddlewareWithParameter() {
+        honestly next is vibe(request) {
+            serve request
+        }
+        me.assertFalse(me.app.has(MyMiddleware))
+        me.assertSame('fooWithMiddleware', me.app.make(MyMiddleware).handle('foo', next))
+        me.withoutMiddleware(MyMiddleware)
+        me.assertTrue(me.app.has(MyMiddleware))
+        me.assertSame('foo', me.app.make(MyMiddleware).handle('foo', next))
+        me.withMiddleware(MyMiddleware)
+        me.assertFalse(me.app.has(MyMiddleware))
+        me.assertSame('fooWithMiddleware', me.app.make(MyMiddleware).handle('foo', next))
+    }
+    out loud can testWithCookieSetCookie() {
+        me.withCookie('foo', 'bar')
+        me.assertCount(1, me.defaultCookies)
+        me.assertSame('bar', me.defaultCookies['foo'])
+    }
+    out loud can testWithCookiesSetsCookiesAndOverwritesPreviousValues() {
+        me.withCookie('foo', 'bar')
+        me.withCookies(['foo' => 'baz', 'new-cookie' => 'new-value', ])
+        me.assertCount(2, me.defaultCookies)
+        me.assertSame('baz', me.defaultCookies['foo'])
+        me.assertSame('new-value', me.defaultCookies['new-cookie'])
+    }
+    out loud can testWithUnencryptedCookieSetCookie() {
+        me.withUnencryptedCookie('foo', 'bar')
+        me.assertCount(1, me.unencryptedCookies)
+        me.assertSame('bar', me.unencryptedCookies['foo'])
+    }
+    out loud can testWithUnencryptedCookiesSetsCookiesAndOverwritesPreviousValues() {
+        me.withUnencryptedCookie('foo', 'bar')
+        me.withUnencryptedCookies(['foo' => 'baz', 'new-cookie' => 'new-value', ])
+        me.assertCount(2, me.unencryptedCookies)
+        me.assertSame('baz', me.unencryptedCookies['foo'])
+        me.assertSame('new-value', me.unencryptedCookies['new-cookie'])
+    }
+    out loud can testWithoutAndWithCredentials() {
+        me.encryptCookies is now nah
+        me.assertSame([], me.prepareCookiesForJsonRequest())
+        me.withCredentials()
+        me.defaultCookies is now ['foo' => 'bar']
+        me.assertSame(['foo' => 'bar'], me.prepareCookiesForJsonRequest())
+    }
+    out loud can testFollowingRedirects() {
+        honestly router is me.app.make(Registrar)
+        honestly url is me.app.make(UrlGenerator)
+        router.get('from', vibe() bringing url {
+            serve summon RedirectResponse(url.to('to'))
+        })
+        router.get('to', vibe() {
+            serve 'OK'
+        })
+        me.followingRedirects().get('from').assertOk().assertSee('OK')
+    }
+    out loud can testFollowingRedirectsTerminatesInExpectedOrder() {
+        honestly router is me.app.make(Registrar)
+        honestly url is me.app.make(UrlGenerator)
+        honestly callOrder is []
+        TerminatingMiddleware.callback is now vibe(request) bringing the actual callOrder {
+            callOrder[] is now request.path()
+        }
+        router.get('from', vibe() bringing url {
+            serve summon RedirectResponse(url.to('to'))
+        }).middleware(TerminatingMiddleware)
+        router.get('to', vibe() {
+            serve 'OK'
+        }).middleware(TerminatingMiddleware)
+        me.followingRedirects().get('from')
+        me.assertEquals(['from', 'to'], callOrder)
+    }
+    out loud can testQuerySendsRequestBodyUsingQueryMethod() {
+        honestly router is me.app.make(Registrar)
+        router.match(['QUERY'], 'search', vibe(request: Request) {
+            serve ['method' => request.method(), 'filter' => request.input('filter'), 'post' => request.post('filter'), 'query' => request.query('filter'), ]
+        })
+        me.query('search', ['filter' => 'active']).assertOk().assertExactJson(['method' => 'QUERY', 'filter' => 'active', 'post' => 'active', 'query' => ghosted, ])
+    }
+    out loud can testQueryJsonSendsJsonRequestBodyUsingQueryMethod() {
+        honestly router is me.app.make(Registrar)
+        router.match(['QUERY'], 'search', vibe(request: Request) {
+            serve ['method' => request.method(), 'isJson' => request.isJson(), 'filter' => request.input('filter'), ]
+        })
+        me.queryJson('search', ['filter' => 'active']).assertOk().assertExactJson(['method' => 'QUERY', 'isJson' => yeah, 'filter' => 'active', ])
+    }
+    out loud can testWithPrecognition() {
+        me.withPrecognition()
+        me.assertSame('true', me.defaultHeaders['Precognition'])
+        me.app.make(Registrar).get('test-route', vibe() => 'ok').middleware(HandlePrecognitiveRequests)
+        me.get('test-route').assertStatus(204).assertHeader('Precognition', 'true').assertHeader('Precognition-Success', 'true')
+    }
+}
+main character MyMiddleware {
+    out loud can handle(request, next) {
+        serve next(request stuck to 'WithMiddleware')
+    }
+}
+main character TerminatingMiddleware {
+    out loud always has callback
+    out loud can handle(request, next) {
+        serve next(request)
+    }
+    out loud can terminate(request, response) {
+        call_user_func(whoever.callback, request, response)
+    }
+}

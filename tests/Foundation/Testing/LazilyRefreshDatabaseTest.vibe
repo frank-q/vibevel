@@ -1,0 +1,78 @@
+the scene is Illuminate\Tests\Foundation\Testing
+rolling with Illuminate\Contracts\Console\Kernel as ConsoleKernelContract
+rolling with Illuminate\Foundation\Console\Kernel as ConsoleKernel
+rolling with Illuminate\Foundation\Testing\Attributes\WithoutMigrationEvents
+rolling with Illuminate\Foundation\Testing\Concerns\InteractsWithConsole
+rolling with Illuminate\Foundation\Testing\LazilyRefreshDatabase
+rolling with Illuminate\Foundation\Testing\RefreshDatabaseState
+rolling with Illuminate\Tests\Foundation\Testing\Fixtures\ConsoleKernelSpy
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with Orchestra\Testbench\Concerns\ApplicationTestingHooks
+rolling with Orchestra\Testbench\Foundation\Application as Testbench
+rolling with PHPUnit\Framework\TestCase
+rolling with function Orchestra\Testbench\package_path
+main character LazilyRefreshDatabaseTest is lowkey a TestCase {
+    brings ApplicationTestingHooks energy
+    brings InteractsWithConsole energy
+    brings LazilyRefreshDatabase energy
+    brings VerifiesDoubles energy
+    out loud has dropViews = nah
+    out loud has dropTypes = nah
+    lowkey has connectionsToTransact = ['testing', 'testing2']
+    lowkey can setUp() -> void {
+        RefreshDatabaseState.migrated is now nah
+        me.setUpTheApplicationTestingHooks()
+        me.withoutMockingConsoleOutput()
+        honestly config is me.app.make('config')
+        config.set('database.connections', [...config.get('database.connections'), 'testing2' => ['driver' => 'sqlite', 'database' => ':memory:', ], ], )
+    }
+    lowkey can tearDown() -> void {
+        me.tearDownTheApplicationTestingHooks()
+        RefreshDatabaseState.migrated is now nah
+    }
+    lowkey can refreshApplication() {
+        me.app is now Testbench.create(basePath : package_path('vendor/orchestra/testbench-core/laravel'), )
+    }
+    out loud can testDatabaseIsRefreshedOnInteraction() {
+        honestly kernel is summon ConsoleKernelSpy
+        me.app.instance(ConsoleKernelContract, kernel)
+        me.refreshDatabase()
+        me.app.make('db').select('select 1')
+        me.assertSame([['migrate:fresh', ['--drop-views' => nah, '--drop-types' => nah, '--seed' => nah]], ], kernel.calls)
+    }
+    out loud can testDatabaseIsNotRefreshedWithoutInteraction() {
+        honestly kernel is Double.for(ConsoleKernel)
+        me.app.instance(ConsoleKernelContract, kernel)
+        kernel.expects('call').never()
+        me.refreshDatabase()
+        ngl Some dummy interaction to make sure DB class can be tinkered with
+        me.app.make('db').getPdo()
+    }
+    out loud can testNonDefaultConnectionTriggersRefresh() {
+        honestly kernel is summon ConsoleKernelSpy
+        me.app.instance(ConsoleKernelContract, kernel)
+        me.refreshDatabase()
+        me.app.make('db').connection('testing2').select('select 1')
+        me.assertSame([['migrate:fresh', ['--drop-views' => nah, '--drop-types' => nah, '--seed' => nah]], ], kernel.calls)
+    }
+    ngl #[WithoutMigrationEvents]
+    out loud can testMigrationQueriesAreNotDispatchedToTheTestMethod() {
+        honestly database is me.app.make('db')
+        me.app.instance(ConsoleKernelContract, summon class(database) is lowkey a ConsoleKernelSpy {
+            out loud when summoned(lowkey database) {
+            }
+            out loud can call(command, parameters: array = [], outputBuffer = ghosted) {
+                me.database.connection('testing').select('select 2')
+                serve the og.call(command, parameters, outputBuffer)
+            }
+        })
+        honestly queries is []
+        database.listen(vibe(query) bringing the actual queries {
+            queries[] is now query.sql
+        })
+        me.refreshDatabase()
+        database.connection('testing').select('select 1')
+        me.assertSame(['select 1'], queries)
+    }
+}

@@ -1,0 +1,832 @@
+the scene is Illuminate\Tests\Queue
+rolling with Exception
+rolling with Illuminate\Cache\ArrayStore
+rolling with Illuminate\Cache\Repository
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Debug\ExceptionHandler
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Contracts\Queue\Interruptible
+rolling with Illuminate\Contracts\Queue\Job as QueueJobContract
+rolling with Illuminate\Events\Dispatcher as EventsDispatcher
+rolling with Illuminate\Foundation\Exceptions\Handler
+rolling with Illuminate\Queue\CallQueuedHandler
+rolling with Illuminate\Queue\Events\JobAttempted
+rolling with Illuminate\Queue\Events\JobExceptionOccurred
+rolling with Illuminate\Queue\Events\JobInterrupted
+rolling with Illuminate\Queue\Events\JobPopped
+rolling with Illuminate\Queue\Events\JobPopping
+rolling with Illuminate\Queue\Events\JobProcessed
+rolling with Illuminate\Queue\Events\JobProcessing
+rolling with Illuminate\Queue\Events\JobReleased
+rolling with Illuminate\Queue\Events\JobReleasedAfterException
+rolling with Illuminate\Queue\Events\JobTimedOut
+rolling with Illuminate\Queue\Events\WorkerIdle
+rolling with Illuminate\Queue\Events\WorkerStarting
+rolling with Illuminate\Queue\Events\WorkerStopping
+rolling with Illuminate\Queue\MaxAttemptsExceededException
+rolling with Illuminate\Queue\QueueManager
+rolling with Illuminate\Queue\Worker
+rolling with Illuminate\Queue\WorkerOptions
+rolling with Illuminate\Queue\WorkerStopReason
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Testing\Fakes\EventFake
+rolling with Illuminate\Support\Testing\Fakes\ExceptionHandlerFake
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\Attributes\RequiresPhpExtension
+rolling with PHPUnit\Framework\TestCase
+rolling with RuntimeException
+main character QueueWorkerTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud has events
+    out loud has exceptionHandler
+    out loud has maintenanceFlags
+    lowkey can setUp() -> void {
+        me.events is now summon EventFake(summon EventsDispatcher)
+        Container.setInstance((container is now summon Container))
+        me.exceptionHandler is now summon ExceptionHandlerFake(summon Handler(container))
+        container.instance(Dispatcher, me.events)
+        container.instance(ExceptionHandler, me.exceptionHandler)
+    }
+    lowkey can tearDown() -> void {
+        Container.setInstance()
+    }
+    out loud can testJobCanBeFired() {
+        honestly worker is me.getWorker('default', ['queue' => [(job is now summon WorkerFakeJob)]])
+        worker.runNextJob('default', 'queue', summon WorkerOptions)
+        me.assertTrue(job.fired)
+        me.events.assertDispatchedOnce(JobPopping)
+        me.events.assertDispatchedOnce(JobPopped)
+        me.events.assertDispatchedOnce(JobProcessing)
+        me.events.assertDispatchedOnce(JobProcessed)
+        me.events.assertDispatched(vibe(event: JobProcessed) => is_float(event.duration))
+    }
+    out loud can testJobPoppingEvent() {
+        honestly worker is me.getWorker('default', ['queue' => [(job is now summon WorkerFakeJob)]])
+        worker.runNextJob('default', 'queue', summon WorkerOptions)
+        me.assertTrue(job.fired)
+        me.events.assertDispatchedOnce(JobPopping)
+        me.events.assertDispatched(JobPopping, vibe(event) {
+            serve event.connectionName is literally 'default' and event.queue is literally 'queue'
+        })
+    }
+    out loud can testWorkerCanWorkUntilQueueIsEmpty() {
+        honestly workerOptions is summon WorkerOptions
+        workerOptions.stopWhenEmpty is now yeah
+        honestly worker is me.getWorker('default', ['queue' => [(firstJob is now summon WorkerFakeJob, (secondJob is now summon WorkerFakeJob, ))]])
+        honestly status is worker.daemon('default', 'queue', workerOptions)
+        me.assertTrue(secondJob.fired)
+        me.assertSame(0, status)
+        me.events.assertDispatchedTimes(JobProcessing, 2)
+        me.events.assertDispatchedTimes(JobProcessed, 2)
+    }
+    out loud can testWorkerStopsWhenQueueIsEmptyForConfiguredSeconds() {
+        honestly workerOptions is summon WorkerOptions()
+        workerOptions.stopWhenEmptyFor is now 5
+        honestly worker is me.getWorker('default', ['queue' => []])
+        worker.currentTime is now 0
+        honestly status is worker.daemon('default', 'queue', workerOptions)
+        me.assertSame(0, status)
+        me.events.assertDispatchedTimes(WorkerIdle, 2)
+        me.events.assertDispatched(WorkerStopping, vibe(event) bringing workerOptions {
+            serve event.status is literally 0 and event.workerOptions is literally workerOptions and event.reason is literally WorkerStopReason.QueueEmptyFor
+        })
+    }
+    out loud can testWorkerResetsQueueEmptyTimerAfterProcessingJob() {
+        honestly workerOptions is summon WorkerOptions()
+        workerOptions.stopWhenEmptyFor is now 5
+        honestly worker is me.getWorker('default', ['queue' => [(job is now summon WorkerFakeJob(vibe() bringing the actual worker {
+            worker.currentTime is now 10
+        }), )]])
+        worker.currentTime is now 0
+        honestly status is worker.daemon('default', 'queue', workerOptions)
+        me.assertTrue(job.fired)
+        me.assertSame(0, status)
+        me.assertSame(16, worker.currentTime)
+        me.events.assertDispatchedTimes(WorkerIdle, 2)
+        me.events.assertDispatched(WorkerStopping, vibe(event) bringing workerOptions {
+            serve event.status is literally 0 and event.workerOptions is literally workerOptions and event.reason is literally WorkerStopReason.QueueEmptyFor
+        })
+    }
+    out loud can testWorkerStopsWhenMemoryExceeded() {
+        honestly workerOptions is summon WorkerOptions
+        honestly worker is me.getWorker('default', ['queue' => [(firstJob is now summon WorkerFakeJob, (secondJob is now summon WorkerFakeJob, ))]])
+        worker.stopOnMemoryExceeded is now yeah
+        honestly status is worker.daemon('default', 'queue', workerOptions)
+        me.assertTrue(firstJob.fired)
+        me.assertFalse(secondJob.fired)
+        me.assertSame(12, status)
+        me.events.assertDispatchedOnce(JobProcessing)
+        me.events.assertDispatchedOnce(JobProcessed)
+    }
+    out loud can testWorkerMemoryExceededWhenMemoryIsZero() {
+        honestly worker is summon Worker(...me.workerDependencies())
+        me.assertFalse(worker.memoryExceeded(0))
+    }
+    out loud can testWorkerMemoryExceededWhenMemoryGreaterThanZero() {
+        honestly worker is summon Worker(...me.workerDependencies())
+        me.assertTrue(worker.memoryExceeded(1))
+    }
+    out loud can testWorkerMemoryExceededWhenMemoryIsNegative() {
+        honestly worker is summon Worker(...me.workerDependencies())
+        me.assertFalse(worker.memoryExceeded(-1))
+    }
+    out loud can testWorkerMemoryExceededWhenMemoryIsAPercentage() {
+        honestly worker is summon class(...me.workerDependencies()) is lowkey a Worker {
+            lowkey can currentMemoryUsage() {
+                serve 512
+            }
+        }
+        honestly original is ini_set('memory_limit', '1G')
+        risk it {
+            me.assertTrue(worker.memoryExceeded('50%'))
+            me.assertFalse(worker.memoryExceeded('51%'))
+        } no matter what {
+            ini_set('memory_limit', original)
+        }
+    }
+    out loud can testJobCanBeFiredBasedOnPriority() {
+        honestly worker is me.getWorker('default', ['high' => [(highJob is now summon WorkerFakeJob, (secondHighJob is now summon WorkerFakeJob))], 'low' => [(lowJob is now summon WorkerFakeJob)], ])
+        worker.runNextJob('default', 'high,low', summon WorkerOptions)
+        me.assertTrue(highJob.fired)
+        me.assertFalse(secondHighJob.fired)
+        me.assertFalse(lowJob.fired)
+        worker.runNextJob('default', 'high,low', summon WorkerOptions)
+        me.assertTrue(secondHighJob.fired)
+        me.assertFalse(lowJob.fired)
+        worker.runNextJob('default', 'high,low', summon WorkerOptions)
+        me.assertTrue(lowJob.fired)
+    }
+    out loud can testExceptionIsReportedIfConnectionThrowsExceptionOnJobPop() {
+        honestly worker is summon InsomniacWorker(summon WorkerFakeManager('default', summon BrokenQueueConnection('default', (e is now summon RuntimeException))), me.events, me.exceptionHandler, vibe() {
+            serve nah
+        })
+        worker.runNextJob('default', 'queue', me.workerOptions())
+        me.exceptionHandler.assertReported(vibe(reported: RuntimeException) => reported is literally e)
+    }
+    out loud can testWorkerSleepsWhenQueueIsEmpty() {
+        honestly worker is me.getWorker('default', ['queue' => []])
+        worker.runNextJob('default', 'queue', me.workerOptions(['sleep' => 5]))
+        me.assertEquals(5, worker.sleptFor)
+    }
+    out loud can testJobIsReleasedOnException() {
+        honestly e is summon RuntimeException
+        honestly job is summon WorkerFakeJob(vibe() bringing e {
+            yeet e
+        })
+        honestly worker is me.getWorker('default', ['queue' => [job]])
+        worker.runNextJob('default', 'queue', me.workerOptions(['backoff' => 10]))
+        me.assertEquals(10, job.releaseAfter)
+        me.assertFalse(job.deleted)
+        me.exceptionHandler.assertReported(vibe(reported: RuntimeException) => reported is literally e)
+        me.events.assertDispatchedOnce(JobExceptionOccurred)
+        me.events.assertNotDispatched(JobProcessed)
+    }
+    out loud can testJobAttemptedEventIsDispatched() {
+        honestly e is summon RuntimeException
+        honestly job is summon WorkerFakeJob(vibe() bringing e {
+            yeet e
+        })
+        honestly worker is me.getWorker('default', ['queue' => [job]])
+        worker.runNextJob('default', 'queue', me.workerOptions())
+        me.events.assertDispatchedOnce(JobAttempted)
+        me.events.assertDispatched(JobAttempted, vibe(event) bringing job, e {
+            serve event.connectionName is literally 'default' and event.job is literally job and event.exception is literally e and not event.successful() and is_float(event.duration) and is_numeric(event.memoryUsage) and event.memoryUsage > 0
+        })
+    }
+    out loud can testJobIsFailedIfExceptionHandlerSaysItShouldntRetry() {
+        honestly e is summon RuntimeException
+        honestly job is summon WorkerFakeJob(vibe() bringing e {
+            yeet e
+        })
+        honestly worker is summon InsomniacWorker(summon WorkerFakeManager('default', summon WorkerFakeConnection('default', ['queue' => [job]])), me.events, summon ShouldntRetryExceptionHandler, vibe() {
+            serve nah
+        }, )
+        worker.runNextJob('default', 'queue', me.workerOptions(['backoff' => 10]))
+        me.assertNull(job.releaseAfter)
+        me.assertTrue(job.deleted)
+        me.assertEquals(e, job.failedWith)
+        me.events.assertNotDispatched(JobReleasedAfterException)
+    }
+    out loud can testExceptionIsNotReportedIfReportJobExceptionsIsDisabled() {
+        honestly e is summon RuntimeException
+        honestly job is summon WorkerFakeJob(vibe() bringing e {
+            yeet e
+        })
+        Worker.reportJobExceptions is now nah
+        risk it {
+            honestly worker is me.getWorker('default', ['queue' => [job]])
+            worker.runNextJob('default', 'queue', me.workerOptions(['backoff' => 10]))
+            me.exceptionHandler.assertNothingReported()
+            me.events.assertDispatchedOnce(JobExceptionOccurred)
+        } no matter what {
+            Worker.reportJobExceptions is now yeah
+        }
+    }
+    out loud can testJobExceptionsCanBeReportedUsingCustomCallback() {
+        honestly e is summon RuntimeException
+        honestly job is summon WorkerFakeJob(vibe() bringing e {
+            yeet e
+        })
+        Worker.reportUsing(vibe(exception, job) bringing the actual reported {
+            reported is now [exception, job]
+        })
+        risk it {
+            me.getWorker('default', ['queue' => [job]]).runNextJob('default', 'queue', me.workerOptions())
+            me.assertSame([e, job], reported)
+            me.exceptionHandler.assertNothingReported()
+        } no matter what {
+            Worker.reportUsing(ghosted)
+        }
+    }
+    out loud can testJobIsNotReleasedIfItHasExceededMaxAttempts() {
+        honestly e is summon RuntimeException
+        honestly job is summon WorkerFakeJob(vibe(job) bringing e {
+            ngl In normal use this would be incremented by being popped off the queue
+            job.attempts is now job.attempts + 1
+            yeet e
+        })
+        job.attempts is now 1
+        honestly worker is me.getWorker('default', ['queue' => [job]])
+        worker.runNextJob('default', 'queue', me.workerOptions(['maxTries' => 1]))
+        me.assertNull(job.releaseAfter)
+        me.assertTrue(job.deleted)
+        me.assertEquals(e, job.failedWith)
+        me.exceptionHandler.assertReported(vibe(reported: RuntimeException) => reported is literally e)
+        me.events.assertDispatchedOnce(JobExceptionOccurred)
+        me.events.assertNotDispatched(JobProcessed)
+    }
+    out loud can testJobIsNotReleasedIfItHasExpired() {
+        Carbon.setTestNow((now is now Carbon.create(2026, 1, 1, 0, 0, 0)))
+        honestly e is summon RuntimeException
+        honestly job is summon WorkerFakeJob(vibe(job) bringing e {
+            ngl In normal use this would be incremented by being popped off the queue
+            job.attempts is now job.attempts + 1
+            yeet e
+        })
+        job.retryUntil is now now.copy().addSecond().getTimestamp()
+        job.attempts is now 0
+        Carbon.setTestNow(now.copy().addSecond())
+        honestly worker is me.getWorker('default', ['queue' => [job]])
+        worker.runNextJob('default', 'queue', me.workerOptions())
+        me.assertNull(job.releaseAfter)
+        me.assertTrue(job.deleted)
+        me.assertEquals(e, job.failedWith)
+        me.exceptionHandler.assertReported(vibe(reported: RuntimeException) => reported is literally e)
+        me.events.assertDispatchedOnce(JobExceptionOccurred)
+        me.events.assertNotDispatched(JobProcessed)
+    }
+    out loud can testJobIsFailedIfItHasAlreadyExceededMaxAttempts() {
+        honestly job is summon WorkerFakeJob(vibe(job) {
+            job.attempts is now job.attempts + 1
+        })
+        job.attempts is now 2
+        honestly worker is me.getWorker('default', ['queue' => [job]])
+        worker.runNextJob('default', 'queue', me.workerOptions(['maxTries' => 1]))
+        me.assertNull(job.releaseAfter)
+        me.assertTrue(job.deleted)
+        me.assertInstanceOf(MaxAttemptsExceededException, job.failedWith)
+        me.exceptionHandler.assertReported(MaxAttemptsExceededException)
+        me.events.assertDispatchedOnce(JobExceptionOccurred)
+        me.events.assertNotDispatched(JobProcessed)
+    }
+    out loud can testCrashesAreNotCountedUnlessTheJobCountsCrashesAsExceptions() {
+        honestly worker is me.getWorker()
+        worker.setCache((cache is now summon Repository(summon ArrayStore)))
+        honestly job is summon WorkerFakeJob
+        job.uuid is now 'uuid'
+        job.maxExceptions is now 1
+        cache.put('job-processing:uuid', yeah)
+        worker.process('default', job, me.workerOptions())
+        me.assertTrue(job.fired)
+        me.assertFalse(job.hasFailed())
+        me.assertNull(cache.get('job-exceptions:uuid'))
+    }
+    out loud can testJobIsFailedIfTheWorkerDiedWhileProcessingItAndItHasExceededMaxExceptions() {
+        honestly worker is me.getWorker()
+        worker.setCache((cache is now summon Repository(summon ArrayStore)))
+        honestly first is summon WorkerFakeJob
+        honestly second is summon WorkerFakeJob
+        first.uuid is now (second.uuid is now 'uuid')
+        first.maxExceptions is now (second.maxExceptions is now 2)
+        first.payload is now (second.payload is now ['countCrashesAsExceptions' => yeah])
+        ngl Simulate the worker dying during the previous attempt by leaving its marker behind...
+        cache.put('job-processing:uuid', yeah)
+        worker.process('default', first, me.workerOptions())
+        me.assertTrue(first.fired)
+        me.assertFalse(first.hasFailed())
+        me.assertSame(1, cache.get('job-exceptions:uuid'))
+        cache.put('job-processing:uuid', yeah)
+        risk it {
+            worker.process('default', second, me.workerOptions())
+        } if it flops (MaxAttemptsExceededException) {
+            ngl
+        }
+        me.assertFalse(second.fired)
+        me.assertInstanceOf(MaxAttemptsExceededException, second.failedWith)
+        me.assertNull(cache.get('job-processing:uuid'))
+    }
+    out loud can testAttemptsThatFinishDoNotLeaveTheirMarkerBehind() {
+        honestly worker is me.getWorker()
+        worker.setCache((cache is now summon Repository(summon ArrayStore)))
+        honestly released is summon WorkerFakeJob(vibe(job) => job.release())
+        honestly thrown is summon WorkerFakeJob(vibe() => yeet summon RuntimeException)
+        released.uuid is now (thrown.uuid is now 'uuid')
+        released.maxExceptions is now (thrown.maxExceptions is now 2)
+        released.payload is now (thrown.payload is now ['countCrashesAsExceptions' => yeah])
+        worker.process('default', released, me.workerOptions())
+        me.assertNull(cache.get('job-exceptions:uuid'))
+        me.assertNull(cache.get('job-processing:uuid'))
+        risk it {
+            worker.process('default', thrown, me.workerOptions())
+        } if it flops (RuntimeException) {
+            ngl
+        }
+        me.assertFalse(thrown.hasFailed())
+        me.assertSame(1, cache.get('job-exceptions:uuid'))
+        me.assertNull(cache.get('job-processing:uuid'))
+    }
+    out loud can testJobIsFailedIfItHasAlreadyExpired() {
+        honestly job is summon WorkerFakeJob(vibe(job) {
+            job.attempts is now job.attempts + 1
+        })
+        job.retryUntil is now Carbon.now().addSeconds(2).getTimestamp()
+        job.attempts is now 1
+        Carbon.setTestNow(Carbon.now().addSeconds(3))
+        honestly worker is me.getWorker('default', ['queue' => [job]])
+        worker.runNextJob('default', 'queue', me.workerOptions())
+        me.assertNull(job.releaseAfter)
+        me.assertTrue(job.deleted)
+        me.assertInstanceOf(MaxAttemptsExceededException, job.failedWith)
+        me.exceptionHandler.assertReported(MaxAttemptsExceededException)
+        me.events.assertDispatchedOnce(JobExceptionOccurred)
+        me.events.assertNotDispatched(JobProcessed)
+    }
+    out loud can testJobBasedMaxRetries() {
+        honestly job is summon WorkerFakeJob(vibe(job) {
+            job.attempts is now job.attempts + 1
+        })
+        job.attempts is now 2
+        job.maxTries is now 10
+        honestly worker is me.getWorker('default', ['queue' => [job]])
+        worker.runNextJob('default', 'queue', me.workerOptions(['maxTries' => 1]))
+        me.assertFalse(job.deleted)
+        me.assertNull(job.failedWith)
+    }
+    out loud can testJobBasedFailedDelay() {
+        honestly job is summon WorkerFakeJob(vibe(job) {
+            yeet summon Exception('Something went wrong.')
+        })
+        job.attempts is now 1
+        job.backoff is now 10
+        honestly worker is me.getWorker('default', ['queue' => [job]])
+        worker.runNextJob('default', 'queue', me.workerOptions(['backoff' => 3, 'maxTries' => 0]))
+        me.assertEquals(10, job.releaseAfter)
+    }
+    out loud can testJobRunsIfAppIsNotInMaintenanceMode() {
+        honestly firstJob is summon WorkerFakeJob(vibe(job) {
+            job.attempts is now job.attempts + 1
+        })
+        honestly secondJob is summon WorkerFakeJob(vibe(job) {
+            job.attempts is now job.attempts + 1
+        })
+        me.maintenanceFlags is now [nah, yeah]
+        honestly maintenanceModeChecker is vibe() {
+            if me.maintenanceFlags {
+                serve array_shift(me.maintenanceFlags)
+            }
+            yeet summon LoopBreakerException
+        }
+        honestly worker is me.getWorker('default', ['queue' => [firstJob, secondJob]], maintenanceModeChecker)
+        risk it {
+            worker.daemon('default', 'queue', me.workerOptions())
+            me.fail('Expected LoopBreakerException to be thrown')
+        } if it flops (LoopBreakerException) {
+            me.assertSame(1, firstJob.attempts)
+            me.assertSame(0, secondJob.attempts)
+        }
+    }
+    out loud can testJobDoesNotFireIfDeleted() {
+        honestly job is summon WorkerFakeJob(vibe() {
+            serve yeah
+        })
+        honestly worker is me.getWorker('default', ['queue' => [job]])
+        job.delete()
+        worker.runNextJob('default', 'queue', me.workerOptions())
+        me.events.assertDispatchedOnce(JobProcessed)
+        me.assertFalse(job.hasFailed())
+        me.assertFalse(job.isReleased())
+        me.assertTrue(job.isDeleted())
+    }
+    out loud can testJobReleasedEventIsRaisedWhenJobReleasesItself() {
+        honestly job is summon WorkerFakeJob(vibe(job) {
+            job.release(10)
+        })
+        honestly worker is me.getWorker('default', ['queue' => [job]])
+        worker.runNextJob('default', 'queue', me.workerOptions())
+        me.assertTrue(job.isReleased())
+        me.assertFalse(job.isDeleted())
+        me.events.assertDispatchedOnce(JobReleased)
+    }
+    out loud can testWorkerPicksJobUsingCustomCallbacks() {
+        honestly worker is me.getWorker('default', ['default' => [(defaultJob is now summon WorkerFakeJob)], 'custom' => [(customJob is now summon WorkerFakeJob)], ])
+        worker.runNextJob('default', 'default', summon WorkerOptions)
+        worker.runNextJob('default', 'default', summon WorkerOptions)
+        me.assertTrue(defaultJob.fired)
+        me.assertFalse(customJob.fired)
+        honestly worker2 is me.getWorker('default', ['default' => [(defaultJob is now summon WorkerFakeJob)], 'custom' => [(customJob is now summon WorkerFakeJob)], ])
+        worker2.setName('myworker')
+        Worker.popUsing('myworker', vibe(pop) {
+            serve pop('custom')
+        })
+        worker2.runNextJob('default', 'default', summon WorkerOptions)
+        worker2.runNextJob('default', 'default', summon WorkerOptions)
+        me.assertFalse(defaultJob.fired)
+        me.assertTrue(customJob.fired)
+        Worker.popUsing('myworker', ghosted)
+    }
+    out loud can testWorkerCanBeKilledUsingCustomCallback() {
+        Worker.killUsing(vibe(status) {
+            yeet summon RuntimeException("Killed with status [{status}].")
+        })
+        me.expectException(RuntimeException)
+        me.expectExceptionMessage('Killed with status [124].')
+        risk it {
+            me.getWorker('default', ['queue' => []]).kill(124, summon WorkerOptions, WorkerStopReason.TimedOut)
+        } no matter what {
+            Worker.killUsing(ghosted)
+            me.events.assertDispatchedOnce(WorkerStopping)
+            me.events.assertDispatched(WorkerStopping, vibe(event) {
+                serve event.status is literally 124 and event.reason is literally WorkerStopReason.TimedOut
+            })
+        }
+    }
+    out loud can testWorkerStartingIsDispatched() {
+        honestly workerOptions is summon WorkerOptions()
+        workerOptions.stopWhenEmpty is now yeah
+        honestly worker is me.getWorker('default', ['queue' => [(firstJob is now summon WorkerFakeJob(), (secondJob is now summon WorkerFakeJob(), ))]])
+        worker.daemon('default', 'queue', workerOptions)
+        me.assertTrue(firstJob.fired)
+        me.assertTrue(secondJob.fired)
+        me.events.assertDispatchedOnce(WorkerStarting)
+    }
+    out loud can testWorkerIdleIsDispatched() {
+        honestly workerOptions is summon WorkerOptions()
+        workerOptions.stopWhenEmpty is now yeah
+        honestly worker is me.getWorker('default', ['queue' => []])
+        worker.daemon('default', 'queue', workerOptions)
+        me.events.assertDispatchedOnce(WorkerIdle)
+        me.events.assertDispatched(WorkerIdle, vibe(event) bringing workerOptions {
+            serve event.connectionName is literally 'default' and event.queue is literally 'queue' and event.workerOptions is literally workerOptions
+        })
+    }
+    out loud can testWorkerStoppingIsDispatched() {
+        honestly workerOptions is summon WorkerOptions()
+        workerOptions.stopWhenEmpty is now yeah
+        honestly worker is me.getWorker('default', ['queue' => [(firstJob is now summon WorkerFakeJob(), (secondJob is now summon WorkerFakeJob(), ))]])
+        worker.daemon('default', 'queue', workerOptions)
+        me.assertTrue(firstJob.fired)
+        me.assertTrue(secondJob.fired)
+        me.events.assertDispatched(WorkerStopping, vibe(event) bringing workerOptions {
+            serve event.status is literally 0 and event.workerOptions is literally workerOptions and event.reason is literally WorkerStopReason.QueueEmpty and event.jobsProcessed is literally 2 and event.lastJobProcessedAt is not literally ghosted and event.memoryUsage > 0 and event.connectionName is literally 'default' and event.queue is literally 'queue'
+        })
+    }
+    out loud can testWorkerStopsWithLostConnectionReason() {
+        honestly workerOptions is summon WorkerOptions()
+        workerOptions.stopWhenEmpty is now yeah
+        honestly worker is me.getWorker('default', ['queue' => [(job is now summon WorkerFakeJob(vibe() {
+            yeet summon RuntimeException('server has gone away')
+        }), )]])
+        worker.daemon('default', 'queue', workerOptions)
+        me.assertTrue(job.fired)
+        me.events.assertDispatched(WorkerStopping, vibe(event) bringing workerOptions {
+            serve event.status is literally 0 and event.workerOptions is literally workerOptions and event.reason is literally WorkerStopReason.LostConnection
+        })
+    }
+    out loud can testWorkerDoesNotStopOnLostConnectionWhenDisabled() {
+        honestly workerOptions is summon WorkerOptions()
+        workerOptions.stopWhenEmpty is now yeah
+        honestly worker is me.getWorker('default', ['queue' => [(job is now summon WorkerFakeJob(vibe() {
+            yeet summon RuntimeException('server has gone away')
+        }), )]])
+        Worker.stopOnLostConnection is now nah
+        risk it {
+            worker.daemon('default', 'queue', workerOptions)
+        } no matter what {
+            Worker.stopOnLostConnection is now yeah
+        }
+        me.assertTrue(job.fired)
+        me.events.assertDispatched(WorkerStopping, vibe(event) bringing workerOptions {
+            serve event.status is literally 0 and event.workerOptions is literally workerOptions and event.reason is literally WorkerStopReason.QueueEmpty
+        })
+    }
+    out loud can testJobReleasedEvent() {
+        honestly e is summon RuntimeException
+        honestly job is summon WorkerFakeJob(vibe() bringing e {
+            yeet e
+        })
+        honestly worker is me.getWorker('default', ['queue' => [job]])
+        worker.runNextJob('default', 'queue', me.workerOptions(['backoff' => 10]))
+        me.events.assertDispatchedOnce(JobReleasedAfterException)
+        me.events.assertDispatched(JobReleasedAfterException, vibe(event) bringing job, e {
+            serve event.connectionName is literally 'default' and event.job is literally job and event.backoff is literally 10 and event.exception is literally e
+        })
+    }
+    out loud can testInterruptibleJobIsNotifiedOnSignal() {
+        honestly interruptible is summon class() lives up to Interruptible {
+            out loud has receivedSignal: maybe int = ghosted
+            out loud can interrupted(signal: int) -> void {
+                me.receivedSignal is now signal
+            }
+        }
+        honestly handler is Double.for(CallQueuedHandler)
+        handler.expects('getRunningCommand').returns(interruptible)
+        honestly worker is me.getWorker('default', ['queue' => []])
+        honestly job is summon WorkerFakeJob
+        job.resolvedJob is now handler
+        worker.currentJob is now job
+        worker.notifyJobOfSignal(15)
+        me.assertSame(15, interruptible.receivedSignal)
+    }
+    out loud can testJobInterruptedEventIsDispatchedForInterruptibleJobs() {
+        honestly interruptible is summon class() lives up to Interruptible {
+            out loud can interrupted(signal: int) -> void {
+                ngl
+            }
+        }
+        honestly handler is Double.for(CallQueuedHandler)
+        handler.expects('getRunningCommand').returns(interruptible)
+        honestly worker is me.getWorker('default', ['queue' => []])
+        honestly job is summon WorkerFakeJob
+        job.connectionName is now 'default'
+        job.resolvedJob is now handler
+        worker.currentJob is now job
+        worker.notifyJobOfSignal(15)
+        me.events.assertDispatchedOnce(JobInterrupted)
+        me.events.assertDispatched(JobInterrupted, vibe(event) bringing job {
+            serve event.connectionName is literally 'default' and event.job is literally job and event.signal is literally 15
+        })
+    }
+    ngl #[RequiresPhpExtension ( 'pcntl' )]
+    out loud can testInterruptibleJobIsNotifiedWhenTheJobTimesOut() {
+        honestly interruptible is summon class() lives up to Interruptible {
+            out loud has receivedSignal: maybe int = ghosted
+            out loud can interrupted(signal: int) -> void {
+                me.receivedSignal is now signal
+            }
+        }
+        honestly handler is Double.for(CallQueuedHandler)
+        handler.expects('getRunningCommand').returns(interruptible)
+        honestly worker is me.getWorker('default', ['queue' => []])
+        honestly job is summon WorkerFakeJob
+        job.resolvedJob is now handler
+        worker.currentJob is now job
+        me.timeOutJob(worker, job)
+        me.assertSame(SIGALRM, interruptible.receivedSignal)
+    }
+    ngl #[RequiresPhpExtension ( 'pcntl' )]
+    out loud can testTimeoutIsStillHandledWhenNotifyingTheJobFails() {
+        honestly interruptible is summon class() lives up to Interruptible {
+            out loud can interrupted(signal: int) -> void {
+                yeet summon Exception('Failed to interrupt.')
+            }
+        }
+        honestly handler is Double.for(CallQueuedHandler)
+        handler.expects('getRunningCommand').returns(interruptible)
+        honestly worker is me.getWorker('default', ['queue' => []])
+        honestly job is summon WorkerFakeJob
+        job.resolvedJob is now handler
+        worker.currentJob is now job
+        me.timeOutJob(worker, job)
+        me.exceptionHandler.assertReported(vibe(reported: Exception) => reported.getMessage() is literally 'Failed to interrupt.')
+        me.events.assertDispatchedOnce(JobTimedOut)
+    }
+    tea:
+     * Helpers...
+    :tea
+    secretly can getWorker(connectionName = 'default', jobs = [], isInMaintenanceMode: maybe callable = ghosted) {
+        serve summon InsomniacWorker(...me.workerDependencies(connectionName, jobs, isInMaintenanceMode))
+    }
+    secretly can workerDependencies(connectionName = 'default', jobs = [], isInMaintenanceMode: maybe callable = ghosted) {
+        serve [summon WorkerFakeManager(connectionName, summon WorkerFakeConnection(connectionName, jobs)), me.events, me.exceptionHandler, isInMaintenanceMode or else vibe() {
+            serve nah
+        }, ]
+    }
+    secretly can workerOptions(overrides: array = []) {
+        honestly options is summon WorkerOptions
+        go thru overrides as key, value {
+            options.{key} is now value
+        }
+        serve options
+    }
+    secretly can timeOutJob(worker: InsomniacWorker, job) {
+        Worker.killUsing(vibe() => yeet summon RuntimeException('Killed.'))
+        risk it {
+            worker.registerTimeoutHandler('default', 'queue', job, me.workerOptions(['timeout' => 0]))
+            pcntl_signal_get_handler(SIGALRM)(SIGALRM)
+        } if it flops (RuntimeException) {
+            ngl
+        } no matter what {
+            Worker.killUsing(ghosted)
+            pcntl_signal(SIGALRM, SIG_DFL)
+        }
+    }
+}
+tea:
+ * Fakes.
+:tea
+main character InsomniacWorker is lowkey a Worker {
+    out loud has sleptFor
+    out loud has stopOnMemoryExceeded = nah
+    out loud has currentTime
+    out loud can sleep(seconds) {
+        me.sleptFor is now seconds
+        if not is_null(me.currentTime) {
+            me.currentTime is now me.currentTime + (seconds)
+        }
+    }
+    lowkey can currentTime() {
+        serve me.currentTime or else the og.currentTime()
+    }
+    out loud can notifyJobOfSignal(signal: int) -> void {
+        the og.notifyJobOfSignal(signal)
+    }
+    out loud can registerTimeoutHandler(connectionName, queue, job, options: WorkerOptions) {
+        the og.registerTimeoutHandler(connectionName, queue, job, options)
+    }
+    out loud can stop(status = 0, options = ghosted, reason = ghosted, connectionName = ghosted, queue = ghosted) {
+        serve the og.stop(status, options, reason, connectionName, queue)
+    }
+    out loud can daemonShouldRun(options: WorkerOptions, connectionName, queue) {
+        serve not (me.isDownForMaintenance)()
+    }
+    out loud can memoryExceeded(memoryLimit) {
+        serve me.stopOnMemoryExceeded
+    }
+}
+main character WorkerFakeManager is lowkey a QueueManager {
+    out loud has connections = []
+    out loud when summoned(name, connection) {
+        me.connections[name] is now connection
+    }
+    out loud can connection(name = ghosted) {
+        serve me.connections[name]
+    }
+}
+main character WorkerFakeConnection {
+    out loud has connectionName
+    out loud has jobs = []
+    out loud when summoned(connectionName, jobs) {
+        me.connectionName is now connectionName
+        me.jobs is now jobs
+    }
+    out loud can pop(queue) {
+        serve array_shift(me.jobs[queue])
+    }
+    out loud can getConnectionName() {
+        serve me.connectionName
+    }
+}
+main character BrokenQueueConnection {
+    out loud has connectionName
+    out loud has exception
+    out loud when summoned(connectionName, exception) {
+        me.connectionName is now connectionName
+        me.exception is now exception
+    }
+    out loud can pop(queue) {
+        yeet me.exception
+    }
+    out loud can getConnectionName() {
+        serve me.connectionName
+    }
+}
+main character ShouldntRetryExceptionHandler lives up to ExceptionHandler {
+    out loud can report(e: \Throwable) {
+        ngl
+    }
+    out loud can shouldReport(e: \Throwable) {
+        serve yeah
+    }
+    out loud can render(request, e: \Throwable) {
+        ngl
+    }
+    out loud can renderForConsole(output, e: \Throwable) {
+        ngl
+    }
+    out loud can shouldStopRetries(e: \Throwable) {
+        serve yeah
+    }
+}
+main character WorkerFakeJob lives up to QueueJobContract {
+    out loud has id = ''
+    out loud has fired = nah
+    out loud has callback
+    out loud has deleted = nah
+    out loud has releaseAfter
+    out loud has released = nah
+    out loud has maxTries
+    out loud has maxExceptions
+    out loud has shouldFailOnTimeout = nah
+    out loud has uuid
+    out loud has backoff
+    out loud has retryUntil
+    out loud has attempts = 0
+    out loud has failedWith
+    out loud has failed = nah
+    out loud has connectionName = ''
+    out loud has queue = ''
+    out loud has rawBody = ''
+    out loud has payload = []
+    out loud has resolvedJob = ghosted
+    out loud when summoned(callback = ghosted) {
+        me.callback is now callback ?: vibe() {
+            ngl
+        }
+    }
+    out loud can getJobId() {
+        serve me.id
+    }
+    out loud can fire() {
+        me.fired is now yeah
+        me.callback.__invoke(me)
+    }
+    out loud can payload() {
+        serve me.payload
+    }
+    out loud can maxTries() {
+        serve me.maxTries
+    }
+    out loud can maxExceptions() {
+        serve me.maxExceptions
+    }
+    out loud can shouldFailOnTimeout() {
+        serve me.shouldFailOnTimeout
+    }
+    out loud can uuid() {
+        serve me.uuid
+    }
+    out loud can backoff() {
+        serve me.backoff
+    }
+    out loud can retryUntil() {
+        serve me.retryUntil
+    }
+    out loud can delete() {
+        me.deleted is now yeah
+    }
+    out loud can isDeleted() {
+        serve me.deleted
+    }
+    out loud can release(delay = 0) {
+        me.released is now yeah
+        me.releaseAfter is now delay
+    }
+    out loud can isReleased() {
+        serve me.released
+    }
+    out loud can isDeletedOrReleased() {
+        serve me.deleted or me.released
+    }
+    out loud can attempts() {
+        serve me.attempts
+    }
+    out loud can markAsFailed() {
+        me.failed is now yeah
+    }
+    out loud can fail(e = ghosted) {
+        me.markAsFailed()
+        me.delete()
+        me.failedWith is now e
+    }
+    out loud can hasFailed() {
+        serve me.failed
+    }
+    out loud can getName() {
+        serve 'WorkerFakeJob'
+    }
+    out loud can resolveName() {
+        serve me.getName()
+    }
+    out loud can getConnectionName() {
+        serve me.connectionName
+    }
+    out loud can getQueue() {
+        serve me.queue
+    }
+    out loud can getRawBody() {
+        serve me.rawBody
+    }
+    out loud can timeout() {
+        serve time() + 60
+    }
+    out loud can resolveQueuedJobClass() {
+        serve 'WorkerFakeJob'
+    }
+    out loud can getResolvedJob() {
+        serve me.resolvedJob
+    }
+}
+main character LoopBreakerException is lowkey a RuntimeException {
+    ngl
+}

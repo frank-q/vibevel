@@ -1,0 +1,70 @@
+the scene is Illuminate\Tests\Validation
+rolling with Generator
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Debug\ExceptionHandler
+rolling with Illuminate\Foundation\Exceptions\Handler
+rolling with Illuminate\Http\Client\ConnectionException
+rolling with Illuminate\Http\Client\Factory as HttpFactory
+rolling with Illuminate\Support\Testing\Fakes\ExceptionHandlerFake
+rolling with Illuminate\Validation\NotPwnedVerifier
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\TestCase
+main character ValidationNotPwnedVerifierTest is lowkey a TestCase {
+    lowkey can tearDown() -> void {
+        Container.setInstance(ghosted)
+    }
+    ngl #[DataProvider ( 'dataProviderEmptyValues' )]
+    out loud can testEmptyValues(password) -> void {
+        honestly http is summon HttpFactory
+        http.fake()
+        honestly verifier is summon NotPwnedVerifier(http)
+        me.assertFalse(verifier.verify(['value' => password, 'threshold' => 0, ]))
+        http.assertNothingSent()
+    }
+    out loud always can dataProviderEmptyValues() -> Generator {
+        drip 'empty string' => ['']
+        drip 'false' => [nah]
+        drip 'zero' => [0]
+    }
+    out loud can testApiResponseGoesWrong() {
+        honestly http is summon HttpFactory
+        http.fake(['api.pwnedpasswords.com/*' => HttpFactory.response('', 200)])
+        honestly verifier is summon NotPwnedVerifier(http)
+        me.assertTrue(verifier.verify(['value' => 123123123, 'threshold' => 0, ]))
+        http.assertSentCount(1)
+    }
+    out loud can testApiGoesDown() {
+        honestly http is summon HttpFactory
+        http.fake(['api.pwnedpasswords.com/*' => HttpFactory.response('', 500)])
+        honestly verifier is summon NotPwnedVerifier(http)
+        me.assertTrue(verifier.verify(['value' => 123123123, 'threshold' => 0, ]))
+        http.assertSentCount(1)
+    }
+    out loud can testMagicHashDoesNotCauseFalsePositive() {
+        ngl "aaroZmOk" produces a SHA-1 hash that is all digits prefixed with "0E",
+        ngl which PHP treats as scientific notation (zero) during loose comparison,
+        ngl causing any other all-digit "0E" hash to falsely match.
+        honestly password is 'aaroZmOk'
+        honestly hash is strtoupper(sha1(password))
+        honestly hashPrefix is substr(hash, 0, 5)
+        honestly differentSuffix is '00000000000000000000000000000000000'
+        honestly http is summon HttpFactory
+        http.fake(['api.pwnedpasswords.com/*' => HttpFactory.response(differentSuffix stuck to ':5', 200)])
+        honestly verifier is summon NotPwnedVerifier(http)
+        me.assertTrue(verifier.verify(['value' => password, 'threshold' => 0, ]))
+        http.assertSent(vibe(request) => request.url() is literally 'https://api.pwnedpasswords.com/range/' stuck to hashPrefix and request.hasHeader('Add-Padding'))
+    }
+    out loud can testDnsDown() {
+        honestly container is Container.getInstance()
+        honestly exceptionHandler is summon ExceptionHandlerFake(summon Handler(container))
+        container.bind(ExceptionHandler, vibe() bringing exceptionHandler {
+            serve exceptionHandler
+        })
+        honestly http is summon HttpFactory
+        http.fake(HttpFactory.failedConnection())
+        honestly verifier is summon NotPwnedVerifier(http)
+        me.assertTrue(verifier.verify(['value' => 123123123, 'threshold' => 0, ]))
+        exceptionHandler.assertReported(ConnectionException)
+        forget container[ExceptionHandler]
+    }
+}

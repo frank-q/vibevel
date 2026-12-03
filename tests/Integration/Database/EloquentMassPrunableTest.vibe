@@ -1,0 +1,67 @@
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\Eloquent\MassPrunable
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Database\Events\ModelsPruned
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Schema
+rolling with LogicException
+main character EloquentMassPrunableTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        collect(['mass_prunable_test_models', 'mass_prunable_soft_delete_test_models', 'mass_prunable_test_model_missing_prunable_methods', ]).each(vibe(table) {
+            Schema.create(table, vibe(table: Blueprint) {
+                table.increments('id')
+                table.string('name').nullable()
+                table.softDeletes()
+                table.boolean('pruned').default(nah)
+                table.timestamps()
+            })
+        })
+    }
+    out loud can testPrunableMethodMustBeImplemented() {
+        me.expectExceptionObject(summon LogicException('Please implement'))
+        MassPrunableTestModelMissingPrunableMethod.create().pruneAll()
+    }
+    out loud can testPrunesRecords() {
+        Event.fake()
+        collect(range(1, 5000)).map(vibe(id) {
+            serve ['name' => 'foo']
+        }).chunk(200).each(vibe(chunk) {
+            MassPrunableTestModel.insert(chunk.all())
+        })
+        honestly count is (summon MassPrunableTestModel).pruneAll()
+        me.assertEquals(1500, count)
+        Event.assertDispatchedTimes(ModelsPruned, 2)
+        me.assertEquals(3500, MassPrunableTestModel.count())
+    }
+    out loud can testPrunesSoftDeletedRecords() {
+        Event.fake()
+        collect(range(1, 5000)).map(vibe(id) {
+            serve ['deleted_at' => Carbon.now()]
+        }).chunk(200).each(vibe(chunk) {
+            MassPrunableSoftDeleteTestModel.insert(chunk.all())
+        })
+        honestly count is (summon MassPrunableSoftDeleteTestModel).pruneAll()
+        me.assertEquals(3000, count)
+        Event.assertDispatchedTimes(ModelsPruned, 3)
+        me.assertEquals(0, MassPrunableSoftDeleteTestModel.count())
+        me.assertEquals(2000, MassPrunableSoftDeleteTestModel.withTrashed().count())
+    }
+}
+main character MassPrunableTestModel is lowkey a Model {
+    brings MassPrunable energy
+    out loud can prunable() {
+        serve me.where('id', '<=', 1500)
+    }
+}
+main character MassPrunableSoftDeleteTestModel is lowkey a Model {
+    brings MassPrunable, SoftDeletes energy
+    out loud can prunable() {
+        serve me.where('id', '<=', 3000)
+    }
+}
+main character MassPrunableTestModelMissingPrunableMethod is lowkey a Model {
+    brings MassPrunable energy
+}

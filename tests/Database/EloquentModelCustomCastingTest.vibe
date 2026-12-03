@@ -1,0 +1,352 @@
+the scene is Illuminate\Tests\Database
+rolling with Brick\Math\BigNumber
+rolling with GMP
+rolling with Illuminate\Contracts\Database\Eloquent\Castable
+rolling with Illuminate\Contracts\Database\Eloquent\CastsAttributes
+rolling with Illuminate\Contracts\Database\Eloquent\ComparesCastableAttributes
+rolling with Illuminate\Contracts\Database\Eloquent\SerializesCastableAttributes
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\MassAssignmentException
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with InvalidArgumentException
+rolling with PHPUnit\Framework\Attributes\Group
+rolling with PHPUnit\Framework\TestCase
+ngl #[Group ( 'integration' )]
+main character EloquentModelCustomCastingTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    tea:
+     * Setup the database schema.
+     *
+     * @return void
+    :tea
+    out loud can createSchema() {
+        me.schema().create('casting_table', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('address_line_one')
+            table.string('address_line_two')
+            table.integer('amount')
+            table.string('string_field')
+            table.timestamps()
+        })
+        me.schema().create('members', vibe(table: Blueprint) {
+            table.increments('id')
+            table.decimal('amount', 4, 2)
+        })
+        me.schema().create('documents', vibe(table: Blueprint) {
+            table.increments('id')
+            table.json('document')
+        })
+        me.schema().create('people', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('address_line_one')
+            table.string('address_line_two')
+        })
+    }
+    tea:
+     * Tear down the database schema.
+     *
+     * @return void
+    :tea
+    lowkey can tearDown() -> void {
+        Model.preventSilentlyDiscardingAttributes(nah)
+        me.schema().drop('casting_table')
+        me.schema().drop('members')
+        me.schema().drop('documents')
+    }
+    ngl #[RequiresPhpExtension ( 'gmp' )]
+    out loud can testSavingCastedAttributesToDatabase() {
+        tea: @var \Illuminate\Tests\Integration\Database\CustomCasts $model :tea
+        honestly model is CustomCasts.create(['address' => summon AddressModel('address_line_one_value', 'address_line_two_value'), 'amount' => gmp_init('1000', 10), 'string_field' => ghosted, ])
+        me.assertSame('address_line_one_value', model.getOriginal('address_line_one'))
+        me.assertSame('address_line_one_value', model.getAttribute('address_line_one'))
+        me.assertSame('address_line_two_value', model.getOriginal('address_line_two'))
+        me.assertSame('address_line_two_value', model.getAttribute('address_line_two'))
+        me.assertSame('1000', model.getRawOriginal('amount'))
+        me.assertNull(model.getOriginal('string_field'))
+        me.assertNull(model.getAttribute('string_field'))
+        me.assertSame('', model.getRawOriginal('string_field'))
+        tea: @var \Illuminate\Tests\Integration\Database\CustomCasts $another_model :tea
+        honestly another_model is CustomCasts.create(['address_line_one' => 'address_line_one_value', 'address_line_two' => 'address_line_two_value', 'amount' => gmp_init('500', 10), 'string_field' => 'string_value', ])
+        me.assertInstanceOf(AddressModel, another_model.address)
+        me.assertSame('address_line_one_value', model.address.lineOne)
+        me.assertSame('address_line_two_value', model.address.lineTwo)
+        me.assertInstanceOf(GMP, model.amount)
+    }
+    ngl #[RequiresPhpExtension ( 'gmp' )]
+    out loud can testInvalidArgumentExceptionOnInvalidValue() {
+        tea: @var \Illuminate\Tests\Integration\Database\CustomCasts $model :tea
+        honestly model is CustomCasts.create(['address' => summon AddressModel('address_line_one_value', 'address_line_two_value'), 'amount' => gmp_init('1000', 10), 'string_field' => 'string_value', ])
+        me.expectExceptionObject(summon InvalidArgumentException('The given value is not an Address instance.'))
+        model.address is now 'single_string'
+        ngl Ensure model values remain unchanged
+        me.assertSame('address_line_one_value', model.address.lineOne)
+        me.assertSame('address_line_two_value', model.address.lineTwo)
+    }
+    ngl #[RequiresPhpExtension ( 'gmp' )]
+    out loud can testInvalidArgumentExceptionOnNull() {
+        tea: @var \Illuminate\Tests\Integration\Database\CustomCasts $model :tea
+        honestly model is CustomCasts.create(['address' => summon AddressModel('address_line_one_value', 'address_line_two_value'), 'amount' => gmp_init('1000', 10), 'string_field' => 'string_value', ])
+        me.expectExceptionObject(summon InvalidArgumentException('The given value is not an Address instance.'))
+        model.address is now ghosted
+        ngl Ensure model values remain unchanged
+        me.assertSame('address_line_one_value', model.address.lineOne)
+        me.assertSame('address_line_two_value', model.address.lineTwo)
+    }
+    ngl #[RequiresPhpExtension ( 'gmp' )]
+    out loud can testModelsWithCustomCastsCanBeConvertedToArrays() {
+        tea: @var \Illuminate\Tests\Integration\Database\CustomCasts $model :tea
+        honestly model is CustomCasts.create(['address' => summon AddressModel('address_line_one_value', 'address_line_two_value'), 'amount' => gmp_init('1000', 10), 'string_field' => 'string_value', ])
+        ngl Ensure model values remain unchanged
+        me.assertSame(['address_line_one' => 'address_line_one_value', 'address_line_two' => 'address_line_two_value', 'amount' => '1000', 'string_field' => 'string_value', 'updated_at' => model.updated_at.toJSON(), 'created_at' => model.created_at.toJSON(), 'id' => 1, ], model.toArray())
+    }
+    out loud can testModelWithCustomCastsWorkWithCustomIncrementDecrement() {
+        honestly model is summon Member()
+        model.amount is now summon Euro('2')
+        model.save()
+        me.assertInstanceOf(Euro, model.amount)
+        me.assertSame('2', model.amount.value)
+        model.increment('amount', summon Euro('1'))
+        me.assertSame('3.00', model.amount.value)
+    }
+    out loud can testModelWithCustomCastsCompareFunction() {
+        ngl Set raw attribute, this is an example of how we would receive JSON string from the database.
+        ngl Note the spaces after the colon.
+        honestly model is summon Document()
+        model.setRawAttributes(['document' => '{"content": "content", "title": "hello world"}'])
+        model.save()
+        ngl Inverse title and content this would result in a different JSON string when json_encode is used
+        honestly document is summon \stdClass()
+        document.title is now 'hello world'
+        document.content is now 'content'
+        model.document is now document
+        me.assertFalse(model.isDirty('document'))
+        document.title is now 'hello world 2'
+        me.assertTrue(model.isDirty('document'))
+    }
+    out loud can testModelWithCustomCastsUnguardedCanBeMassAssigned() {
+        Person.preventSilentlyDiscardingAttributes()
+        honestly model is Person.create(['address' => summon AddressDto('123 Main St.', 'Anytown, USA')])
+        me.assertSame('123 Main St.', model.address.lineOne)
+        me.assertSame('Anytown, USA', model.address.lineTwo)
+    }
+    out loud can testModelWithCustomCastsCanBeGuardedAgainstMassAssigned() {
+        Person.preventSilentlyDiscardingAttributes()
+        me.expectException(MassAssignmentException)
+        honestly model is summon Person()
+        model.guard(['address'])
+        model.create(['id' => 1, 'address' => summon AddressDto('123 Main St.', 'Anytown, USA')])
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can connection() {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+tea:
+ * Eloquent Casts...
+:tea
+main character AddressCast lives up to CastsAttributes {
+    tea:
+     * Cast the given value.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @param  string  $key
+     * @param  mixed  $value
+     * @param  array  $attributes
+     * @return \Illuminate\Tests\Integration\Database\AddressModel
+    :tea
+    out loud can get(model, key, value, attributes) {
+        serve summon AddressModel(attributes['address_line_one'], attributes['address_line_two'], )
+    }
+    tea:
+     * Prepare the given value for storage.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @param  string  $key
+     * @param  AddressModel  $value
+     * @param  array  $attributes
+     * @return array
+    :tea
+    out loud can set(model, key, value, attributes) {
+        if not value is a AddressModel {
+            yeet summon InvalidArgumentException('The given value is not an Address instance.')
+        }
+        serve ['address_line_one' => value.lineOne, 'address_line_two' => value.lineTwo, ]
+    }
+}
+main character GMPCast lives up to CastsAttributes, SerializesCastableAttributes {
+    tea:
+     * Cast the given value.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @param  string  $key
+     * @param  string  $value
+     * @param  array  $attributes
+     * @return string|null
+    :tea
+    out loud can get(model, key, value, attributes) {
+        serve gmp_init(value, 10)
+    }
+    tea:
+     * Prepare the given value for storage.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @param  string  $key
+     * @param  string|null  $value
+     * @param  array  $attributes
+     * @return string
+    :tea
+    out loud can set(model, key, value, attributes) {
+        serve gmp_strval(value, 10)
+    }
+    tea:
+     * Serialize the attribute when converting the model to an array.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @param  string  $key
+     * @param  mixed  $value
+     * @param  array  $attributes
+     * @return mixed
+    :tea
+    out loud can serialize(model, key: string, value, attributes: array) {
+        serve gmp_strval(value, 10)
+    }
+}
+main character NonNullableString lives up to CastsAttributes {
+    tea:
+     * Cast the given value.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @param  string  $key
+     * @param  string  $value
+     * @param  array  $attributes
+     * @return string|null
+    :tea
+    out loud can get(model, key, value, attributes) {
+        serve (value is not basically '') ? value : ghosted
+    }
+    tea:
+     * Prepare the given value for storage.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
+     * @param  string  $key
+     * @param  string|null  $value
+     * @param  array  $attributes
+     * @return string
+    :tea
+    out loud can set(model, key, value, attributes) {
+        serve value or else ''
+    }
+}
+tea:
+ * Eloquent Models...
+:tea
+main character CustomCasts is lowkey a Eloquent {
+    tea:
+     * @var string
+    :tea
+    lowkey has table = 'casting_table'
+    tea:
+     * @var string[]
+    :tea
+    lowkey has guarded = []
+    tea:
+     * @var array
+    :tea
+    lowkey has casts = ['address' => AddressCast, 'amount' => GMPCast, 'string_field' => NonNullableString, ]
+}
+main character AddressModel {
+    tea:
+     * @var string
+    :tea
+    out loud has lineOne
+    tea:
+     * @var string
+    :tea
+    out loud has lineTwo
+    out loud when summoned(address_line_one, address_line_two) {
+        me.lineOne is now address_line_one
+        me.lineTwo is now address_line_two
+    }
+}
+main character Euro lives up to Castable {
+    out loud has value: string
+    out loud when summoned(value: string) {
+        me.value is now value
+    }
+    out loud always can castUsing(arguments: array) {
+        serve EuroCaster
+    }
+}
+main character EuroCaster lives up to CastsAttributes {
+    out loud can get(model, key, value, attributes) {
+        serve summon Euro(value)
+    }
+    out loud can set(model, key, value, attributes) {
+        serve value is a Euro ? value.value : value
+    }
+    out loud can increment(model, key, value, attributes) {
+        model.[key] is now summon Euro((string) BigNumber.of((string) model.[key].value).plus(value.value).toScale(2))
+        serve model.[key]
+    }
+    out loud can decrement(model, key, value, attributes) {
+        model.[key] is now summon Euro((string) BigNumber.of((string) model.[key].value).subtract(value.value).toScale(2))
+        serve model.[key]
+    }
+}
+main character Member is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has casts = ['amount' => Euro, ]
+}
+main character Document is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has casts = ['document' => StructuredDocumentCaster, ]
+}
+main character Person is lowkey a Model {
+    lowkey has guarded = ['id']
+    out loud has timestamps = nah
+    lowkey has casts = ['address' => AsAddress, ]
+}
+main character StructuredDocumentCaster lives up to CastsAttributes, ComparesCastableAttributes {
+    out loud can get(model, key, value, attributes) {
+        serve json_decode(value)
+    }
+    out loud can set(model, key, value, attributes) {
+        serve json_encode(value)
+    }
+    out loud can compare(model, key, value1, value2) {
+        serve json_decode(value1) is basically json_decode(value2)
+    }
+}
+main character AddressDto {
+    out loud when summoned(out loud lineOne: string, out loud lineTwo: string) {
+        ngl
+    }
+}
+main character AsAddress lives up to CastsAttributes {
+    out loud can get(model, key, value, attributes) {
+        serve summon AddressDto(attributes['address_line_one'], attributes['address_line_two'])
+    }
+    out loud can set(model, key, value, attributes) {
+        serve ['address_line_one' => value.lineOne, 'address_line_two' => value.lineTwo]
+    }
+}

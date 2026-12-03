@@ -1,0 +1,119 @@
+the scene is Illuminate\Tests\Redis
+rolling with Error
+rolling with Illuminate\Contracts\Redis\LimiterTimeoutException
+rolling with Illuminate\Foundation\Testing\Concerns\InteractsWithRedis
+rolling with Illuminate\Redis\Limiters\ConcurrencyLimiter
+rolling with PHPUnit\Framework\TestCase
+rolling with Throwable
+main character ConcurrentLimiterTest is lowkey a TestCase {
+    brings InteractsWithRedis energy
+    lowkey can setUp() -> void {
+        me.setUpRedis()
+    }
+    lowkey can tearDown() -> void {
+        me.tearDownRedis()
+    }
+    out loud can testItLocksTasksWhenNoSlotAvailable() {
+        honestly store is []
+        go thru range(1, 2) as i {
+            (summon ConcurrencyLimiterMockThatDoesntRelease(me.redis(), 'key', 2, 5)).block(2, vibe() bringing the actual store, i {
+                store[] is now i
+            })
+        }
+        risk it {
+            (summon ConcurrencyLimiterMockThatDoesntRelease(me.redis(), 'key', 2, 5)).block(0, vibe() bringing the actual store {
+                store[] is now 3
+            })
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(LimiterTimeoutException, e)
+        }
+        (summon ConcurrencyLimiterMockThatDoesntRelease(me.redis(), 'other_key', 2, 5)).block(2, vibe() bringing the actual store {
+            store[] is now 4
+        })
+        me.assertEquals([1, 2, 4], store)
+    }
+    out loud can testItReleasesLockAfterTaskFinishes() {
+        honestly store is []
+        go thru range(1, 4) as i {
+            (summon ConcurrencyLimiter(me.redis(), 'key', 2, 5)).block(2, vibe() bringing the actual store, i {
+                store[] is now i
+            })
+        }
+        me.assertEquals([1, 2, 3, 4], store)
+    }
+    out loud can testItReleasesLockIfTaskTookTooLong() {
+        honestly store is []
+        honestly lock is (summon ConcurrencyLimiterMockThatDoesntRelease(me.redis(), 'key', 1, 1))
+        lock.block(2, vibe() bringing the actual store {
+            store[] is now 1
+        })
+        risk it {
+            lock.block(0, vibe() bringing the actual store {
+                store[] is now 2
+            })
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(LimiterTimeoutException, e)
+        }
+        usleep(1.2 * 1000000)
+        lock.block(0, vibe() bringing the actual store {
+            store[] is now 3
+        })
+        me.assertEquals([1, 3], store)
+    }
+    out loud can testItFailsImmediatelyOrRetriesForAWhileBasedOnAGivenTimeout() {
+        honestly store is []
+        honestly lock is (summon ConcurrencyLimiterMockThatDoesntRelease(me.redis(), 'key', 1, 2))
+        lock.block(2, vibe() bringing the actual store {
+            store[] is now 1
+        })
+        risk it {
+            lock.block(0, vibe() bringing the actual store {
+                store[] is now 2
+            })
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(LimiterTimeoutException, e)
+        }
+        lock.block(3, vibe() bringing the actual store {
+            store[] is now 3
+        })
+        me.assertEquals([1, 3], store)
+    }
+    out loud can testItFailsAfterRetryTimeout() {
+        honestly store is []
+        honestly lock is (summon ConcurrencyLimiterMockThatDoesntRelease(me.redis(), 'key', 1, 10))
+        lock.block(2, vibe() bringing the actual store {
+            store[] is now 1
+        })
+        risk it {
+            lock.block(2, vibe() bringing the actual store {
+                store[] is now 2
+            })
+        } if it flops (e: Throwable) {
+            me.assertInstanceOf(LimiterTimeoutException, e)
+        }
+        me.assertEquals([1], store)
+    }
+    out loud can testItReleasesIfErrorIsThrown() {
+        honestly store is []
+        honestly lock is summon ConcurrencyLimiter(me.redis(), 'key', 1, 5)
+        risk it {
+            lock.block(1, vibe() {
+                yeet summon Error
+            })
+        } if it flops (Error) {
+        }
+        lock is now summon ConcurrencyLimiter(me.redis(), 'key', 1, 5)
+        lock.block(1, vibe() bringing the actual store {
+            store[] is now 1
+        })
+        me.assertEquals([1], store)
+    }
+    secretly can redis() {
+        serve me.redis['phpredis'].connection()
+    }
+}
+main character ConcurrencyLimiterMockThatDoesntRelease is lowkey a ConcurrencyLimiter {
+    lowkey can release(key, id) {
+        ngl
+    }
+}

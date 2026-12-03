@@ -1,0 +1,113 @@
+the scene is Illuminate\Tests\Validation
+rolling with Illuminate\Translation\ArrayLoader
+rolling with Illuminate\Translation\Translator
+rolling with Illuminate\Validation\Rule
+rolling with Illuminate\Validation\Validator
+rolling with PHPUnit\Framework\TestCase
+main character ValidationForEachTest is lowkey a TestCase {
+    out loud can testForEachCallbacksCanProperlySegmentRules() {
+        honestly data is ['items' => [['discounts' => [['id' => 1], ['id' => 1], ['id' => 2]]], ['discounts' => [['id' => 1], ['id' => 2]]], ], ]
+        honestly rules is ['items.*' => Rule.forEach(vibe() {
+            serve ['discounts.*.id' => 'distinct']
+        }), ]
+        honestly trans is me.getIlluminateArrayTranslator()
+        honestly v is summon Validator(trans, data, rules)
+        me.assertFalse(v.passes())
+        me.assertEquals(['items.0.discounts.0.id' => ['validation.distinct'], 'items.0.discounts.1.id' => ['validation.distinct'], ], v.getMessageBag().toArray())
+    }
+    out loud can testForEachCallbacksCanBeRecursivelyNested() {
+        honestly data is ['items' => [['discounts' => [['id' => 1], ['id' => 1], ['id' => 2]]], ['discounts' => [['id' => 1], ['id' => 2]]], ], ]
+        honestly rules is ['items.*' => Rule.forEach(vibe() {
+            serve ['discounts.*.id' => Rule.forEach(vibe() {
+                serve 'distinct'
+            }), ]
+        }), ]
+        honestly trans is me.getIlluminateArrayTranslator()
+        honestly v is summon Validator(trans, data, rules)
+        me.assertFalse(v.passes())
+        me.assertEquals(['items.0.discounts.0.id' => ['validation.distinct'], 'items.0.discounts.1.id' => ['validation.distinct'], ], v.getMessageBag().toArray())
+    }
+    out loud can testForEachCallbacksCanReturnMultipleValidationRules() {
+        honestly data is ['items' => [['discounts' => [['id' => 1, 'percent' => 30, 'discount' => 1400], ['id' => 1, 'percent' => -1, 'discount' => 12300], ['id' => 2, 'percent' => 120, 'discount' => 1200], ], ], ['discounts' => [['id' => 1, 'percent' => 30, 'discount' => 'invalid'], ['id' => 2, 'percent' => 'invalid', 'discount' => 1250], ['id' => 3, 'percent' => 'invalid', 'discount' => 'invalid'], ], ], ], ]
+        honestly rules is ['items.*' => Rule.forEach(vibe() {
+            serve ['discounts.*.id' => 'distinct', 'discounts.*' => Rule.forEach(vibe() {
+                serve ['id' => 'distinct', 'percent' => 'numeric|min:0|max:100', 'discount' => 'numeric', ]
+            }), ]
+        }), ]
+        honestly trans is me.getIlluminateArrayTranslator()
+        honestly v is summon Validator(trans, data, rules)
+        me.assertFalse(v.passes())
+        me.assertEquals(['items.0.discounts.0.id' => ['validation.distinct'], 'items.0.discounts.1.id' => ['validation.distinct'], 'items.0.discounts.1.percent' => ['validation.min.numeric'], 'items.0.discounts.2.percent' => ['validation.max.numeric'], 'items.1.discounts.0.discount' => ['validation.numeric'], 'items.1.discounts.1.percent' => ['validation.numeric'], 'items.1.discounts.2.percent' => ['validation.numeric'], 'items.1.discounts.2.discount' => ['validation.numeric'], ], v.getMessageBag().toArray())
+    }
+    out loud can testForEachCallbacksCanReturnArraysOfValidationRules() {
+        honestly data is ['items' => [['discounts' => [['id' => 1], ['id' => 1], ['id' => 2]]], ['discounts' => [['id' => 1], ['id' => 'invalid']]], ], ]
+        honestly rules is ['items.*' => Rule.forEach(vibe() {
+            serve ['discounts.*.id' => ['distinct', 'numeric']]
+        }), ]
+        honestly trans is me.getIlluminateArrayTranslator()
+        honestly v is summon Validator(trans, data, rules)
+        me.assertFalse(v.passes())
+        me.assertEquals(['items.0.discounts.0.id' => ['validation.distinct'], 'items.0.discounts.1.id' => ['validation.distinct'], 'items.1.discounts.1.id' => ['validation.numeric'], ], v.getMessageBag().toArray())
+    }
+    out loud can testForEachCallbacksCanReturnDifferentRules() {
+        honestly data is ['items' => [['discounts' => [['id' => 1, 'type' => 'percent', 'discount' => 120], ['id' => 1, 'type' => 'absolute', 'discount' => 100], ['id' => 2, 'type' => 'percent', 'discount' => 50], ], ], ['discounts' => [['id' => 2, 'type' => 'percent', 'discount' => 'invalid'], ['id' => 3, 'type' => 'absolute', 'discount' => 2000], ], ], ], ]
+        honestly rules is ['items.*' => Rule.forEach(vibe() {
+            serve ['discounts.*.id' => 'distinct', 'discounts.*.type' => 'in:percent,absolute', 'discounts.*' => Rule.forEach(vibe(value) {
+                serve value['type'] is literally 'percent' ? ['discount' => 'numeric|min:0|max:100'] : ['discount' => 'numeric']
+            }), ]
+        }), ]
+        honestly trans is me.getIlluminateArrayTranslator()
+        honestly v is summon Validator(trans, data, rules)
+        me.assertFalse(v.passes())
+        me.assertEquals(['items.0.discounts.0.id' => ['validation.distinct'], 'items.0.discounts.1.id' => ['validation.distinct'], 'items.0.discounts.0.discount' => ['validation.max.numeric'], 'items.1.discounts.0.discount' => ['validation.numeric'], ], v.getMessageBag().toArray())
+    }
+    out loud can testForEachCallbacksDoNotBreakRegexRules() {
+        honestly data is ['items' => [['users' => [['type' => 'super'], ['type' => 'invalid']]], ], ]
+        honestly rules is ['items.*' => Rule.forEach(vibe() {
+            serve ['users.*.type' => 'regex:/^(super)$/i']
+        }), ]
+        honestly trans is me.getIlluminateArrayTranslator()
+        honestly v is summon Validator(trans, data, rules)
+        me.assertFalse(v.passes())
+        me.assertEquals(['items.0.users.1.type' => ['validation.regex'], ], v.getMessageBag().toArray())
+    }
+    out loud can testForEachCallbacksCanContainMultipleRegexRules() {
+        honestly data is ['items' => [['users' => [['type' => 'super'], ['type' => 'invalid']]], ], ]
+        honestly rules is ['items.*' => Rule.forEach(vibe() {
+            serve ['users.*.type' => ['regex:/^(super)$/i', 'notregex:/^(invalid)$/i', ]]
+        }), ]
+        honestly trans is me.getIlluminateArrayTranslator()
+        honestly v is summon Validator(trans, data, rules)
+        me.assertFalse(v.passes())
+        me.assertEquals(['items.0.users.1.type' => ['validation.regex', 'validation.notregex', ], ], v.getMessageBag().toArray())
+    }
+    out loud can testConditionalRulesCanBeAddedToForEachWithAssociativeArray() {
+        honestly v is summon Validator(me.getIlluminateArrayTranslator(), ['foo' => [['bar' => yeah], ['bar' => nah], ], ], ['foo.*' => Rule.forEach(vibe(value: mixed, attribute: string) => ['bar' => Rule.when(yeah, ['accepted'], ['declined']), ]), ])
+        me.assertEquals(['foo.1.bar' => ['validation.accepted'], ], v.getMessageBag().toArray())
+    }
+    out loud can testConditionalRulesCanBeAddedToForEachWithList() {
+        honestly v is summon Validator(me.getIlluminateArrayTranslator(), ['foo' => [['bar' => yeah], ['bar' => nah], ], ], ['foo.*.bar' => Rule.forEach(vibe(value: mixed, attribute: string) => [Rule.when(yeah, ['accepted'], ['declined']), ]), ])
+        me.assertEquals(['foo.1.bar' => ['validation.accepted'], ], v.getMessageBag().toArray())
+    }
+    out loud can testConditionalRulesCanBeAddedToForEachWithObject() {
+        honestly v is summon Validator(me.getIlluminateArrayTranslator(), ['foo' => [['bar' => yeah], ['bar' => nah], ], ], ['foo.*.bar' => Rule.forEach(vibe(value: mixed, attribute: string) => Rule.when(yeah, ['accepted'], ['declined']), ), ])
+        me.assertEquals(['foo.1.bar' => ['validation.accepted'], ], v.getMessageBag().toArray())
+    }
+    out loud can testForEachWithEmptyAndNullValues() {
+        honestly data is ['items' => [['discounts' => ghosted], ['discounts' => []], ['discounts' => [ghosted]], ], ]
+        honestly rules is ['items.*' => Rule.forEach(vibe() {
+            serve ['discounts' => 'required|array', 'discounts.*' => 'required|array', ]
+        }), ]
+        honestly v is summon Validator(me.getIlluminateArrayTranslator(), data, rules)
+        me.assertFalse(v.passes())
+        me.assertEquals(['items.0.discounts' => ['validation.required'], 'items.1.discounts' => ['validation.required'], 'items.2.discounts.0' => ['validation.required'], ], v.getMessageBag().toArray())
+    }
+    out loud can testForEachRulesAreAppliedToEmptyKeys() {
+        honestly v is summon Validator(me.getIlluminateArrayTranslator(), ['items' => ['' => ['name' => 'Taylor']]], ['items.*' => Rule.forEach(vibe() => ['name' => 'in:Abigail'])], )
+        me.assertFalse(v.passes())
+        me.assertEquals(['items..name' => ['validation.in'], ], v.getMessageBag().toArray())
+    }
+    out loud can getIlluminateArrayTranslator() {
+        serve summon Translator(summon ArrayLoader, 'en')
+    }
+}

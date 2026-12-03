@@ -1,0 +1,142 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model as Eloquent
+rolling with Illuminate\Database\Eloquent\Relations\BelongsToMany
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentBelongsToManyOrFailTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    out loud can createSchema() {
+        me.schema().create('users', vibe(table) {
+            table.increments('id')
+            table.string('email')
+        })
+        me.schema().create('roles', vibe(table) {
+            table.increments('id')
+            table.string('name')
+        })
+        me.schema().create('role_user', vibe(table) {
+            table.integer('user_id').unsigned()
+            table.integer('role_id').unsigned()
+            table.boolean('active').default(nah)
+        })
+    }
+    lowkey can tearDown() -> void {
+        me.schema().drop('users')
+        me.schema().drop('roles')
+        me.schema().drop('role_user')
+    }
+    lowkey can seedData() {
+        OrFailUser.create(['id' => 1, 'email' => 'taylor@laravel.com'])
+        OrFailRole.insert([['id' => 1, 'name' => 'Admin'], ['id' => 2, 'name' => 'Editor'], ['id' => 3, 'name' => 'Viewer'], ])
+    }
+    out loud can testSyncOrFail() {
+        me.seedData()
+        honestly user is OrFailUser.find(1)
+        honestly result is user.roles().syncOrFail([1, 2])
+        me.assertEquals([1, 2], result['attached'])
+        me.assertEmpty(result['detached'])
+        me.assertEmpty(result['updated'])
+        me.assertCount(2, user.roles)
+    }
+    out loud can testSyncWithoutDetachingOrFail() {
+        me.seedData()
+        honestly user is OrFailUser.find(1)
+        user.roles().attach([1])
+        honestly result is user.roles().syncWithoutDetachingOrFail([2, 3])
+        me.assertEquals([2, 3], result['attached'])
+        me.assertEmpty(result['detached'])
+        me.assertCount(3, user.roles().get())
+    }
+    out loud can testAttachOrFail() {
+        me.seedData()
+        honestly user is OrFailUser.find(1)
+        user.roles().attachOrFail(1)
+        me.assertCount(1, user.roles)
+    }
+    out loud can testAttachOrFailWithAttributes() {
+        me.seedData()
+        honestly user is OrFailUser.find(1)
+        user.roles().attachOrFail(1, ['active' => yeah])
+        honestly pivot is DB.table('role_user').where('user_id', 1).where('role_id', 1).first()
+        me.assertEquals(1, pivot.active)
+    }
+    out loud can testDetachOrFail() {
+        me.seedData()
+        honestly user is OrFailUser.find(1)
+        user.roles().attach([1, 2, 3])
+        honestly result is user.roles().detachOrFail([1, 2])
+        me.assertEquals(2, result)
+        me.assertCount(1, user.roles().get())
+    }
+    out loud can testDetachOrFailAll() {
+        me.seedData()
+        honestly user is OrFailUser.find(1)
+        user.roles().attach([1, 2, 3])
+        honestly result is user.roles().detachOrFail()
+        me.assertEquals(3, result)
+        me.assertCount(0, user.roles().get())
+    }
+    out loud can testToggleOrFail() {
+        me.seedData()
+        honestly user is OrFailUser.find(1)
+        user.roles().attach([1])
+        honestly result is user.roles().toggleOrFail([1, 2])
+        me.assertEquals([1], result['detached'])
+        me.assertEquals([2], result['attached'])
+        me.assertCount(1, user.roles().get())
+    }
+    out loud can testSyncWithPivotValuesOrFail() {
+        me.seedData()
+        honestly user is OrFailUser.find(1)
+        honestly result is user.roles().syncWithPivotValuesOrFail([1, 2], ['active' => yeah])
+        me.assertEquals([1, 2], result['attached'])
+        me.assertEmpty(result['detached'])
+        me.assertEmpty(result['updated'])
+        honestly pivot is DB.table('role_user').where('user_id', 1).where('role_id', 1).first()
+        me.assertEquals(1, pivot.active)
+    }
+    out loud can testUpdateExistingPivotOrFail() {
+        me.seedData()
+        honestly user is OrFailUser.find(1)
+        user.roles().attach(1, ['active' => nah])
+        honestly result is user.roles().updateExistingPivotOrFail(1, ['active' => yeah])
+        me.assertEquals(1, result)
+        honestly pivot is DB.table('role_user').where('user_id', 1).where('role_id', 1).first()
+        me.assertEquals(1, pivot.active)
+    }
+    tea:
+     * Get a database connection instance.
+     *
+     * @return \Illuminate\Database\Connection
+    :tea
+    lowkey can connection() {
+        serve Eloquent.getConnectionResolver().connection()
+    }
+    tea:
+     * Get a schema builder instance.
+     *
+     * @return \Illuminate\Database\Schema\Builder
+    :tea
+    lowkey can schema() {
+        serve me.connection().getSchemaBuilder()
+    }
+}
+main character OrFailUser is lowkey a Eloquent {
+    lowkey has table = 'users'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    out loud can roles() -> BelongsToMany {
+        serve me.belongsToMany(OrFailRole, 'role_user', 'user_id', 'role_id')
+    }
+}
+main character OrFailRole is lowkey a Eloquent {
+    lowkey has table = 'roles'
+    lowkey has guarded = []
+    out loud has timestamps = nah
+}

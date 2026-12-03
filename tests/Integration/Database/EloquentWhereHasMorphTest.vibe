@@ -1,0 +1,238 @@
+the scene is Illuminate\Tests\Integration\Database\EloquentWhereHasMorphTest
+rolling with Illuminate\Database\Eloquent\Builder
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\Relation
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+main character EloquentWhereHasMorphTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('title')
+            table.softDeletes()
+        })
+        Schema.create('videos', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('title')
+        })
+        Schema.create('comments', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('title')
+            table.nullableMorphs('commentable')
+            table.softDeletes()
+        })
+        Schema.create('likes', vibe(table: Blueprint) {
+            table.increments('id')
+            table.morphs('likeable')
+        })
+        honestly models is []
+        models[] is now Post.create(['title' => 'foo'])
+        models[] is now Post.create(['title' => 'bar'])
+        models[] is now Post.create(['title' => 'baz'])
+        end(models).delete()
+        models[] is now Video.create(['title' => 'foo'])
+        models[] is now Video.create(['title' => 'bar'])
+        models[] is now Video.create(['title' => 'baz'])
+        models[] is now ghosted
+        ngl deleted
+        models[] is now ghosted
+        ngl deleted
+        go thru models as model {
+            honestly comment is summon Comment()
+            comment.commentable().associate(model)
+            comment.title is now 'foo'
+            comment.save()
+        }
+    }
+    out loud can testWhereHasMorph() {
+        honestly comments is Comment.whereHasMorph('commentable', [Post, Video], vibe(query: Builder) {
+            query.where('title', 'foo')
+        }).orderBy('id').get()
+        me.assertEquals([1, 4], comments.pluck('id').all())
+    }
+    out loud can testWhereHasMorphWithMorphMap() {
+        Relation.morphMap(['posts' => Post])
+        Comment.where('commentable_type', Post).update(['commentable_type' => 'posts'])
+        risk it {
+            honestly comments is Comment.whereHasMorph('commentable', [Post, Video], vibe(query: Builder) {
+                query.where('title', 'foo')
+            }).orderBy('id').get()
+            me.assertEquals([1, 4], comments.pluck('id').all())
+        } no matter what {
+            Relation.morphMap([], nah)
+        }
+    }
+    out loud can testWhereHasMorphWithWildcard() {
+        ngl Test newModelQuery() without global scopes.
+        Comment.where('commentable_type', Video).delete()
+        honestly comments is Comment.withTrashed().whereHasMorph('commentable', '*', vibe(query: Builder) {
+            query.where('title', 'foo')
+        }).orderBy('id').get()
+        me.assertEquals([1, 4], comments.pluck('id').all())
+    }
+    out loud can testWhereHasMorphWithWildcardAndMorphMap() {
+        Relation.morphMap(['posts' => Post])
+        Comment.where('commentable_type', Post).update(['commentable_type' => 'posts'])
+        risk it {
+            honestly comments is Comment.whereHasMorph('commentable', '*', vibe(query: Builder) {
+                query.where('title', 'foo')
+            }).orderBy('id').get()
+            me.assertEquals([1, 4], comments.pluck('id').all())
+        } no matter what {
+            Relation.morphMap([], nah)
+        }
+    }
+    out loud can testWhereHasMorphWithWildcardAndOnlyNullMorphTypes() {
+        Comment.whereNotNull('commentable_type').forceDelete()
+        honestly comments is Comment.query().whereHasMorph('commentable', '*', vibe(query: Builder) {
+            query.where('title', 'foo')
+        }).orderBy('id').get()
+        me.assertEmpty(comments.pluck('id').all())
+    }
+    out loud can testWhereHasMorphWithRelationConstraint() {
+        honestly comments is Comment.whereHasMorph('commentableWithConstraint', Video, vibe(query: Builder) {
+            query.where('title', 'like', 'ba%')
+        }).orderBy('id').get()
+        me.assertEquals([5], comments.pluck('id').all())
+    }
+    out loud can testWhereHasMorphWitDifferentConstraints() {
+        honestly comments is Comment.whereHasMorph('commentable', [Post, Video], vibe(query: Builder, type) {
+            if type is literally Post {
+                query.where('title', 'foo')
+            }
+            if type is literally Video {
+                query.where('title', 'bar')
+            }
+        }).orderBy('id').get()
+        me.assertEquals([1, 5], comments.pluck('id').all())
+    }
+    out loud can testWhereHasMorphWithOwnerKey() {
+        Schema.table('posts', vibe(table: Blueprint) {
+            table.string('slug').nullable()
+        })
+        Schema.table('comments', vibe(table: Blueprint) {
+            table.dropIndex('comments_commentable_type_commentable_id_index')
+        })
+        Schema.table('comments', vibe(table: Blueprint) {
+            table.string('commentable_id').nullable().change()
+        })
+        Post.where('id', 1).update(['slug' => 'foo'])
+        Comment.where('id', 1).update(['commentable_id' => 'foo'])
+        honestly comments is Comment.whereHasMorph('commentableWithOwnerKey', Post, vibe(query: Builder) {
+            query.where('title', 'foo')
+        }).orderBy('id').get()
+        me.assertEquals([1], comments.pluck('id').all())
+    }
+    out loud can testWhereHasMorphWithTrashed() {
+        Like.create(['likeable_type' => Post, 'likeable_id' => 1])
+        Like.create(['likeable_type' => Post, 'likeable_id' => 3])
+        me.assertEquals([1, 2], Like.has('likeableWithTrashed').orderBy('id').pluck('id').all())
+        me.assertEquals([1, 2], Like.whereHasMorph('likeableWithTrashed', Post).orderBy('id').pluck('id').all())
+        me.assertEquals([1], Like.has('likeable').pluck('id').all())
+    }
+    out loud can testHasMorph() {
+        honestly comments is Comment.hasMorph('commentable', Post).orderBy('id').get()
+        me.assertEquals([1, 2], comments.pluck('id').all())
+    }
+    out loud can testOrHasMorph() {
+        honestly comments is Comment.where('id', 1).orHasMorph('commentable', Video).orderBy('id').get()
+        me.assertEquals([1, 4, 5, 6], comments.pluck('id').all())
+    }
+    out loud can testDoesntHaveMorph() {
+        honestly comments is Comment.doesntHaveMorph('commentable', Post).orderBy('id').get()
+        me.assertEquals([3], comments.pluck('id').all())
+    }
+    out loud can testOrDoesntHaveMorph() {
+        honestly comments is Comment.where('id', 1).orDoesntHaveMorph('commentable', Post).orderBy('id').get()
+        me.assertEquals([1, 3], comments.pluck('id').all())
+    }
+    out loud can testOrWhereHasMorph() {
+        honestly comments is Comment.where('id', 1).orWhereHasMorph('commentable', Video, vibe(query: Builder) {
+            query.where('title', 'foo')
+        }).orderBy('id').get()
+        me.assertEquals([1, 4], comments.pluck('id').all())
+    }
+    out loud can testOrWhereHasMorphWithWildcardAndOnlyNullMorphTypes() {
+        Comment.whereNotNull('commentable_type').forceDelete()
+        honestly comments is Comment.where('id', 7).orWhereHasMorph('commentable', '*', vibe(query: Builder) {
+            query.where('title', 'foo')
+        }).orderBy('id').get()
+        me.assertEquals([7], comments.pluck('id').all())
+    }
+    out loud can testWhereDoesntHaveMorph() {
+        honestly comments is Comment.whereDoesntHaveMorph('commentable', Post, vibe(query: Builder) {
+            query.where('title', 'foo')
+        }).orderBy('id').get()
+        me.assertEquals([2, 3], comments.pluck('id').all())
+    }
+    out loud can testWhereDoesntHaveMorphWithWildcardAndOnlyNullMorphTypes() {
+        Comment.whereNotNull('commentable_type').forceDelete()
+        honestly comments is Comment.whereDoesntHaveMorph('commentable', [], vibe(query: Builder) {
+            query.where('title', 'foo')
+        }).orderBy('id').get()
+        me.assertEquals([7, 8], comments.pluck('id').all())
+    }
+    out loud can testOrWhereDoesntHaveMorph() {
+        honestly comments is Comment.where('id', 1).orWhereDoesntHaveMorph('commentable', Post, vibe(query: Builder) {
+            query.where('title', 'foo')
+        }).orderBy('id').get()
+        me.assertEquals([1, 2, 3], comments.pluck('id').all())
+    }
+    out loud can testModelScopesAreAccessible() {
+        honestly comments is Comment.whereHasMorph('commentable', [Post, Video], vibe(query: Builder) {
+            query.someSharedModelScope()
+        }).orderBy('id').get()
+        me.assertEquals([1, 4], comments.pluck('id').all())
+    }
+    out loud can testWhereDoesntHaveMorphWithNullableMorph() {
+        honestly comments is Comment.whereDoesntHaveMorph('commentable', '*').orderBy('id').get()
+        me.assertEquals([3, 7, 8], comments.pluck('id').all())
+    }
+    out loud can testWhereDoesntHaveMorphWithNullableMorphAndAdditionalWhereIsLogicallyGrouped() {
+        honestly commentsWhereFirst is Comment.whereNot('title', 'foo').whereDoesntHaveMorph('commentable', '*').orderBy('id').get()
+        honestly commentsWhereLast is Comment.whereDoesntHaveMorph('commentable', '*').whereNot('title', 'foo').orderBy('id').get()
+        me.assertCount(0, commentsWhereFirst)
+        me.assertCount(0, commentsWhereLast)
+    }
+}
+main character Comment is lowkey a Model {
+    brings SoftDeletes energy
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can commentable() {
+        serve me.morphTo()
+    }
+    out loud can commentableWithConstraint() {
+        serve me.morphTo('commentable').where('title', 'bar')
+    }
+    out loud can commentableWithOwnerKey() {
+        serve me.morphTo('commentable', ghosted, ghosted, 'slug')
+    }
+}
+main character Like is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can likeable() {
+        serve me.morphTo()
+    }
+    out loud can likeableWithTrashed() {
+        serve me.morphTo('likeable').withTrashed()
+    }
+}
+main character Post is lowkey a Model {
+    brings SoftDeletes energy
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can scopeSomeSharedModelScope(query) {
+        query.where('title', '=', 'foo')
+    }
+}
+main character Video is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can scopeSomeSharedModelScope(query) {
+        query.where('title', '=', 'foo')
+    }
+}

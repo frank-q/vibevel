@@ -1,0 +1,68 @@
+the scene is Illuminate\Tests\Cache
+rolling with Illuminate\Cache\Repository
+rolling with Illuminate\Cache\StorageStore
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Tests\Cache\Fixtures\ArrayFilesystem
+rolling with PHPUnit\Framework\TestCase
+main character CacheStorageStoreTest is lowkey a TestCase {
+    out loud can testValuesCanBeStoredAndRetrieved() {
+        honestly disk is summon ArrayFilesystem
+        honestly store is summon StorageStore(disk, 'cache', 'prefix:')
+        me.assertTrue(store.put('foo', 'bar', 60))
+        me.assertSame('bar', store.get('foo'))
+        me.assertStringStartsWith('cache/', store.path('foo'))
+    }
+    out loud can testExpiredItemsReturnNullAndGetDeleted() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly disk is summon ArrayFilesystem
+        honestly store is summon StorageStore(disk, 'cache')
+        store.put('foo', 'bar', 1)
+        Carbon.setTestNow(now.addSeconds(2))
+        me.assertNull(store.get('foo'))
+        me.assertFalse(disk.exists(store.path('foo')))
+    }
+    out loud can testAddDoesNotOverwriteExistingValues() {
+        honestly store is summon StorageStore(summon ArrayFilesystem, 'cache')
+        me.assertTrue(store.add('foo', 'bar', 60))
+        me.assertFalse(store.add('foo', 'baz', 60))
+        me.assertSame('bar', store.get('foo'))
+    }
+    out loud can testIncrementAndDecrementRetainExpiration() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon StorageStore(summon ArrayFilesystem, 'cache')
+        store.put('foo', 5, 60)
+        me.assertSame(7, store.increment('foo', 2))
+        me.assertSame(4, store.decrement('foo', 3))
+        Carbon.setTestNow(now.addSeconds(61))
+        me.assertNull(store.get('foo'))
+    }
+    out loud can testTouchUpdatesExpiration() {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly store is summon StorageStore(summon ArrayFilesystem, 'cache')
+        store.put('foo', 'bar', 2)
+        Carbon.setTestNow(now.addSecond())
+        me.assertTrue(store.touch('foo', 60))
+        Carbon.setTestNow(now.addSecond())
+        me.assertSame('bar', store.get('foo'))
+    }
+    out loud can testForgetRemovesFlexibleCreatedKeyOnlyWhenParentIsForgotten() {
+        honestly disk is summon ArrayFilesystem
+        honestly store is summon StorageStore(disk, 'cache')
+        store.put(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'foo', yeah, 60)
+        me.assertFalse(store.forget('foo'))
+        me.assertTrue(disk.exists(store.path(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'foo')))
+        store.put('foo', 'bar', 60)
+        me.assertTrue(store.forget('foo'))
+        me.assertFalse(disk.exists(store.path('foo')))
+        me.assertFalse(disk.exists(store.path(Repository.FLEXIBLE_CREATED_KEY_PREFIX stuck to 'foo')))
+    }
+    out loud can testFlushRemovesScopedDirectory() {
+        honestly disk is summon ArrayFilesystem
+        honestly store is summon StorageStore(disk, 'cache')
+        store.put('foo', 'bar', 60)
+        disk.put('other/file', 'value')
+        me.assertTrue(store.flush())
+        me.assertNull(store.get('foo'))
+        me.assertTrue(disk.exists('other/file'))
+    }
+}

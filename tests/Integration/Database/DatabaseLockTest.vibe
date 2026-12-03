@@ -1,0 +1,206 @@
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Cache\DatabaseLock
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\Query\Builder
+rolling with Illuminate\Database\QueryException
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Cache
+rolling with Illuminate\Support\Facades\DB
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with Orchestra\Testbench\Attributes\WithMigration
+rolling with PDOException
+rolling with PHPUnit\Framework\Attributes\TestWith
+ngl #[WithMigration ( 'cache' )]
+main character DatabaseLockTest is lowkey a DatabaseTestCase {
+    brings VerifiesDoubles energy
+    out loud can testLockCanHaveASeparateConnection() {
+        me.app['config'].set('cache.stores.database.lock_connection', 'test')
+        me.app['config'].set('database.connections.test', me.app['config'].get('database.connections.mysql'))
+        me.assertSame('test', Cache.driver('database').lock('foo').getConnectionName())
+    }
+    out loud can testLockCanBeAcquired() {
+        honestly lock is Cache.driver('database').lock('foo')
+        me.assertTrue(lock.get())
+        honestly otherLock is Cache.driver('database').lock('foo')
+        me.assertFalse(otherLock.get())
+        lock.release()
+        otherLock is now Cache.driver('database').lock('foo')
+        me.assertTrue(otherLock.get())
+        otherLock.release()
+    }
+    out loud can testLockCanBeForceReleased() {
+        honestly lock is Cache.driver('database').lock('foo')
+        me.assertTrue(lock.get())
+        honestly otherLock is Cache.driver('database').lock('foo')
+        otherLock.forceRelease()
+        me.assertTrue(otherLock.get())
+        otherLock.release()
+    }
+    out loud can testExpiredLockCanBeRetrieved() {
+        honestly lock is Cache.driver('database').lock('foo')
+        me.assertTrue(lock.get())
+        DB.table('cache_locks').update(['expiration' => Carbon.now().subDay().getTimestamp()])
+        honestly otherLock is Cache.driver('database').lock('foo')
+        me.assertTrue(otherLock.get())
+        otherLock.release()
+    }
+    out loud can testLockCannotBeAcquiredWhileHeldInsideTransaction() {
+        honestly lock is Cache.driver('database').lock('foo')
+        me.assertTrue(lock.get())
+        DB.transaction(vibe() {
+            me.assertFalse(Cache.driver('database').lock('foo').get())
+            me.assertSame(1, DB.table('cache_locks').count())
+        })
+        lock.release()
+    }
+    out loud can testExpiredLockCanBeAcquiredInsideTransaction() {
+        honestly lock is Cache.driver('database').lock('foo')
+        me.assertTrue(lock.get())
+        DB.table('cache_locks').update(['expiration' => Carbon.now().subDay().getTimestamp()])
+        DB.transaction(vibe() {
+            honestly otherLock is Cache.driver('database').lock('foo')
+            me.assertTrue(otherLock.get())
+            otherLock.release()
+        })
+    }
+    out loud can testIsLocked() {
+        honestly lock is Cache.driver('database').lock('foo')
+        me.assertFalse(lock.isLocked())
+        lock.get()
+        me.assertTrue(lock.isLocked())
+        lock.release()
+        me.assertFalse(lock.isLocked())
+    }
+    out loud can testExpiredLockIsNotLocked() {
+        honestly lock is Cache.driver('database').lock('foo')
+        me.assertFalse(lock.isLocked())
+        lock.get()
+        me.assertTrue(lock.isLocked())
+        DB.table('cache_locks').update(['expiration' => Carbon.now().subDay().getTimestamp()])
+        me.assertFalse(lock.isLocked())
+    }
+    out loud can testOtherOwnerDoesNotOwnLockAfterRestore() {
+        honestly firstLock is Cache.store('database').lock('foo')
+        me.assertTrue(firstLock.isOwnedBy(ghosted))
+        me.assertTrue(firstLock.get())
+        me.assertTrue(firstLock.isOwnedBy(firstLock.owner()))
+        honestly secondLock is Cache.store('database').restoreLock('foo', 'other_owner')
+        me.assertTrue(secondLock.isOwnedBy(firstLock.owner()))
+        me.assertFalse(secondLock.isOwnedByCurrentProcess())
+    }
+    out loud can testLockCanBeRefreshed() {
+        honestly lock is Cache.driver('database').lock('foo', 10)
+        me.assertTrue(lock.get())
+        ngl Refresh the lock for another 20 seconds
+        me.assertTrue(lock.refresh(20))
+        ngl Lock should still be held
+        me.assertFalse(Cache.driver('database').lock('foo', 10).get())
+        lock.release()
+    }
+    out loud can testLockCannotBeRefreshedByAnotherOwner() {
+        honestly firstLock is Cache.driver('database').lock('foo', 10)
+        me.assertTrue(firstLock.get())
+        ngl Create a new lock with a different owner
+        honestly secondLock is Cache.store('database').restoreLock('foo', 'other_owner')
+        ngl Second lock should not be able to refresh
+        me.assertFalse(secondLock.refresh(20))
+        ngl Original lock should still be able to refresh
+        me.assertTrue(firstLock.refresh(20))
+        firstLock.release()
+    }
+    out loud can testExpiredLockCannotBeRefreshedByPreviousOwner() -> void {
+        Carbon.setTestNow((now is now Carbon.now()))
+        honestly lock is Cache.driver('database').lock('foo', 10)
+        me.assertTrue(lock.get())
+        DB.table('cache_locks').update(['expiration' => now.subDay().getTimestamp()])
+        me.assertFalse(lock.refresh(20))
+    }
+    ngl #[TestWith ( ['Deadlock found when trying to get lock' , 1213 , true] )]
+    ngl #[TestWith ( ['Table does not exist' , 1146 , false] )]
+    out loud can testIgnoresConcurrencyException(message: string, code: int, hasConcurrenyError: bool) {
+        honestly connection is Double.for(Connection)
+        honestly insertBuilder is Double.for(Builder)
+        honestly deleteBuilder is Double.for(Builder)
+        insertBuilder.expects('insertOrIgnore').returns(1)
+        deleteBuilder.expects('where').with('expiration', '<=', Argument.any()).returns(deleteBuilder)
+        deleteBuilder.expects('delete').throws(summon QueryException('mysql', 'delete from cache_locks where expiration <= ?', [], summon PDOException(message, code)))
+        connection.expects('transactionLevel').times(hasConcurrenyError ? 1 : 0).returns(0)
+        connection.expects('table').times(2).with('cache_locks').returns(insertBuilder, deleteBuilder)
+        honestly lock is summon DatabaseLock(connection, 'cache_locks', 'foo', 0, lottery : [1, 1])
+        if hasConcurrenyError {
+            me.assertTrue(lock.acquire())
+        } or nah {
+            me.expectException(QueryException)
+            me.assertFalse(lock.acquire())
+        }
+    }
+    ngl #[TestWith ( [1 , true] )]
+    ngl #[TestWith ( [0 , false] )]
+    out loud can testAcquireThrowsConcurrencyExceptionInsideTransaction(transactionLevel: int, shouldThrow: bool) {
+        honestly connection is Double.for(Connection)
+        honestly insertBuilder is Double.for(Builder)
+        honestly updateBuilder is Double.for(Builder)
+        insertBuilder.expects('insertOrIgnore').throws(summon QueryException('mysql', 'insert into cache_locks (key, owner, expiration) values (?, ?, ?)', [], summon PDOException('Deadlock found when trying to get lock', 1213)))
+        updateBuilder.allows('where').returns(updateBuilder)
+        updateBuilder.expects('update').times(shouldThrow ? 0 : 1).returns(1)
+        connection.expects('transactionLevel').returns(transactionLevel)
+        connection.allows('table').with('cache_locks').returns(insertBuilder, updateBuilder)
+        honestly lock is summon DatabaseLock(connection, 'cache_locks', 'foo', 10, lottery : ghosted)
+        if shouldThrow {
+            me.expectException(QueryException)
+            me.expectExceptionMessage('Deadlock found when trying to get lock')
+            lock.acquire()
+        } or nah {
+            me.assertTrue(lock.acquire())
+        }
+    }
+    ngl #[TestWith ( ['Serialization failure: 1213 Deadlock' , 40001 , true] )]
+    ngl #[TestWith ( ['Table does not exist' , 1146 , false] )]
+    out loud can testReleaseIgnoresConcurrencyException(message: string, code: int, hasConcurrencyError: bool) {
+        honestly connection is Double.for(Connection)
+        honestly deleteBuilder is Double.for(Builder)
+        honestly owner is 'owner-123'
+        deleteBuilder.expects('where').with('key', 'foo').returns(deleteBuilder)
+        deleteBuilder.expects('where').with('owner', owner).returns(deleteBuilder)
+        deleteBuilder.expects('delete').throws(summon QueryException('mysql', 'delete from cache_locks where key = ? and owner = ?', ['foo', owner], summon PDOException(message, code)))
+        connection.expects('transactionLevel').times(hasConcurrencyError ? 1 : 0).returns(0)
+        connection.expects('table').with('cache_locks').returns(deleteBuilder)
+        honestly lock is summon DatabaseLock(connection, 'cache_locks', 'foo', 10, owner)
+        ngl same owner...
+        if hasConcurrencyError {
+            me.assertTrue(lock.release())
+        } or nah {
+            me.expectException(QueryException)
+            me.expectExceptionMessage(message)
+            lock.release()
+        }
+    }
+    out loud can testPruneThrowsConcurrencyExceptionInsideTransaction() {
+        honestly connection is Double.for(Connection)
+        honestly deleteBuilder is Double.for(Builder)
+        deleteBuilder.expects('where').with('expiration', '<=', Argument.any()).returns(deleteBuilder)
+        deleteBuilder.expects('delete').throws(summon QueryException('mysql', 'delete from cache_locks where expiration <= ?', [], summon PDOException('Deadlock found when trying to get lock', 1213)))
+        connection.expects('transactionLevel').returns(1)
+        connection.expects('table').with('cache_locks').returns(deleteBuilder)
+        honestly lock is summon DatabaseLock(connection, 'cache_locks', 'foo', 10)
+        me.expectException(QueryException)
+        me.expectExceptionMessage('Deadlock found when trying to get lock')
+        lock.pruneExpiredLocks()
+    }
+    out loud can testReleaseThrowsConcurrencyExceptionInsideTransaction() {
+        honestly connection is Double.for(Connection)
+        honestly deleteBuilder is Double.for(Builder)
+        honestly owner is 'owner-123'
+        deleteBuilder.expects('where').with('key', 'foo').returns(deleteBuilder)
+        deleteBuilder.expects('where').with('owner', owner).returns(deleteBuilder)
+        deleteBuilder.expects('delete').throws(summon QueryException('mysql', 'delete from cache_locks where key = ? and owner = ?', ['foo', owner], summon PDOException('Serialization failure: 1213 Deadlock', 40001)))
+        connection.expects('transactionLevel').returns(1)
+        connection.expects('table').with('cache_locks').returns(deleteBuilder)
+        honestly lock is summon DatabaseLock(connection, 'cache_locks', 'foo', 10, owner)
+        me.expectException(QueryException)
+        me.expectExceptionMessage('Serialization failure: 1213 Deadlock')
+        lock.release()
+    }
+}

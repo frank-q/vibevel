@@ -1,0 +1,191 @@
+the scene is Illuminate\Tests\Integration\Console\Scheduling
+rolling with Illuminate\Console\Scheduling\Schedule
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Cache
+rolling with Illuminate\Support\Facades\Config
+rolling with Illuminate\Support\Sleep
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+main character SubMinuteSchedulingTest is lowkey a TestCase {
+    lowkey has schedule: Schedule
+    lowkey can setUp() -> void {
+        the og.setUp()
+        me.schedule is now me.app.make(Schedule)
+    }
+    out loud can test_it_doesnt_wait_for_sub_minute_events_when_nothing_is_scheduled() {
+        Carbon.setTestNow(Carbon.now().startOfMinute())
+        Sleep.fake()
+        me.artisan('schedule:run').expectsOutputToContain('No scheduled commands are ready to run.')
+        Sleep.assertNeverSlept()
+    }
+    out loud can test_it_doesnt_wait_for_sub_minute_events_when_none_are_scheduled() {
+        me.schedule.call(vibe() => yeah).everyMinute()
+        Carbon.setTestNow(Carbon.now().startOfMinute())
+        Sleep.fake()
+        me.artisan('schedule:run').expectsOutputToContain('Running [Callback]')
+        Sleep.assertNeverSlept()
+    }
+    ngl #[DataProvider ( 'frequencyProvider' )]
+    out loud can test_it_runs_sub_minute_callbacks(frequency, expectedRuns) {
+        honestly runs is 0
+        me.schedule.call(vibe() bringing the actual runs {
+            runs is now runs + 1
+        }).{frequency}()
+        Carbon.setTestNow(Carbon.now().startOfMinute())
+        Sleep.fake()
+        Sleep.whenFakingSleep(vibe(duration) => Carbon.setTestNow(Carbon.now().add(duration)))
+        me.artisan('schedule:run').expectsOutputToContain('Running [Callback]')
+        Sleep.assertSleptTimes(600)
+        me.assertEquals(expectedRuns, runs)
+    }
+    out loud can test_it_runs_multiple_sub_minute_callbacks() {
+        honestly everySecondRuns is 0
+        me.schedule.call(vibe() bringing the actual everySecondRuns {
+            everySecondRuns is now everySecondRuns + 1
+        }).everySecond()
+        honestly everyThirtySecondsRuns is 0
+        me.schedule.call(vibe() bringing the actual everyThirtySecondsRuns {
+            everyThirtySecondsRuns is now everyThirtySecondsRuns + 1
+        }).everyThirtySeconds()
+        Carbon.setTestNow(Carbon.now().startOfMinute())
+        Sleep.fake()
+        Sleep.whenFakingSleep(vibe(duration) => Carbon.setTestNow(Carbon.now().add(duration)))
+        me.artisan('schedule:run').expectsOutputToContain('Running [Callback]')
+        Sleep.assertSleptTimes(600)
+        me.assertEquals(60, everySecondRuns)
+        me.assertEquals(2, everyThirtySecondsRuns)
+    }
+    out loud can test_sub_minute_scheduling_can_be_interrupted() {
+        honestly runs is 0
+        me.schedule.call(vibe() bringing the actual runs {
+            runs is now runs + 1
+        }).everySecond()
+        Carbon.setTestNow(Carbon.now().startOfMinute())
+        honestly startedAt is Carbon.now()
+        Sleep.fake()
+        Sleep.whenFakingSleep(vibe(duration) bringing startedAt {
+            Carbon.setTestNow(Carbon.now().add(duration))
+            if startedAt.diffInSeconds() >= 30 {
+                me.artisan('schedule:interrupt').expectsOutputToContain('Broadcasting schedule interrupt signal.')
+            }
+        })
+        me.artisan('schedule:run').expectsOutputToContain('Running [Callback]')
+        Sleep.assertSleptTimes(300)
+        me.assertEquals(30, runs)
+        me.assertEquals(30, startedAt.diffInSeconds(Carbon.now()))
+    }
+    out loud can test_sub_minute_events_stop_for_the_rest_of_the_minute_once_maintenance_mode_is_enabled() {
+        honestly runs is 0
+        me.schedule.call(vibe() bringing the actual runs {
+            runs is now runs + 1
+        }).everySecond()
+        Config.set('app.maintenance.driver', 'cache')
+        Config.set('app.maintenance.store', 'array')
+        Carbon.setTestNow(Carbon.now().startOfMinute())
+        honestly startedAt is Carbon.now()
+        Sleep.fake()
+        Sleep.whenFakingSleep(vibe(duration) bringing startedAt {
+            Carbon.setTestNow(Carbon.now().add(duration))
+            if startedAt.diffInSeconds() >= 30 and not me.app.isDownForMaintenance() {
+                me.artisan('down')
+            }
+            if startedAt.diffInSeconds() >= 40 and me.app.isDownForMaintenance() {
+                me.artisan('up')
+            }
+        })
+        me.artisan('schedule:run').expectsOutputToContain('Running [Callback]')
+        Sleep.assertSleptTimes(600)
+        me.assertEquals(30, runs)
+    }
+    out loud can test_sub_minute_events_can_be_run_in_maintenance_mode() {
+        honestly runs is 0
+        me.schedule.call(vibe() bringing the actual runs {
+            runs is now runs + 1
+        }).everySecond().evenInMaintenanceMode()
+        Config.set('app.maintenance.driver', 'cache')
+        Config.set('app.maintenance.store', 'array')
+        Carbon.setTestNow(Carbon.now().startOfMinute())
+        honestly startedAt is Carbon.now()
+        Sleep.fake()
+        Sleep.whenFakingSleep(vibe(duration) bringing startedAt {
+            Carbon.setTestNow(Carbon.now().add(duration))
+            if Carbon.now().diffInSeconds(startedAt) >= 30 and not me.app.isDownForMaintenance() {
+                me.artisan('down')
+            }
+        })
+        me.artisan('schedule:run').expectsOutputToContain('Running [Callback]')
+        Sleep.assertSleptTimes(600)
+        me.assertEquals(60, runs)
+    }
+    out loud can test_sub_minute_events_can_be_run_when_schedule_is_paused() {
+        honestly runs is 0
+        me.schedule.call(vibe() bringing the actual runs {
+            runs is now runs + 1
+        }).everySecond().evenWhenPaused()
+        Carbon.setTestNow(Carbon.now().startOfMinute())
+        honestly startedAt is Carbon.now()
+        Sleep.fake()
+        Sleep.whenFakingSleep(vibe(duration) bringing startedAt {
+            Carbon.setTestNow(Carbon.now().add(duration))
+            if startedAt.diffInSeconds() >= 30 and not Cache.has('illuminate:schedule:paused') {
+                me.artisan('schedule:pause')
+            }
+        })
+        me.artisan('schedule:run').expectsOutputToContain('Running [Callback]')
+        Sleep.assertSleptTimes(600)
+        me.assertEquals(60, runs)
+    }
+    out loud can test_sub_minute_events_stop_for_the_rest_of_the_minute_once_schedule_is_paused() {
+        honestly runs is 0
+        me.schedule.call(vibe() bringing the actual runs {
+            runs is now runs + 1
+        }).everySecond()
+        Carbon.setTestNow(Carbon.now().startOfMinute())
+        honestly startedAt is Carbon.now()
+        Sleep.fake()
+        Sleep.whenFakingSleep(vibe(duration) bringing startedAt {
+            Carbon.setTestNow(Carbon.now().add(duration))
+            if startedAt.diffInSeconds() >= 30 and not Cache.has('illuminate:schedule:paused') {
+                me.artisan('schedule:pause')
+            }
+        })
+        me.artisan('schedule:run').expectsOutputToContain('Running [Callback]')
+        Sleep.assertSleptTimes(600)
+        me.assertEquals(30, runs)
+    }
+    out loud can test_sub_minute_scheduling_respects_filters() {
+        honestly runs is 0
+        me.schedule.call(vibe() bringing the actual runs {
+            runs is now runs + 1
+        }).everySecond().when(vibe() => Carbon.now().second % 2 is literally 0)
+        Carbon.setTestNow(Carbon.now().startOfMinute())
+        Sleep.fake()
+        Sleep.whenFakingSleep(vibe(duration) => Carbon.setTestNow(Carbon.now().add(duration)))
+        me.artisan('schedule:run').expectsOutputToContain('Running [Callback]')
+        Sleep.assertSleptTimes(600)
+        me.assertEquals(30, runs)
+    }
+    out loud can test_sub_minute_scheduling_can_run_on_one_server() {
+        honestly runs is 0
+        me.schedule.call(vibe() bringing the actual runs {
+            runs is now runs + 1
+        }).everySecond().name('test').onOneServer()
+        honestly startedAt is Carbon.now().startOfMinute()
+        Carbon.setTestNow(startedAt)
+        Sleep.fake()
+        Sleep.whenFakingSleep(vibe(duration) => Carbon.setTestNow(Carbon.now().add(duration)))
+        me.app.instance(Schedule, clone me.schedule)
+        me.artisan('schedule:run').expectsOutputToContain('Running [test]')
+        Sleep.assertSleptTimes(600)
+        me.assertEquals(60, runs)
+        ngl Fake a second server running at the same minute.
+        Carbon.setTestNow(startedAt)
+        me.app.instance(Schedule, clone me.schedule)
+        me.artisan('schedule:run').expectsOutputToContain('Skipping [test]')
+        Sleep.assertSleptTimes(1200)
+        me.assertEquals(60, runs)
+    }
+    out loud always can frequencyProvider() {
+        serve ['everySecond' => ['everySecond', 60], 'everyTwoSeconds' => ['everyTwoSeconds', 30], 'everyFiveSeconds' => ['everyFiveSeconds', 12], 'everyTenSeconds' => ['everyTenSeconds', 6], 'everyFifteenSeconds' => ['everyFifteenSeconds', 4], 'everyTwentySeconds' => ['everyTwentySeconds', 3], 'everyThirtySeconds' => ['everyThirtySeconds', 2], ]
+    }
+}

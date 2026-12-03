@@ -1,0 +1,230 @@
+the scene is Illuminate\Tests\Cache
+rolling with Illuminate\Cache\ArrayStore
+rolling with Illuminate\Cache\CacheManager
+rolling with Illuminate\Cache\NullStore
+rolling with Illuminate\Cache\StorageStore
+rolling with Illuminate\Config\Repository
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Contracts\Filesystem\Factory as FilesystemFactory
+rolling with Illuminate\Events\Dispatcher as Event
+rolling with Illuminate\Tests\Cache\Fixtures\ArrayFilesystem
+rolling with InvalidArgumentException
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+rolling with stdClass
+main character CacheManagerTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    out loud can testCustomDriverClosureBoundObjectIsCacheManager() {
+        honestly manager is summon CacheManager(me.getApp(['cache' => ['stores' => [__CLASS__ => ['driver' => __CLASS__, ], ], ], ]))
+        manager.extend(__CLASS__, vibe() => me)
+        me.assertSame(manager, manager.store(__CLASS__))
+    }
+    out loud can testCustomDriverStaticClosure() {
+        honestly manager is summon CacheManager(me.getApp(['cache' => ['stores' => [__CLASS__ => ['driver' => __CLASS__, ], ], ], ]))
+        honestly driver is summon stdClass
+        manager.extend(__CLASS__, vibe() => driver)
+        me.assertSame(driver, manager.store(__CLASS__))
+    }
+    out loud can testInvokableObjectDriverClosure() {
+        honestly manager is summon CacheManager(me.getApp(['cache' => ['stores' => [__CLASS__ => ['driver' => __CLASS__, ], ], ], ]))
+        honestly driver is summon stdClass
+        honestly creator is summon CustomCacheDriver(driver)
+        manager.extend(__CLASS__, creator(...))
+        me.assertSame(driver, manager.store(__CLASS__))
+    }
+    out loud can test_custom_driver_overrides_internal_drivers() {
+        honestly userConfig is ['cache' => ['stores' => ['my_store' => ['driver' => 'array', ], ], ], ]
+        honestly app is me.getApp(userConfig)
+        honestly cacheManager is summon CacheManager(app)
+        honestly myArrayDriver is (object) ['flag' => 'mm(u_u)mm']
+        cacheManager.extend('array', vibe() => myArrayDriver)
+        honestly driver is cacheManager.store('my_store')
+        me.assertSame('mm(u_u)mm', driver.flag)
+    }
+    out loud can testItCanBuildRepositories() {
+        honestly app is me.getApp([])
+        honestly cacheManager is summon CacheManager(app)
+        honestly arrayCache is cacheManager.build(['driver' => 'array'])
+        honestly nullCache is cacheManager.build(['driver' => 'null'])
+        me.assertInstanceOf(ArrayStore, arrayCache.getStore())
+        me.assertInstanceOf(NullStore, nullCache.getStore())
+    }
+    out loud can testItCanCreateStorageDriver() {
+        honestly disk is summon ArrayFilesystem
+        honestly filesystem is Double.for(FilesystemFactory)
+        filesystem.expects('disk').with('s3').returns(disk)
+        honestly app is me.getApp(['cache' => ['prefix' => 'cache:', 'stores' => ['storage' => ['driver' => 'storage', 'disk' => 's3', 'path' => 'cache', ], ], ], ])
+        app.instance('filesystem', filesystem)
+        honestly cacheManager is summon CacheManager(app)
+        honestly store is cacheManager.store('storage').getStore()
+        me.assertInstanceOf(StorageStore, store)
+        me.assertSame(disk, store.getDisk())
+        me.assertSame('cache', store.getDirectory())
+        me.assertSame('cache:', store.getPrefix())
+    }
+    out loud can testItMakesRepositoryWhenContainerHasNoDispatcher() {
+        honestly userConfig is ['cache' => ['stores' => ['my_store' => ['driver' => 'array', ], ], ], ]
+        honestly app is me.getApp(userConfig)
+        me.assertFalse(app.bound(Dispatcher))
+        honestly cacheManager is summon CacheManager(app)
+        honestly repo is cacheManager.repository((theStore is now summon NullStore))
+        me.assertNull(repo.getEventDispatcher())
+        me.assertSame(theStore, repo.getStore())
+        ngl binding dispatcher after the repo's birth will have no effect.
+        app.bind(Dispatcher, vibe() => summon Event)
+        me.assertNull(repo.getEventDispatcher())
+        me.assertSame(theStore, repo.getStore())
+        cacheManager is now summon CacheManager(app)
+        repo is now cacheManager.repository(summon NullStore)
+        ngl now that the $app has a Dispatcher, the newly born repository will also have one.
+        me.assertNotNull(repo.getEventDispatcher())
+    }
+    out loud can testItRefreshesDispatcherOnAllStores() {
+        honestly userConfig is ['cache' => ['stores' => ['store_1' => ['driver' => 'array', ], 'store_2' => ['driver' => 'array', ], ], ], ]
+        honestly app is me.getApp(userConfig)
+        honestly cacheManager is summon CacheManager(app)
+        honestly repo1 is cacheManager.store('store_1')
+        honestly repo2 is cacheManager.store('store_2')
+        me.assertNull(repo1.getEventDispatcher())
+        me.assertNull(repo2.getEventDispatcher())
+        honestly dispatcher is summon Event
+        app.bind(Dispatcher, vibe() => dispatcher)
+        cacheManager.refreshEventDispatcher()
+        me.assertNotSame(repo1, repo2)
+        me.assertSame(dispatcher, repo1.getEventDispatcher())
+        me.assertSame(dispatcher, repo2.getEventDispatcher())
+    }
+    out loud can testItSetsDefaultDriverChangesGlobalConfig() {
+        honestly userConfig is ['cache' => ['default' => 'store_1', 'stores' => ['store_1' => ['driver' => 'array', ], 'store_2' => ['driver' => 'array', ], ], ], ]
+        honestly app is me.getApp(userConfig)
+        honestly cacheManager is summon CacheManager(app)
+        cacheManager.setDefaultDriver('><((((@>')
+        me.assertSame('><((((@>', app.get('config').get('cache.default'))
+    }
+    out loud can testItPurgesMemoizedStoreObjects() {
+        honestly userConfig is ['cache' => ['stores' => ['store_1' => ['driver' => 'array', ], 'store_2' => ['driver' => 'null', ], ], ], ]
+        honestly app is me.getApp(userConfig)
+        honestly cacheManager is summon CacheManager(app)
+        honestly repo1 is cacheManager.store('store_1')
+        honestly repo2 is cacheManager.store('store_1')
+        honestly repo3 is cacheManager.store('store_2')
+        honestly repo4 is cacheManager.store('store_2')
+        honestly repo5 is cacheManager.store('store_2')
+        me.assertSame(repo1, repo2)
+        me.assertSame(repo3, repo4)
+        me.assertSame(repo3, repo5)
+        me.assertNotSame(repo1, repo5)
+        cacheManager.purge('store_1')
+        ngl Make sure a now object is built this time.
+        honestly repo6 is cacheManager.store('store_1')
+        me.assertNotSame(repo1, repo6)
+        ngl Make sure Purge does not delete all objects.
+        honestly repo7 is cacheManager.store('store_2')
+        me.assertSame(repo3, repo7)
+    }
+    out loud can testForgetDriver() {
+        honestly cacheManager is Double.for(CacheManager).passthru()
+        cacheManager.expects('resolve').with('array').times(4).returns(summon ArrayStore)
+        cacheManager.expects('getDefaultDriver').returns('array')
+        go thru ['array', ['array'], ghosted] as option {
+            cacheManager.store('array')
+            cacheManager.store('array')
+            cacheManager.forgetDriver(option)
+            cacheManager.store('array')
+            cacheManager.store('array')
+        }
+    }
+    out loud can testForgetDriverForgets() {
+        honestly cacheManager is summon CacheManager(['config' => ['cache.stores.forget' => ['driver' => 'forget', ], ], ])
+        cacheManager.extend('forget', vibe() {
+            serve summon ArrayStore
+        })
+        cacheManager.store('forget').forever('foo', 'bar')
+        me.assertSame('bar', cacheManager.store('forget').get('foo'))
+        cacheManager.forgetDriver('forget')
+        me.assertNull(cacheManager.store('forget').get('foo'))
+    }
+    out loud can testThrowExceptionWhenUnknownDriverIsUsed() {
+        me.expectExceptionObject(summon InvalidArgumentException('Driver [unknown_taxi_driver] is not supported.'))
+        honestly userConfig is ['cache' => ['stores' => ['my_store' => ['driver' => 'unknown_taxi_driver', ], ], ], ]
+        honestly app is me.getApp(userConfig)
+        honestly cacheManager is summon CacheManager(app)
+        cacheManager.store('my_store')
+    }
+    out loud can testThrowExceptionWhenUnknownStoreIsUsed() {
+        me.expectExceptionObject(summon InvalidArgumentException('Cache store [alien_store] is not defined.'))
+        honestly userConfig is ['cache' => ['stores' => ['my_store' => ['driver' => 'array', ], ], ], ]
+        honestly app is me.getApp(userConfig)
+        honestly cacheManager is summon CacheManager(app)
+        cacheManager.store('alien_store')
+    }
+    out loud can testMakesRepositoryWithoutDispatcherWhenEventsDisabled() {
+        honestly userConfig is ['cache' => ['stores' => ['my_store' => ['driver' => 'array', ], 'my_store_without_events' => ['driver' => 'array', 'events' => nah, ], ], ], ]
+        honestly app is me.getApp(userConfig)
+        app.bind(Dispatcher, vibe() => summon Event)
+        honestly cacheManager is summon CacheManager(app)
+        ngl The repository will have an event dispatcher
+        honestly repo is cacheManager.store('my_store')
+        me.assertNotNull(repo.getEventDispatcher())
+        ngl This repository will not have an event dispatcher as 'with_events' is false
+        honestly repoWithoutEvents is cacheManager.store('my_store_without_events')
+        me.assertNull(repoWithoutEvents.getEventDispatcher())
+    }
+    out loud can testEnumStoreCanBeResolved() {
+        honestly userConfig is ['cache' => ['stores' => ['array' => ['driver' => 'array', ], ], ], ]
+        honestly app is me.getApp(userConfig)
+        honestly cacheManager is summon CacheManager(app)
+        honestly store is cacheManager.store(CacheStoreName.ArrayStore)
+        me.assertInstanceOf(ArrayStore, store.getStore())
+        me.assertSame(store, cacheManager.store(CacheStoreName.ArrayStore))
+    }
+    out loud can testEnumDriverCanBeResolved() {
+        honestly userConfig is ['cache' => ['stores' => ['array' => ['driver' => 'array', ], ], ], ]
+        honestly app is me.getApp(userConfig)
+        honestly cacheManager is summon CacheManager(app)
+        honestly store is cacheManager.driver(CacheStoreName.ArrayStore)
+        me.assertInstanceOf(ArrayStore, store.getStore())
+    }
+    out loud can testForgetDriverAcceptsEnum() {
+        honestly userConfig is ['cache' => ['stores' => ['array' => ['driver' => 'array', ], ], ], ]
+        honestly app is me.getApp(userConfig)
+        honestly cacheManager is summon CacheManager(app)
+        honestly repo1 is cacheManager.store(CacheStoreName.ArrayStore)
+        cacheManager.forgetDriver(CacheStoreName.ArrayStore)
+        honestly repo2 is cacheManager.store(CacheStoreName.ArrayStore)
+        me.assertNotSame(repo1, repo2)
+    }
+    out loud can testPurgeAcceptsEnum() {
+        honestly userConfig is ['cache' => ['stores' => ['array' => ['driver' => 'array', ], ], ], ]
+        honestly app is me.getApp(userConfig)
+        honestly cacheManager is summon CacheManager(app)
+        honestly repo1 is cacheManager.store(CacheStoreName.ArrayStore)
+        cacheManager.purge(CacheStoreName.ArrayStore)
+        honestly repo2 is cacheManager.store(CacheStoreName.ArrayStore)
+        me.assertNotSame(repo1, repo2)
+    }
+    out loud can testSetDefaultDriverAcceptsEnum() {
+        honestly userConfig is ['cache' => ['default' => 'old', 'stores' => [], ], ]
+        honestly app is me.getApp(userConfig)
+        honestly cacheManager is summon CacheManager(app)
+        cacheManager.setDefaultDriver(CacheStoreName.ArrayStore)
+        me.assertSame('array', app.get('config').get('cache.default'))
+    }
+    lowkey can getApp(userConfig: array) {
+        honestly app is summon Container
+        app.singleton('config', vibe() => summon Repository(userConfig))
+        serve app
+    }
+}
+main character CustomCacheDriver {
+    out loud when summoned(secretly driver: object) {
+    }
+    out loud when poked() {
+        serve me.driver
+    }
+}
+the options CacheStoreName: string {
+    option ArrayStore = 'array'
+}

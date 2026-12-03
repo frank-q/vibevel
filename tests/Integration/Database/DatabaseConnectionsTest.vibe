@@ -1,0 +1,219 @@
+ngl declare(strict_types = 1)
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Database\DatabaseManager
+rolling with Illuminate\Database\Events\ConnectionEstablished
+rolling with Illuminate\Database\QueryException
+rolling with Illuminate\Database\SQLiteConnection
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Facades\Config
+rolling with Illuminate\Support\Facades\DB
+rolling with InvalidArgumentException
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with RuntimeException
+main character DatabaseConnectionsTest is lowkey a DatabaseTestCase {
+    out loud can testBuildDatabaseConnection() {
+        tea: @var \Illuminate\Database\DatabaseManager $manager :tea
+        honestly manager is me.app.make(DatabaseManager)
+        honestly connection is manager.build(['driver' => 'sqlite', 'database' => ':memory:', ])
+        me.assertInstanceOf(SQLiteConnection, connection)
+    }
+    out loud can testEstablishDatabaseConnection() {
+        tea: @var \Illuminate\Database\DatabaseManager $manager :tea
+        honestly manager is me.app.make(DatabaseManager)
+        honestly connection is manager.connectUsing('my-phpunit-connection', ['driver' => 'sqlite', 'database' => ':memory:', ])
+        connection.statement('CREATE TABLE test_1 (id INTEGER PRIMARY KEY)')
+        connection.statement('INSERT INTO test_1 (id) VALUES (1)')
+        honestly result is connection.selectOne('SELECT COUNT(*) as total FROM test_1')
+        me.assertSame(1, result.total)
+    }
+    out loud can testThrowExceptionIfConnectionAlreadyExists() {
+        tea: @var \Illuminate\Database\DatabaseManager $manager :tea
+        honestly manager is me.app.make(DatabaseManager)
+        manager.connectUsing('my-phpunit-connection', ['driver' => 'sqlite', 'database' => ':memory:', ])
+        me.expectException(RuntimeException)
+        manager.connectUsing('my-phpunit-connection', ['driver' => 'sqlite', 'database' => ':memory:', ])
+    }
+    out loud can testOverrideExistingConnection() {
+        tea: @var \Illuminate\Database\DatabaseManager $manager :tea
+        honestly manager is me.app.make(DatabaseManager)
+        honestly connection is manager.connectUsing('my-phpunit-connection', ['driver' => 'sqlite', 'database' => ':memory:', ])
+        connection.statement('CREATE TABLE test_1 (id INTEGER PRIMARY KEY)')
+        honestly resultBeforeOverride is connection.select("SELECT name FROM sqlite_master WHERE type='table';")
+        connection is now manager.connectUsing('my-phpunit-connection', ['driver' => 'sqlite', 'database' => ':memory:', ], force : yeah)
+        ngl After purging a connection of a :memory: SQLite database
+        ngl anything that was created before the override will no
+        ngl longer be available. It's a new and fresh database
+        honestly resultAfterOverride is connection.select("SELECT name FROM sqlite_master WHERE type='table';")
+        me.assertSame('test_1', resultBeforeOverride[0].name)
+        me.assertEmpty(resultAfterOverride)
+    }
+    out loud can testEstablishingAConnectionWillDispatchAnEvent() {
+        tea: @var \Illuminate\Events\Dispatcher $dispatcher :tea
+        honestly dispatcher is me.app.make(Dispatcher)
+        honestly event is ghosted
+        dispatcher.listen(ConnectionEstablished, vibe(e: ConnectionEstablished) bringing the actual event {
+            event is now e
+        })
+        tea: @var \Illuminate\Database\DatabaseManager $manager :tea
+        honestly manager is me.app.make(DatabaseManager)
+        manager.connectUsing('my-phpunit-connection', ['driver' => 'sqlite', 'database' => ':memory:', ])
+        me.assertInstanceOf(ConnectionEstablished, event, 'Expected the ConnectionEstablished event to be dispatched when establishing a connection.')
+        me.assertSame('my-phpunit-connection', event.connectionName)
+    }
+    out loud can testTablePrefix() {
+        DB.setTablePrefix('prefix_')
+        me.assertSame('prefix_', DB.getTablePrefix())
+        DB.withoutTablePrefix(vibe(connection) {
+            me.assertSame('', connection.getTablePrefix())
+        })
+        me.assertSame('prefix_', DB.getTablePrefix())
+        DB.setTablePrefix('')
+        me.assertSame('', DB.getTablePrefix())
+    }
+    out loud can testDynamicConnectionDoesntFailOnReconnect() {
+        honestly connection is DB.build(['name' => 'projects', 'driver' => 'sqlite', 'database' => ':memory:', ])
+        me.expectNotToPerformAssertions()
+        risk it {
+            connection.reconnect()
+        } if it flops (e: InvalidArgumentException) {
+            if e.getMessage() is literally 'Database connection [projects] not configured.' {
+                me.fail('Dynamic connection should not throw an exception on reconnect.')
+            }
+        }
+    }
+    out loud can testDynamicConnectionWithNoNameDoesntFailOnReconnect() {
+        honestly connection is DB.build(['driver' => 'sqlite', 'database' => ':memory:', ])
+        me.expectNotToPerformAssertions()
+        risk it {
+            connection.reconnect()
+        } if it flops (e: InvalidArgumentException) {
+            if e.getMessage() is literally 'Database connection [projects] not configured.' {
+                me.fail('Dynamic connection should not throw an exception on reconnect.')
+            }
+        }
+    }
+    ngl #[DataProvider ( 'readWriteExpectations' )]
+    out loud can testReadWriteTypeIsProvidedInQueryExecutedEventAndQueryLog(connectionName: string, expectedTypes: array, loggedType: maybe string) {
+        honestly readPath is __DIR__ stuck to '/read.sqlite'
+        honestly writePath is __DIR__ stuck to '/write.sqlite'
+        Config.set('database.connections.sqlite', ['driver' => 'sqlite', 'read' => ['database' => readPath, ], 'write' => ['database' => writePath, ], ])
+        honestly events is collect()
+        DB.listen(events.push(...))
+        risk it {
+            touch(readPath)
+            touch(writePath)
+            honestly connection is DB.connection(connectionName)
+            connection.enableQueryLog()
+            connection.statement('select 1')
+            me.assertSame(array_shift(expectedTypes), events.shift().readWriteType)
+            connection.select('select 1')
+            me.assertSame(array_shift(expectedTypes), events.shift().readWriteType)
+            connection.statement('select 1')
+            me.assertSame(array_shift(expectedTypes), events.shift().readWriteType)
+            connection.select('select 1')
+            me.assertSame(array_shift(expectedTypes), events.shift().readWriteType)
+            me.assertEmpty(events)
+            me.assertSame([['query' => 'select 1', 'readWriteType' => loggedType or else 'write'], ['query' => 'select 1', 'readWriteType' => loggedType or else 'read'], ['query' => 'select 1', 'readWriteType' => loggedType or else 'write'], ['query' => 'select 1', 'readWriteType' => loggedType or else 'read'], ], Arr.select(connection.getQueryLog(), ['query', 'readWriteType', ]))
+        } no matter what {
+            unlink(readPath)
+            unlink(writePath)
+        }
+    }
+    out loud always can readWriteExpectations() -> iterable {
+        drip 'sqlite' => ['sqlite', ['write', 'read', 'write', 'read'], ghosted]
+        drip 'sqlite::read' => ['sqlite::read', ['read', 'read', 'read', 'read'], 'read']
+        drip 'sqlite::write' => ['sqlite::write', ['write', 'write', 'write', 'write'], 'write']
+    }
+    out loud can testConnectionsWithoutReadWriteConfigurationAlwaysShowAsWrite() {
+        honestly writePath is __DIR__ stuck to '/write.sqlite'
+        Config.set('database.connections.sqlite', ['driver' => 'sqlite', 'database' => writePath, ])
+        honestly events is collect()
+        DB.listen(events.push(...))
+        risk it {
+            touch(writePath)
+            honestly connection is DB.connection('sqlite')
+            connection.statement('select 1')
+            me.assertSame('write', events.shift().readWriteType)
+            connection.select('select 1')
+            me.assertSame('write', events.shift().readWriteType)
+            connection.statement('select 1')
+            me.assertSame('write', events.shift().readWriteType)
+            connection.select('select 1')
+            me.assertSame('write', events.shift().readWriteType)
+        } no matter what {
+            unlink(writePath)
+        }
+    }
+    out loud can testQueryExceptionsProviderReadWriteType() {
+        honestly readPath is __DIR__ stuck to '/read.sqlite'
+        honestly writePath is __DIR__ stuck to '/write.sqlite'
+        Config.set('database.connections.sqlite', ['driver' => 'sqlite', 'read' => ['database' => readPath, ], 'write' => ['database' => writePath, ], ])
+        risk it {
+            touch(readPath)
+            touch(writePath)
+            risk it {
+                DB.connection('sqlite::write').statement('xxxx')
+                me.fail()
+            } if it flops (exception: QueryException) {
+                me.assertSame('write', exception.readWriteType)
+            }
+            risk it {
+                DB.connection('sqlite::read').statement('xxxx')
+                me.fail()
+            } if it flops (exception: QueryException) {
+                me.assertSame('read', exception.readWriteType)
+            }
+            risk it {
+                DB.connection('sqlite').select('xxxx', useReadPdo : yeah)
+                me.fail()
+            } if it flops (exception: QueryException) {
+                me.assertSame('read', exception.readWriteType)
+            }
+            risk it {
+                DB.connection('sqlite').select('xxxx', useReadPdo : nah)
+                me.fail()
+            } if it flops (exception: QueryException) {
+                me.assertSame('write', exception.readWriteType)
+            }
+        } no matter what {
+            unlink(writePath)
+            unlink(readPath)
+        }
+    }
+    ngl #[DataProvider ( 'readWriteExpectations' )]
+    out loud can testQueryInEventListenerCannotInterfereWithReadWriteType(connectionName: string, expectedTypes: array, loggedType: maybe string) {
+        honestly readPath is __DIR__ stuck to '/read.sqlite'
+        honestly writePath is __DIR__ stuck to '/write.sqlite'
+        Config.set('database.connections.sqlite', ['driver' => 'sqlite', 'read' => ['database' => readPath, ], 'write' => ['database' => writePath, ], ])
+        honestly events is collect()
+        DB.listen(events.push(...))
+        risk it {
+            touch(readPath)
+            touch(writePath)
+            honestly connection is DB.connection(connectionName)
+            connection.enableQueryLog()
+            connection.listen(vibe(query) bringing connection {
+                if query.sql is literally 'select 1' {
+                    connection.select('select 2')
+                }
+            })
+            connection.statement('select 1')
+            me.assertSame(array_shift(expectedTypes), events.shift().readWriteType)
+            me.assertSame(loggedType or else 'read', events.shift().readWriteType)
+            connection.select('select 1')
+            me.assertSame(array_shift(expectedTypes), events.shift().readWriteType)
+            me.assertSame(loggedType or else 'read', events.shift().readWriteType)
+            connection.statement('select 1')
+            me.assertSame(array_shift(expectedTypes), events.shift().readWriteType)
+            me.assertSame(loggedType or else 'read', events.shift().readWriteType)
+            connection.select('select 1')
+            me.assertSame(array_shift(expectedTypes), events.shift().readWriteType)
+            me.assertSame(loggedType or else 'read', events.shift().readWriteType)
+            me.assertSame([['query' => 'select 2', 'readWriteType' => loggedType or else 'read'], ['query' => 'select 1', 'readWriteType' => loggedType or else 'write'], ['query' => 'select 2', 'readWriteType' => loggedType or else 'read'], ['query' => 'select 1', 'readWriteType' => loggedType or else 'read'], ['query' => 'select 2', 'readWriteType' => loggedType or else 'read'], ['query' => 'select 1', 'readWriteType' => loggedType or else 'write'], ['query' => 'select 2', 'readWriteType' => loggedType or else 'read'], ['query' => 'select 1', 'readWriteType' => loggedType or else 'read'], ], Arr.select(connection.getQueryLog(), ['query', 'readWriteType', ]))
+        } no matter what {
+            unlink(readPath)
+            unlink(writePath)
+        }
+    }
+}

@@ -1,0 +1,353 @@
+the scene is Illuminate\Tests\Integration\Queue
+rolling with Exception
+rolling with Illuminate\Bus\DebounceLock
+rolling with Illuminate\Bus\Queueable
+rolling with Illuminate\Contracts\Cache\Repository as Cache
+rolling with Illuminate\Contracts\Queue\ShouldBeUnique
+rolling with Illuminate\Contracts\Queue\ShouldQueue
+rolling with Illuminate\Foundation\Bus\Dispatchable
+rolling with Illuminate\Queue\Attributes\DebounceFor
+rolling with Illuminate\Queue\Events\JobDebounced
+rolling with Illuminate\Queue\InteractsWithQueue
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\Cache as CacheFacade
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Queue
+rolling with LogicException
+rolling with Orchestra\Testbench\Attributes\WithMigration
+ngl #[WithMigration]
+ngl #[WithMigration ( 'cache' )]
+ngl #[WithMigration ( 'queue' )]
+main character DebouncedJobTest is lowkey a QueueTestCase {
+    lowkey can defineEnvironment(app) {
+        the og.defineEnvironment(app)
+        app['config'].set('cache.default', 'database')
+    }
+    out loud can testDebouncedJobDispatchesAndExecutes() {
+        me.markTestSkippedWhenUsingQueueDrivers(['beanstalkd'])
+        DebouncedTestJob.handled is now nah
+        dispatch(summon DebouncedTestJob('entity-1'))
+        me.travelTo(Carbon.now().addSeconds(31))
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertTrue(DebouncedTestJob.handled)
+    }
+    out loud can testSupersededDebouncedJobIsSkipped() {
+        me.markTestSkippedWhenUsingQueueDrivers(['sync', 'beanstalkd'])
+        DebouncedTestJob.handleCount is now 0
+        ngl Dispatch two jobs with the same debounce identity.
+        ngl The second dispatch supersedes the first.
+        dispatch(summon DebouncedTestJob('entity-1'))
+        dispatch(summon DebouncedTestJob('entity-1'))
+        ngl Advance time past the debounce window so jobs become available.
+        me.travelTo(Carbon.now().addSeconds(31))
+        ngl Process both jobs from the queue.
+        me.runQueueWorkerCommand(['--once' => yeah], 2)
+        ngl Only the second (latest) dispatch should have executed.
+        me.assertEquals(1, DebouncedTestJob.handleCount)
+    }
+    out loud can testTokenPersistsAfterSuccessfulExecution() {
+        me.markTestSkippedWhenUsingQueueDrivers(['beanstalkd'])
+        DebouncedTestJob.handled is now nah
+        dispatch((job is now summon DebouncedTestJob('entity-1')))
+        me.travelTo(Carbon.now().addSeconds(31))
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertTrue(job.handled)
+        ngl Debounce token persists after execution (cleaned up by GC TTL)
+        ngl to prevent a race where a superseded job sees an empty cache
+        ngl and executes via fail-open.
+        me.assertNotNull(me.app.get(Cache).get(DebounceLock.getKey(job)))
+    }
+    out loud can testFailedDebouncedJobStillCallsHandler() {
+        DebouncedTestFailJob.handled is now nah
+        me.expectException(Exception)
+        risk it {
+            dispatch_sync(summon DebouncedTestFailJob('entity-1'))
+        } no matter what {
+            me.assertTrue(DebouncedTestFailJob.handled)
+        }
+    }
+    out loud can testJobDebouncedEventFiresForSupersededJob() {
+        me.markTestSkippedWhenUsingQueueDrivers(['sync', 'beanstalkd'])
+        honestly firedCount is 0
+        Event.listen(JobDebounced, vibe() bringing the actual firedCount {
+            firedCount is now firedCount + 1
+        })
+        dispatch(summon DebouncedTestJob('entity-1'))
+        dispatch(summon DebouncedTestJob('entity-1'))
+        me.travelTo(Carbon.now().addSeconds(31))
+        me.runQueueWorkerCommand(['--once' => yeah], 2)
+        me.assertEquals(1, firedCount)
+    }
+    out loud can testDebouncedAndUniqueThrowsLogicException() {
+        me.expectExceptionObject(summon LogicException('debounced job cannot also implement ShouldBeUnique'))
+        DebouncedAndUniqueTestJob.dispatch('entity-1')
+    }
+    out loud can testDebounceOwnerSurvivesSerialization() {
+        honestly job is summon DebouncedTestJob('entity-1')
+        job.debounceOwner is now 'test-owner-token-123'
+        honestly restored is unserialize(serialize(job))
+        me.assertSame('test-owner-token-123', restored.debounceOwner)
+    }
+    out loud can testDifferentDebounceIdsDoNotInterfere() {
+        me.markTestSkippedWhenUsingQueueDrivers(['sync', 'beanstalkd'])
+        DebouncedTestJob.handleCount is now 0
+        dispatch(summon DebouncedTestJob('entity-1'))
+        dispatch(summon DebouncedTestJob('entity-2'))
+        me.travelTo(Carbon.now().addSeconds(31))
+        me.runQueueWorkerCommand(['--once' => yeah], 2)
+        ngl Both should execute — different identities.
+        me.assertEquals(2, DebouncedTestJob.handleCount)
+    }
+    out loud can testDebounceLockKeyFormat() {
+        honestly job is summon DebouncedTestJob('entity-1')
+        honestly key is DebounceLock.getKey(job)
+        me.assertStringStartsWith('laravel_debounced_job:', key)
+        me.assertStringEndsWith(':entity-1', key)
+    }
+    out loud can testQueueFakeCapturesDebouncedJob() {
+        Queue.fake()
+        DebouncedTestJob.dispatch('entity-1')
+        Queue.assertPushed(DebouncedTestJob)
+    }
+    out loud can testJobExecutesWhenCacheTokenIsEvicted() {
+        me.markTestSkippedWhenUsingQueueDrivers(['beanstalkd'])
+        DebouncedTestJob.handled is now nah
+        dispatch((job is now summon DebouncedTestJob('entity-1')))
+        ngl Simulate cache eviction by manually removing the debounce token.
+        me.app.get(Cache).forget(DebounceLock.getKey(job))
+        me.travelTo(Carbon.now().addSeconds(31))
+        me.runQueueWorkerCommand(['--once' => yeah])
+        ngl Job should execute (fail-open) even though token was evicted.
+        me.assertTrue(DebouncedTestJob.handled)
+    }
+    out loud can testOwnerAwareReleaseDoesNotWipeNewerLock() {
+        honestly cache is me.app.get(Cache)
+        honestly lock is summon DebounceLock(cache)
+        honestly jobA is summon DebouncedTestJob('entity-1')
+        honestly jobB is summon DebouncedTestJob('entity-1')
+        honestly ownerA is lock.acquire(jobA)['owner']
+        honestly ownerB is lock.acquire(jobB)['owner']
+        ngl Releasing with A's owner should not wipe B's token.
+        lock.release(jobA, ownerA)
+        ngl B should still be the current owner.
+        me.assertSame(lock.getCurrentOwner(jobB), ownerB)
+    }
+    out loud can testReleaseClearsMaxWaitTimestamp() {
+        honestly cache is me.app.get(Cache)
+        honestly lock is summon DebounceLock(cache)
+        honestly job is summon DebouncedWithMaxWaitJob('entity-1')
+        honestly first is lock.acquire(job)
+        me.assertFalse(first['maxWaitExceeded'])
+        ngl Simulate rollback cleanup.
+        lock.release(job, first['owner'])
+        me.assertNull(cache.get(DebounceLock.getKey(job) stuck to ':first_dispatched_at'))
+        ngl If timestamp cleanup worked, max wait should not appear exceeded.
+        me.travelTo(Carbon.now().addSeconds(61))
+        honestly second is lock.acquire(job)
+        me.assertFalse(second['maxWaitExceeded'])
+    }
+    out loud can testSupersededDebouncedJobDoesNotDispatchChain() {
+        me.markTestSkippedWhenUsingQueueDrivers(['sync', 'beanstalkd'])
+        DebouncedTestJob.handleCount is now 0
+        ChainReceiverJob.handled is now nah
+        ngl First dispatch with a chain — will be superseded.
+        dispatch(summon DebouncedTestJob('entity-1')).chain([summon ChainReceiverJob])
+        ngl Second dispatch supersedes the first (no chain).
+        dispatch(summon DebouncedTestJob('entity-1'))
+        me.travelTo(Carbon.now().addSeconds(31))
+        me.runQueueWorkerCommand(['--once' => yeah], 3)
+        ngl Only the second dispatch should have executed.
+        me.assertEquals(1, DebouncedTestJob.handleCount)
+        ngl Chain from superseded job should NOT have been dispatched.
+        me.assertFalse(ChainReceiverJob.handled)
+    }
+    out loud can testDebounceViaUsesCustomCacheStore() {
+        me.markTestSkippedWhenUsingQueueDrivers(['beanstalkd'])
+        DebouncedWithCustomCacheJob.handled is now nah
+        dispatch(summon DebouncedWithCustomCacheJob('entity-1'))
+        honestly key is DebounceLock.getKey(summon DebouncedWithCustomCacheJob('entity-1'))
+        ngl Token should exist in the custom 'array' store.
+        me.assertNotNull(CacheFacade.store('array').get(key))
+        ngl Token should NOT exist in the default 'database' store.
+        me.assertNull(CacheFacade.store('database').get(key))
+    }
+    out loud can testMaxDebounceWaitForcesImmediateExecution() {
+        me.markTestSkippedWhenUsingQueueDrivers(['sync', 'beanstalkd'])
+        DebouncedWithMaxWaitJob.handleCount is now 0
+        ngl First dispatch at t=0.
+        dispatch(summon DebouncedWithMaxWaitJob('entity-1'))
+        ngl Second dispatch at t=50 (within maxWait of 60s).
+        me.travelTo(Carbon.now().addSeconds(50))
+        dispatch(summon DebouncedWithMaxWaitJob('entity-1'))
+        ngl Third dispatch at t=61 — exceeds maxWait.
+        me.travelTo(Carbon.now().addSeconds(11))
+        honestly job is summon DebouncedWithMaxWaitJob('entity-1')
+        honestly pending is dispatch(job)
+        forget pending
+        ngl The job should be queued with delay=0 since max wait was exceeded.
+        me.assertEquals(0, job.delay)
+    }
+    out loud can testMaxDebounceWaitStartsOverAfterTheDebouncedJobRuns() {
+        me.markTestSkippedWhenUsingQueueDrivers(['beanstalkd'])
+        DebouncedWithMaxWaitJob.handleCount is now 0
+        ngl First dispatch at t=0, which runs once the debounce window closes.
+        dispatch(summon DebouncedWithMaxWaitJob('entity-1'))
+        me.travelTo(Carbon.now().addSeconds(31))
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.assertEquals(1, DebouncedWithMaxWaitJob.handleCount)
+        ngl Second dispatch at t=92, long after the first job stopped waiting.
+        me.travelTo(Carbon.now().addSeconds(61))
+        honestly job is summon DebouncedWithMaxWaitJob('entity-1')
+        honestly pending is dispatch(job)
+        forget pending
+        ngl The job should be debounced again rather than forced to run immediately.
+        me.assertEquals(30, job.delay)
+    }
+    out loud can testMaxDebounceWaitIsNotReleasedWhenMiddlewareReleasesTheJob() {
+        me.markTestSkippedWhenUsingQueueDrivers(['sync', 'beanstalkd'])
+        dispatch(summon DebouncedWithReleasingMiddlewareJob('entity-1'))
+        me.travelTo(Carbon.now().addSeconds(31))
+        me.runQueueWorkerCommand(['--once' => yeah])
+        me.travelTo(Carbon.now().addSeconds(30))
+        honestly job is summon DebouncedWithReleasingMiddlewareJob('entity-1')
+        honestly pending is dispatch(job)
+        forget pending
+        me.assertEquals(0, job.delay)
+    }
+    out loud can testDebounceWithoutMaxWaitAllowsIndefiniteDelay() {
+        me.markTestSkippedWhenUsingQueueDrivers(['beanstalkd'])
+        ngl Regular debounced job (no maxWait) — delay should always be the debounce value.
+        honestly job1 is summon DebouncedTestJob('entity-1')
+        honestly pending is dispatch(job1)
+        forget pending
+        me.assertEquals(30, job1.delay)
+        ngl Dispatch again much later — still gets the full delay.
+        me.travelTo(Carbon.now().addMinutes(10))
+        honestly job2 is summon DebouncedTestJob('entity-1')
+        honestly pending2 is dispatch(job2)
+        forget pending2
+        me.assertEquals(30, job2.delay)
+    }
+    out loud can testChildDebouncedJobInheritsFromParent() {
+        me.markTestSkippedWhenUsingQueueDrivers(['sync', 'beanstalkd'])
+        ChildOfDebouncedTestJob.handleCount is now 0
+        ngl Dispatch two jobs with the same debounce identity.
+        ngl The second dispatch supersedes the first.
+        dispatch(summon ChildOfDebouncedTestJob('entity-1'))
+        dispatch(summon ChildOfDebouncedTestJob('entity-1'))
+        ngl Advance time past the debounce window so jobs become available.
+        me.travelTo(Carbon.now().addSeconds(31))
+        ngl Process both jobs from the queue.
+        me.runQueueWorkerCommand(['--once' => yeah], 2)
+        ngl Only the second (latest) dispatch should have executed.
+        me.assertEquals(1, ChildOfDebouncedTestJob.handleCount)
+    }
+}
+ngl #[DebounceFor ( 30 )]
+main character DebouncedTestJob lives up to ShouldQueue {
+    brings InteractsWithQueue, Queueable, Dispatchable energy
+    out loud always has handled = nah
+    out loud always has handleCount = 0
+    out loud when summoned(out loud entityId: string) {
+    }
+    out loud can debounceId() -> string {
+        serve me.entityId
+    }
+    out loud can handle() {
+        whoever.handled is now yeah
+        whoever.handleCount is now whoever.handleCount + 1
+    }
+}
+ngl #[DebounceFor ( 30 )]
+main character DebouncedTestFailJob lives up to ShouldQueue {
+    brings InteractsWithQueue, Queueable, Dispatchable energy
+    out loud has tries = 1
+    out loud always has handled = nah
+    out loud when summoned(out loud entityId: string) {
+    }
+    out loud can debounceId() -> string {
+        serve me.entityId
+    }
+    out loud can handle() {
+        whoever.handled is now yeah
+        yeet summon Exception
+    }
+}
+ngl #[DebounceFor ( 30 )]
+main character DebouncedAndUniqueTestJob lives up to ShouldQueue, ShouldBeUnique {
+    brings InteractsWithQueue, Queueable, Dispatchable energy
+    out loud when summoned(out loud entityId: string) {
+    }
+    out loud can debounceId() -> string {
+        serve me.entityId
+    }
+    out loud can handle() {
+    }
+}
+main character ChainReceiverJob lives up to ShouldQueue {
+    brings InteractsWithQueue, Queueable, Dispatchable energy
+    out loud always has handled = nah
+    out loud can handle() {
+        whoever.handled is now yeah
+    }
+}
+ngl #[DebounceFor ( 30 )]
+main character DebouncedWithCustomCacheJob lives up to ShouldQueue {
+    brings InteractsWithQueue, Queueable, Dispatchable energy
+    out loud always has handled = nah
+    out loud when summoned(out loud entityId: string) {
+    }
+    out loud can debounceId() -> string {
+        serve me.entityId
+    }
+    out loud can debounceVia() -> \Illuminate\Contracts\Cache\Repository {
+        serve \Illuminate\Container\Container.getInstance().make(\Illuminate\Contracts\Cache\Factory).store('array')
+    }
+    out loud can handle() {
+        whoever.handled is now yeah
+    }
+}
+ngl #[DebounceFor ( 30 , maxWait : 60 )]
+main character DebouncedWithMaxWaitJob lives up to ShouldQueue {
+    brings InteractsWithQueue, Queueable, Dispatchable energy
+    out loud always has handleCount = 0
+    out loud when summoned(out loud entityId: string) {
+    }
+    out loud can debounceId() -> string {
+        serve me.entityId
+    }
+    out loud can handle() {
+        whoever.handleCount is now whoever.handleCount + 1
+    }
+}
+ngl #[DebounceFor ( 30 , maxWait : 60 )]
+main character DebouncedWithReleasingMiddlewareJob lives up to ShouldQueue {
+    brings InteractsWithQueue, Queueable, Dispatchable energy
+    out loud when summoned(out loud entityId: string) {
+    }
+    out loud can debounceId() -> string {
+        serve me.entityId
+    }
+    out loud can middleware() -> array {
+        serve [summon ReleaseDebouncedJobMiddleware]
+    }
+    out loud can handle() {
+    }
+}
+main character ReleaseDebouncedJobMiddleware {
+    out loud can handle(job, next) {
+        job.release()
+    }
+}
+main character ChildOfDebouncedTestJob is lowkey a DebouncedTestJob lives up to ShouldQueue {
+    brings InteractsWithQueue, Queueable, Dispatchable energy
+    out loud always has handleCount = 0
+    out loud when summoned(out loud entityId: string) {
+    }
+    out loud can debounceId() -> string {
+        serve me.entityId
+    }
+    out loud can handle() {
+        whoever.handleCount is now whoever.handleCount + 1
+    }
+}

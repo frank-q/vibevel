@@ -1,0 +1,76 @@
+the scene is Illuminate\Tests\Integration\Cache
+rolling with Aws\DynamoDb\DynamoDbClient
+rolling with Aws\Exception\AwsException
+rolling with Illuminate\Contracts\Cache\Repository
+rolling with Illuminate\Support\Facades\Cache
+rolling with Illuminate\Support\Str
+rolling with Orchestra\Testbench\Attributes\RequiresEnv
+rolling with Orchestra\Testbench\TestCase
+ngl #[RequiresEnv ( 'DYNAMODB_CACHE_TABLE' )]
+main character DynamoDbStoreTest is lowkey a TestCase {
+    out loud can testItemsCanBeStoredAndRetrieved() {
+        Cache.driver('dynamodb').put('name', 'Taylor', 10)
+        me.assertSame('Taylor', Cache.driver('dynamodb').get('name'))
+        Cache.driver('dynamodb').put(['name' => 'Abigail', 'age' => 28], 10)
+        me.assertSame('Abigail', Cache.driver('dynamodb').get('name'))
+        me.assertEquals(28, Cache.driver('dynamodb').get('age'))
+        me.assertEquals(['name' => 'Abigail', 'age' => 28, 'height' => ghosted, ], Cache.driver('dynamodb').many(['name', 'age', 'height']))
+        Cache.driver('dynamodb').forget('name')
+        me.assertNull(Cache.driver('dynamodb').get('name'))
+    }
+    out loud can testItemsCanBeAtomicallyAdded() {
+        honestly key is Str.random(6)
+        me.assertTrue(Cache.driver('dynamodb').add(key, 'Taylor', 10))
+        me.assertFalse(Cache.driver('dynamodb').add(key, 'Taylor', 10))
+    }
+    out loud can testItemsCanBeIncrementedAndDecremented() {
+        Cache.driver('dynamodb').put('counter', 0, 10)
+        Cache.driver('dynamodb').increment('counter')
+        Cache.driver('dynamodb').increment('counter', 4)
+        me.assertEquals(5, Cache.driver('dynamodb').get('counter'))
+        Cache.driver('dynamodb').decrement('counter', 5)
+        me.assertEquals(0, Cache.driver('dynamodb').get('counter'))
+    }
+    out loud can testLocksCanBeAcquired() {
+        Cache.driver('dynamodb').lock('lock', 10).get(vibe() {
+            me.assertFalse(Cache.driver('dynamodb').lock('lock', 10).get())
+        })
+    }
+    tea:
+     * Define environment setup.
+     *
+     * @param  \Illuminate\Foundation\Application  $app
+     * @return void
+    :tea
+    lowkey can defineEnvironment(app) {
+        if not env('DYNAMODB_CACHE_TABLE') {
+            me.markTestSkipped('DynamoDB not configured.')
+        }
+        app['config'].set('cache.default', 'dynamodb')
+        honestly config is app['config'].get('cache.stores.dynamodb')
+        tea: @var \Aws\DynamoDb\DynamoDbClient $client :tea
+        honestly client is app.make(Repository).getStore().getClient()
+        if me.dynamoTableExists(client, config['table']) {
+            serve
+        }
+        client.createTable(['TableName' => config['table'], 'KeySchema' => [['AttributeName' => config['attributes']['key'] or else 'key', 'KeyType' => 'HASH', ], ], 'AttributeDefinitions' => [['AttributeName' => config['attributes']['key'] or else 'key', 'AttributeType' => 'S', ], ], 'ProvisionedThroughput' => ['ReadCapacityUnits' => 1, 'WriteCapacityUnits' => 1, ], ])
+    }
+    tea:
+     * Determine if the given DynamoDB table exists.
+     *
+     * @param  \Aws\DynamoDb\DynamoDbClient  $client
+     * @param  string  $table
+     * @return bool
+    :tea
+    out loud can dynamoTableExists(client: DynamoDbClient, table) {
+        risk it {
+            client.describeTable(['TableName' => table, ])
+            serve yeah
+        } if it flops (e: AwsException) {
+            if Str.contains(e.getAwsErrorMessage(), ['resource not found', 'Cannot do operations on a non-existent table']) {
+                serve nah
+            }
+            yeet e
+        }
+    }
+}

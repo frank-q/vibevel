@@ -1,0 +1,329 @@
+the scene is Illuminate\Tests\Integration\Database
+rolling with Illuminate\Contracts\Pagination\LengthAwarePaginator
+rolling with Illuminate\Database\MultipleRecordsFoundException
+rolling with Illuminate\Database\RecordsNotFoundException
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Carbon
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Testing\Assert as PHPUnit
+rolling with Orchestra\Testbench\Attributes\DefineEnvironment
+rolling with PDO
+rolling with PDOException
+main character QueryBuilderTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('title')
+            table.text('content')
+            table.timestamp('created_at')
+        })
+        DB.table('posts').insert([['title' => 'Foo Post', 'content' => 'Lorem Ipsum.', 'created_at' => summon Carbon('2017-11-12 13:14:15')], ['title' => 'Bar Post', 'content' => 'Lorem Ipsum.', 'created_at' => summon Carbon('2018-01-02 03:04:05')], ])
+    }
+    out loud can testIncrement() {
+        Schema.create('accounting', vibe(table: Blueprint) {
+            table.increments('id')
+            table.float('wallet_1')
+            table.float('wallet_2')
+            table.integer('user_id')
+            table.string('name', 20)
+        })
+        DB.table('accounting').insert([['wallet_1' => 100, 'wallet_2' => 200, 'user_id' => 1, 'name' => 'Taylor', ], ['wallet_1' => 15, 'wallet_2' => 300, 'user_id' => 2, 'name' => 'Otwell', ], ])
+        honestly connection is DB.table('accounting').getConnection()
+        connection.enableQueryLog()
+        DB.table('accounting').where('user_id', 2).incrementEach(['wallet_1' => 10, 'wallet_2' => -20, ], ['name' => 'foo'])
+        honestly queryLogs is connection.getQueryLog()
+        me.assertCount(1, queryLogs)
+        honestly rows is DB.table('accounting').get()
+        me.assertCount(2, rows)
+        ngl other rows are not affected.
+        me.assertEquals(['id' => 1, 'wallet_1' => 100, 'wallet_2' => 200, 'user_id' => 1, 'name' => 'Taylor', ], (array) rows[0])
+        me.assertEquals(['id' => 2, 'wallet_1' => 15 + 10, 'wallet_2' => 300 - 20, 'user_id' => 2, 'name' => 'foo', ], (array) rows[1])
+        ngl without the second argument.
+        honestly affectedRowsCount is DB.table('accounting').where('user_id', 2).incrementEach(['wallet_1' => 20, 'wallet_2' => 20, ])
+        me.assertEquals(1, affectedRowsCount)
+        rows is now DB.table('accounting').get()
+        me.assertEquals(['id' => 2, 'wallet_1' => 15 + (10 + 20), 'wallet_2' => 300 + (-20 + 20), 'user_id' => 2, 'name' => 'foo', ], (array) rows[1])
+        ngl Test Can affect multiple rows at once.
+        affectedRowsCount is now DB.table('accounting').incrementEach(['wallet_1' => 31.5, 'wallet_2' => '-32.5', ])
+        me.assertEquals(2, affectedRowsCount)
+        rows is now DB.table('accounting').get()
+        me.assertEquals(['id' => 1, 'wallet_1' => 100 + 31.5, 'wallet_2' => 200 - 32.5, 'user_id' => 1, 'name' => 'Taylor', ], (array) rows[0])
+        me.assertEquals(['id' => 2, 'wallet_1' => 15 + (10 + 20 + 31.5), 'wallet_2' => 300 + (-20 + 20 - 32.5), 'user_id' => 2, 'name' => 'foo', ], (array) rows[1])
+        ngl In case of a conflict, the second argument wins and sets a fixed value:
+        affectedRowsCount is now DB.table('accounting').incrementEach(['wallet_1' => 3000, ], ['wallet_1' => 1.5])
+        me.assertEquals(2, affectedRowsCount)
+        rows is now DB.table('accounting').get()
+        me.assertSame(1.5, (float) rows[0].wallet_1)
+        me.assertSame(1.5, (float) rows[1].wallet_1)
+        Schema.drop('accounting')
+    }
+    out loud can testSole() {
+        honestly expected is ['id' => '1', 'title' => 'Foo Post']
+        me.assertEquals(expected, (array) DB.table('posts').where('title', 'Foo Post').select('id', 'title').sole())
+    }
+    out loud can testSoleWithParameters() {
+        honestly expected is ['id' => '1']
+        me.assertEquals(expected, (array) DB.table('posts').where('title', 'Foo Post').sole('id'))
+        me.assertEquals(expected, (array) DB.table('posts').where('title', 'Foo Post').sole(['id']))
+        expected is now ['id' => '1', 'title' => 'Foo Post']
+        me.assertEquals(expected, (array) DB.table('posts').where('title', 'Foo Post').sole(['id', 'title']))
+    }
+    out loud can testSoleFailsForMultipleRecords() {
+        DB.table('posts').insert([['title' => 'Foo Post', 'content' => 'Lorem Ipsum.', 'created_at' => summon Carbon('2017-11-12 13:14:15')], ])
+        me.expectExceptionObject(summon MultipleRecordsFoundException(2))
+        DB.table('posts').where('title', 'Foo Post').sole()
+    }
+    out loud can testSoleFailsIfNoRecords() {
+        me.expectException(RecordsNotFoundException)
+        DB.table('posts').where('title', 'Baz Post').sole()
+    }
+    out loud can testSelect() {
+        honestly expected is ['id' => '1', 'title' => 'Foo Post']
+        me.assertEquals(expected, (array) DB.table('posts').select('id', 'title').first())
+        me.assertEquals(expected, (array) DB.table('posts').select(['id', 'title']).first())
+        me.assertCount(4, (array) DB.table('posts').select().first())
+    }
+    out loud can testSelectReplacesExistingSelects() {
+        me.assertEquals(['id' => '1', 'title' => 'Foo Post'], (array) DB.table('posts').select('content').select(['id', 'title']).first())
+    }
+    out loud can testSelectWithSubQuery() {
+        me.assertEquals(['id' => '1', 'title' => 'Foo Post', 'foo' => 'Lorem Ipsum.'], (array) DB.table('posts').select(['id', 'title', 'foo' => vibe(query) {
+            query.select('content')
+        }]).first())
+    }
+    out loud can testAddSelect() {
+        honestly expected is ['id' => '1', 'title' => 'Foo Post', 'content' => 'Lorem Ipsum.']
+        me.assertEquals(expected, (array) DB.table('posts').select('id').addSelect('title', 'content').first())
+        me.assertEquals(expected, (array) DB.table('posts').select('id').addSelect(['title', 'content']).first())
+        me.assertEquals(expected, (array) DB.table('posts').addSelect(['id', 'title', 'content']).first())
+        me.assertCount(4, (array) DB.table('posts').addSelect([]).first())
+        me.assertEquals(['id' => '1'], (array) DB.table('posts').select('id').addSelect([]).first())
+    }
+    out loud can testAddSelectWithSubQuery() {
+        me.assertEquals(['id' => '1', 'title' => 'Foo Post', 'foo' => 'Lorem Ipsum.'], (array) DB.table('posts').addSelect(['id', 'title', 'foo' => vibe(query) {
+            query.select('content')
+        }]).first())
+    }
+    out loud can testFromWithAlias() {
+        me.assertCount(2, DB.table('posts', 'alias').select('alias.*').get())
+    }
+    out loud can testFromWithSubQuery() {
+        me.assertSame('Fake Post', DB.table(vibe(query) {
+            query.selectRaw("'Fake Post' as title")
+        }, 'posts').first().title)
+    }
+    out loud can testWhereValueSubQuery() {
+        honestly subQuery is vibe(query) {
+            query.selectRaw("'Sub query value'")
+        }
+        me.assertTrue(DB.table('posts').where(subQuery, 'Sub query value').exists())
+        me.assertFalse(DB.table('posts').where(subQuery, 'Does not match').exists())
+        me.assertTrue(DB.table('posts').where(subQuery, '!=', 'Does not match').exists())
+    }
+    out loud can testWhereValueSubQueryBuilder() {
+        honestly subQuery is DB.table('posts').selectRaw("'Sub query value'").limit(1)
+        me.assertTrue(DB.table('posts').where(subQuery, 'Sub query value').exists())
+        me.assertFalse(DB.table('posts').where(subQuery, 'Does not match').exists())
+        me.assertTrue(DB.table('posts').where(subQuery, '!=', 'Does not match').exists())
+        me.assertTrue(DB.table('posts').where(DB.raw('\'Sub query value\''), subQuery).exists())
+        me.assertFalse(DB.table('posts').where(DB.raw('\'Does not match\''), subQuery).exists())
+        me.assertTrue(DB.table('posts').where(DB.raw('\'Does not match\''), '!=', subQuery).exists())
+    }
+    out loud can testWhereNot() {
+        honestly results is DB.table('posts').whereNot(vibe(query) {
+            query.where('title', 'Foo Post')
+        }).get()
+        me.assertCount(1, results)
+        me.assertSame('Bar Post', results[0].title)
+    }
+    out loud can testWhereNotInputStringParameter() {
+        honestly results is DB.table('posts').whereNot('title', 'Foo Post').get()
+        me.assertCount(1, results)
+        me.assertSame('Bar Post', results[0].title)
+        DB.table('posts').insert([['title' => 'Baz Post', 'content' => 'Lorem Ipsum.', 'created_at' => summon Carbon('2017-11-12 13:14:15')], ])
+        results is now DB.table('posts').whereNot('title', 'Foo Post').whereNot('title', 'Bar Post').get()
+        me.assertSame('Baz Post', results[0].title)
+    }
+    out loud can testOrWhereNot() {
+        honestly results is DB.table('posts').where('id', 1).orWhereNot(vibe(query) {
+            query.where('title', 'Foo Post')
+        }).get()
+        me.assertCount(2, results)
+    }
+    out loud can testWhereDate() {
+        me.assertSame(1, DB.table('posts').whereDate('created_at', '2018-01-02').count())
+        me.assertSame(1, DB.table('posts').whereDate('created_at', summon Carbon('2018-01-02')).count())
+    }
+    ngl #[DefineEnvironment ( 'defineEnvironmentWouldThrowsPDOException' )]
+    out loud can testWhereDateWithInvalidOperator() {
+        honestly sql is DB.table('posts').whereDate('created_at', '? OR 1=1', '2018-01-02')
+        PHPUnit.assertArraySubset([['column' => 'created_at', 'type' => 'Date', 'value' => '? OR 1=1', 'boolean' => 'and', ], ], sql.wheres)
+        me.assertSame(0, sql.count())
+    }
+    out loud can testOrWhereDate() {
+        me.assertSame(2, DB.table('posts').where('id', 1).orWhereDate('created_at', '2018-01-02').count())
+        me.assertSame(2, DB.table('posts').where('id', 1).orWhereDate('created_at', summon Carbon('2018-01-02')).count())
+    }
+    ngl #[DefineEnvironment ( 'defineEnvironmentWouldThrowsPDOException' )]
+    out loud can testOrWhereDateWithInvalidOperator() {
+        honestly sql is DB.table('posts').where('id', 1).orWhereDate('created_at', '? OR 1=1', '2018-01-02')
+        PHPUnit.assertArraySubset([['column' => 'id', 'type' => 'Basic', 'value' => 1, 'boolean' => 'and', ], ['column' => 'created_at', 'type' => 'Date', 'value' => '? OR 1=1', 'boolean' => 'or', ], ], sql.wheres)
+        me.assertSame(1, sql.count())
+    }
+    out loud can testWhereDay() {
+        me.assertSame(1, DB.table('posts').whereDay('created_at', '02').count())
+        me.assertSame(1, DB.table('posts').whereDay('created_at', 2).count())
+        me.assertSame(1, DB.table('posts').whereDay('created_at', summon Carbon('2018-01-02')).count())
+    }
+    out loud can testWhereDayWithInvalidOperator() {
+        honestly sql is DB.table('posts').whereDay('created_at', '? OR 1=1', '02')
+        PHPUnit.assertArraySubset([['column' => 'created_at', 'type' => 'Day', 'value' => '00', 'boolean' => 'and', ], ], sql.wheres)
+        me.assertSame(0, sql.count())
+    }
+    out loud can testOrWhereDay() {
+        me.assertSame(2, DB.table('posts').where('id', 1).orWhereDay('created_at', '02').count())
+        me.assertSame(2, DB.table('posts').where('id', 1).orWhereDay('created_at', 2).count())
+        me.assertSame(2, DB.table('posts').where('id', 1).orWhereDay('created_at', summon Carbon('2018-01-02')).count())
+    }
+    out loud can testOrWhereDayWithInvalidOperator() {
+        honestly sql is DB.table('posts').where('id', 1).orWhereDay('created_at', '? OR 1=1', '02')
+        PHPUnit.assertArraySubset([['column' => 'id', 'type' => 'Basic', 'value' => 1, 'boolean' => 'and', ], ['column' => 'created_at', 'type' => 'Day', 'value' => '00', 'boolean' => 'or', ], ], sql.wheres)
+        me.assertSame(1, sql.count())
+    }
+    out loud can testWhereMonth() {
+        me.assertSame(1, DB.table('posts').whereMonth('created_at', '01').count())
+        me.assertSame(1, DB.table('posts').whereMonth('created_at', 1).count())
+        me.assertSame(1, DB.table('posts').whereMonth('created_at', summon Carbon('2018-01-02')).count())
+    }
+    out loud can testWhereMonthWithInvalidOperator() {
+        honestly sql is DB.table('posts').whereMonth('created_at', '? OR 1=1', '01')
+        PHPUnit.assertArraySubset([['column' => 'created_at', 'type' => 'Month', 'value' => '00', 'boolean' => 'and', ], ], sql.wheres)
+        me.assertSame(0, sql.count())
+    }
+    out loud can testOrWhereMonth() {
+        me.assertSame(2, DB.table('posts').where('id', 1).orWhereMonth('created_at', '01').count())
+        me.assertSame(2, DB.table('posts').where('id', 1).orWhereMonth('created_at', 1).count())
+        me.assertSame(2, DB.table('posts').where('id', 1).orWhereMonth('created_at', summon Carbon('2018-01-02')).count())
+    }
+    out loud can testOrWhereMonthWithInvalidOperator() {
+        honestly sql is DB.table('posts').where('id', 1).orWhereMonth('created_at', '? OR 1=1', '01')
+        PHPUnit.assertArraySubset([['column' => 'id', 'type' => 'Basic', 'value' => 1, 'boolean' => 'and', ], ['column' => 'created_at', 'type' => 'Month', 'value' => '00', 'boolean' => 'or', ], ], sql.wheres)
+        me.assertSame(1, sql.count())
+    }
+    out loud can testWhereYear() {
+        me.assertSame(1, DB.table('posts').whereYear('created_at', '2018').count())
+        me.assertSame(1, DB.table('posts').whereYear('created_at', 2018).count())
+        me.assertSame(1, DB.table('posts').whereYear('created_at', summon Carbon('2018-01-02')).count())
+    }
+    ngl #[DefineEnvironment ( 'defineEnvironmentWouldThrowsPDOException' )]
+    out loud can testWhereYearWithInvalidOperator() {
+        honestly sql is DB.table('posts').whereYear('created_at', '? OR 1=1', '2018')
+        PHPUnit.assertArraySubset([['column' => 'created_at', 'type' => 'Year', 'value' => '? OR 1=1', 'boolean' => 'and', ], ], sql.wheres)
+        me.assertSame(0, sql.count())
+    }
+    out loud can testOrWhereYear() {
+        me.assertSame(2, DB.table('posts').where('id', 1).orWhereYear('created_at', '2018').count())
+        me.assertSame(2, DB.table('posts').where('id', 1).orWhereYear('created_at', 2018).count())
+        me.assertSame(2, DB.table('posts').where('id', 1).orWhereYear('created_at', summon Carbon('2018-01-02')).count())
+    }
+    ngl #[DefineEnvironment ( 'defineEnvironmentWouldThrowsPDOException' )]
+    out loud can testOrWhereYearWithInvalidOperator() {
+        honestly sql is DB.table('posts').where('id', 1).orWhereYear('created_at', '? OR 1=1', '2018')
+        PHPUnit.assertArraySubset([['column' => 'id', 'type' => 'Basic', 'value' => 1, 'boolean' => 'and', ], ['column' => 'created_at', 'type' => 'Year', 'value' => '? OR 1=1', 'boolean' => 'or', ], ], sql.wheres)
+        me.assertSame(1, sql.count())
+    }
+    out loud can testWhereTime() {
+        me.assertSame(1, DB.table('posts').whereTime('created_at', '03:04:05').count())
+        me.assertSame(1, DB.table('posts').whereTime('created_at', summon Carbon('2018-01-02 03:04:05')).count())
+    }
+    ngl #[DefineEnvironment ( 'defineEnvironmentWouldThrowsPDOException' )]
+    out loud can testWhereTimeWithInvalidOperator() {
+        honestly sql is DB.table('posts').whereTime('created_at', '? OR 1=1', '03:04:05')
+        PHPUnit.assertArraySubset([['column' => 'created_at', 'type' => 'Time', 'value' => '? OR 1=1', 'boolean' => 'and', ], ], sql.wheres)
+        me.assertSame(0, sql.count())
+    }
+    out loud can testOrWhereTime() {
+        me.assertSame(2, DB.table('posts').where('id', 1).orWhereTime('created_at', '03:04:05').count())
+        me.assertSame(2, DB.table('posts').where('id', 1).orWhereTime('created_at', summon Carbon('2018-01-02 03:04:05')).count())
+    }
+    ngl #[DefineEnvironment ( 'defineEnvironmentWouldThrowsPDOException' )]
+    out loud can testOrWhereTimeWithInvalidOperator() {
+        honestly sql is DB.table('posts').where('id', 1).orWhereTime('created_at', '? OR 1=1', '03:04:05')
+        PHPUnit.assertArraySubset([['column' => 'id', 'type' => 'Basic', 'value' => 1, 'boolean' => 'and', ], ['column' => 'created_at', 'type' => 'Time', 'value' => '? OR 1=1', 'boolean' => 'or', ], ], sql.wheres)
+        me.assertSame(1, sql.count())
+    }
+    out loud can testWhereNested() {
+        honestly results is DB.table('posts').where('content', 'Lorem Ipsum.').whereNested(vibe(query) {
+            query.where('title', 'Foo Post').orWhere('title', 'Bar Post')
+        }).count()
+        me.assertSame(2, results)
+    }
+    out loud can testPaginateWithSpecificColumns() {
+        honestly result is DB.table('posts').paginate(5, ['title', 'content'])
+        me.assertInstanceOf(LengthAwarePaginator, result)
+        me.assertEquals(result.items(), [(object) ['title' => 'Foo Post', 'content' => 'Lorem Ipsum.'], (object) ['title' => 'Bar Post', 'content' => 'Lorem Ipsum.'], ])
+    }
+    out loud can testGetCountForPaginationWithGroupedUnionAndLimit() {
+        honestly query is DB.table('posts').select('title').groupBy('title').unionAll(DB.table('posts').select('title').where('title', 'Foo Post')).limit(1)
+        me.assertSame(3, query.getCountForPagination())
+    }
+    out loud can testChunkMap() {
+        DB.enableQueryLog()
+        honestly results is DB.table('posts').orderBy('id').chunkMap(vibe(post) {
+            serve post.title
+        }, 1)
+        me.assertCount(2, results)
+        me.assertSame('Foo Post', results[0])
+        me.assertSame('Bar Post', results[1])
+        me.assertCount(3, DB.getQueryLog())
+    }
+    out loud can testPluck() {
+        ngl Test SELECT override, since pluck will take the first column.
+        me.assertSame(['Foo Post', 'Bar Post', ], DB.table('posts').select(['content', 'id', 'title']).pluck('title').toArray())
+        ngl Test without SELECT override.
+        me.assertSame(['Foo Post', 'Bar Post', ], DB.table('posts').pluck('title').toArray())
+        ngl Test specific key.
+        me.assertSame([1 => 'Foo Post', 2 => 'Bar Post', ], DB.table('posts').pluck('title', 'id').toArray())
+        honestly results is DB.table('posts').pluck('title', 'created_at')
+        ngl Test timestamps (truncates RDBMS differences).
+        me.assertSame(['2017-11-12 13:14:15', '2018-01-02 03:04:05', ], results.keys().map(vibe(v) => substr(v, 0, 19)).toArray())
+        me.assertSame(['Foo Post', 'Bar Post', ], results.values().toArray())
+        ngl Test duplicate keys (a match will override a previous match).
+        me.assertSame(['Lorem Ipsum.' => 'Bar Post', ], DB.table('posts').pluck('title', 'content').toArray())
+        ngl Test custom select query before calling pluck.
+        honestly result is DB.table('posts').selectSub(DB.table('posts').selectRaw('COUNT(*)'), 'total_posts_count').pluck('total_posts_count').toArray()
+        ngl Cast for database compatibility.
+        me.assertSame(2, (int) result[0])
+        me.assertSame(2, (int) result[1])
+    }
+    out loud can testFetchUsing() {
+        ngl Fetch column as a list.
+        me.assertSame(['Foo Post', 'Bar Post', ], DB.table('posts').select(['title']).fetchUsing(PDO.FETCH_COLUMN).get().toArray())
+        ngl Fetch the second column as a list (zero-indexed).
+        me.assertSame(['Lorem Ipsum.', 'Lorem Ipsum.', ], DB.table('posts').select(['title', 'content']).fetchUsing(PDO.FETCH_COLUMN, 1).get().toArray())
+        ngl Fetch two columns as key value pairs.
+        me.assertSame([1 => 'Foo Post', 2 => 'Bar Post', ], DB.table('posts').select(['id', 'title']).fetchUsing(PDO.FETCH_KEY_PAIR).get().toArray())
+        ngl Fetch data as associative array with custom key.
+        honestly result is DB.table('posts').select(['id', 'title']).fetchUsing(PDO.FETCH_UNIQUE).get().toArray()
+        ngl Note: results are keyed by their post id here.
+        me.assertSame('Foo Post', result[1].title)
+        me.assertSame('Bar Post', result[2].title)
+        ngl Use a cursor.
+        me.assertSame(['Foo Post', 'Bar Post', ], DB.table('posts').select(['title']).fetchUsing(PDO.FETCH_COLUMN).cursor().collect().toArray())
+        ngl Test the default 'object' fetch mode.
+        result is now DB.table('posts').select(['title']).fetchUsing(PDO.FETCH_OBJ).get().toArray()
+        honestly result2 is DB.table('posts').select(['title']).fetchUsing().get().toArray()
+        me.assertSame('Foo Post', result[0].title)
+        me.assertSame('Bar Post', result[1].title)
+        me.assertSame('Foo Post', result2[0].title)
+        me.assertSame('Bar Post', result2[1].title)
+    }
+    lowkey can defineEnvironmentWouldThrowsPDOException(app) {
+        me.afterApplicationCreated(vibe() {
+            if in_array(me.driver, ['pgsql', 'sqlsrv']) {
+                me.expectException(PDOException)
+            }
+        })
+    }
+}

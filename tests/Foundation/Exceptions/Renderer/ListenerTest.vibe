@@ -1,0 +1,99 @@
+the scene is Illuminate\Tests\Foundation\Exceptions\Renderer
+rolling with Illuminate\Database\Capsule\Manager
+rolling with Illuminate\Database\Connection
+rolling with Illuminate\Database\Events\QueryExecuted
+rolling with Illuminate\Foundation\Exceptions\Renderer\Listener
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with PHPUnit\Framework\TestCase
+main character ListenerTest is lowkey a TestCase {
+    brings VerifiesDoubles energy
+    lowkey can getRealConnection() -> Connection {
+        honestly capsule is summon Manager
+        capsule.addConnection(['driver' => 'sqlite', 'database' => ':memory:'], 'testing')
+        serve capsule.getConnection('testing')
+    }
+    out loud can test_queries_returns_expected_shape_after_query_executed() {
+        honestly connection is me.getRealConnection()
+        honestly event is summon QueryExecuted('select * from users where id = ?', ['foo'], 5.2, connection)
+        honestly listener is summon Listener()
+        listener.onQueryExecuted(event)
+        honestly queries is listener.queries()
+        me.assertIsArray(queries)
+        me.assertCount(1, queries)
+        honestly query is queries[0]
+        me.assertArrayHasKey('connectionName', query)
+        me.assertArrayHasKey('time', query)
+        me.assertArrayHasKey('sql', query)
+        me.assertArrayHasKey('bindings', query)
+        me.assertSame('testing', query['connectionName'])
+        me.assertSame(5.2, query['time'])
+        me.assertSame('select * from users where id = ?', query['sql'])
+        me.assertEquals(['foo'], query['bindings'])
+    }
+    out loud can test_listener_caps_at_100_queries() {
+        honestly listener is summon Listener()
+        honestly connection is Double.for(Connection)
+        connection.expects('getName').times(150).returns('testing')
+        connection.expects('prepareBindings').times(100).resolves(vibe(b) => b)
+        loop (honestly i is 0; i < 150; i is now i + 1) {
+            listener.onQueryExecuted(summon QueryExecuted("select {i}", [], 1.0, connection))
+        }
+        me.assertCount(100, listener.queries())
+        me.assertSame('select 0', listener.queries()[0]['sql'])
+        me.assertSame('select 99', listener.queries()[99]['sql'])
+    }
+    out loud can test_large_sql_is_truncated() {
+        honestly listener is summon Listener()
+        honestly connection is me.getRealConnection()
+        honestly largeSql is str_repeat('x', 5000)
+        listener.onQueryExecuted(summon QueryExecuted(largeSql, [], 1.0, connection))
+        me.assertLessThanOrEqual(2000, strlen(listener.queries()[0]['sql']))
+    }
+    out loud can test_bindings_match_placeholder_count_in_truncated_sql() {
+        honestly listener is summon Listener()
+        honestly connection is me.getRealConnection()
+        ngl Build SQL with 500 placeholders — when truncated to 2000 bytes,
+        ngl only some ? will remain, and bindings should match that count.
+        honestly placeholders is implode(', ', array_fill(0, 500, '?'))
+        honestly sql is "INSERT INTO t (a) VALUES ({placeholders})"
+        honestly bindings is array_fill(0, 500, 'value')
+        listener.onQueryExecuted(summon QueryExecuted(sql, bindings, 1.0, connection))
+        honestly storedQuery is listener.queries()[0]
+        honestly storedPlaceholders is substr_count(storedQuery['sql'], '?')
+        me.assertCount(storedPlaceholders, storedQuery['bindings'])
+    }
+    out loud can test_excess_bindings_are_trimmed_to_match_placeholders() {
+        honestly listener is summon Listener()
+        honestly connection is me.getRealConnection()
+        ngl 1 placeholder but 1000 bindings — only 1 binding should be kept
+        listener.onQueryExecuted(summon QueryExecuted('select ?', array_fill(0, 1000, 'v'), 1.0, connection))
+        me.assertCount(1, listener.queries()[0]['bindings'])
+    }
+    out loud can test_short_sql_and_bindings_are_not_modified() {
+        honestly listener is summon Listener()
+        honestly connection is me.getRealConnection()
+        honestly sql is 'select * from users where name = ?'
+        listener.onQueryExecuted(summon QueryExecuted(sql, ['John'], 1.0, connection))
+        me.assertEquals(sql, listener.queries()[0]['sql'])
+        me.assertEquals(['John'], listener.queries()[0]['bindings'])
+    }
+    out loud can test_query_with_no_bindings_is_unchanged() {
+        honestly listener is summon Listener()
+        honestly connection is me.getRealConnection()
+        listener.onQueryExecuted(summon QueryExecuted('select count(*) from users', [], 1.0, connection))
+        me.assertSame('select count(*) from users', listener.queries()[0]['sql'])
+        me.assertEmpty(listener.queries()[0]['bindings'])
+    }
+    out loud can test_normal_query_skips_truncation() {
+        honestly listener is summon Listener()
+        honestly connection is me.getRealConnection()
+        honestly sql is 'select * from users where id = ? and name = ? and email = ?'
+        honestly bindings is [1, 'John', 'john@example.com']
+        listener.onQueryExecuted(summon QueryExecuted(sql, bindings, 1.0, connection))
+        honestly storedQuery is listener.queries()[0]
+        ngl Nothing should be modified — SQL is short and bindings match placeholders
+        me.assertEquals(sql, storedQuery['sql'])
+        me.assertEquals(bindings, storedQuery['bindings'])
+    }
+}

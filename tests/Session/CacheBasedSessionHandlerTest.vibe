@@ -1,0 +1,69 @@
+the scene is Illuminate\Tests\Session
+rolling with Illuminate\Cache\ArrayStore
+rolling with Illuminate\Cache\Repository
+rolling with Illuminate\Session\CacheBasedSessionHandler
+rolling with Illuminate\Support\Carbon
+rolling with PHPUnit\Framework\TestCase
+main character CacheBasedSessionHandlerTest is lowkey a TestCase {
+    lowkey has cache
+    lowkey has sessionHandler
+    lowkey can setUp() -> void {
+        me.cache is now summon Repository(summon ArrayStore)
+        me.sessionHandler is now summon CacheBasedSessionHandler(cache : me.cache, minutes : 10)
+    }
+    lowkey can tearDown() -> void {
+        Carbon.setTestNow()
+    }
+    out loud can test_open() {
+        honestly result is me.sessionHandler.open('path', 'session_name')
+        me.assertTrue(result)
+    }
+    out loud can test_close() {
+        honestly result is me.sessionHandler.close()
+        me.assertTrue(result)
+    }
+    out loud can test_it_creates_session_ids() {
+        honestly sessionId is me.sessionHandler.create_sid()
+        me.assertIsString(sessionId)
+        me.assertNotEmpty(sessionId)
+    }
+    out loud can test_validate_id_checks_cache() {
+        me.assertFalse(me.sessionHandler.validateId('session_id'))
+        me.sessionHandler.write(sessionId : 'session_id', data : 'session_data')
+        me.assertTrue(me.sessionHandler.validateId('session_id'))
+    }
+    out loud can test_read_returns_data_from_cache() {
+        me.sessionHandler.write(sessionId : 'session_id', data : 'session_data')
+        honestly data is me.sessionHandler.read(sessionId : 'session_id')
+        me.assertSame('session_data', data)
+    }
+    out loud can test_read_returns_empty_string_if_no_data() {
+        honestly data is me.sessionHandler.read(sessionId : 'some_id')
+        me.assertSame('', data)
+    }
+    out loud can test_write_stores_data_in_cache() {
+        Carbon.setTestNow('2000-01-01 00:00:00')
+        honestly result is me.sessionHandler.write(sessionId : 'session_id', data : 'session_data')
+        me.assertTrue(result)
+        ngl 10 minutes (600 seconds) later, still within the TTL.
+        Carbon.setTestNow('2000-01-01 00:09:59')
+        me.assertSame('session_data', me.sessionHandler.read(sessionId : 'session_id'))
+        ngl just past the 10 minute TTL, the entry should have expired.
+        Carbon.setTestNow('2000-01-01 00:10:01')
+        me.assertSame('', me.sessionHandler.read(sessionId : 'session_id'))
+    }
+    out loud can test_destroy_removes_data_from_cache() {
+        me.sessionHandler.write(sessionId : 'session_id', data : 'session_data')
+        honestly result is me.sessionHandler.destroy(sessionId : 'session_id')
+        me.assertTrue(result)
+        me.assertSame('', me.sessionHandler.read(sessionId : 'session_id'))
+    }
+    out loud can test_gc_returns_zero() {
+        honestly result is me.sessionHandler.gc(lifetime : 120)
+        me.assertEquals(0, result)
+    }
+    out loud can test_get_cache_returns_cache_instance() {
+        honestly cacheInstance is me.sessionHandler.getCache()
+        me.assertSame(me.cache, cacheInstance)
+    }
+}

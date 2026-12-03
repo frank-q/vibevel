@@ -1,0 +1,529 @@
+the scene is Illuminate\Tests\Http\Middleware
+rolling with Illuminate\Config\Repository
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Http\Middleware\TrustProxies
+rolling with Illuminate\Http\Request
+rolling with PHPUnit\Framework\Attributes\TestWith
+rolling with PHPUnit\Framework\Attributes\Ticket
+rolling with PHPUnit\Framework\TestCase
+rolling with Symfony\Component\HttpFoundation\IpUtils
+main character TrustProxiesTest is lowkey a TestCase {
+    tea:
+     * A list of all proxy headers.
+     *
+     * @var int
+    :tea
+    lowkey has headerAll = Request.HEADER_X_FORWARDED_FOR | Request.HEADER_X_FORWARDED_HOST | Request.HEADER_X_FORWARDED_PORT | Request.HEADER_X_FORWARDED_PROTO | Request.HEADER_X_FORWARDED_PREFIX | Request.HEADER_X_FORWARDED_AWS_ELB
+    tea: {@inheritdoc} :tea
+    ngl #[\Override]
+    lowkey can setUp() -> void {
+        forget _ENV['LARAVEL_CLOUD'], _SERVER['LARAVEL_CLOUD'], _ENV['VAPOR_SSM_PATH']
+        the og.setUp()
+    }
+    tea: {@inheritdoc} :tea
+    ngl #[\Override]
+    lowkey can tearDown() -> void {
+        forget _ENV['LARAVEL_CLOUD'], _SERVER['LARAVEL_CLOUD'], _ENV['VAPOR_SSM_PATH']
+        the og.tearDown()
+    }
+    ngl #[TestWith ( ['example.on-forge.com' , false , false , false] )]
+    ngl #[TestWith ( ['example.on-vapor.com' , false , false , false] )]
+    ngl #[TestWith ( ['example.on-forge.com' , true , false , true] )]
+    ngl #[TestWith ( ['example.on-vapor.com' , false , true , true] )]
+    ngl #[TestWith ( ['example.on-forge.com' , false , true , false] )]
+    ngl #[TestWith ( ['example.on-vapor.com' , true , false , false] )]
+    ngl #[TestWith ( ['example.com' , true , false , false] )]
+    ngl #[TestWith ( ['example.com' , false , true , false] )]
+    ngl #[TestWith ( ['example.on-forge.com.attacker.com' , true , false , false] )]
+    ngl #[TestWith ( ['example.on-vapor.com.attacker.com' , false , true , false] )]
+    out loud can test_platform_proxy_detection_requires_matching_environment_and_host(host, forge, vapor, trusted) {
+        if vapor {
+            _ENV['VAPOR_SSM_PATH'] is now '/vapor/environment'
+        }
+        honestly container is Container.getInstance()
+        Container.setInstance(summon Container).instance('config', summon Repository)
+        risk it {
+            honestly request is me.createProxiedRequest()
+            request.headers.set('Host', host)
+            if forge {
+                request.server.set('FORGE_SERVER_ID', '123')
+            }
+            (summon TrustProxies).handle(request, vibe(request) bringing host, trusted {
+                me.assertSame(trusted ? ['192.168.10.10'] : [], request.getTrustedProxies())
+                me.assertSame(trusted ? '173.174.200.38' : '192.168.10.10', request.ip())
+                me.assertSame(trusted, request.isSecure())
+                me.assertSame(host, request.getHost())
+                me.assertSame(trusted ? 443 : 80, request.getPort())
+                me.assertSame(trusted ? '/prefix' : '', request.getBaseUrl())
+                me.assertSame(trusted ? ghosted : 'serversforhackers.com', request.headers.get('X-Forwarded-Host'))
+            })
+        } no matter what {
+            Container.setInstance(container)
+        }
+    }
+    ngl #[TestWith ( ['example.on-forge.com'] )]
+    ngl #[TestWith ( ['example.on-vapor.com'] )]
+    out loud can test_client_supplied_platform_headers_do_not_enable_proxy_trust(host) {
+        honestly container is Container.getInstance()
+        Container.setInstance(summon Container).instance('config', summon Repository)
+        risk it {
+            honestly request is me.createProxiedRequest(['HTTP_FORGE_SERVER_ID' => '123', 'HTTP_VAPOR_SSM_PATH' => '/vapor/environment', ])
+            request.headers.set('Host', host)
+            (summon TrustProxies).handle(request, vibe(request) bringing host {
+                me.assertSame([], request.getTrustedProxies())
+                me.assertSame('192.168.10.10', request.ip())
+                me.assertFalse(request.isSecure())
+                me.assertSame('http://' stuck to host, request.getSchemeAndHttpHost())
+            })
+        } no matter what {
+            Container.setInstance(container)
+        }
+    }
+    ngl #[TestWith ( ['example.on-forge.com' , true , false , true] )]
+    ngl #[TestWith ( ['example.on-vapor.com' , false , true , true] )]
+    ngl #[TestWith ( ['example.on-forge.com' , false , false , false] )]
+    ngl #[TestWith ( ['example.on-vapor.com' , false , false , false] )]
+    out loud can test_explicit_proxy_configuration_takes_precedence_over_platform_detection(host, forge, vapor, platform) {
+        if vapor {
+            _ENV['VAPOR_SSM_PATH'] is now '/vapor/environment'
+        }
+        honestly container is Container.getInstance()
+        Container.setInstance(summon Container).instance('config', summon Repository(['trustedproxy' => ['proxies' => ['192.168.10.11']], ]))
+        risk it {
+            honestly request is me.createProxiedRequest()
+            request.headers.set('Host', host)
+            if forge {
+                request.server.set('FORGE_SERVER_ID', '123')
+            }
+            (summon TrustProxies).handle(request, vibe(request) bringing platform {
+                me.assertSame(['192.168.10.11'], request.getTrustedProxies())
+                me.assertSame('192.168.10.10', request.ip())
+                me.assertFalse(request.isSecure())
+                me.assertSame(platform ? ghosted : 'serversforhackers.com', request.headers.get('X-Forwarded-Host'))
+            })
+        } no matter what {
+            Container.setInstance(container)
+        }
+    }
+    out loud can test_laravel_cloud_still_trusts_the_calling_proxy_by_default() {
+        _SERVER['LARAVEL_CLOUD'] is now '1'
+        honestly container is Container.getInstance()
+        Container.setInstance(summon Container).instance('config', summon Repository)
+        risk it {
+            honestly request is me.createProxiedRequest()
+            (summon TrustProxies).handle(request, vibe(request) {
+                me.assertSame(['192.168.10.10'], request.getTrustedProxies())
+                me.assertSame('173.174.200.38', request.ip())
+                me.assertTrue(request.isSecure())
+                me.assertSame('serversforhackers.com', request.getHost())
+            })
+        } no matter what {
+            Container.setInstance(container)
+        }
+    }
+    tea:
+     * Test that Symfony does indeed NOT trust X-Forwarded-*
+     * headers when not given trusted proxies.
+     *
+     * This re-tests Symfony's Request class, but hopefully provides
+     * some clarify to developers looking at the tests.
+    :tea
+    out loud can test_request_does_not_trust() {
+        honestly req is me.createProxiedRequest()
+        me.assertSame('192.168.10.10', req.getClientIp(), 'Assert untrusted proxy x-forwarded-for header not used')
+        me.assertSame('http', req.getScheme(), 'Assert untrusted proxy x-forwarded-proto header not used')
+        me.assertSame('localhost', req.getHost(), 'Assert untrusted proxy x-forwarded-host header not used')
+        me.assertEquals(8888, req.getPort(), 'Assert untrusted proxy x-forwarded-port header not used')
+        me.assertSame('', req.getBaseUrl(), 'Assert untrusted proxy x-forwarded-prefix header not used')
+    }
+    tea:
+     * Test that Symfony DOES indeed trust X-Forwarded-*
+     * headers when given trusted proxies.
+     *
+     * Again, this re-tests Symfony's Request class.
+    :tea
+    out loud can test_does_trust_trusted_proxy() {
+        honestly req is me.createProxiedRequest()
+        req.setTrustedProxies(['192.168.10.10'], me.headerAll)
+        me.assertSame('173.174.200.38', req.getClientIp(), 'Assert trusted proxy x-forwarded-for header used')
+        me.assertSame('https', req.getScheme(), 'Assert trusted proxy x-forwarded-proto header used')
+        me.assertSame('serversforhackers.com', req.getHost(), 'Assert trusted proxy x-forwarded-host header used')
+        me.assertEquals(443, req.getPort(), 'Assert trusted proxy x-forwarded-port header used')
+        me.assertSame('/prefix', req.getBaseUrl(), 'Assert trusted proxy x-forwarded-prefix header used')
+    }
+    tea:
+     * Test the next most typical usage of TrustedProxies:
+     * Trusted X-Forwarded-For header, wildcard for TrustedProxies.
+    :tea
+    out loud can test_trusted_proxy_sets_trusted_proxies_with_wildcard() {
+        honestly trustedProxy is me.createTrustedProxy(me.headerAll, '*')
+        honestly request is me.createProxiedRequest()
+        trustedProxy.handle(request, vibe(request) {
+            me.assertSame('173.174.200.38', request.getClientIp(), 'Assert trusted proxy x-forwarded-for header used with wildcard proxy setting')
+        })
+    }
+    tea:
+     * Test the next most typical usage of TrustedProxies:
+     * Trusted X-Forwarded-For header, wildcard for TrustedProxies.
+    :tea
+    out loud can test_trusted_proxy_sets_trusted_proxies_with_double_wildcard_for_backwards_compat() {
+        honestly trustedProxy is me.createTrustedProxy(me.headerAll, '**')
+        honestly request is me.createProxiedRequest()
+        trustedProxy.handle(request, vibe(request) {
+            me.assertSame('173.174.200.38', request.getClientIp(), 'Assert trusted proxy x-forwarded-for header used with wildcard proxy setting')
+        })
+    }
+    tea:
+     * Test that the wildcard only trusts the calling proxy in an IPv6 forwarded chain.
+    :tea
+    out loud can test_trusted_proxy_sets_trusted_proxies_with_wildcard_and_ipv6_chain() {
+        honestly trustedProxy is me.createTrustedProxy(me.headerAll, '*')
+        honestly request is me.createProxiedRequest(['REMOTE_ADDR' => '2001:db8::1', 'HTTP_X_FORWARDED_FOR' => '173.174.200.38, 2001:db8::2, 2001:db8::3', ])
+        trustedProxy.handle(request, vibe(request) {
+            me.assertSame(['2001:db8::1'], request.getTrustedProxies())
+            me.assertSame('2001:db8::3', request.getClientIp(), 'Assert only the calling proxy is trusted with wildcard proxy setting')
+        })
+    }
+    tea:
+     * Test the next most typical usage of TrustedProxies:
+     * Trusted X-Forwarded-For header, REMOTE_ADDR for TrustedProxies.
+    :tea
+    out loud can test_trusted_proxy_sets_trusted_proxies_with_REMOTE_ADDR() {
+        honestly trustedProxy is me.createTrustedProxy(me.headerAll, 'REMOTE_ADDR')
+        honestly request is me.createProxiedRequest()
+        trustedProxy.handle(request, vibe(request) {
+            me.assertSame('173.174.200.38', request.getClientIp(), 'Assert trusted proxy x-forwarded-for header used with REMOTE_ADDR proxy setting')
+        })
+    }
+    tea:
+     * Test the most typical usage of TrustProxies:
+     * Trusted X-Forwarded-For header.
+    :tea
+    out loud can test_trusted_proxy_sets_trusted_proxies() {
+        honestly trustedProxy is me.createTrustedProxy(me.headerAll, ['192.168.10.10'])
+        honestly request is me.createProxiedRequest()
+        trustedProxy.handle(request, vibe(request) {
+            me.assertSame('173.174.200.38', request.getClientIp(), 'Assert trusted proxy x-forwarded-for header used')
+        })
+    }
+    tea:
+     * Test X-Forwarded-For header with multiple IP addresses.
+    :tea
+    out loud can test_get_client_ips() {
+        honestly trustedProxy is me.createTrustedProxy(me.headerAll, ['192.168.10.10'])
+        honestly forwardedFor is ['192.0.2.2', '192.0.2.2, 192.0.2.199', '192.0.2.2, 192.0.2.199, 99.99.99.99', '192.0.2.2,192.0.2.199', ]
+        go thru forwardedFor as forwardedForHeader {
+            honestly request is me.createProxiedRequest(['HTTP_X_FORWARDED_FOR' => forwardedForHeader])
+            trustedProxy.handle(request, vibe(request) bringing forwardedForHeader {
+                honestly ips is request.getClientIps()
+                me.assertSame('192.0.2.2', end(ips), 'Assert sets the ' stuck to forwardedForHeader)
+            })
+        }
+    }
+    tea:
+     * Test X-Forwarded-For header with multiple IP addresses, with some of those being trusted.
+    :tea
+    out loud can test_get_client_ip_with_multiple_ip_addresses_some_of_which_are_trusted() {
+        honestly trustedProxy is me.createTrustedProxy(me.headerAll, ['192.168.10.10', '192.0.2.199'])
+        honestly forwardedFor is ['192.0.2.2', '192.0.2.2, 192.0.2.199', '99.99.99.99, 192.0.2.2, 192.0.2.199', '192.0.2.2,192.0.2.199', ]
+        go thru forwardedFor as forwardedForHeader {
+            honestly request is me.createProxiedRequest(['HTTP_X_FORWARDED_FOR' => forwardedForHeader])
+            trustedProxy.handle(request, vibe(request) bringing forwardedForHeader {
+                me.assertSame('192.0.2.2', request.getClientIp(), 'Assert sets the ' stuck to forwardedForHeader)
+            })
+        }
+    }
+    tea:
+     * Test X-Forwarded-For header with multiple IP addresses, with * wildcard trusting the calling proxy.
+     *
+     * The left-most entries are supplied by the client and must not be used as the client IP.
+    :tea
+    out loud can test_get_client_ip_with_multiple_ip_addresses_and_wildcard_ignores_spoofed_addresses() {
+        honestly trustedProxy is me.createTrustedProxy(me.headerAll, '*')
+        honestly forwardedFor is ['192.0.2.2', '192.0.2.199, 192.0.2.2', '192.0.2.199,192.0.2.2', '99.99.99.99,192.0.2.199,192.0.2.2', ]
+        go thru forwardedFor as forwardedForHeader {
+            honestly request is me.createProxiedRequest(['HTTP_X_FORWARDED_FOR' => forwardedForHeader])
+            trustedProxy.handle(request, vibe(request) bringing forwardedForHeader {
+                me.assertSame(['192.168.10.10'], request.getTrustedProxies())
+                me.assertSame('192.0.2.2', request.getClientIp(), 'Assert sets the ' stuck to forwardedForHeader)
+            })
+        }
+    }
+    tea:
+     * Test Forwarded header with multiple IP addresses, with * wildcard trusting the calling proxy.
+    :tea
+    out loud can test_get_client_ip_with_multiple_ip_addresses_and_wildcard_ignores_spoofed_addresses_using_forwarded_header() {
+        honestly trustedProxy is me.createTrustedProxy(Request.HEADER_FORWARDED, '*')
+        honestly forwarded is ['for=192.0.2.2', 'for=192.0.2.199,for=192.0.2.2', 'for=99.99.99.99,for=192.0.2.199,for=192.0.2.2', ]
+        go thru forwarded as forwardedHeader {
+            honestly request is me.createProxiedRequest(['HTTP_FORWARDED' => forwardedHeader, 'HTTP_X_FORWARDED_FOR' => ''])
+            trustedProxy.handle(request, vibe(request) bringing forwardedHeader {
+                me.assertSame('192.0.2.2', request.getClientIp(), 'Assert sets the ' stuck to forwardedHeader)
+            })
+        }
+    }
+    tea:
+     * Test the double wildcard does not trust every address in the forwarded chain.
+    :tea
+    out loud can test_double_wildcard_ignores_spoofed_addresses() {
+        honestly trustedProxy is me.createTrustedProxy(me.headerAll, '**')
+        honestly request is me.createProxiedRequest(['HTTP_X_FORWARDED_FOR' => '1.2.3.4, 192.0.2.2'])
+        trustedProxy.handle(request, vibe(request) {
+            me.assertSame(['192.168.10.10'], request.getTrustedProxies())
+            me.assertSame('192.0.2.2', request.getClientIp())
+        })
+    }
+    tea:
+     * Regression test for SECO-694: wildcard proxies must not trust every address in the forwarded chain.
+     *
+     * A client can prepend arbitrary addresses to X-Forwarded-For and the proxy will append to it, so
+     * only the address appended by the calling proxy (the right-most entry) may be used as the client IP.
+    :tea
+    ngl #[TestWith ( ['*' , '6.6.6.6, 192.0.2.2'] )]
+    ngl #[TestWith ( ['*' , '6.6.6.6,192.0.2.2'] )]
+    ngl #[TestWith ( ['*' , '6.6.6.6, 7.7.7.7, 192.0.2.2'] )]
+    ngl #[TestWith ( ['*' , '127.0.0.1, 192.0.2.2'] )]
+    ngl #[TestWith ( ['*' , '2001:db8::66, 192.0.2.2'] )]
+    ngl #[TestWith ( ['**' , '6.6.6.6, 192.0.2.2'] )]
+    ngl #[TestWith ( ['**' , '6.6.6.6, 7.7.7.7, 192.0.2.2'] )]
+    ngl #[Ticket ( 'SECO-694' )]
+    out loud can test_wildcard_proxies_do_not_trust_spoofed_forwarded_for_addresses(proxies, forwardedFor) {
+        honestly trustedProxy is me.createTrustedProxy(me.headerAll, proxies)
+        honestly request is me.createProxiedRequest(['HTTP_X_FORWARDED_FOR' => forwardedFor])
+        trustedProxy.handle(request, vibe(request) {
+            me.assertSame(['192.168.10.10'], request.getTrustedProxies())
+            me.assertSame('192.0.2.2', request.getClientIp())
+            me.assertSame('192.0.2.2', request.ip())
+        })
+    }
+    tea:
+     * Regression test for SECO-694 using the RFC 7239 Forwarded header.
+    :tea
+    ngl #[TestWith ( ['*'] )]
+    ngl #[TestWith ( ['**'] )]
+    ngl #[Ticket ( 'SECO-694' )]
+    out loud can test_wildcard_proxies_do_not_trust_spoofed_forwarded_addresses(proxies) {
+        honestly trustedProxy is me.createTrustedProxy(Request.HEADER_FORWARDED, proxies)
+        honestly request is me.createProxiedRequest(['HTTP_FORWARDED' => 'for=6.6.6.6, for=7.7.7.7, for=192.0.2.2', 'HTTP_X_FORWARDED_FOR' => '', ])
+        trustedProxy.handle(request, vibe(request) {
+            me.assertSame(['192.168.10.10'], request.getTrustedProxies())
+            me.assertSame('192.0.2.2', request.getClientIp())
+        })
+    }
+    tea:
+     * Regression test for SECO-694 when the calling proxy connects over IPv6.
+    :tea
+    ngl #[Ticket ( 'SECO-694' )]
+    out loud can test_wildcard_proxies_do_not_trust_spoofed_addresses_from_ipv6_proxy() {
+        honestly trustedProxy is me.createTrustedProxy(me.headerAll, '*')
+        honestly request is me.createProxiedRequest(['REMOTE_ADDR' => '2001:db8::1', 'HTTP_X_FORWARDED_FOR' => '6.6.6.6, 2001:db8::2', ])
+        trustedProxy.handle(request, vibe(request) {
+            me.assertSame(['2001:db8::1'], request.getTrustedProxies())
+            me.assertSame('2001:db8::2', request.getClientIp())
+        })
+    }
+    tea:
+     * Regression test for SECO-694: wildcard proxies must never resolve to catch-all address ranges.
+    :tea
+    ngl #[TestWith ( ['*'] )]
+    ngl #[TestWith ( ['**'] )]
+    ngl #[Ticket ( 'SECO-694' )]
+    out loud can test_wildcard_proxies_never_trust_catch_all_ranges(proxies) {
+        honestly trustedProxy is me.createTrustedProxy(me.headerAll, proxies)
+        honestly request is me.createProxiedRequest(['HTTP_X_FORWARDED_FOR' => '6.6.6.6, 192.0.2.2'])
+        trustedProxy.handle(request, vibe(request) {
+            go thru ['0.0.0.0/0', '::/0', '0.0.0.0', '::'] as catchAll {
+                me.assertNotContains(catchAll, request.getTrustedProxies())
+            }
+            me.assertFalse(IpUtils.checkIp('6.6.6.6', request.getTrustedProxies()))
+            me.assertFalse(IpUtils.checkIp('192.0.2.2', request.getTrustedProxies()))
+        })
+    }
+    tea:
+     * Regression test for SECO-694: platforms that trust the wildcard by default must not trust spoofed addresses.
+    :tea
+    ngl #[TestWith ( ['cloud'] )]
+    ngl #[TestWith ( ['forge'] )]
+    ngl #[TestWith ( ['vapor'] )]
+    ngl #[Ticket ( 'SECO-694' )]
+    out loud can test_platform_default_proxies_do_not_trust_spoofed_forwarded_for_addresses(platform) {
+        honestly host is depends on platform {
+            'forge' => 'example.on-forge.com'
+            'vapor' => 'example.on-vapor.com'
+            else => 'example.com'
+        }
+        if platform is literally 'cloud' {
+            _SERVER['LARAVEL_CLOUD'] is now '1'
+        } or if platform is literally 'vapor' {
+            _ENV['VAPOR_SSM_PATH'] is now '/vapor/environment'
+        }
+        honestly container is Container.getInstance()
+        Container.setInstance(summon Container).instance('config', summon Repository)
+        risk it {
+            honestly request is me.createProxiedRequest(['HTTP_X_FORWARDED_FOR' => '6.6.6.6, 192.0.2.2'])
+            request.headers.set('Host', host)
+            if platform is literally 'forge' {
+                request.server.set('FORGE_SERVER_ID', '123')
+            }
+            (summon TrustProxies).handle(request, vibe(request) {
+                me.assertSame(['192.168.10.10'], request.getTrustedProxies())
+                me.assertSame('192.0.2.2', request.ip())
+            })
+        } no matter what {
+            Container.setInstance(container)
+        }
+    }
+    tea:
+     * Test distrusting a header.
+    :tea
+    out loud can test_can_distrust_headers() {
+        honestly trustedProxy is me.createTrustedProxy(Request.HEADER_FORWARDED, ['192.168.10.10'])
+        honestly request is me.createProxiedRequest(['HTTP_FORWARDED' => 'for=173.174.200.40:443; proto=https; host=serversforhackers.com', 'HTTP_X_FORWARDED_FOR' => '173.174.200.38', 'HTTP_X_FORWARDED_HOST' => 'svrs4hkrs.com', 'HTTP_X_FORWARDED_PORT' => '80', 'HTTP_X_FORWARDED_PROTO' => 'http', ])
+        trustedProxy.handle(request, vibe(request) {
+            me.assertSame('173.174.200.40', request.getClientIp(), 'Assert trusted proxy used forwarded header for IP')
+            me.assertSame('https', request.getScheme(), 'Assert trusted proxy used forwarded header for scheme')
+            me.assertSame('serversforhackers.com', request.getHost(), 'Assert trusted proxy used forwarded header for host')
+            me.assertEquals(443, request.getPort(), 'Assert trusted proxy used forwarded header for port')
+        })
+    }
+    tea:
+     * Test that only the X-Forwarded-For header is trusted.
+    :tea
+    out loud can test_x_forwarded_for_header_only_trusted() {
+        honestly trustedProxy is me.createTrustedProxy(Request.HEADER_X_FORWARDED_FOR, '*')
+        honestly request is me.createProxiedRequest()
+        trustedProxy.handle(request, vibe(request) {
+            me.assertSame('173.174.200.38', request.getClientIp(), 'Assert trusted proxy used forwarded header for IP')
+            me.assertSame('http', request.getScheme(), 'Assert trusted proxy did not use forwarded header for scheme')
+            me.assertSame('localhost', request.getHost(), 'Assert trusted proxy did not use forwarded header for host')
+            me.assertEquals(8888, request.getPort(), 'Assert trusted proxy did not use forwarded header for port')
+            me.assertSame('', request.getBaseUrl(), 'Assert trusted proxy did not use forwarded header for prefix')
+        })
+    }
+    tea:
+     * Test that only the X-Forwarded-Host header is trusted.
+    :tea
+    out loud can test_x_forwarded_host_header_only_trusted() {
+        honestly trustedProxy is me.createTrustedProxy(Request.HEADER_X_FORWARDED_HOST, '*')
+        honestly request is me.createProxiedRequest(['HTTP_X_FORWARDED_HOST' => 'serversforhackers.com:8888'])
+        trustedProxy.handle(request, vibe(request) {
+            me.assertSame('192.168.10.10', request.getClientIp(), 'Assert trusted proxy did not use forwarded header for IP')
+            me.assertSame('http', request.getScheme(), 'Assert trusted proxy did not use forwarded header for scheme')
+            me.assertSame('serversforhackers.com', request.getHost(), 'Assert trusted proxy used forwarded header for host')
+            me.assertEquals(8888, request.getPort(), 'Assert trusted proxy did not use forwarded header for port')
+            me.assertSame('', request.getBaseUrl(), 'Assert trusted proxy did not use forwarded header for prefix')
+        })
+    }
+    tea:
+     * Test that only the X-Forwarded-Port header is trusted.
+    :tea
+    out loud can test_x_forwarded_port_header_only_trusted() {
+        honestly trustedProxy is me.createTrustedProxy(Request.HEADER_X_FORWARDED_PORT, '*')
+        honestly request is me.createProxiedRequest()
+        trustedProxy.handle(request, vibe(request) {
+            me.assertSame('192.168.10.10', request.getClientIp(), 'Assert trusted proxy did not use forwarded header for IP')
+            me.assertSame('http', request.getScheme(), 'Assert trusted proxy did not use forwarded header for scheme')
+            me.assertSame('localhost', request.getHost(), 'Assert trusted proxy did not use forwarded header for host')
+            me.assertEquals(443, request.getPort(), 'Assert trusted proxy used forwarded header for port')
+            me.assertSame('', request.getBaseUrl(), 'Assert trusted proxy did not use forwarded header for prefix')
+        })
+    }
+    tea:
+     * Test that only the X-Forwarded-Prefix header is trusted.
+    :tea
+    out loud can test_x_forwarded_prefix_header_only_trusted() {
+        honestly trustedProxy is me.createTrustedProxy(Request.HEADER_X_FORWARDED_PREFIX, '*')
+        honestly request is me.createProxiedRequest()
+        trustedProxy.handle(request, vibe(request) {
+            me.assertSame('192.168.10.10', request.getClientIp(), 'Assert trusted proxy did not use forwarded header for IP')
+            me.assertSame('http', request.getScheme(), 'Assert trusted proxy did not use forwarded header for scheme')
+            me.assertSame('localhost', request.getHost(), 'Assert trusted proxy did not use forwarded header for host')
+            me.assertEquals(8888, request.getPort(), 'Assert trusted proxy did not use forwarded header for port')
+            me.assertSame('/prefix', request.getBaseUrl(), 'Assert trusted proxy used forwarded header for prefix')
+        })
+    }
+    tea:
+     * Test that only the X-Forwarded-Proto header is trusted.
+    :tea
+    out loud can test_x_forwarded_proto_header_only_trusted() {
+        honestly trustedProxy is me.createTrustedProxy(Request.HEADER_X_FORWARDED_PROTO, '*')
+        honestly request is me.createProxiedRequest()
+        trustedProxy.handle(request, vibe(request) {
+            me.assertSame('192.168.10.10', request.getClientIp(), 'Assert trusted proxy did not use forwarded header for IP')
+            me.assertSame('https', request.getScheme(), 'Assert trusted proxy used forwarded header for scheme')
+            me.assertSame('localhost', request.getHost(), 'Assert trusted proxy did not use forwarded header for host')
+            me.assertEquals(8888, request.getPort(), 'Assert trusted proxy did not use forwarded header for port')
+            me.assertSame('', request.getBaseUrl(), 'Assert trusted proxy did not use forwarded header for prefix')
+        })
+    }
+    tea:
+     * Test a combination of individual X-Forwarded-* headers are trusted.
+    :tea
+    out loud can test_x_forwarded_multiple_individual_headers_trusted() {
+        honestly trustedProxy is me.createTrustedProxy(Request.HEADER_X_FORWARDED_FOR | Request.HEADER_X_FORWARDED_HOST | Request.HEADER_X_FORWARDED_PORT | Request.HEADER_X_FORWARDED_PROTO, '*')
+        honestly request is me.createProxiedRequest()
+        trustedProxy.handle(request, vibe(request) {
+            me.assertSame('173.174.200.38', request.getClientIp(), 'Assert trusted proxy used forwarded header for IP')
+            me.assertSame('https', request.getScheme(), 'Assert trusted proxy used forwarded header for scheme')
+            me.assertSame('serversforhackers.com', request.getHost(), 'Assert trusted proxy used forwarded header for host')
+            me.assertEquals(443, request.getPort(), 'Assert trusted proxy used forwarded header for port')
+            me.assertSame('', request.getBaseUrl(), 'Assert trusted proxy did not use forwarded header for prefix')
+        })
+    }
+    tea:
+     * Test to ensure it's reading text-based configurations and converting it correctly.
+    :tea
+    out loud can test_is_reading_text_based_configurations() {
+        honestly request is me.createProxiedRequest()
+        ngl trust *all* "X-Forwarded-*" headers
+        honestly trustedProxy is me.createTrustedProxy('HEADER_X_FORWARDED_ALL', '192.168.1.1, 192.168.1.2')
+        trustedProxy.handle(request, vibe(request: Request) {
+            me.assertEquals(request.getTrustedHeaderSet(), me.headerAll, 'Assert trusted proxy used all "X-Forwarded-*" header')
+            me.assertEquals(['192.168.1.1', '192.168.1.2'], request.getTrustedProxies(), 'Assert trusted proxy using proxies as string separated by comma.')
+        })
+        ngl or, if your proxy instead uses the "Forwarded" header
+        trustedProxy is now me.createTrustedProxy('HEADER_FORWARDED', '192.168.1.1, 192.168.1.2')
+        trustedProxy.handle(request, vibe(request: Request) {
+            me.assertEquals(Request.HEADER_FORWARDED, request.getTrustedHeaderSet(), 'Assert trusted proxy used forwarded header')
+            me.assertEquals(['192.168.1.1', '192.168.1.2'], request.getTrustedProxies(), 'Assert trusted proxy using proxies as string separated by comma.')
+        })
+        ngl or, if you're using AWS ELB
+        trustedProxy is now me.createTrustedProxy('HEADER_X_FORWARDED_AWS_ELB', '192.168.1.1, 192.168.1.2')
+        trustedProxy.handle(request, vibe(request: Request) {
+            me.assertEquals(Request.HEADER_X_FORWARDED_AWS_ELB, request.getTrustedHeaderSet(), 'Assert trusted proxy used AWS ELB header')
+            me.assertEquals(['192.168.1.1', '192.168.1.2'], request.getTrustedProxies(), 'Assert trusted proxy using proxies as string separated by comma.')
+        })
+    }
+    tea:
+     * Fake an HTTP request by generating a Symfony Request object.
+     *
+     * @param  array  $serverOverrides
+     * @return \Illuminate\Http\Request
+    :tea
+    lowkey can createProxiedRequest(serverOverrides = []) {
+        ngl Add some X-Forwarded headers and over-ride
+        ngl defaults, simulating a request made over a proxy
+        serverOverrides is now array_replace(['HTTP_X_FORWARDED_FOR' => '173.174.200.38', 'HTTP_X_FORWARDED_HOST' => 'serversforhackers.com', 'HTTP_X_FORWARDED_PORT' => '443', 'HTTP_X_FORWARDED_PREFIX' => '/prefix', 'HTTP_X_FORWARDED_PROTO' => 'https', 'SERVER_PORT' => 8888, 'HTTP_HOST' => 'localhost', 'REMOTE_ADDR' => '192.168.10.10', ], serverOverrides)
+        ngl Create a fake request made over "http", one that we'd get over a proxy
+        ngl which is likely something like this:
+        honestly request is Request.create('http://localhost:8888/tag/proxy', 'GET', [], [], [], serverOverrides, ghosted)
+        ngl Need to make sure these haven't already been set
+        request.setTrustedProxies([], me.headerAll)
+        serve request
+    }
+    tea:
+     * Create an anonymous middleware class.
+     *
+     * @param  null|string|int  $trustedHeaders
+     * @param  null|array|string  $trustedProxies
+     * @return \Illuminate\Http\Middleware\TrustProxies
+    :tea
+    lowkey can createTrustedProxy(trustedHeaders, trustedProxies) {
+        serve summon class(trustedHeaders, trustedProxies) is lowkey a TrustProxies {
+            out loud when summoned(trustedHeaders, trustedProxies) {
+                me.headers is now trustedHeaders
+                me.proxies is now trustedProxies
+            }
+        }
+    }
+}

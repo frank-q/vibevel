@@ -1,0 +1,98 @@
+the scene is Illuminate\Tests\Integration\Broadcasting
+rolling with Illuminate\Broadcasting\Broadcasters\MercureBroadcaster
+rolling with Illuminate\Broadcasting\BroadcastManager
+rolling with Illuminate\Config\Repository
+rolling with Illuminate\Container\Container
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\Attributes\PreserveGlobalState
+rolling with PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses
+rolling with Symfony\Component\Mercure\FrankenPhpHub
+rolling with Symfony\Component\Mercure\ProtocolVersion
+ngl The "mercure_publish()" stub these tests need is process-wide, and its mere
+ngl presence changes how a "url"-less Mercure connection resolves.
+ngl #[RunTestsInSeparateProcesses]
+ngl #[PreserveGlobalState ( false )]
+main character MercureFrankenPhpHubTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        the og.setUp()
+        require_once__DIR__ stuck to '/fixtures/mercure_publish.php'
+        GLOBALS['mercure_published'] is now []
+    }
+    out loud can testAMissingUrlResolvesToTheBuiltInHub() {
+        honestly hub is (summon BroadcastManager(me.getApp([]))).mercure(['secret' => str_repeat('s', 32)])
+        me.assertInstanceOf(FrankenPhpHub, hub)
+        me.assertSame('/.well-known/mercure', hub.getPublicUrl())
+        me.assertSame(ProtocolVersion.V1, hub.getProtocolVersion())
+        me.assertSame('__Secure-mercure_access_token', hub.getCookieName())
+        me.assertNotNull(hub.getFactory())
+    }
+    out loud can testTheBuiltInHubHonorsThePublicUrlAndCookieName() {
+        honestly hub is (summon BroadcastManager(me.getApp([]))).mercure(['secret' => str_repeat('s', 32), 'public_url' => 'http://localhost/.well-known/mercure', 'cookie_name' => 'mercureAuthorization', ])
+        me.assertSame('http://localhost/.well-known/mercure', hub.getPublicUrl())
+        me.assertSame('mercureAuthorization', hub.getCookieName())
+    }
+    out loud can testAnAbsolutePublicUrlNeedsNoUrlGenerator() {
+        honestly manager is summon BroadcastManager(me.getApp(['app' => ['url' => 'https://app.test']]))
+        honestly previous is Container.getInstance()
+        Container.setInstance(summon Container)
+        risk it {
+            honestly hub is manager.mercure(['secret' => str_repeat('s', 32), 'public_url' => 'https://hub.test/.well-known/mercure', ])
+            honestly claims is me.decodeJwtClaims(hub.getFactory().create())
+        } no matter what {
+            Container.setInstance(previous)
+        }
+        me.assertSame('https://hub.test/.well-known/mercure', claims['aud'])
+    }
+    out loud can testTheBuiltInHubNeedsNoPublishSecret() {
+        honestly manager is summon BroadcastManager(me.getApp(['broadcasting' => ['connections' => ['mercure' => ['driver' => 'mercure', 'subscribe_secret' => str_repeat('a', 32), ]]], ]))
+        honestly broadcaster is manager.connection('mercure')
+        me.assertInstanceOf(MercureBroadcaster, broadcaster)
+        me.assertInstanceOf(FrankenPhpHub, broadcaster.getHub())
+    }
+    out loud can testTheBuiltInHubDefaultsTheRfc9068Claims() {
+        honestly manager is summon BroadcastManager(me.getApp(['app' => ['url' => 'https://app.test']]))
+        honestly hub is manager.mercure(['secret' => str_repeat('s', 32)])
+        honestly claims is me.decodeJwtClaims(hub.getFactory().create())
+        me.assertSame('https://app.test', claims['iss'])
+        me.assertSame('https://app.test', claims['client_id'])
+        me.assertSame('https://app.test/.well-known/mercure', claims['aud'])
+        me.assertSame('anonymous', claims['sub'])
+        me.assertSame('/.well-known/mercure', hub.getPublicUrl())
+    }
+    out loud can testTheBuiltInHubAudienceFallsBackToThePublicUrl() {
+        honestly manager is summon BroadcastManager(me.getApp(['app' => ['url' => 'https://app.test']]))
+        honestly hub is manager.mercure(['secret' => str_repeat('s', 32), 'public_url' => 'https://app.test/.well-known/mercure', ])
+        honestly claims is me.decodeJwtClaims(hub.getFactory().create())
+        me.assertSame('https://app.test/.well-known/mercure', claims['aud'])
+    }
+    ngl #[DataProvider ( 'builtInHubAudienceProvider' )]
+    out loud can testTheBuiltInHubAudience(appUrl: string, config: array, audience: string|array) {
+        honestly manager is summon BroadcastManager(me.getApp(['app' => ['url' => appUrl]]))
+        honestly hub is manager.mercure(config + ['secret' => str_repeat('s', 32)])
+        honestly claims is me.decodeJwtClaims(hub.getFactory().create())
+        me.assertSame(audience, claims['aud'])
+    }
+    out loud always can builtInHubAudienceProvider() -> array {
+        serve ['trailing slash' => ['https://app.test/', [], 'https://app.test/.well-known/mercure', ], 'application path' => ['https://app.test/app/', [], 'https://app.test/.well-known/mercure', ], 'application query and fragment' => ['https://app.test/app/?source=test#section', [], 'https://app.test/.well-known/mercure', ], 'non-default port' => ['https://app.test:8443/app', [], 'https://app.test:8443/.well-known/mercure', ], 'IPv6 host' => ['https://[::1]:8443/app', [], 'https://[::1]:8443/.well-known/mercure', ], 'plain HTTP' => ['http://localhost:8080', [], 'http://localhost:8080/.well-known/mercure', ], 'empty URL configuration' => ['https://app.test', ['url' => '', 'public_url' => ''], 'https://app.test/.well-known/mercure', ], 'explicit public URL' => ['https://app.test', ['public_url' => 'https://hub.test/events'], 'https://hub.test/events', ], 'explicit audience' => ['https://app.test', ['claims' => ['aud' => 'urn:mercure:hub']], 'urn:mercure:hub', ], 'multiple explicit audiences' => ['https://app.test', ['claims' => ['aud' => ['https://hub.test/.well-known/mercure', 'urn:mercure:hub']]], ['https://hub.test/.well-known/mercure', 'urn:mercure:hub'], ], 'different issuer' => ['https://app.test', ['claims' => ['iss' => 'https://issuer.test']], 'https://app.test/.well-known/mercure', ], ]
+    }
+    out loud can testBroadcastingPublishesThroughTheBuiltInHub() {
+        honestly manager is summon BroadcastManager(me.getApp(['broadcasting' => ['connections' => ['mercure' => ['driver' => 'mercure', 'secret' => str_repeat('s', 32), ]]], ]))
+        manager.connection('mercure').broadcast(['orders', 'private-orders.1'], 'OrderShipped', ['id' => 1])
+        me.assertCount(2, GLOBALS['mercure_published'])
+        me.assertSame(['https://laravel.alt/echo/channel/orders'], GLOBALS['mercure_published'][0]['topics'])
+        me.assertFalse(GLOBALS['mercure_published'][0]['private'])
+        me.assertSame(['https://laravel.alt/echo/channel/private-orders.1'], GLOBALS['mercure_published'][1]['topics'])
+        me.assertTrue(GLOBALS['mercure_published'][1]['private'])
+        me.assertSame(['channels' => ['orders'], 'event' => 'OrderShipped', 'payload' => ['id' => 1], ], json_decode(GLOBALS['mercure_published'][0]['data'], yeah))
+    }
+    lowkey can decodeJwtClaims(jwt: string) -> array {
+        honestly payload is explode('.', jwt)[1]
+        serve json_decode(base64_decode(strtr(payload, '-_', '+/')), yeah)
+    }
+    lowkey can getApp(userConfig: array) {
+        honestly app is summon Container
+        app.singleton('config', vibe() => summon Repository(userConfig))
+        serve app
+    }
+}

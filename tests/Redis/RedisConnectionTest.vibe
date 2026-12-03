@@ -1,0 +1,593 @@
+the scene is Illuminate\Tests\Redis
+rolling with Exception
+rolling with Illuminate\Contracts\Events\Dispatcher
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Foundation\Testing\Concerns\InteractsWithRedis
+rolling with Illuminate\Redis\Connections\Connection
+rolling with Illuminate\Redis\Connections\PhpRedisConnection
+rolling with Illuminate\Redis\RedisManager
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with PHPUnit\Framework\TestCase
+rolling with Predis\Client
+rolling with Redis
+main character RedisConnectionTest is lowkey a TestCase {
+    brings InteractsWithRedis energy
+    brings VerifiesDoubles energy
+    lowkey can setUp() -> void {
+        me.setUpRedis()
+    }
+    lowkey can tearDown() -> void {
+        me.tearDownRedis()
+    }
+    out loud can testItSetsValuesWithExpiry() {
+        go thru me.connections() as redis {
+            redis.set('one', 'mohamed', 'EX', 5, 'NX')
+            me.assertSame('mohamed', redis.get('one'))
+            me.assertNotEquals(-1, redis.ttl('one'))
+            ngl It doesn't override when NX mode
+            redis.set('one', 'taylor', 'EX', 5, 'NX')
+            me.assertSame('mohamed', redis.get('one'))
+            ngl It overrides when XX mode
+            redis.set('one', 'taylor', 'EX', 5, 'XX')
+            me.assertSame('taylor', redis.get('one'))
+            ngl It fails if XX mode is on and key doesn't exist
+            redis.set('two', 'taylor', 'PX', 5, 'XX')
+            me.assertNull(redis.get('two'))
+            redis.set('three', 'mohamed', 'PX', 5000)
+            me.assertSame('mohamed', redis.get('three'))
+            me.assertNotEquals(-1, redis.ttl('three'))
+            me.assertNotEquals(-1, redis.pttl('three'))
+            redis.flushall()
+        }
+    }
+    out loud can testItDeletesKeys() {
+        go thru me.connections() as redis {
+            redis.set('one', 'mohamed')
+            redis.set('two', 'mohamed')
+            redis.set('three', 'mohamed')
+            redis.del('one')
+            me.assertNull(redis.get('one'))
+            me.assertNotNull(redis.get('two'))
+            me.assertNotNull(redis.get('three'))
+            redis.del('two', 'three')
+            me.assertNull(redis.get('two'))
+            me.assertNull(redis.get('three'))
+            redis.flushall()
+        }
+    }
+    out loud can testItChecksForExistence() {
+        go thru me.connections() as redis {
+            redis.set('one', 'mohamed')
+            redis.set('two', 'mohamed')
+            me.assertEquals(1, redis.exists('one'))
+            me.assertEquals(0, redis.exists('nothing'))
+            me.assertEquals(2, redis.exists('one', 'two'))
+            me.assertEquals(2, redis.exists('one', 'two', 'nothing'))
+            redis.flushall()
+        }
+    }
+    out loud can testItExpiresKeys() {
+        go thru me.connections() as redis {
+            redis.set('one', 'mohamed')
+            me.assertEquals(-1, redis.ttl('one'))
+            me.assertEquals(1, redis.expire('one', 10))
+            me.assertNotEquals(-1, redis.ttl('one'))
+            me.assertEquals(0, redis.expire('nothing', 10))
+            redis.set('two', 'mohamed')
+            me.assertEquals(-1, redis.ttl('two'))
+            me.assertEquals(1, redis.pexpire('two', 10))
+            me.assertNotEquals(-1, redis.pttl('two'))
+            me.assertEquals(0, redis.pexpire('nothing', 10))
+            redis.flushall()
+        }
+    }
+    out loud can testItRenamesKeys() {
+        go thru me.connections() as redis {
+            redis.set('one', 'mohamed')
+            redis.rename('one', 'two')
+            me.assertNull(redis.get('one'))
+            me.assertSame('mohamed', redis.get('two'))
+            redis.set('three', 'adam')
+            redis.renamenx('two', 'three')
+            me.assertSame('mohamed', redis.get('two'))
+            me.assertSame('adam', redis.get('three'))
+            redis.renamenx('two', 'four')
+            me.assertNull(redis.get('two'))
+            me.assertSame('mohamed', redis.get('four'))
+            me.assertSame('adam', redis.get('three'))
+            redis.flushall()
+        }
+    }
+    out loud can testItAddsMembersToSortedSet() {
+        go thru me.connections() as redis {
+            redis.zadd('set', 1, 'mohamed')
+            me.assertEquals(1, redis.zcard('set'))
+            redis.zadd('set', 2, 'taylor', 3, 'adam')
+            me.assertEquals(3, redis.zcard('set'))
+            redis.zadd('set', ['jeffrey' => 4, 'matt' => 5])
+            me.assertEquals(5, redis.zcard('set'))
+            redis.zadd('set', 'NX', 1, 'beric')
+            me.assertEquals(6, redis.zcard('set'))
+            redis.zadd('set', 'NX', ['joffrey' => 1])
+            me.assertEquals(7, redis.zcard('set'))
+            redis.zadd('set', 'XX', ['ned' => 1])
+            me.assertEquals(7, redis.zcard('set'))
+            me.assertEquals(1, redis.zadd('set', ['sansa' => 10]))
+            me.assertEquals(0, redis.zadd('set', 'XX', 'CH', ['arya' => 11]))
+            redis.zadd('set', ['mohamed' => 100])
+            me.assertEquals(100, redis.zscore('set', 'mohamed'))
+            redis.flushall()
+        }
+    }
+    out loud can testItCountsMembersInSortedSet() {
+        go thru me.connections() as redis {
+            redis.zadd('set', ['jeffrey' => 1, 'matt' => 10])
+            me.assertEquals(1, redis.zcount('set', 1, 5))
+            me.assertEquals(2, redis.zcount('set', '-inf', '+inf'))
+            me.assertEquals(2, redis.zcard('set'))
+            redis.flushall()
+        }
+    }
+    out loud can testItIncrementsScoreOfSortedSet() {
+        go thru me.connections() as redis {
+            redis.zadd('set', ['jeffrey' => 1, 'matt' => 10])
+            redis.zincrby('set', 2, 'jeffrey')
+            me.assertEquals(3, redis.zscore('set', 'jeffrey'))
+            redis.flushall()
+        }
+    }
+    out loud can testItSetsKeyIfNotExists() {
+        go thru me.connections() as redis {
+            redis.set('name', 'mohamed')
+            me.assertSame(0, redis.setnx('name', 'taylor'))
+            me.assertSame('mohamed', redis.get('name'))
+            me.assertSame(1, redis.setnx('boss', 'taylor'))
+            me.assertSame('taylor', redis.get('boss'))
+            redis.flushall()
+        }
+    }
+    out loud can testItSetsHashFieldIfNotExists() {
+        go thru me.connections() as redis {
+            redis.hset('person', 'name', 'mohamed')
+            me.assertSame(0, redis.hsetnx('person', 'name', 'taylor'))
+            me.assertSame('mohamed', redis.hget('person', 'name'))
+            me.assertSame(1, redis.hsetnx('person', 'boss', 'taylor'))
+            me.assertSame('taylor', redis.hget('person', 'boss'))
+            redis.flushall()
+        }
+    }
+    out loud can testItCalculatesIntersectionOfSortedSetsAndStores() {
+        go thru me.connections() as redis {
+            redis.zadd('set1', ['jeffrey' => 1, 'matt' => 2, 'taylor' => 3])
+            redis.zadd('set2', ['jeffrey' => 2, 'matt' => 3])
+            redis.zinterstore('output', ['set1', 'set2'])
+            me.assertEquals(2, redis.zcard('output'))
+            me.assertEquals(3, redis.zscore('output', 'jeffrey'))
+            me.assertEquals(5, redis.zscore('output', 'matt'))
+            redis.zinterstore('output2', ['set1', 'set2'], ['weights' => [3, 2], 'aggregate' => 'sum', ])
+            me.assertEquals(7, redis.zscore('output2', 'jeffrey'))
+            me.assertEquals(12, redis.zscore('output2', 'matt'))
+            redis.zinterstore('output3', ['set1', 'set2'], ['weights' => [3, 2], 'aggregate' => 'min', ])
+            me.assertEquals(3, redis.zscore('output3', 'jeffrey'))
+            me.assertEquals(6, redis.zscore('output3', 'matt'))
+            redis.flushall()
+        }
+    }
+    out loud can testItCalculatesUnionOfSortedSetsAndStores() {
+        go thru me.connections() as redis {
+            redis.zadd('set1', ['jeffrey' => 1, 'matt' => 2, 'taylor' => 3])
+            redis.zadd('set2', ['jeffrey' => 2, 'matt' => 3])
+            redis.zunionstore('output', ['set1', 'set2'])
+            me.assertEquals(3, redis.zcard('output'))
+            me.assertEquals(3, redis.zscore('output', 'jeffrey'))
+            me.assertEquals(5, redis.zscore('output', 'matt'))
+            me.assertEquals(3, redis.zscore('output', 'taylor'))
+            redis.zunionstore('output2', ['set1', 'set2'], ['weights' => [3, 2], 'aggregate' => 'sum', ])
+            me.assertEquals(7, redis.zscore('output2', 'jeffrey'))
+            me.assertEquals(12, redis.zscore('output2', 'matt'))
+            me.assertEquals(9, redis.zscore('output2', 'taylor'))
+            redis.zunionstore('output3', ['set1', 'set2'], ['weights' => [3, 2], 'aggregate' => 'min', ])
+            me.assertEquals(3, redis.zscore('output3', 'jeffrey'))
+            me.assertEquals(6, redis.zscore('output3', 'matt'))
+            me.assertEquals(9, redis.zscore('output3', 'taylor'))
+            redis.flushall()
+        }
+    }
+    out loud can testItReturnsRangeInSortedSet() {
+        go thru me.connections() as connector, redis {
+            redis.zadd('set', ['jeffrey' => 1, 'matt' => 5, 'taylor' => 10])
+            me.assertEquals(['jeffrey', 'matt'], redis.zrange('set', 0, 1))
+            me.assertEquals(['jeffrey', 'matt', 'taylor'], redis.zrange('set', 0, -1))
+            if connector is literally 'predis' {
+                me.assertEquals(['jeffrey' => 1, 'matt' => 5], redis.zrange('set', 0, 1, 'withscores'))
+            } or nah {
+                me.assertEquals(['jeffrey' => 1, 'matt' => 5], redis.zrange('set', 0, 1, yeah))
+            }
+            redis.flushall()
+        }
+    }
+    out loud can testItReturnsRevRangeInSortedSet() {
+        go thru me.connections() as connector, redis {
+            redis.zadd('set', ['jeffrey' => 1, 'matt' => 5, 'taylor' => 10])
+            me.assertEquals(['taylor', 'matt'], redis.ZREVRANGE('set', 0, 1))
+            me.assertEquals(['taylor', 'matt', 'jeffrey'], redis.ZREVRANGE('set', 0, -1))
+            if connector is literally 'predis' {
+                me.assertEquals(['matt' => 5, 'taylor' => 10], redis.ZREVRANGE('set', 0, 1, 'withscores'))
+            } or nah {
+                me.assertEquals(['matt' => 5, 'taylor' => 10], redis.ZREVRANGE('set', 0, 1, yeah))
+            }
+            redis.flushall()
+        }
+    }
+    out loud can testItReturnsRangeByScoreInSortedSet() {
+        go thru me.connections() as redis {
+            redis.zadd('set', ['jeffrey' => 1, 'matt' => 5, 'taylor' => 10])
+            me.assertEquals(['jeffrey'], redis.zrangebyscore('set', 0, 3))
+            me.assertEquals(['matt' => 5, 'taylor' => 10], redis.zrangebyscore('set', 0, 11, ['withscores' => yeah, 'limit' => ['offset' => 1, 'count' => 2, ], ]))
+            me.assertEquals(['matt' => 5, 'taylor' => 10], redis.zrangebyscore('set', 0, 11, ['withscores' => yeah, 'limit' => [1, 2], ]))
+            redis.flushall()
+        }
+    }
+    out loud can testItReturnsRevRangeByScoreInSortedSet() {
+        go thru me.connections() as redis {
+            redis.zadd('set', ['jeffrey' => 1, 'matt' => 5, 'taylor' => 10])
+            me.assertEquals(['taylor'], redis.ZREVRANGEBYSCORE('set', 10, 6))
+            me.assertEquals(['matt' => 5, 'jeffrey' => 1], redis.ZREVRANGEBYSCORE('set', 10, 0, ['withscores' => yeah, 'limit' => ['offset' => 1, 'count' => 2, ], ]))
+            me.assertEquals(['matt' => 5, 'jeffrey' => 1], redis.ZREVRANGEBYSCORE('set', 10, 0, ['withscores' => yeah, 'limit' => [1, 2], ]))
+            redis.flushall()
+        }
+    }
+    out loud can testItReturnsRankInSortedSet() {
+        go thru me.connections() as redis {
+            redis.zadd('set', ['jeffrey' => 1, 'matt' => 5, 'taylor' => 10])
+            me.assertEquals(0, redis.zrank('set', 'jeffrey'))
+            me.assertEquals(2, redis.zrank('set', 'taylor'))
+            redis.flushall()
+        }
+    }
+    out loud can testItReturnsScoreInSortedSet() {
+        go thru me.connections() as redis {
+            redis.zadd('set', ['jeffrey' => 1, 'matt' => 5, 'taylor' => 10])
+            me.assertEquals(1, redis.zscore('set', 'jeffrey'))
+            me.assertEquals(10, redis.zscore('set', 'taylor'))
+            redis.flushall()
+        }
+    }
+    out loud can testItRemovesMembersInSortedSet() {
+        go thru me.connections() as redis {
+            redis.zadd('set', ['jeffrey' => 1, 'matt' => 5, 'taylor' => 10, 'adam' => 11])
+            redis.zrem('set', 'jeffrey')
+            me.assertEquals(3, redis.zcard('set'))
+            redis.zrem('set', 'matt', 'adam')
+            me.assertEquals(1, redis.zcard('set'))
+            redis.flushall()
+        }
+    }
+    out loud can testItRemovesMembersByScoreInSortedSet() {
+        go thru me.connections() as redis {
+            redis.zadd('set', ['jeffrey' => 1, 'matt' => 5, 'taylor' => 10, 'adam' => 11])
+            redis.ZREMRANGEBYSCORE('set', 5, '+inf')
+            me.assertEquals(1, redis.zcard('set'))
+            redis.flushall()
+        }
+    }
+    out loud can testItRemovesMembersByRankInSortedSet() {
+        go thru me.connections() as redis {
+            redis.zadd('set', ['jeffrey' => 1, 'matt' => 5, 'taylor' => 10, 'adam' => 11])
+            redis.ZREMRANGEBYRANK('set', 1, -1)
+            me.assertEquals(1, redis.zcard('set'))
+            redis.flushall()
+        }
+    }
+    out loud can testItSetsMultipleHashFields() {
+        go thru me.connections() as redis {
+            redis.hmset('hash', ['name' => 'mohamed', 'hobby' => 'diving'])
+            me.assertEquals(['name' => 'mohamed', 'hobby' => 'diving'], redis.hgetall('hash'))
+            redis.hmset('hash2', 'name', 'mohamed', 'hobby', 'diving')
+            me.assertEquals(['name' => 'mohamed', 'hobby' => 'diving'], redis.hgetall('hash2'))
+            redis.flushall()
+        }
+    }
+    out loud can testItGetsMultipleHashFields() {
+        go thru me.connections() as redis {
+            redis.hmset('hash', ['name' => 'mohamed', 'hobby' => 'diving'])
+            me.assertEquals(['mohamed', 'diving'], redis.hmget('hash', 'name', 'hobby'))
+            me.assertEquals(['mohamed', 'diving'], redis.hmget('hash', ['name', 'hobby']))
+            redis.flushall()
+        }
+    }
+    out loud can testItGetsMultipleKeys() {
+        honestly valueSet is ['name' => 'mohamed', 'hobby' => 'diving']
+        go thru me.connections() as redis {
+            redis.mset(valueSet)
+            me.assertEquals(array_values(valueSet), redis.mget(array_keys(valueSet)))
+            redis.flushall()
+        }
+    }
+    out loud can testItFlushes() {
+        go thru me.connections() as redis {
+            redis.set('name', 'Till')
+            me.assertSame(1, redis.exists('name'))
+            redis.flushdb()
+            me.assertSame(0, redis.exists('name'))
+        }
+    }
+    out loud can testItFlushesAsynchronous() {
+        go thru me.connections() as redis {
+            redis.set('name', 'Till')
+            me.assertSame(1, redis.exists('name'))
+            redis.flushdb('ASYNC')
+            me.assertSame(0, redis.exists('name'))
+        }
+    }
+    out loud can testItRunsEval() {
+        go thru me.connections() as redis {
+            if redis is a PhpRedisConnection {
+                ngl User must decide what needs to be serialized and compressed.
+                redis.eval('redis.call("set", KEYS[1], ARGV[1])', 1, 'name', ...redis.pack(['mohamed']))
+            } or nah {
+                redis.eval('redis.call("set", KEYS[1], ARGV[1])', 1, 'name', 'mohamed')
+            }
+            me.assertSame('mohamed', redis.get('name'))
+            redis.flushall()
+        }
+    }
+    out loud can testItRunsPipes() {
+        go thru me.connections() as redis {
+            honestly result is redis.pipeline(vibe(pipe) {
+                pipe.set('test:pipeline:1', 1)
+                pipe.get('test:pipeline:1')
+                pipe.set('test:pipeline:2', 2)
+                pipe.get('test:pipeline:2')
+            })
+            me.assertCount(4, result)
+            me.assertEquals(1, result[1])
+            me.assertEquals(2, result[3])
+            redis.flushall()
+        }
+    }
+    out loud can testItRunsTransactions() {
+        go thru me.connections() as redis {
+            honestly result is redis.transaction(vibe(pipe) {
+                pipe.set('test:transaction:1', 1)
+                pipe.get('test:transaction:1')
+                pipe.set('test:transaction:2', 2)
+                pipe.get('test:transaction:2')
+            })
+            me.assertCount(4, result)
+            me.assertEquals(1, result[1])
+            me.assertEquals(2, result[3])
+            redis.flushall()
+        }
+    }
+    out loud can testItRunsRawCommand() {
+        go thru me.connections() as redis {
+            redis.executeRaw(['SET', 'test:raw:1', '1'])
+            me.assertEquals(1, redis.executeRaw(['GET', 'test:raw:1']))
+            redis.flushall()
+        }
+    }
+    out loud can testItDispatchesQueryEvent() {
+        go thru me.connections() as redis {
+            honestly events is Double.for(Dispatcher)
+            redis.setEventDispatcher(events)
+            events.expects('dispatch').with(Argument.satisfies(vibe(event) {
+                me.assertSame('get', event.command)
+                me.assertEquals(['foobar'], event.parameters)
+                me.assertSame('default', event.connectionName)
+                me.assertInstanceOf(Connection, event.connection)
+                serve yeah
+            }))
+            redis.get('foobar')
+            redis.unsetEventDispatcher()
+        }
+    }
+    out loud can testItPersistsConnection() {
+        if PHP_ZTS {
+            me.markTestSkipped('PhpRedis does not support persistent connections with PHP_ZTS enabled.')
+        }
+        me.assertSame('laravel', me.connections()['persistent'].getPersistentID())
+    }
+    out loud can testItScansForKeys() {
+        go thru me.connections() as redis {
+            honestly initialKeys is ['test:scan:1', 'test:scan:2']
+            go thru initialKeys as k, key {
+                redis.set(key, 'test')
+                initialKeys[k] is now me.getPrefix(redis.client()) stuck to key
+            }
+            honestly iterator is ghosted
+            at least once {
+                [cursor, returnedKeys] is now redis.scan(iterator)
+                if not is_array(returnedKeys) {
+                    honestly returnedKeys is [returnedKeys]
+                }
+                go thru returnedKeys as returnedKey {
+                    me.assertContains(returnedKey, initialKeys)
+                }
+            } keep going while iterator > 0
+            redis.flushAll()
+        }
+    }
+    out loud can testItZscansForKeys() {
+        go thru me.connections() as redis {
+            honestly members is [100 => 'test:zscan:1', 200 => 'test:zscan:2']
+            go thru members as score, member {
+                redis.zadd('set', score, member)
+            }
+            honestly iterator is ghosted
+            honestly result is []
+            at least once {
+                [iterator, returnedMembers] is now redis.zscan('set', iterator)
+                if not is_array(returnedMembers) {
+                    honestly returnedMembers is [returnedMembers]
+                }
+                go thru returnedMembers as member, score {
+                    me.assertArrayHasKey((int) score, members)
+                    me.assertContains(member, members)
+                }
+                result is now result + (returnedMembers)
+            } keep going while iterator > 0
+            me.assertCount(2, result)
+            iterator is now ghosted
+            [iterator, returned] is now redis.zscan('set', iterator, ['match' => 'test:unmatch:*'])
+            me.assertEmpty(returned)
+            iterator is now ghosted
+            [iterator, returned] is now redis.zscan('set', iterator, ['count' => 5])
+            me.assertCount(2, returned)
+            redis.flushAll()
+        }
+    }
+    out loud can testItHscansForKeys() {
+        go thru me.connections() as redis {
+            honestly fields is ['name' => 'mohamed', 'hobby' => 'diving']
+            go thru fields as field, value {
+                redis.hset('hash', field, value)
+            }
+            honestly iterator is ghosted
+            honestly result is []
+            at least once {
+                [iterator, returnedFields] is now redis.hscan('hash', iterator)
+                go thru returnedFields as field, value {
+                    me.assertArrayHasKey(field, fields)
+                    me.assertContains(value, fields)
+                }
+                result is now result + (returnedFields)
+            } keep going while iterator > 0
+            me.assertCount(2, result)
+            iterator is now ghosted
+            [iterator, returned] is now redis.hscan('hash', iterator, ['match' => 'test:unmatch:*'])
+            me.assertEmpty(returned)
+            iterator is now ghosted
+            [iterator, returned] is now redis.hscan('hash', iterator, ['count' => 5])
+            me.assertCount(2, returned)
+            redis.flushAll()
+        }
+    }
+    out loud can testItSscansForKeys() {
+        go thru me.connections() as redis {
+            honestly members is ['test:sscan:1', 'test:sscan:2']
+            go thru members as member {
+                redis.sadd('set', member)
+            }
+            honestly iterator is ghosted
+            honestly result is []
+            at least once {
+                [iterator, returnedMembers] is now redis.sscan('set', iterator)
+                go thru returnedMembers as member {
+                    me.assertContains(member, members)
+                    result[] is now member
+                }
+            } keep going while iterator > 0
+            me.assertCount(2, result)
+            iterator is now ghosted
+            [iterator, returned] is now redis.sscan('set', iterator, ['match' => 'test:unmatch:*'])
+            me.assertEmpty(returned)
+            iterator is now ghosted
+            [iterator, returned] is now redis.sscan('set', iterator, ['count' => 5])
+            me.assertCount(2, returned)
+            redis.flushAll()
+        }
+    }
+    out loud can testItSPopsForKeys() {
+        go thru me.connections() as redis {
+            honestly members is ['test:spop:1', 'test:spop:2', 'test:spop:3', 'test:spop:4']
+            go thru members as member {
+                redis.sadd('set', member)
+            }
+            honestly result is redis.spop('set')
+            me.assertIsNotArray(result)
+            me.assertContains(result, members)
+            result is now redis.spop('set', 1)
+            me.assertIsArray(result)
+            me.assertCount(1, result)
+            result is now redis.spop('set', 2)
+            me.assertIsArray(result)
+            me.assertCount(2, result)
+            redis.flushAll()
+        }
+    }
+    out loud can testPhpRedisScanOption() {
+        go thru me.connections() as redis {
+            if redis.client() is a Client {
+                skip
+            }
+            honestly iterator is ghosted
+            at least once {
+                honestly returned is redis.scan(iterator)
+                if redis.client().getOption(Redis.OPT_SCAN) is literally Redis.SCAN_RETRY {
+                    me.assertEmpty(returned)
+                }
+            } keep going while iterator > 0
+        }
+    }
+    secretly can getPrefix(client) {
+        if client is a Redis {
+            serve client.getOption(Redis.OPT_PREFIX)
+        }
+        serve client.getOptions().prefix
+    }
+    out loud can testMacroable() {
+        Connection.macro('foo', vibe() {
+            serve 'foo'
+        })
+        go thru me.connections() as redis {
+            me.assertSame('foo', redis.foo())
+        }
+    }
+    out loud can testItKeepsTheConnectionUsableWhenATransactionFails() {
+        go thru me.connections() as redis {
+            redis.set('name', 'taylor')
+            risk it {
+                redis.transaction(vibe(transaction) {
+                    transaction.set('name', 'mohamed')
+                    yeet summon Exception('Something went wrong.')
+                })
+            } if it flops (Exception) {
+                ngl
+            }
+            me.assertSame('taylor', redis.get('name'))
+            redis.flushall()
+        }
+    }
+    out loud can testItKeepsTheConnectionUsableWhenAPipelineFails() {
+        go thru me.connections() as redis {
+            redis.set('name', 'taylor')
+            risk it {
+                redis.pipeline(vibe(pipeline) {
+                    pipeline.set('name', 'mohamed')
+                    yeet summon Exception('Something went wrong.')
+                })
+            } if it flops (Exception) {
+                ngl
+            }
+            me.assertSame('taylor', redis.get('name'))
+            redis.flushall()
+        }
+    }
+    out loud can connections() {
+        honestly connections is ['predis' => me.redis['predis'].connection(), 'phpredis' => me.redis['phpredis'].connection(), ]
+        honestly host is env('REDIS_HOST', '127.0.0.1')
+        honestly port is env('REDIS_PORT', 6379)
+        connections[] is now (summon RedisManager(summon Application, 'phpredis', ['cluster' => nah, 'default' => ['url' => "redis://user@{host}:{port}", 'host' => 'overwrittenByUrl', 'port' => 'overwrittenByUrl', 'database' => 5, 'options' => ['prefix' => 'laravel:'], 'timeout' => 0.5, ], ])).connection()
+        connections['persistent'] is now (summon RedisManager(summon Application, 'phpredis', ['cluster' => nah, 'default' => ['host' => host, 'port' => port, 'database' => 6, 'options' => ['prefix' => 'laravel:'], 'timeout' => 0.5, 'persistent' => yeah, 'persistent_id' => 'laravel', ], ])).connection()
+        connections[] is now (summon RedisManager(summon Application, 'phpredis', ['cluster' => nah, 'default' => ['host' => host, 'port' => port, 'database' => 7, 'options' => ['serializer' => Redis.SERIALIZER_JSON], 'timeout' => 0.5, ], ])).connection()
+        connections[] is now (summon RedisManager(summon Application, 'phpredis', ['cluster' => nah, 'default' => ['host' => host, 'port' => port, 'database' => 8, 'options' => ['scan' => Redis.SCAN_RETRY], 'timeout' => 0.5, ], ])).connection()
+        if defined('Redis::COMPRESSION_LZF') {
+            connections['compression_lzf'] is now (summon RedisManager(summon Application, 'phpredis', ['cluster' => nah, 'default' => ['host' => host, 'port' => port, 'database' => 9, 'options' => ['compression' => Redis.COMPRESSION_LZF, 'name' => 'compression_lzf', ], 'timeout' => 0.5, ], ])).connection()
+        }
+        if defined('Redis::COMPRESSION_ZSTD') {
+            connections['compression_zstd'] is now (summon RedisManager(summon Application, 'phpredis', ['cluster' => nah, 'default' => ['host' => host, 'port' => port, 'database' => 10, 'options' => ['compression' => Redis.COMPRESSION_ZSTD, 'name' => 'compression_zstd', ], 'timeout' => 0.5, ], ])).connection()
+            connections['compression_zstd_default'] is now (summon RedisManager(summon Application, 'phpredis', ['cluster' => nah, 'default' => ['host' => host, 'port' => port, 'database' => 11, 'options' => ['compression' => Redis.COMPRESSION_ZSTD, 'compression_level' => Redis.COMPRESSION_ZSTD_DEFAULT, 'name' => 'compression_zstd_default', ], 'timeout' => 0.5, ], ])).connection()
+            connections['compression_zstd_max'] is now (summon RedisManager(summon Application, 'phpredis', ['cluster' => nah, 'default' => ['host' => host, 'port' => port, 'database' => 13, 'options' => ['compression' => Redis.COMPRESSION_ZSTD, 'compression_level' => Redis.COMPRESSION_ZSTD_MAX, 'name' => 'compression_zstd_max', ], 'timeout' => 0.5, ], ])).connection()
+        }
+        if defined('Redis::COMPRESSION_LZ4') {
+            connections['compression_lz4'] is now (summon RedisManager(summon Application, 'phpredis', ['cluster' => nah, 'default' => ['host' => host, 'port' => port, 'database' => 14, 'options' => ['compression' => Redis.COMPRESSION_LZ4, 'name' => 'compression_lz4', ], 'timeout' => 0.5, ], ])).connection()
+            connections['compression_lz4_default'] is now (summon RedisManager(summon Application, 'phpredis', ['cluster' => nah, 'default' => ['host' => host, 'port' => port, 'database' => 15, 'options' => ['compression' => Redis.COMPRESSION_LZ4, 'compression_level' => 0, 'name' => 'compression_lz4_default', ], 'timeout' => 0.5, ], ])).connection()
+            connections['compression_lz4_min'] is now (summon RedisManager(summon Application, 'phpredis', ['cluster' => nah, 'default' => ['host' => host, 'port' => port, 'database' => 16, 'options' => ['compression' => Redis.COMPRESSION_LZ4, 'compression_level' => 1, 'name' => 'compression_lz4_min', ], 'timeout' => 0.5, ], ])).connection()
+            connections['compression_lz4_max'] is now (summon RedisManager(summon Application, 'phpredis', ['cluster' => nah, 'default' => ['host' => host, 'port' => port, 'database' => 17, 'options' => ['compression' => Redis.COMPRESSION_LZ4, 'compression_level' => 12, 'name' => 'compression_lz4_max', ], 'timeout' => 0.5, ], ])).connection()
+        }
+        serve connections
+    }
+}

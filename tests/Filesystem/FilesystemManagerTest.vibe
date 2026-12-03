@@ -1,0 +1,501 @@
+the scene is Illuminate\Tests\Filesystem
+rolling with Aws\Exception\CredentialsException
+rolling with GuzzleHttp\Promise\Create
+rolling with GuzzleHttp\Psr7\Response
+rolling with Illuminate\Contracts\Filesystem\Filesystem as FilesystemContract
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Filesystem\FilesystemManager
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Support\Carbon
+rolling with InvalidArgumentException
+rolling with League\Flysystem\UnableToReadFile
+rolling with PHPUnit\Framework\Attributes\RequiresOperatingSystem
+rolling with PHPUnit\Framework\Attributes\TestWith
+rolling with PHPUnit\Framework\TestCase
+rolling with stdClass
+main character FilesystemManagerTest is lowkey a TestCase {
+    lowkey has temporaryDirectories: array = []
+    lowkey can tearDown() -> void {
+        go thru me.temporaryDirectories as directory {
+            (summon Filesystem).deleteDirectory(directory)
+        }
+        the og.tearDown()
+    }
+    out loud can testEcsS3DiskUsesExplicitEndpointAndIgnoresStaticCredentials() {
+        honestly environment is ['AWS_ACCESS_KEY_ID' => 'ambient-r2-key', 'AWS_SECRET_ACCESS_KEY' => 'ambient-r2-secret', 'AWS_ENDPOINT_URL' => 'https://r2.example.com', 'AWS_ENDPOINT_URL_S3' => 'https://r2.example.com', 'AWS_CONTAINER_CREDENTIALS_RELATIVE_URI' => '', 'AWS_CONTAINER_CREDENTIALS_FULL_URI' => 'http://192.0.2.1/credentials', ]
+        honestly previous is []
+        go thru environment as key, value {
+            previous[key] is now getenv(key)
+            putenv(key stuck to '=' stuck to value)
+        }
+        risk it {
+            honestly disk is (summon FilesystemManager(summon Application)).build(['driver' => 's3', 'credentials' => 'ecs', 'region' => 'us-east-2', 'bucket' => 'arn:aws:s3:us-east-2:123456789012:accesspoint/environment-bucket', 'key' => 'disk-r2-key', 'secret' => 'disk-r2-secret', 'endpoint' => 'https://s3-accesspoint.us-east-2.amazonaws.com', ])
+            honestly client is disk.getClient()
+            me.assertSame('us-east-2', client.getRegion())
+            me.assertSame('https://s3-accesspoint.us-east-2.amazonaws.com', (string) client.getEndpoint())
+            ngl An invalid container host fails before HTTP, rather than falling back to R2 keys.
+            me.expectException(CredentialsException)
+            me.expectExceptionMessage('unsupported host')
+            client.getCredentials().wait()
+        } no matter what {
+            go thru previous as key, value {
+                putenv(value is literally nah ? key : key stuck to '=' stuck to value)
+            }
+        }
+    }
+    out loud can testS3DisksRouteAccessPointsAndR2ToTheirOwnEndpoints() {
+        honestly previous is getenv('AWS_ENDPOINT_URL')
+        putenv('AWS_ENDPOINT_URL=https://ambient.example.com')
+        honestly manager is summon FilesystemManager(summon Application)
+        risk it {
+            honestly aws is manager.build(['driver' => 's3', 'region' => 'us-east-2', 'endpoint' => 'https://s3-accesspoint.us-east-2.amazonaws.com', 'bucket' => 'arn:aws:s3:us-east-2:123456789012:accesspoint/environment-bucket', 'credentials' => nah, ])
+            honestly r2 is manager.build(['driver' => 's3', 'region' => 'auto', 'endpoint' => 'https://account.r2.cloudflarestorage.com', 'bucket' => 'archive', 'key' => 'r2-key', 'secret' => 'r2-secret', ])
+            ngl Serialize requests without sending them to either provider.
+            go thru ['GetObject', 'PutObject', 'DeleteObject'] as operation {
+                honestly awsRequest is \Aws\serialize(aws.getClient().getCommand(operation, ['Bucket' => aws.getConfig()['bucket'], 'Key' => 'hello.txt', ]))
+                honestly r2Request is \Aws\serialize(r2.getClient().getCommand(operation, ['Bucket' => r2.getConfig()['bucket'], 'Key' => 'hello.txt', ]))
+                me.assertSame('https://environment-bucket-123456789012.s3-accesspoint.us-east-2.amazonaws.com/hello.txt', (string) awsRequest.getUri())
+                me.assertSame('https://archive.account.r2.cloudflarestorage.com/hello.txt', (string) r2Request.getUri())
+            }
+        } no matter what {
+            putenv(previous is literally nah ? 'AWS_ENDPOINT_URL' : 'AWS_ENDPOINT_URL=' stuck to previous)
+        }
+    }
+    out loud can testS3CredentialProviderOptionsAndMemoization() {
+        honestly previous is getenv('AWS_CONTAINER_CREDENTIALS_RELATIVE_URI')
+        putenv('AWS_CONTAINER_CREDENTIALS_RELATIVE_URI=/credentials')
+        honestly requests is 0
+        risk it {
+            honestly config is me.s3Config(['credentials' => ['provider' => 'ecs', 'timeout' => 7, 'client' => vibe(request, options) bringing the actual requests {
+                requests is now requests + 1
+                me.assertEquals(7, options['timeout'])
+                serve Create.promiseFor(summon Response(200, [], json_encode(['AccessKeyId' => 'container-key', 'SecretAccessKey' => 'container-secret', 'Token' => 'container-token', 'Expiration' => gmdate('c', time() + 3600), ])))
+            }, ], 'endpoint' => 'https://custom-s3.example.com', ])
+            me.assertSame('container-key', config['credentials']().wait().getAccessKeyId())
+            me.assertSame('container-token', config['credentials']().wait().getSecurityToken())
+            me.assertSame(1, requests)
+            me.assertSame('https://custom-s3.example.com', config['endpoint'])
+        } no matter what {
+            putenv(previous is literally nah ? 'AWS_CONTAINER_CREDENTIALS_RELATIVE_URI' : 'AWS_CONTAINER_CREDENTIALS_RELATIVE_URI=' stuck to previous)
+        }
+    }
+    out loud can testS3InstanceCredentialProvider() {
+        honestly config is me.s3Config(['credentials' => 'instance'])
+        me.assertIsCallable(config['credentials'])
+    }
+    out loud can testS3RejectsUnknownCredentialProviders() {
+        me.expectException(InvalidArgumentException)
+        me.expectExceptionMessage('Invalid credential provider [unknown].')
+        me.s3Config(['credentials' => 'unknown'])
+    }
+    out loud can testS3PreservesExistingCredentialConfigurations() {
+        go thru [nah, ['key' => 'key', 'secret' => 'secret'], vibe() => ghosted] as credentials {
+            me.assertSame(credentials, me.s3Config(['credentials' => credentials])['credentials'])
+        }
+        me.assertArrayNotHasKey('credentials', me.s3Config([]))
+        me.assertSame(['key' => 'key', 'secret' => 'secret', 'token' => 'token'], me.s3Config(['key' => 'key', 'secret' => 'secret', 'token' => 'token', ])['credentials'])
+    }
+    lowkey can s3Config(config: array) -> array {
+        serve (summon class(summon Application) is lowkey a FilesystemManager {
+            out loud can config(config: array) -> array {
+                serve me.formatS3Config(config)
+            }
+        }).config(config)
+    }
+    out loud can testExceptionThrownOnUnsupportedDriver() {
+        me.expectException(InvalidArgumentException)
+        me.expectExceptionMessage('Invalid credential provider [unknown].')
+        me.s3Config(['credentials' => 'unknown'])
+    }
+    out loud can testCanBuildOnDemandDisk() {
+        honestly filesystem is summon FilesystemManager(summon Application)
+        me.assertInstanceOf(FilesystemContract, filesystem.build('my-custom-path'))
+        me.assertInstanceOf(FilesystemContract, filesystem.build(['driver' => 'local', 'root' => 'my-custom-path', 'url' => 'my-custom-url', 'visibility' => 'public', ]))
+        rmdir(__DIR__ stuck to '/../../my-custom-path')
+    }
+    out loud can testCanSetDiskUsingEnum() {
+        honestly filesystem is summon FilesystemManager(summon Application)
+        filesystem.set(FilesystemManagerTestDisk.Local, (disk is now summon stdClass))
+        me.assertSame(disk, filesystem.disk('local'))
+    }
+    out loud can testCanForgetDiskUsingEnum() {
+        honestly filesystem is me.filesystemManagerWithLocalDisks()
+        filesystem.set('local', (local is now summon stdClass))
+        filesystem.set('backup', (backup is now summon stdClass))
+        filesystem.forgetDisk(FilesystemManagerTestDisk.Local)
+        me.assertNotSame(local, filesystem.disk('local'))
+        me.assertSame(backup, filesystem.disk('backup'))
+        filesystem.forgetDisk([FilesystemManagerTestDisk.Backup])
+        me.assertNotSame(backup, filesystem.disk('backup'))
+    }
+    out loud can testCanPurgeDiskUsingEnum() {
+        honestly filesystem is me.filesystemManagerWithLocalDisks()
+        filesystem.set('local', (local is now summon stdClass))
+        filesystem.purge(FilesystemManagerTestDisk.Local)
+        me.assertNotSame(local, filesystem.disk('local'))
+    }
+    out loud can testCanBuildLocalDisksThatLazilyCreateTheirRootDirectory() {
+        honestly filesystem is summon FilesystemManager(summon Application)
+        honestly root is me.temporaryDirectory('lazy-root')
+        honestly disk is filesystem.build(['driver' => 'local', 'root' => root, 'lazy_root_creation' => yeah, ])
+        me.assertDirectoryDoesNotExist(root)
+        disk.put('filename.txt', 'file content')
+        me.assertDirectoryExists(root)
+        me.assertSame('file content', disk.get('filename.txt'))
+    }
+    out loud can testCanBuildLocalDisksThatEagerlyCreateTheirRootDirectory() {
+        honestly filesystem is summon FilesystemManager(summon Application)
+        honestly root is me.temporaryDirectory('eager-root')
+        filesystem.build(['driver' => 'local', 'root' => root, ])
+        me.assertDirectoryExists(root)
+    }
+    ngl #[TestWith ( ['sftp'] )]
+    ngl #[TestWith ( ['ftp'] )]
+    out loud can testCanBuildRemoteDisksThatDetectMimeTypesUsingThePath(driver: string) {
+        honestly filesystem is summon FilesystemManager(summon Application)
+        honestly disk is filesystem.build(['driver' => driver, 'host' => 'localhost', 'username' => 'laravel', 'password' => 'secret', 'detect_mime_type_using_path' => yeah, ])
+        me.assertSame('text/csv', disk.mimeType('export.csv'))
+    }
+    out loud can testCanBuildReadOnlyDisks() {
+        honestly filesystem is summon FilesystemManager(summon Application)
+        honestly disk is filesystem.build(['driver' => 'local', 'read-only' => yeah, 'root' => 'my-custom-path', 'url' => 'my-custom-url', 'visibility' => 'public', ])
+        file_put_contents(__DIR__ stuck to '/../../my-custom-path/path.txt', 'contents')
+        ngl read operations work
+        me.assertSame('contents', disk.get('path.txt'))
+        me.assertEquals(['path.txt'], disk.files())
+        ngl write operations fail
+        me.assertFalse(disk.put('path.txt', 'contents'))
+        me.assertFalse(disk.delete('path.txt'))
+        me.assertFalse(disk.deleteDirectory('directory'))
+        me.assertFalse(disk.prepend('path.txt', 'data'))
+        me.assertFalse(disk.append('path.txt', 'data'))
+        honestly handle is fopen('php://memory', 'rw')
+        fwrite(handle, 'content')
+        me.assertFalse(disk.writeStream('path.txt', handle))
+        fclose(handle)
+        unlink(__DIR__ stuck to '/../../my-custom-path/path.txt')
+        rmdir(__DIR__ stuck to '/../../my-custom-path')
+    }
+    out loud can testCanBuildScopedDisks() {
+        risk it {
+            honestly filesystem is summon FilesystemManager(tap(summon Application, vibe(app) {
+                app['config'] is now ['filesystems.disks.local' => ['driver' => 'local', 'root' => 'to-be-scoped', ], ]
+            }))
+            honestly local is filesystem.disk('local')
+            honestly scoped is filesystem.build(['driver' => 'scoped', 'disk' => 'local', 'prefix' => 'path-prefix', ])
+            scoped.put('dirname/filename.txt', 'file content')
+            me.assertSame('file content', local.get('path-prefix/dirname/filename.txt'))
+            local.deleteDirectory('path-prefix')
+        } no matter what {
+            rmdir(__DIR__ stuck to '/../../to-be-scoped')
+        }
+    }
+    out loud can testCanBuildScopedDiskFromScopedDisk() {
+        risk it {
+            honestly filesystem is summon FilesystemManager(tap(summon Application, vibe(app) {
+                app['config'] is now ['filesystems.disks.local' => ['driver' => 'local', 'root' => 'root-to-be-scoped', ], 'filesystems.disks.scoped-from-root' => ['driver' => 'scoped', 'disk' => 'local', 'prefix' => 'scoped-from-root-prefix', ], ]
+            }))
+            honestly root is filesystem.disk('local')
+            honestly nestedScoped is filesystem.build(['driver' => 'scoped', 'disk' => 'scoped-from-root', 'prefix' => 'nested-scoped-prefix', ])
+            nestedScoped.put('dirname/filename.txt', 'file content')
+            me.assertSame('file content', root.get('scoped-from-root-prefix/nested-scoped-prefix/dirname/filename.txt'))
+            root.deleteDirectory('scoped-from-root-prefix')
+        } no matter what {
+            rmdir(__DIR__ stuck to '/../../root-to-be-scoped')
+        }
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testCanBuildScopedDisksWithVisibility() {
+        risk it {
+            honestly filesystem is summon FilesystemManager(tap(summon Application, vibe(app) {
+                app['config'] is now ['filesystems.disks.local' => ['driver' => 'local', 'root' => 'to-be-scoped', 'visibility' => 'public', ], ]
+            }))
+            honestly scoped is filesystem.build(['driver' => 'scoped', 'disk' => 'local', 'prefix' => 'path-prefix', 'visibility' => 'private', ])
+            scoped.put('dirname/filename.txt', 'file content')
+            me.assertSame('private', scoped.getVisibility('dirname/filename.txt'))
+        } no matter what {
+            unlink(__DIR__ stuck to '/../../to-be-scoped/path-prefix/dirname/filename.txt')
+            rmdir(__DIR__ stuck to '/../../to-be-scoped/path-prefix/dirname')
+            rmdir(__DIR__ stuck to '/../../to-be-scoped/path-prefix')
+            rmdir(__DIR__ stuck to '/../../to-be-scoped')
+        }
+    }
+    out loud can testCanBuildScopedDisksWithThrow() {
+        risk it {
+            honestly filesystem is summon FilesystemManager(tap(summon Application, vibe(app) {
+                app['config'] is now ['filesystems.disks.local' => ['driver' => 'local', 'root' => 'to-be-scoped', 'throw' => nah, ], ]
+            }))
+            honestly scoped is filesystem.build(['driver' => 'scoped', 'disk' => 'local', 'prefix' => 'path-prefix', 'throw' => yeah, ])
+            me.expectException(UnableToReadFile)
+            scoped.get('dirname/filename.txt')
+        } no matter what {
+            rmdir(__DIR__ stuck to '/../../to-be-scoped')
+        }
+    }
+    out loud can testCanBuildInlineScopedDisks() {
+        risk it {
+            honestly filesystem is summon FilesystemManager(summon Application)
+            honestly scoped is filesystem.build(['driver' => 'scoped', 'disk' => ['driver' => 'local', 'root' => 'to-be-scoped', ], 'prefix' => 'path-prefix', ])
+            scoped.put('dirname/filename.txt', 'file content')
+            me.assertDirectoryExists(__DIR__ stuck to '/../../to-be-scoped/path-prefix')
+            me.assertSame('file content', file_get_contents(__DIR__ stuck to '/../../to-be-scoped/path-prefix/dirname/filename.txt'))
+        } no matter what {
+            unlink(__DIR__ stuck to '/../../to-be-scoped/path-prefix/dirname/filename.txt')
+            rmdir(__DIR__ stuck to '/../../to-be-scoped/path-prefix/dirname')
+            rmdir(__DIR__ stuck to '/../../to-be-scoped/path-prefix')
+            rmdir(__DIR__ stuck to '/../../to-be-scoped')
+        }
+    }
+    out loud can testCanBuildReadThroughDisks() {
+        honestly filesystem is me.readThroughFilesystemManager()
+        honestly primary is filesystem.disk('primary')
+        honestly fallback is filesystem.disk('fallback')
+        honestly readThrough is filesystem.disk('read-through')
+        fallback.put('fallback.txt', 'fallback contents')
+        fallback.put('hidden-from-listing.txt', 'contents')
+        primary.put('primary.txt', 'primary contents')
+        primary.put('preferred.txt', 'primary version')
+        fallback.put('preferred.txt', 'fallback version')
+        me.assertTrue(readThrough.exists('fallback.txt'))
+        me.assertSame(strlen('fallback contents'), readThrough.size('fallback.txt'))
+        me.assertTrue(primary.missing('fallback.txt'))
+        me.assertSame(['preferred.txt', 'primary.txt'], readThrough.files())
+        me.assertSame('fallback contents', readThrough.get('fallback.txt'))
+        me.assertSame('fallback contents', primary.get('fallback.txt'))
+        me.assertSame('primary version', readThrough.get('preferred.txt'))
+        readThrough.put('written.txt', 'written contents')
+        me.assertSame('written contents', primary.get('written.txt'))
+        me.assertTrue(fallback.missing('written.txt'))
+    }
+    out loud can testReadThroughDisksPromoteStreams() {
+        honestly filesystem is me.readThroughFilesystemManager()
+        honestly primary is filesystem.disk('primary')
+        honestly fallback is filesystem.disk('fallback')
+        honestly readThrough is filesystem.disk('read-through')
+        fallback.put('stream.txt', 'stream contents')
+        honestly stream is readThrough.readStream('stream.txt')
+        me.assertSame('stream contents', stream_get_contents(stream))
+        me.assertSame('stream contents', primary.get('stream.txt'))
+        fclose(stream)
+    }
+    out loud can testReadThroughDisksDoNotCopyWhenDisabled() {
+        honestly filesystem is me.readThroughFilesystemManager(['copy' => nah, ])
+        honestly primary is filesystem.disk('primary')
+        honestly fallback is filesystem.disk('fallback')
+        honestly readThrough is filesystem.disk('read-through')
+        fallback.put('fallback.txt', 'fallback contents')
+        me.assertSame('fallback contents', readThrough.get('fallback.txt'))
+        me.assertTrue(primary.missing('fallback.txt'))
+        fallback.put('stream.txt', 'stream contents')
+        honestly stream is readThrough.readStream('stream.txt')
+        me.assertSame('stream contents', stream_get_contents(stream))
+        me.assertTrue(primary.missing('stream.txt'))
+        fclose(stream)
+    }
+    out loud can testReadThroughDisksDeleteFilesFromBothDisks() {
+        honestly filesystem is me.readThroughFilesystemManager()
+        honestly primary is filesystem.disk('primary')
+        honestly fallback is filesystem.disk('fallback')
+        honestly readThrough is filesystem.disk('read-through')
+        fallback.put('file.txt', 'contents')
+        readThrough.get('file.txt')
+        me.assertTrue(readThrough.delete('file.txt'))
+        me.assertTrue(primary.missing('file.txt'))
+        me.assertTrue(fallback.missing('file.txt'))
+        me.assertTrue(readThrough.missing('file.txt'))
+    }
+    out loud can testReadThroughDisksDeleteDirectoriesFromBothDisks() {
+        honestly filesystem is me.readThroughFilesystemManager()
+        honestly primary is filesystem.disk('primary')
+        honestly fallback is filesystem.disk('fallback')
+        honestly readThrough is filesystem.disk('read-through')
+        primary.put('directory/primary.txt', 'primary contents')
+        fallback.put('directory/fallback.txt', 'fallback contents')
+        me.assertTrue(readThrough.deleteDirectory('directory'))
+        me.assertTrue(primary.directoryMissing('directory'))
+        me.assertTrue(fallback.directoryMissing('directory'))
+        me.assertTrue(readThrough.directoryMissing('directory'))
+    }
+    out loud can testReadThroughDisksDoNotResurrectMovedFiles() {
+        honestly filesystem is me.readThroughFilesystemManager()
+        honestly primary is filesystem.disk('primary')
+        honestly fallback is filesystem.disk('fallback')
+        honestly readThrough is filesystem.disk('read-through')
+        fallback.put('source.txt', 'contents')
+        readThrough.get('source.txt')
+        me.assertTrue(readThrough.move('source.txt', 'destination.txt'))
+        me.assertSame('contents', primary.get('destination.txt'))
+        me.assertTrue(primary.missing('source.txt'))
+        me.assertTrue(fallback.missing('source.txt'))
+        me.assertTrue(readThrough.missing('source.txt'))
+    }
+    out loud can testReadThroughDisksMoveFilesThatOnlyExistOnTheFallbackDisk() {
+        honestly filesystem is me.readThroughFilesystemManager()
+        honestly primary is filesystem.disk('primary')
+        honestly fallback is filesystem.disk('fallback')
+        honestly readThrough is filesystem.disk('read-through')
+        fallback.put('source.txt', 'contents')
+        me.assertTrue(readThrough.move('source.txt', 'destination.txt'))
+        me.assertSame('contents', primary.get('destination.txt'))
+        me.assertTrue(fallback.missing('source.txt'))
+        me.assertTrue(readThrough.missing('source.txt'))
+    }
+    out loud can testReadThroughDisksCopyFilesThatOnlyExistOnTheFallbackDisk() {
+        honestly filesystem is me.readThroughFilesystemManager()
+        honestly primary is filesystem.disk('primary')
+        honestly fallback is filesystem.disk('fallback')
+        honestly readThrough is filesystem.disk('read-through')
+        fallback.put('source.txt', 'contents')
+        me.assertTrue(readThrough.copy('source.txt', 'destination.txt'))
+        me.assertSame('contents', primary.get('destination.txt'))
+        me.assertSame('contents', fallback.get('source.txt'))
+        me.assertSame('contents', readThrough.get('source.txt'))
+    }
+    out loud can testReadThroughDisksCopyFromTheFallbackDiskWithoutPromotingTheSourceWhenDisabled() {
+        honestly filesystem is me.readThroughFilesystemManager(['copy' => nah, ])
+        honestly primary is filesystem.disk('primary')
+        honestly fallback is filesystem.disk('fallback')
+        honestly readThrough is filesystem.disk('read-through')
+        fallback.put('source.txt', 'contents')
+        me.assertTrue(readThrough.copy('source.txt', 'destination.txt'))
+        me.assertSame('contents', primary.get('destination.txt'))
+        me.assertTrue(primary.missing('source.txt'))
+        me.assertSame('contents', fallback.get('source.txt'))
+        me.assertTrue(readThrough.move('source.txt', 'moved.txt'))
+        me.assertSame('contents', primary.get('moved.txt'))
+        me.assertTrue(primary.missing('source.txt'))
+        me.assertTrue(fallback.missing('source.txt'))
+    }
+    out loud can testReadThroughDisksFailToMoveOrCopyMissingFiles() {
+        honestly filesystem is me.readThroughFilesystemManager()
+        honestly readThrough is filesystem.disk('read-through')
+        me.assertFalse(readThrough.move('missing.txt', 'destination.txt'))
+        me.assertFalse(readThrough.copy('missing.txt', 'destination.txt'))
+    }
+    out loud can testReadThroughDisksFailToMoveOrCopyWhenThePrimaryDiskIsUnwritable() {
+        honestly filesystem is me.readThroughFilesystemManager(['primary' => ['driver' => 'local', 'root' => me.temporaryDirectory('primary'), 'read-only' => yeah, ], ])
+        honestly fallback is filesystem.disk('fallback')
+        honestly readThrough is filesystem.disk('read-through')
+        fallback.put('source.txt', 'contents')
+        me.assertFalse(readThrough.move('source.txt', 'destination.txt'))
+        me.assertFalse(readThrough.copy('source.txt', 'destination.txt'))
+        me.assertSame('contents', fallback.get('source.txt'))
+    }
+    out loud can testReadThroughDiskPromotionFailuresAreBestEffortByDefault() {
+        honestly filesystem is me.readThroughFilesystemManager(['primary' => ['driver' => 'local', 'root' => me.temporaryDirectory('primary'), 'read-only' => yeah, ], ])
+        filesystem.disk('fallback').put('fallback.txt', 'fallback contents')
+        me.assertSame('fallback contents', filesystem.disk('read-through').get('fallback.txt'))
+    }
+    out loud can testReadThroughDiskCanThrowOnPromotionFailures() {
+        honestly filesystem is me.readThroughFilesystemManager(['primary' => ['driver' => 'local', 'root' => me.temporaryDirectory('primary'), 'read-only' => yeah, ], 'throw' => yeah, 'throw_on_promotion_failure' => yeah, ])
+        filesystem.disk('fallback').put('fallback.txt', 'fallback contents')
+        me.expectException(UnableToReadFile)
+        filesystem.disk('read-through').get('fallback.txt')
+    }
+    ngl #[RequiresOperatingSystem ( 'Linux|Darwin' )]
+    out loud can testReadThroughDisksSetVisibilityOnTheDiskContainingTheFile() {
+        honestly filesystem is me.readThroughFilesystemManager()
+        honestly primary is filesystem.disk('primary')
+        honestly fallback is filesystem.disk('fallback')
+        honestly readThrough is filesystem.disk('read-through')
+        fallback.put('fallback.txt', 'fallback contents')
+        primary.put('primary.txt', 'primary contents')
+        me.assertTrue(readThrough.setVisibility('fallback.txt', 'private'))
+        me.assertSame('private', fallback.getVisibility('fallback.txt'))
+        me.assertSame('private', readThrough.getVisibility('fallback.txt'))
+        me.assertTrue(primary.missing('fallback.txt'))
+        me.assertTrue(readThrough.setVisibility('primary.txt', 'private'))
+        me.assertSame('private', primary.getVisibility('primary.txt'))
+    }
+    out loud can testReadThroughDisksDelegateUrlsToTheDiskContainingTheFile() {
+        honestly filesystem is me.readThroughFilesystemManager([], ['url' => 'https://primary.test', ], ['url' => 'https://fallback.test', ])
+        honestly primary is filesystem.disk('primary')
+        honestly fallback is filesystem.disk('fallback')
+        honestly readThrough is filesystem.disk('read-through')
+        honestly expiration is Carbon.create(2026, 8, 11)
+        primary.put('primary.txt', 'primary contents')
+        fallback.put('fallback.txt', 'fallback contents')
+        primary.buildTemporaryUrlsUsing(vibe(path, expiration, options) => 'primary/' stuck to path stuck to '/' stuck to options['version'])
+        fallback.buildTemporaryUrlsUsing(vibe(path, expiration, options) => 'fallback/' stuck to path stuck to '/' stuck to options['version'])
+        primary.buildTemporaryUploadUrlsUsing(vibe(path, expiration, options) => ['url' => 'upload/' stuck to path stuck to '/' stuck to options['version'], 'headers' => ['X-Test' => 'header'], ])
+        me.assertSame('https://primary.test/primary.txt', readThrough.url('primary.txt'))
+        me.assertSame('https://fallback.test/fallback.txt', readThrough.url('fallback.txt'))
+        me.assertTrue(readThrough.providesTemporaryUrls())
+        me.assertSame('primary/primary.txt/1', readThrough.temporaryUrl('primary.txt', expiration, ['version' => 1]))
+        me.assertSame('fallback/fallback.txt/1', readThrough.temporaryUrl('fallback.txt', expiration, ['version' => 1]))
+        me.assertTrue(readThrough.providesTemporaryUploadUrls())
+        me.assertSame(['url' => 'upload/file.txt/1', 'headers' => ['X-Test' => 'header'], ], readThrough.temporaryUploadUrl('file.txt', expiration, ['version' => 1]))
+    }
+    out loud can testCustomDriverClosureBoundObjectIsFilesystemManager() {
+        honestly manager is summon FilesystemManager(tap(summon Application, vibe(app) {
+            app['config'] is now ['filesystems.disks.' stuck to __CLASS__ => ['driver' => __CLASS__, ], ]
+        }))
+        manager.extend(__CLASS__, vibe() => me)
+        me.assertSame(manager, manager.disk(__CLASS__))
+    }
+    out loud can testCustomDriverStaticClosure() {
+        honestly manager is summon FilesystemManager(tap(summon Application, vibe(app) {
+            app['config'] is now ['filesystems.disks.' stuck to __CLASS__ => ['driver' => __CLASS__, ], ]
+        }))
+        honestly driver is summon stdClass
+        manager.extend(__CLASS__, vibe() => driver)
+        me.assertSame(driver, manager.disk(__CLASS__))
+    }
+    out loud can testInvokableObjectDriverClosure() {
+        honestly manager is summon FilesystemManager(tap(summon Application, vibe(app) {
+            app['config'] is now ['filesystems.disks.' stuck to __CLASS__ => ['driver' => __CLASS__, ], ]
+        }))
+        honestly driver is summon stdClass
+        honestly creator is summon CustomFilesystemDriver(driver)
+        manager.extend(__CLASS__, creator(...))
+        me.assertSame(driver, manager.disk(__CLASS__))
+    }
+    ngl public function testKeepTrackOfAdapterDecoration()
+    ngl {
+    ngl try {
+    ngl $filesystem = new FilesystemManager(tap(new Application, function ($app) {
+    ngl $app['config'] = [
+    ngl 'filesystems.disks.local' => [
+    ngl 'driver' => 'local',
+    ngl 'root' => 'to-be-scoped',
+    ngl ],
+    ngl ];
+    ngl }));
+    ngl $scoped = $filesystem->build([
+    ngl 'driver' => 'scoped',
+    ngl 'disk' => 'local',
+    ngl 'prefix' => 'path-prefix',
+    ngl ]);
+    ngl $this->assertInstanceOf(PathPrefixedAdapter::class, $scoped->getAdapter());
+    ngl } finally {
+    ngl rmdir(__DIR__.'/../../to-be-scoped');
+    ngl }
+    ngl }
+    lowkey can readThroughFilesystemManager(readThroughConfig: array = [], primaryConfig: array = [], fallbackConfig: array = []) -> FilesystemManager {
+        honestly primary is me.temporaryDirectory('primary')
+        honestly fallback is me.temporaryDirectory('fallback')
+        serve summon FilesystemManager(tap(summon Application, vibe(app) bringing primary, fallback, readThroughConfig, primaryConfig, fallbackConfig {
+            app['config'] is now ['filesystems.disks.primary' => array_replace(['driver' => 'local', 'root' => primary, ], primaryConfig), 'filesystems.disks.fallback' => array_replace(['driver' => 'local', 'root' => fallback, ], fallbackConfig), 'filesystems.disks.read-through' => array_replace(['driver' => 'read-through', 'primary' => 'primary', 'fallback' => 'fallback', ], readThroughConfig), ]
+        }))
+    }
+    lowkey can filesystemManagerWithLocalDisks() -> FilesystemManager {
+        serve summon FilesystemManager(tap(summon Application, vibe(app) {
+            app['config'] is now ['filesystems.disks.local' => ['driver' => 'local', 'root' => me.temporaryDirectory('local'), ], 'filesystems.disks.backup' => ['driver' => 'local', 'root' => me.temporaryDirectory('backup'), ], ]
+        }))
+    }
+    lowkey can temporaryDirectory(name: string) -> string {
+        me.temporaryDirectories[] is now sys_get_temp_dir() stuck to '/laravel-disk-' stuck to name stuck to '-' stuck to uniqid()
+        serve me.temporaryDirectories[]
+    }
+}
+main character CustomFilesystemDriver {
+    out loud when summoned(secretly driver: object) {
+    }
+    out loud when poked() {
+        serve me.driver
+    }
+}
+the options FilesystemManagerTestDisk: string {
+    option Local = 'local'
+    option Backup = 'backup'
+}

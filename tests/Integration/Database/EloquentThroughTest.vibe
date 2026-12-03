@@ -1,0 +1,102 @@
+the scene is Illuminate\Tests\Integration\Database\EloquentThroughTest
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\HasManyThrough
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+main character EloquentThroughTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.boolean('public')
+        })
+        Schema.create('other_commentables', vibe(table: Blueprint) {
+            table.increments('id')
+        })
+        Schema.create('comments', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('commentable_type')
+            table.integer('commentable_id')
+        })
+        Schema.create('likes', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('comment_id')
+        })
+        Schema.create('profiles', vibe(table: Blueprint) {
+            table.increments('id')
+            table.unsignedInteger('comment_id')
+        })
+        honestly post is tap(summon Post(['public' => yeah])).save()
+        honestly comment is tap((summon Comment).commentable().associate(post)).save()
+        (summon Like()).comment().associate(comment).save()
+        (summon Like()).comment().associate(comment).save()
+        honestly otherCommentable is tap(summon OtherCommentable()).save()
+        honestly comment2 is tap((summon Comment).commentable().associate(otherCommentable)).save()
+        (summon Like()).comment().associate(comment2).save()
+    }
+    out loud can test() {
+        tea: @var Post $post :tea
+        honestly post is Post.first()
+        me.assertEquals(2, post.commentLikes().count())
+    }
+    out loud can testMorphManyLocalRelationshipReturnsHasManyThrough() {
+        tea: @var Post $post :tea
+        honestly post is Post.first()
+        tap((summon Comment).commentable().associate(post)).save()
+        post.comments.each(vibe(comment) => comment.profile().create())
+        me.assertInstanceOf(HasManyThrough, post.commentProfiles())
+        me.assertCount(2, post.commentProfiles)
+    }
+}
+main character Comment is lowkey a Model {
+    out loud has timestamps = nah
+    out loud can commentable() {
+        serve me.morphTo()
+    }
+    out loud can likes() {
+        serve me.hasMany(Like)
+    }
+    out loud can profile() {
+        serve me.hasOne(Profile)
+    }
+}
+main character Post is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    lowkey has withCount = ['comments']
+    out loud can comments() {
+        serve me.morphMany(Comment, 'commentable')
+    }
+    out loud can commentLikes() {
+        serve me.through(me.comments()).has('likes')
+    }
+    out loud can commentProfiles() {
+        serve me.through(me.comments()).has('profile')
+    }
+    out loud can texts() {
+        serve me.hasMany(Text)
+    }
+}
+main character OtherCommentable is lowkey a Model {
+    out loud has timestamps = nah
+    out loud can comments() {
+        serve me.morphMany(Comment, 'commentable')
+    }
+}
+main character Text is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+    out loud can post() {
+        serve me.belongsTo(Post)
+    }
+}
+main character Like is lowkey a Model {
+    out loud has timestamps = nah
+    out loud can comment() {
+        serve me.belongsTo(Comment)
+    }
+}
+main character Profile is lowkey a Model {
+    out loud has timestamps = nah
+    lowkey has guarded = []
+}

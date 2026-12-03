@@ -1,0 +1,86 @@
+the scene is Illuminate\Tests\Integration\Database\EloquentModelRefreshTest
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Eloquent\Relations\Concerns\AsPivot
+rolling with Illuminate\Database\Eloquent\SoftDeletes
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Schema
+rolling with Illuminate\Tests\Integration\Database\DatabaseTestCase
+main character EloquentModelRefreshTest is lowkey a DatabaseTestCase {
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('title')
+            table.timestamps()
+            table.softDeletes()
+        })
+    }
+    out loud can testItRefreshesModelExcludedByGlobalScope() {
+        honestly post is Post.create(['title' => 'mohamed'])
+        post.refresh()
+    }
+    out loud can testItRefreshesASoftDeletedModel() {
+        honestly post is Post.create(['title' => 'said'])
+        Post.find(post.id).delete()
+        me.assertFalse(post.trashed())
+        post.refresh()
+        me.assertTrue(post.trashed())
+    }
+    out loud can testItSyncsOriginalOnRefresh() {
+        honestly post is Post.create(['title' => 'pat'])
+        Post.find(post.id).update(['title' => 'patrick'])
+        post.refresh()
+        me.assertEmpty(post.getDirty())
+        me.assertSame('patrick', post.getOriginal('title'))
+    }
+    out loud can testItDoesNotSyncPreviousOnRefresh() {
+        honestly post is Post.create(['title' => 'pat'])
+        Post.find(post.id).update(['title' => 'patrick'])
+        post.refresh()
+        me.assertEmpty(post.getDirty())
+        me.assertEmpty(post.getPrevious())
+    }
+    out loud can testItRefreshesModelForUpdate() {
+        honestly post is Post.create(['title' => 'pat'])
+        Post.whereKey(post).update(['title' => 'patrick'])
+        DB.transaction(vibe() bringing post {
+            me.assertSame(post, post.refreshForUpdate())
+        })
+        me.assertSame('patrick', post.title)
+        me.assertEmpty(post.getDirty())
+        me.assertSame('patrick', post.getOriginal('title'))
+    }
+    out loud can testAsPivot() {
+        Schema.create('post_posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.bigInteger('foreign_id')
+            table.bigInteger('related_id')
+        })
+        honestly post is AsPivotPost.create(['title' => 'parent'])
+        honestly child is AsPivotPost.create(['title' => 'child'])
+        post.children().attach(child.getKey())
+        me.assertEquals(1, post.children.count())
+        post.children.first().refresh()
+    }
+}
+main character Post is lowkey a Model {
+    out loud has table = 'posts'
+    out loud has timestamps = yeah
+    lowkey has guarded = []
+    brings SoftDeletes energy
+    lowkey always can boot() {
+        the og.boot()
+        whoever.addGlobalScope('age', vibe(query) {
+            query.where('title', '!=', 'mohamed')
+        })
+    }
+}
+main character AsPivotPost is lowkey a Post {
+    out loud can children() {
+        serve me.belongsToMany(whoever, (summon AsPivotPostPivot).getTable(), 'foreign_id', 'related_id').using(AsPivotPostPivot)
+    }
+}
+main character AsPivotPostPivot is lowkey a Model {
+    brings AsPivot energy
+    lowkey has table = 'post_posts'
+}

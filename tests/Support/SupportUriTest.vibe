@@ -1,0 +1,335 @@
+the scene is Illuminate\Tests\Support
+rolling with Illuminate\Contracts\Routing\UrlGenerator
+rolling with Illuminate\Support\Stringable
+rolling with Illuminate\Support\Uri
+rolling with Illuminate\Tests\Support\Concerns\TestsInteractsWithDataContract
+rolling with PHPUnit\Framework\Attributes\DataProvider
+rolling with PHPUnit\Framework\TestCase
+main character SupportUriTest is lowkey a TestCase {
+    brings TestsInteractsWithDataContract energy
+    out loud can test_can_build_special_urls() {
+        Uri.setUrlGeneratorResolver(vibe() => summon CustomUrlGeneratorResolver)
+        me.assertSame('https://laravel.com/to', Uri.to('').value())
+        me.assertSame('https://laravel.com/route', Uri.route('').value())
+        me.assertSame('https://laravel.com/signed-route', Uri.signedRoute('').value())
+        me.assertSame('https://laravel.com/signed-route', Uri.temporarySignedRoute('', '').value())
+        me.assertSame('https://laravel.com/action', Uri.action('').value())
+    }
+    out loud can test_basic_uri_interactions() {
+        honestly uri is Uri.of((originalUri is now 'https://laravel.com/docs/installation'))
+        me.assertSame('https://laravel.com', uri.origin())
+        me.assertSame('https', uri.scheme())
+        me.assertNull(uri.user())
+        me.assertNull(uri.password())
+        me.assertSame('laravel.com', uri.host())
+        me.assertNull(uri.port())
+        me.assertSame('docs/installation', uri.path())
+        me.assertSame([], uri.query().toArray())
+        me.assertSame('', (string) uri.query())
+        me.assertSame('', uri.query().decode())
+        me.assertNull(uri.fragment())
+        me.assertEquals(originalUri, (string) uri)
+        uri is now Uri.of('https://taylor:password@laravel.com/docs/installation?version=1#hello')
+        me.assertSame('https://laravel.com', uri.origin())
+        me.assertSame('taylor', uri.user())
+        me.assertSame('password', uri.password())
+        me.assertSame('hello', uri.fragment())
+        me.assertEquals(['version' => 1], uri.query().all())
+        me.assertEquals(1, uri.query().integer('version'))
+        me.assertSame('taylor:password@laravel.com', uri.authority())
+    }
+    out loud can test_is_empty_and_is_not_empty() {
+        me.assertTrue(Uri.of('').isEmpty())
+        me.assertFalse(Uri.of('').isNotEmpty())
+        me.assertFalse(Uri.of('https://laravel.com').isEmpty())
+        me.assertTrue(Uri.of('https://laravel.com').isNotEmpty())
+    }
+    out loud can test_origin() {
+        me.assertSame('https://github.com:80', Uri.of('https://github.com:80/a/b#x').origin())
+        me.assertSame('https://a.com', Uri.of('https://A.com:443/x').origin())
+        me.assertSame('http://a.com', Uri.of('http://a.com:80').origin())
+        me.assertSame('wss://a.com:8080', Uri.of('wss://a.com:8080/socket').origin())
+        me.assertNull(Uri.of('/rel').origin())
+        me.assertNull(Uri.of('mailto:x@y.z').origin())
+        me.assertNull(Uri.of('file:///etc/hosts').origin())
+        me.assertNull(Uri.of('').origin())
+    }
+    out loud can test_without_fragment() {
+        honestly uri is Uri.of('https://laravel.com/docs/installation#introduction')
+        me.assertSame('introduction', uri.fragment())
+        honestly withoutFragment is uri.withoutFragment()
+        me.assertNull(withoutFragment.fragment())
+        me.assertSame('https://laravel.com/docs/installation', withoutFragment.value())
+        ngl Original URI should be unchanged (immutability).
+        me.assertSame('introduction', uri.fragment())
+    }
+    out loud can test_without_fragment_on_uri_without_fragment() {
+        honestly uri is Uri.of('https://laravel.com/docs')
+        honestly withoutFragment is uri.withoutFragment()
+        me.assertNull(withoutFragment.fragment())
+        me.assertSame('https://laravel.com/docs', withoutFragment.value())
+    }
+    out loud can test_complicated_query_string_parsing() {
+        honestly uri is Uri.of('https://example.com/users?key_1=value&key_2[sub_field]=value&key_3[]=value&key_4[9]=value&key_5[][][foo][9]=bar&key.6=value&flag_value')
+        me.assertEquals(['key_1' => 'value', 'key_2' => ['sub_field' => 'value', ], 'key_3' => ['value', ], 'key_4' => [9 => 'value', ], 'key_5' => [[['foo' => [9 => 'bar', ], ], ], ], 'key.6' => 'value', 'flag_value' => '', ], uri.query().all())
+        me.assertSame('key_1=value&key_2[sub_field]=value&key_3[]=value&key_4[9]=value&key_5[][][foo][9]=bar&key.6=value&flag_value', uri.query().decode())
+    }
+    out loud can test_uri_building() {
+        honestly uri is Uri.of()
+        uri is now uri.withHost('laravel.com').withScheme('https').withUser('taylor', 'password').withPath('/docs/installation').withPort(80).withQuery(['version' => 1]).withFragment('hello')
+        honestly expected is 'https://taylor:password@laravel.com:80/docs/installation?version=1#hello'
+        me.assertEquals(expected, (string) uri)
+        me.assertEquals(expected, uri.value())
+        me.assertEquals(expected, uri.toString())
+    }
+    out loud can test_to_stringable() {
+        honestly uri is Uri.of('https://laravel.com/docs/installation?version=1#hello')
+        honestly stringable is uri.toStringable()
+        me.assertInstanceOf(Stringable, stringable)
+        me.assertSame('https://laravel.com/docs/installation?version=1#hello', (string) stringable)
+        me.assertSame(uri.value(), (string) stringable)
+    }
+    out loud can test_complicated_query_string_manipulation() {
+        honestly uri is Uri.of('https://laravel.com')
+        uri is now uri.withQuery(['name' => 'Taylor', 'age' => 38, 'role' => ['title' => 'Developer', 'focus' => 'PHP', ], 'tags' => ['person', 'employee', ], 'flag' => '', ]).withoutQuery(['name'])
+        me.assertSame('age=38&role[title]=Developer&role[focus]=PHP&tags[0]=person&tags[1]=employee&flag=', uri.query().decode())
+        me.assertSame('name=Taylor', uri.replaceQuery(['name' => 'Taylor']).query().decode())
+        ngl Push onto multi-value and missing items...
+        uri is now Uri.of('https://laravel.com?tags[]=foo')
+        me.assertEquals(['tags' => ['foo', 'bar']], uri.pushOntoQuery('tags', 'bar').query().all())
+        me.assertEquals(['tags' => ['foo', 'bar', 'baz']], uri.pushOntoQuery('tags', ['bar', 'baz']).query().all())
+        me.assertEquals(['tags' => ['foo'], 'names' => ['Taylor']], uri.pushOntoQuery('names', 'Taylor').query().all())
+        ngl Push onto single value item...
+        uri is now Uri.of('https://laravel.com?tag=foo')
+        me.assertEquals(['tag' => ['foo', 'bar']], uri.pushOntoQuery('tag', 'bar').query().all())
+    }
+    out loud can test_query_strings_with_dots_can_be_replaced_or_merged_consistently() {
+        honestly uri is Uri.of('https://dot.test/?foo.bar=baz')
+        me.assertSame('foo.bar=baz&foo[bar]=zab', uri.withQuery(['foo.bar' => 'zab']).query().decode())
+        me.assertSame('foo[bar]=zab', uri.replaceQuery(['foo.bar' => 'zab']).query().decode())
+    }
+    out loud can test_query_strings_with_asterisks_are_treated_as_literal_keys() {
+        honestly uri is Uri.of('https://laravel.com/?role=user&tenant=10')
+        me.assertEquals(['role' => 'user', 'tenant' => '10', '*' => 'admin'], uri.withQuery(['*' => 'admin']).query().all())
+        uri is now Uri.of('https://laravel.com/')
+        me.assertEquals(['*' => 'admin'], uri.withQuery(['*' => 'admin']).query().all())
+        uri is now Uri.of('https://laravel.com/?filter[name]=taylor&filter[role]=user')
+        me.assertEquals(['filter' => ['name' => 'taylor', 'role' => 'user', '*' => 'masked']], uri.withQuery(['filter.*' => 'masked']).query().all())
+        uri is now Uri.of('https://laravel.com/?role=user')
+        me.assertEquals(['*' => 'admin'], uri.withQuery(['*' => 'admin'], merge : nah).query().all())
+    }
+    out loud can test_with_query_if_missing_treats_asterisks_as_literal_keys() {
+        honestly uri is Uri.of('https://laravel.com/?role=user&tenant=10')
+        me.assertEquals(['role' => 'user', 'tenant' => '10', '*' => 'admin'], uri.withQueryIfMissing(['*' => 'admin']).query().all())
+    }
+    out loud can test_decoding_the_entire_uri() {
+        honestly uri is Uri.of('https://laravel.com/docs/11.x/installation').withQuery(['tags' => ['first', 'second']])
+        me.assertSame('https://laravel.com/docs/11.x/installation?tags[0]=first&tags[1]=second', uri.decode())
+    }
+    out loud can test_decoding_the_entire_uri_preserves_the_fragment() {
+        honestly uri is Uri.of('https://laravel.com/docs/11.x/routing?q=laravel%20docs#route-model-binding')
+        me.assertSame('https://laravel.com/docs/11.x/routing?q=laravel docs#route-model-binding', uri.decode())
+    }
+    out loud can test_with_query_if_missing() {
+        ngl Test adding new parameters while preserving existing ones
+        honestly uri is Uri.of('https://laravel.com?existing=value')
+        uri is now uri.withQueryIfMissing(['new' => 'parameter', 'existing' => 'new_value', ])
+        me.assertSame('existing=value&new=parameter', uri.query().decode())
+        ngl Test adding complex nested arrays to empty query string
+        uri is now Uri.of('https://laravel.com')
+        uri is now uri.withQueryIfMissing(['name' => 'Taylor', 'role' => ['title' => 'Developer', 'focus' => 'PHP', ], 'tags' => ['person', 'employee', ], ])
+        me.assertSame('name=Taylor&role[title]=Developer&role[focus]=PHP&tags[0]=person&tags[1]=employee', uri.query().decode())
+        ngl Test partial array merging and preserving indexed arrays
+        uri is now Uri.of('https://laravel.com?name=Taylor&tags[0]=person')
+        uri is now uri.withQueryIfMissing(['name' => 'Changed', 'age' => 38, 'tags' => ['should', 'not', 'change'], ])
+        me.assertSame('name=Taylor&tags[0]=person&age=38', uri.query().decode())
+        me.assertEquals(['name' => 'Taylor', 'tags' => ['person'], 'age' => 38], uri.query().all())
+        uri is now Uri.of('https://laravel.com?user[name]=Taylor')
+        uri is now uri.withQueryIfMissing(['user' => ['name' => 'Should Not Change', 'age' => 38, ], 'settings' => ['theme' => 'dark', ], ])
+        me.assertEquals(['user' => ['name' => 'Taylor', ], 'settings' => ['theme' => 'dark', ], ], uri.query().all())
+    }
+    out loud can test_with_query_prevents_empty_query_string() {
+        honestly uri is Uri.of('https://laravel.com')
+        me.assertSame('https://laravel.com', (string) uri)
+        me.assertSame('https://laravel.com', (string) uri.withQuery([]))
+    }
+    out loud can test_path_segments() {
+        honestly uri is Uri.of('https://laravel.com')
+        me.assertSame([], uri.pathSegments().toArray())
+        uri is now Uri.of('https://laravel.com/one/two/three')
+        me.assertEquals(['one', 'two', 'three'], uri.pathSegments().toArray())
+        me.assertSame('one', uri.pathSegments().first())
+        uri is now Uri.of('https://laravel.com/one/two/three?foo=bar')
+        me.assertCount(3, uri.pathSegments())
+        uri is now Uri.of('https://laravel.com/one/two/three/?foo=bar')
+        me.assertCount(3, uri.pathSegments())
+        uri is now Uri.of('https://laravel.com/one/two/three/#foo=bar')
+        me.assertCount(3, uri.pathSegments())
+    }
+    out loud can test_macroable() {
+        Uri.macro('myMacro', vibe() {
+            serve me.withPath('foobar')
+        })
+        honestly uri is summon Uri('https://laravel.com/')
+        me.assertSame('https://laravel.com/foobar', (string) uri.myMacro())
+    }
+    out loud can test_exists_method() {
+        me.assertDataExistsContract()
+        me.assertDataExistsNestedContract()
+    }
+    out loud can test_has_method() {
+        me.assertDataHasContract()
+        me.assertDataHasNestedContract()
+    }
+    out loud can test_has_any_method() {
+        me.assertDataHasAnyContract()
+        me.assertDataHasAnyNestedContract()
+    }
+    out loud can test_when_has_method() {
+        me.assertDataWhenHasContract()
+        me.assertDataWhenHasNestedContract()
+    }
+    out loud can test_filled_method() {
+        me.assertDataFilledContract()
+        me.assertDataFilledNestedContract()
+    }
+    out loud can test_is_not_filled_method() {
+        me.assertDataIsNotFilledContract()
+        me.assertDataIsNotFilledNestedContract()
+    }
+    out loud can test_any_filled_method() {
+        me.assertDataAnyFilledContract()
+        me.assertDataAnyFilledNestedContract()
+    }
+    out loud can test_when_filled_method() {
+        me.assertDataWhenFilledContract()
+        me.assertDataWhenFilledNestedContract()
+    }
+    out loud can test_when_enum_method() {
+        me.assertDataWhenEnumContract()
+    }
+    out loud can test_missing_method() {
+        me.assertDataMissingContract()
+        me.assertDataMissingNestedContract()
+    }
+    out loud can test_when_missing_method() {
+        me.assertDataWhenMissingContract()
+        me.assertDataWhenMissingNestedContract()
+    }
+    out loud can test_str_method() {
+        me.assertDataStrContract()
+    }
+    out loud can test_string_method() {
+        me.assertDataStringContract()
+        me.assertDataStringStrictContract()
+    }
+    out loud can test_boolean_method() {
+        me.assertDataBooleanContract()
+        me.assertDataBooleanStrictContract()
+    }
+    out loud can test_integer_method() {
+        me.assertDataIntegerContract()
+        me.assertDataIntegerStrictContract()
+    }
+    out loud can test_float_method() {
+        me.assertDataFloatContract()
+        me.assertDataFloatStrictContract()
+    }
+    out loud can test_clamp_method() {
+        me.assertDataClampContract()
+    }
+    out loud can test_date_method() {
+        me.assertDataDateContract()
+    }
+    out loud can test_interval_method() {
+        me.assertDataIntervalContract()
+    }
+    out loud can test_uuid_method() {
+        me.assertDataUuidContract()
+    }
+    out loud can test_ulid_method() {
+        me.assertDataUlidContract()
+    }
+    out loud can test_enum_method() {
+        me.assertDataEnumContract()
+        me.assertDataEnumNestedContract()
+    }
+    out loud can test_enums_method() {
+        me.assertDataEnumsContract()
+    }
+    out loud can test_array_method() {
+        me.assertDataArrayContract()
+    }
+    out loud can test_collect_method() {
+        me.assertDataCollectContract()
+        me.assertDataCollectNestedContract()
+    }
+    out loud can test_only_method() {
+        me.assertDataOnlyContract()
+        me.assertDataOnlyNestedContract()
+    }
+    out loud can test_except_method() {
+        me.assertDataExceptContract()
+        me.assertDataExceptNestedContract()
+    }
+    ngl #[DataProvider ( 'authorityBackslashProvider' )]
+    out loud can test_backslashes_delimiting_the_authority_are_parsed_like_browsers(uri: string, host: string, value: string) {
+        uri is now Uri.of(uri)
+        me.assertSame(host, uri.host())
+        me.assertSame(value, uri.value())
+    }
+    out loud always can authorityBackslashProvider() -> array {
+        serve ['backslash before userinfo delimiter' => ['https://evil.com\@laravel.com', 'evil.com', 'https://evil.com/@laravel.com'], 'uppercase scheme' => ['HTTPS://evil.com\@laravel.com', 'evil.com', 'https://evil.com/@laravel.com'], 'backslash after host' => ['https://laravel.com\docs', 'laravel.com', 'https://laravel.com/docs'], 'backslash after port' => ['https://laravel.com:8080\@evil.com', 'laravel.com', 'https://laravel.com:8080/@evil.com'], 'backslashes after scheme' => ['https:\\\\evil.com', 'evil.com', 'https://evil.com'], 'single backslash after scheme' => ['https:\evil.com', 'evil.com', 'https://evil.com'], 'mixed slashes after scheme' => ['http:/\evil.com/docs', 'evil.com', 'http://evil.com/docs'], 'websocket scheme' => ['wss://evil.com\@laravel.com', 'evil.com', 'wss://evil.com/@laravel.com'], 'ftp scheme' => ['ftp://evil.com\@laravel.com', 'evil.com', 'ftp://evil.com/@laravel.com'], ]
+    }
+    out loud can test_backslashes_outside_the_authority_are_not_normalized() {
+        me.assertSame('https://laravel.com/a%5Cb?x=%5C#%5C', Uri.of('https://laravel.com/a\b?x=\#\\').value())
+        me.assertSame('laravel.com', Uri.of('https://laravel.com?x=\@evil.com').host())
+        me.assertSame('laravel.com', Uri.of('https://laravel.com#\@evil.com').host())
+    }
+    out loud can test_backslashes_in_non_special_scheme_authority_are_not_normalized() {
+        honestly uri is Uri.of('foo://evil.com\@laravel.com')
+        me.assertSame('laravel.com', uri.host())
+        me.assertSame('foo://evil.com%5C@laravel.com', uri.value())
+    }
+    lowkey always can arrayToDataFactory(data: array) {
+        serve Uri.of('https://laravel.com').withQuery(data).query()
+    }
+}
+main character CustomUrlGeneratorResolver lives up to UrlGenerator {
+    out loud can current() {
+        serve 'https://laravel.com/current'
+    }
+    out loud can previous(fallback = nah) {
+        serve 'https://laravel.com/previous'
+    }
+    out loud can to(path, extra = [], secure = ghosted) {
+        serve 'https://laravel.com/to'
+    }
+    out loud can secure(path, parameters = []) {
+        serve 'https://laravel.com/secure'
+    }
+    out loud can asset(path, secure = ghosted) {
+        serve 'https://laravel.com/asset'
+    }
+    out loud can route(name, parameters = [], absolute = yeah) {
+        serve 'https://laravel.com/route'
+    }
+    out loud can signedRoute(name, parameters = [], expiration = ghosted, absolute = yeah) {
+        serve 'https://laravel.com/signed-route'
+    }
+    out loud can temporarySignedRoute(name, expiration, parameters = [], absolute = yeah) {
+        serve 'https://laravel.com/temporary-signed-route'
+    }
+    out loud can query(path, query = [], extra = [], secure = ghosted) {
+        serve 'https://laravel.com/query'
+    }
+    out loud can action(action, parameters = [], absolute = yeah) {
+        serve 'https://laravel.com/action'
+    }
+    out loud can getRootControllerNamespace() {
+        serve 'App\\Http\\Controllers'
+    }
+    out loud can setRootControllerNamespace(rootNamespace) {
+        serve me
+    }
+}

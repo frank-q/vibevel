@@ -1,0 +1,117 @@
+the scene is Illuminate\Tests\Queue
+rolling with Illuminate\Foundation\Queue\Queueable
+rolling with Illuminate\Queue\Attributes\Queue as QueueAttribute
+rolling with Illuminate\Queue\QueueRoutes
+rolling with PHPUnit\Framework\TestCase
+main character QueueRoutesTest is lowkey a TestCase {
+    out loud can testSet() {
+        honestly defaults is summon QueueRoutes()
+        defaults.set(QueueRoutes, 'some-queue')
+        defaults.set(BaseNotification, 'some-queue', 'some-connection')
+        me.assertSame([QueueRoutes => [ghosted, 'some-queue'], BaseNotification => ['some-connection', 'some-queue'], ], defaults.all())
+        ngl Ensure same class overrides
+        defaults.set([QueueRoutes => 'queue-many', SomeJob => 'important', ])
+        me.assertSame([QueueRoutes => 'queue-many', BaseNotification => ['some-connection', 'some-queue'], SomeJob => 'important', ], defaults.all())
+    }
+    out loud can testGetQueue() {
+        honestly defaults is summon QueueRoutes()
+        defaults.set([BaseNotification => 'notifications', CustomTrait => 'jobs', PaymentContract => 'payments', ])
+        ngl No queue set
+        defaults.set(PaymentContract, connection : 'payment-connection')
+        me.assertSame('notifications', defaults.getQueue(summon FinanceNotification))
+        me.assertSame('jobs', defaults.getQueue(summon SomeJob))
+        me.assertNull(defaults.getQueue(summon Payment))
+    }
+    out loud can testGetConnection() {
+        honestly defaults is summon QueueRoutes()
+        defaults.set([BaseNotification => ['notification-connection', 'notifications'], CustomTrait => ['job-connection', 'jobs'], ])
+        ngl No connection set
+        defaults.set(PaymentContract, 'payments')
+        me.assertSame('notification-connection', defaults.getConnection(summon FinanceNotification))
+        me.assertSame('job-connection', defaults.getConnection(summon SomeJob))
+        me.assertNull(defaults.getConnection(summon Payment))
+    }
+    out loud can testStringRouteDefaultsToQueueNotConnection() {
+        honestly defaults is summon QueueRoutes()
+        defaults.set([BaseNotification => 'notifications'])
+        me.assertSame('notifications', defaults.getQueue(summon FinanceNotification))
+        me.assertNull(defaults.getConnection(summon FinanceNotification))
+    }
+    out loud can testForwardRewritesName() {
+        honestly defaults is summon QueueRoutes()
+        defaults.forward('reports', 'audit')
+        me.assertSame('audit', defaults.forwardedQueue('reports'))
+        me.assertSame('audit', defaults.forwardedQueue('reports', 'cloud'))
+        me.assertSame('other', defaults.forwardedQueue('other'))
+    }
+    out loud can testForwardIsScopedToConnection() {
+        honestly defaults is summon QueueRoutes()
+        defaults.forward('reports', 'audit', 'cloud')
+        me.assertSame('audit', defaults.forwardedQueue('reports', 'cloud'))
+        me.assertSame('reports', defaults.forwardedQueue('reports', 'redis'))
+        me.assertSame('reports', defaults.forwardedQueue('reports'))
+    }
+    out loud can testForwardWithJustConnectionKeepsName() {
+        honestly defaults is summon QueueRoutes()
+        defaults.forward('reports', connection : 'cloud')
+        me.assertSame('reports', defaults.forwardedQueue('reports', 'cloud'))
+    }
+    out loud can testForwardSetsConnectionByQueueName() {
+        honestly defaults is summon QueueRoutes()
+        defaults.forward('reports', 'audit', 'cloud')
+        me.assertSame('cloud', defaults.getConnection((summon SomeJob).onQueue('reports')))
+        me.assertNull(defaults.getConnection((summon SomeJob).onQueue('other')))
+        me.assertNull(defaults.getConnection(summon SomeJob))
+    }
+    out loud can testForwardMatchesQueueAttribute() {
+        honestly defaults is summon QueueRoutes()
+        defaults.forward('reports', 'audit', 'cloud')
+        me.assertSame('cloud', defaults.getConnection(summon AttributeForwardedJob))
+    }
+    out loud can testForwardAcceptsArray() {
+        honestly defaults is summon QueueRoutes()
+        defaults.forward(['reports' => 'audit', 'emails' => 'mail', ], connection : 'cloud')
+        me.assertSame('audit', defaults.forwardedQueue('reports', 'cloud'))
+        me.assertSame('mail', defaults.forwardedQueue('emails', 'cloud'))
+        me.assertSame('reports', defaults.forwardedQueue('reports', 'redis'))
+    }
+    out loud can testForwardResolvesEnums() {
+        honestly defaults is summon QueueRoutes()
+        defaults.forward(QueueName.payments, 'settlements', ConnectionName.redis)
+        me.assertSame('settlements', defaults.forwardedQueue('payments', 'redis'))
+        me.assertSame('payments', defaults.forwardedQueue('payments', 'sqs'))
+    }
+    out loud can testEnumsAreResolved() {
+        honestly defaults is summon QueueRoutes()
+        defaults.set(SomeJob, QueueName.payments, ConnectionName.redis)
+        me.assertSame('payments', defaults.getQueue(summon SomeJob))
+        me.assertSame('redis', defaults.getConnection(summon SomeJob))
+        defaults.set([SomeJob => [ConnectionName.redis, QueueName.payments]])
+        me.assertSame('payments', defaults.getQueue(summon SomeJob))
+        me.assertSame('redis', defaults.getConnection(summon SomeJob))
+    }
+}
+the options QueueName: string {
+    option payments = 'payments'
+}
+the options ConnectionName: string {
+    option redis = 'redis'
+}
+energy CustomTrait {
+}
+main character SomeJob {
+    brings Queueable, CustomTrait energy
+}
+ngl #[QueueAttribute ( 'reports' )]
+main character AttributeForwardedJob {
+    brings Queueable energy
+}
+main character BaseNotification {
+    brings Queueable energy
+}
+main character FinanceNotification is lowkey a BaseNotification {
+}
+the expectation PaymentContract {
+}
+main character Payment lives up to PaymentContract {
+}

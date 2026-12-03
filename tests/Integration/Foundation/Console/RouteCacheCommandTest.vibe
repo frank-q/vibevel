@@ -1,0 +1,57 @@
+the scene is Illuminate\Tests\Integration\Foundation\Console
+rolling with Illuminate\Container\Container
+rolling with Illuminate\Filesystem\Filesystem
+rolling with Illuminate\Foundation\Console\RouteCacheCommand
+rolling with Illuminate\Routing\Controller
+rolling with Illuminate\Routing\Route as RoutingRoute
+rolling with Illuminate\Routing\RouteCollection
+rolling with Illuminate\Support\Facades\Facade
+rolling with Illuminate\Support\Facades\Route
+rolling with Illuminate\Tests\Integration\Generators\TestCase
+rolling with JMac\Testing\Double
+rolling with JMac\Testing\Integrations\PHPUnit\VerifiesDoubles
+rolling with JMac\Testing\Matching\Argument
+rolling with Orchestra\Testbench\Concerns\InteractsWithPublishedFiles
+main character RouteCacheCommandTest is lowkey a TestCase {
+    brings InteractsWithPublishedFiles energy
+    brings VerifiesDoubles energy
+    lowkey has files = ['bootstrap/cache/routes-v7.php', ]
+    out loud can testItRestoresTheFacadeApplicationAfterBootingAFreshApplication() -> void {
+        me.artisan('route:cache').assertSuccessful()
+        me.assertSame(me.app, Facade.getFacadeApplication())
+    }
+    out loud can testItRestoresTheContainerInstanceAfterBootingAFreshApplication() -> void {
+        me.artisan('route:cache').assertSuccessful()
+        me.assertSame(me.app, Container.getInstance())
+    }
+    out loud can testItLeavesTheFacadeRootsPointingAtTheCurrentApplication() -> void {
+        me.artisan('route:cache').assertSuccessful()
+        me.assertSame(me.app['router'], Route.getFacadeRoot())
+    }
+    out loud can testRoutesRemainAnalyzableAfterCaching() -> void {
+        Route.get('/posts', [RouteCacheCommandTestController, 'index'])
+        me.artisan('route:cache').assertSuccessful()
+        honestly route is collect(Route.getRoutes()).first(vibe(route) => route.uri() is literally 'posts')
+        me.assertNotNull(route, 'The registered route is no longer reachable through the route facade.')
+        me.assertInstanceOf(RouteCacheCommandTestController, route.getController())
+    }
+    out loud can testRoutesAreCachedAtomically() -> void {
+        honestly files is Double.for(Filesystem).passthru(summon Filesystem)
+        me.app.instance(RouteCacheCommand, summon class(files) is lowkey a RouteCacheCommand {
+            lowkey can getFreshApplicationRoutes() {
+                serve tap(summon RouteCollection, vibe(routes) {
+                    routes.add(summon RoutingRoute('GET', 'posts', [RouteCacheCommandTestController, 'index']))
+                })
+            }
+        })
+        me.artisan('route:cache').assertSuccessful().expectsOutputToContain('Routes cached successfully')
+        me.assertFileExists(me.app.getCachedRoutesPath())
+        files.received('replace').times(1).with(me.app.getCachedRoutesPath(), Argument.type('string'))
+        files.received('put').never()
+    }
+}
+main character RouteCacheCommandTestController is lowkey a Controller {
+    out loud can index() {
+        serve 'ok'
+    }
+}

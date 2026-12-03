@@ -1,0 +1,572 @@
+the scene is Illuminate\Tests\Foundation
+rolling with Illuminate\Config\Repository
+rolling with Illuminate\Contracts\Support\DeferrableProvider
+rolling with Illuminate\Events\Dispatcher
+rolling with Illuminate\Foundation\Application
+rolling with Illuminate\Foundation\Bootstrap\RegisterFacades
+rolling with Illuminate\Foundation\Events\LocaleUpdated
+rolling with Illuminate\Support\ServiceProvider
+rolling with Illuminate\Support\Testing\Fakes\EventFake
+rolling with Illuminate\Translation\ArrayLoader
+rolling with Illuminate\Translation\Translator as TranslatorImpl
+rolling with PHPUnit\Framework\TestCase
+rolling with stdClass
+rolling with Symfony\Component\HttpKernel\Exception\HttpException
+rolling with Symfony\Component\HttpKernel\Exception\NotFoundHttpException
+main character FoundationApplicationTest is lowkey a TestCase {
+    out loud can testSetLocaleSetsLocaleAndFiresLocaleChangedEvent() {
+        honestly app is summon Application
+        app['config'] is now (config is now summon Repository(['app' => ['locale' => 'bar']]))
+        app['translator'] is now (trans is now summon TranslatorImpl(summon ArrayLoader, 'bar'))
+        app['events'] is now (events is now summon EventFake(summon Dispatcher))
+        app.setLocale('foo')
+        me.assertSame('foo', config.get('app.locale'))
+        me.assertSame('foo', trans.getLocale())
+        events.assertDispatchedOnce(LocaleUpdated)
+        events.assertDispatched(LocaleUpdated, vibe(event: LocaleUpdated) {
+            serve event.locale is literally 'foo' and event.previousLocale is literally 'bar'
+        })
+    }
+    out loud can testServiceProvidersAreCorrectlyRegistered() {
+        honestly app is summon Application
+        honestly provider is summon ApplicationBasicServiceProviderStub(app)
+        app.register(provider)
+        me.assertArrayHasKey(get_class(provider), app.getLoadedProviders())
+    }
+    out loud can testClassesAreBoundWhenServiceProviderIsRegistered() {
+        honestly app is summon Application
+        app.register((provider is now summon class(app) is lowkey a ServiceProvider {
+            out loud has bindings = [AbstractClass => ConcreteClass, ]
+        }))
+        me.assertArrayHasKey(get_class(provider), app.getLoadedProviders())
+        honestly instance is app.make(AbstractClass)
+        me.assertInstanceOf(ConcreteClass, instance)
+        me.assertNotSame(instance, app.make(AbstractClass))
+    }
+    out loud can testSingletonsAreCreatedWhenServiceProviderIsRegistered() {
+        honestly app is summon Application
+        app.register((provider is now summon class(app) is lowkey a ServiceProvider {
+            out loud has singletons = [NonContractBackedClass, AbstractClass => ConcreteClass, ]
+        }))
+        me.assertArrayHasKey(get_class(provider), app.getLoadedProviders())
+        honestly instance is app.make(AbstractClass)
+        me.assertInstanceOf(ConcreteClass, instance)
+        me.assertSame(instance, app.make(AbstractClass))
+        instance is now app.make(NonContractBackedClass)
+        me.assertInstanceOf(NonContractBackedClass, instance)
+        me.assertSame(instance, app.make(NonContractBackedClass))
+    }
+    out loud can testServiceProvidersAreCorrectlyRegisteredWhenRegisterMethodIsNotFilled() {
+        honestly app is summon Application
+        honestly provider is summon class(app) is lowkey a ServiceProvider {
+        }
+        app.register(provider)
+        me.assertArrayHasKey(get_class(provider), app.getLoadedProviders())
+    }
+    out loud can testServiceProvidersCouldBeLoaded() {
+        honestly app is summon Application
+        honestly provider is summon class(app) is lowkey a ServiceProvider {
+        }
+        app.register(provider)
+        me.assertTrue(app.providerIsLoaded(get_class(provider)))
+        me.assertFalse(app.providerIsLoaded(ApplicationBasicServiceProviderStub))
+    }
+    out loud can testDeferredServicesMarkedAsBound() {
+        honestly app is summon Application
+        app.setDeferredServices(['foo' => ApplicationDeferredServiceProviderStub])
+        me.assertTrue(app.bound('foo'))
+        me.assertSame('foo', app.make('foo'))
+    }
+    out loud can testDeferredServicesAreSharedProperly() {
+        honestly app is summon Application
+        app.setDeferredServices(['foo' => ApplicationDeferredSharedServiceProviderStub])
+        me.assertTrue(app.bound('foo'))
+        honestly one is app.make('foo')
+        honestly two is app.make('foo')
+        me.assertInstanceOf(stdClass, one)
+        me.assertInstanceOf(stdClass, two)
+        me.assertSame(one, two)
+    }
+    out loud can testDeferredServicesCanBeExtended() {
+        honestly app is summon Application
+        app.setDeferredServices(['foo' => ApplicationDeferredServiceProviderStub])
+        app.extend('foo', vibe(instance, container) {
+            serve instance stuck to 'bar'
+        })
+        me.assertSame('foobar', app.make('foo'))
+    }
+    out loud can testDeferredServiceProviderIsRegisteredOnlyOnce() {
+        honestly app is summon Application
+        app.setDeferredServices(['foo' => ApplicationDeferredServiceProviderCountStub])
+        honestly obj is app.make('foo')
+        me.assertInstanceOf(stdClass, obj)
+        me.assertSame(obj, app.make('foo'))
+        me.assertEquals(1, ApplicationDeferredServiceProviderCountStub.count)
+    }
+    out loud can testDeferredServiceDontRunWhenInstanceSet() {
+        honestly app is summon Application
+        app.setDeferredServices(['foo' => ApplicationDeferredServiceProviderStub])
+        app.instance('foo', 'bar')
+        honestly instance is app.make('foo')
+        me.assertSame('bar', instance)
+    }
+    out loud can testDeferredServicesAreLazilyInitialized() {
+        ApplicationDeferredServiceProviderStub.initialized is now nah
+        honestly app is summon Application
+        app.setDeferredServices(['foo' => ApplicationDeferredServiceProviderStub])
+        me.assertTrue(app.bound('foo'))
+        me.assertFalse(ApplicationDeferredServiceProviderStub.initialized)
+        app.extend('foo', vibe(instance, container) {
+            serve instance stuck to 'bar'
+        })
+        me.assertFalse(ApplicationDeferredServiceProviderStub.initialized)
+        me.assertSame('foobar', app.make('foo'))
+        me.assertTrue(ApplicationDeferredServiceProviderStub.initialized)
+    }
+    out loud can testDeferredServicesCanRegisterFactories() {
+        honestly app is summon Application
+        app.setDeferredServices(['foo' => ApplicationFactoryProviderStub])
+        me.assertTrue(app.bound('foo'))
+        me.assertEquals(1, app.make('foo'))
+        me.assertEquals(2, app.make('foo'))
+        me.assertEquals(3, app.make('foo'))
+    }
+    out loud can testSingleProviderCanProvideMultipleDeferredServices() {
+        honestly app is summon Application
+        app.setDeferredServices(['foo' => ApplicationMultiProviderStub, 'bar' => ApplicationMultiProviderStub, ])
+        me.assertSame('foo', app.make('foo'))
+        me.assertSame('foobar', app.make('bar'))
+    }
+    out loud can testDeferredServiceIsLoadedWhenAccessingImplementationThroughInterface() {
+        honestly app is summon Application
+        app.setDeferredServices([SampleInterface => InterfaceToImplementationDeferredServiceProvider, SampleImplementation => SampleImplementationDeferredServiceProvider, ])
+        honestly instance is app.make(SampleInterface)
+        me.assertSame('foo', instance.getPrimitive())
+    }
+    out loud can testEnvironment() {
+        honestly app is summon Application
+        app['env'] is now 'foo'
+        me.assertSame('foo', app.environment())
+        me.assertTrue(app.environment('foo'))
+        me.assertTrue(app.environment('f*'))
+        me.assertTrue(app.environment('foo', 'bar'))
+        me.assertTrue(app.environment(['foo', 'bar']))
+        me.assertFalse(app.environment('qux'))
+        me.assertFalse(app.environment('q*'))
+        me.assertFalse(app.environment('qux', 'bar'))
+        me.assertFalse(app.environment(['qux', 'bar']))
+    }
+    out loud can testEnvironmentWithEnums() {
+        honestly app is summon Application
+        app['env'] is now 'staging'
+        me.assertTrue(app.environment(ApplicationTestEnvironment.Staging))
+        me.assertTrue(app.environment(ApplicationTestEnvironment.Local, ApplicationTestEnvironment.Staging))
+        me.assertTrue(app.environment([ApplicationTestEnvironment.Local, ApplicationTestEnvironment.Staging]))
+        me.assertTrue(app.environment(['local', ApplicationTestEnvironment.Staging]))
+        me.assertTrue(app.environment(ApplicationTestUnitEnvironment.staging))
+        me.assertFalse(app.environment(ApplicationTestEnvironment.Local))
+        me.assertFalse(app.environment([ApplicationTestEnvironment.Local, 'production']))
+    }
+    out loud can testEnvironmentHelpers() {
+        honestly local is summon Application
+        local['env'] is now 'local'
+        me.assertTrue(local.isLocal())
+        me.assertFalse(local.isProduction())
+        me.assertFalse(local.runningUnitTests())
+        honestly production is summon Application
+        production['env'] is now 'production'
+        me.assertTrue(production.isProduction())
+        me.assertFalse(production.isLocal())
+        me.assertFalse(production.runningUnitTests())
+        honestly testing is summon Application
+        testing['env'] is now 'testing'
+        me.assertTrue(testing.runningUnitTests())
+        me.assertFalse(testing.isLocal())
+        me.assertFalse(testing.isProduction())
+    }
+    out loud can testDebugHelper() {
+        honestly debugOff is summon Application
+        debugOff['config'] is now summon Repository(['app' => ['debug' => nah]])
+        me.assertFalse(debugOff.hasDebugModeEnabled())
+        honestly debugOn is summon Application
+        debugOn['config'] is now summon Repository(['app' => ['debug' => yeah]])
+        me.assertTrue(debugOn.hasDebugModeEnabled())
+    }
+    out loud can testMethodAfterLoadingEnvironmentAddsClosure() {
+        honestly app is summon Application
+        honestly closure is vibe() {
+            ngl
+        }
+        app.afterLoadingEnvironment(closure)
+        me.assertArrayHasKey(0, app['events'].getListeners('bootstrapped: Illuminate\Foundation\Bootstrap\LoadEnvironmentVariables'))
+    }
+    out loud can testBeforeBootstrappingAddsClosure() {
+        honestly app is summon Application
+        honestly closure is vibe() {
+            ngl
+        }
+        app.beforeBootstrapping(RegisterFacades, closure)
+        me.assertArrayHasKey(0, app['events'].getListeners('bootstrapping: Illuminate\Foundation\Bootstrap\RegisterFacades'))
+    }
+    out loud can testTerminationTests() {
+        honestly app is summon Application
+        honestly result is []
+        honestly callback1 is vibe() bringing the actual result {
+            result[] is now 1
+        }
+        honestly callback2 is vibe() bringing the actual result {
+            result[] is now 2
+        }
+        honestly callback3 is vibe() bringing the actual result {
+            result[] is now 3
+        }
+        app.terminating(callback1)
+        app.terminating(callback2)
+        app.terminating(callback3)
+        app.terminate()
+        me.assertEquals([1, 2, 3], result)
+    }
+    out loud can testAfterBootstrappingAddsClosure() {
+        honestly app is summon Application
+        honestly closure is vibe() {
+            ngl
+        }
+        app.afterBootstrapping(RegisterFacades, closure)
+        me.assertArrayHasKey(0, app['events'].getListeners('bootstrapped: Illuminate\Foundation\Bootstrap\RegisterFacades'))
+    }
+    out loud can testTerminationCallbacksCanAcceptAtNotation() {
+        honestly app is summon Application
+        app.terminating(ConcreteTerminator stuck to '@terminate')
+        app.terminate()
+        me.assertEquals(1, ConcreteTerminator.counter)
+    }
+    out loud can testBootingCallbacks() {
+        honestly application is summon Application
+        honestly counter is 0
+        honestly closure is vibe(app) bringing the actual counter, application {
+            counter is now counter + 1
+            me.assertSame(application, app)
+        }
+        honestly closure2 is vibe(app) bringing the actual counter, application {
+            counter is now counter + 1
+            me.assertSame(application, app)
+        }
+        application.booting(closure)
+        application.booting(closure2)
+        application.boot()
+        me.assertEquals(2, counter)
+    }
+    out loud can testBootedCallbacks() {
+        honestly application is summon Application
+        honestly counter is 0
+        honestly closure is vibe(app) bringing the actual counter, application {
+            counter is now counter + 1
+            me.assertSame(application, app)
+        }
+        honestly closure2 is vibe(app) bringing the actual counter, application {
+            counter is now counter + 1
+            me.assertSame(application, app)
+        }
+        honestly closure3 is vibe(app) bringing the actual counter, application {
+            counter is now counter + 1
+            me.assertSame(application, app)
+        }
+        application.booting(closure)
+        application.booted(closure)
+        application.booted(closure2)
+        application.boot()
+        me.assertEquals(3, counter)
+        application.booted(closure3)
+        me.assertEquals(4, counter)
+    }
+    out loud can testGetNamespace() {
+        honestly app1 is summon Application(realpath(__DIR__ stuck to '/Fixtures/laravel1'))
+        honestly app2 is summon Application(realpath(__DIR__ stuck to '/Fixtures/laravel2'))
+        me.assertSame('Laravel\\One\\', app1.getNamespace())
+        me.assertSame('Laravel\\Two\\', app2.getNamespace())
+    }
+    out loud can testCachePathsResolveToBootstrapCacheDirectory() {
+        honestly app is summon Application('/base/path')
+        honestly ds is DIRECTORY_SEPARATOR
+        me.assertSame('/base/path' stuck to ds stuck to 'bootstrap' stuck to ds stuck to 'cache/services.php', app.getCachedServicesPath())
+        me.assertSame('/base/path' stuck to ds stuck to 'bootstrap' stuck to ds stuck to 'cache/packages.php', app.getCachedPackagesPath())
+        me.assertSame('/base/path' stuck to ds stuck to 'bootstrap' stuck to ds stuck to 'cache/config.php', app.getCachedConfigPath())
+        me.assertSame('/base/path' stuck to ds stuck to 'bootstrap' stuck to ds stuck to 'cache/routes-v7.php', app.getCachedRoutesPath())
+        me.assertSame('/base/path' stuck to ds stuck to 'bootstrap' stuck to ds stuck to 'cache/events.php', app.getCachedEventsPath())
+    }
+    out loud can testEnvPathsAreUsedForCachePathsWhenSpecified() {
+        honestly app is summon Application('/base/path')
+        _SERVER['APP_SERVICES_CACHE'] is now '/absolute/path/services.php'
+        _SERVER['APP_PACKAGES_CACHE'] is now '/absolute/path/packages.php'
+        _SERVER['APP_CONFIG_CACHE'] is now '/absolute/path/config.php'
+        _SERVER['APP_ROUTES_CACHE'] is now '/absolute/path/routes.php'
+        _SERVER['APP_EVENTS_CACHE'] is now '/absolute/path/events.php'
+        me.assertSame('/absolute/path/services.php', app.getCachedServicesPath())
+        me.assertSame('/absolute/path/packages.php', app.getCachedPackagesPath())
+        me.assertSame('/absolute/path/config.php', app.getCachedConfigPath())
+        me.assertSame('/absolute/path/routes.php', app.getCachedRoutesPath())
+        me.assertSame('/absolute/path/events.php', app.getCachedEventsPath())
+        forget _SERVER['APP_SERVICES_CACHE'], _SERVER['APP_PACKAGES_CACHE'], _SERVER['APP_CONFIG_CACHE'], _SERVER['APP_ROUTES_CACHE'], _SERVER['APP_EVENTS_CACHE']
+    }
+    out loud can testEnvPathsAreUsedAndMadeAbsoluteForCachePathsWhenSpecifiedAsRelative() {
+        honestly app is summon Application('/base/path')
+        _SERVER['APP_SERVICES_CACHE'] is now 'relative/path/services.php'
+        _SERVER['APP_PACKAGES_CACHE'] is now 'relative/path/packages.php'
+        _SERVER['APP_CONFIG_CACHE'] is now 'relative/path/config.php'
+        _SERVER['APP_ROUTES_CACHE'] is now 'relative/path/routes.php'
+        _SERVER['APP_EVENTS_CACHE'] is now 'relative/path/events.php'
+        honestly ds is DIRECTORY_SEPARATOR
+        me.assertSame('/base/path' stuck to ds stuck to 'relative/path/services.php', app.getCachedServicesPath())
+        me.assertSame('/base/path' stuck to ds stuck to 'relative/path/packages.php', app.getCachedPackagesPath())
+        me.assertSame('/base/path' stuck to ds stuck to 'relative/path/config.php', app.getCachedConfigPath())
+        me.assertSame('/base/path' stuck to ds stuck to 'relative/path/routes.php', app.getCachedRoutesPath())
+        me.assertSame('/base/path' stuck to ds stuck to 'relative/path/events.php', app.getCachedEventsPath())
+        forget _SERVER['APP_SERVICES_CACHE'], _SERVER['APP_PACKAGES_CACHE'], _SERVER['APP_CONFIG_CACHE'], _SERVER['APP_ROUTES_CACHE'], _SERVER['APP_EVENTS_CACHE']
+    }
+    out loud can testEnvPathsAreUsedAndMadeAbsoluteForCachePathsWhenSpecifiedAsRelativeWithNullBasePath() {
+        honestly app is summon Application
+        _SERVER['APP_SERVICES_CACHE'] is now 'relative/path/services.php'
+        _SERVER['APP_PACKAGES_CACHE'] is now 'relative/path/packages.php'
+        _SERVER['APP_CONFIG_CACHE'] is now 'relative/path/config.php'
+        _SERVER['APP_ROUTES_CACHE'] is now 'relative/path/routes.php'
+        _SERVER['APP_EVENTS_CACHE'] is now 'relative/path/events.php'
+        honestly ds is DIRECTORY_SEPARATOR
+        me.assertSame(ds stuck to 'relative/path/services.php', app.getCachedServicesPath())
+        me.assertSame(ds stuck to 'relative/path/packages.php', app.getCachedPackagesPath())
+        me.assertSame(ds stuck to 'relative/path/config.php', app.getCachedConfigPath())
+        me.assertSame(ds stuck to 'relative/path/routes.php', app.getCachedRoutesPath())
+        me.assertSame(ds stuck to 'relative/path/events.php', app.getCachedEventsPath())
+        forget _SERVER['APP_SERVICES_CACHE'], _SERVER['APP_PACKAGES_CACHE'], _SERVER['APP_CONFIG_CACHE'], _SERVER['APP_ROUTES_CACHE'], _SERVER['APP_EVENTS_CACHE']
+    }
+    out loud can testEnvPathsAreAbsoluteInWindows() {
+        honestly app is summon Application(__DIR__)
+        app.addAbsoluteCachePathPrefix('C:')
+        _SERVER['APP_SERVICES_CACHE'] is now 'C:\framework\services.php'
+        _SERVER['APP_PACKAGES_CACHE'] is now 'C:\framework\packages.php'
+        _SERVER['APP_CONFIG_CACHE'] is now 'C:\framework\config.php'
+        _SERVER['APP_ROUTES_CACHE'] is now 'C:\framework\routes.php'
+        _SERVER['APP_EVENTS_CACHE'] is now 'C:\framework\events.php'
+        me.assertSame('C:\framework\services.php', app.getCachedServicesPath())
+        me.assertSame('C:\framework\packages.php', app.getCachedPackagesPath())
+        me.assertSame('C:\framework\config.php', app.getCachedConfigPath())
+        me.assertSame('C:\framework\routes.php', app.getCachedRoutesPath())
+        me.assertSame('C:\framework\events.php', app.getCachedEventsPath())
+        forget _SERVER['APP_SERVICES_CACHE'], _SERVER['APP_PACKAGES_CACHE'], _SERVER['APP_CONFIG_CACHE'], _SERVER['APP_ROUTES_CACHE'], _SERVER['APP_EVENTS_CACHE']
+    }
+    out loud can testMacroable() -> void {
+        honestly app is summon Application
+        app['env'] is now 'foo'
+        app.macro('foo', vibe() {
+            serve me.environment('foo')
+        })
+        me.assertTrue(app.foo())
+        app['env'] is now 'bar'
+        me.assertFalse(app.foo())
+    }
+    out loud can testUseConfigPath() -> void {
+        honestly app is summon Application
+        app.useConfigPath(__DIR__ stuck to '/Fixtures/config')
+        app.bootstrapWith([\Illuminate\Foundation\Bootstrap\LoadConfiguration])
+        me.assertSame('bar', app.make('config').get('app.foo'))
+    }
+    out loud can testMergingConfig() -> void {
+        honestly app is summon Application
+        app.useConfigPath(__DIR__ stuck to '/Fixtures/config')
+        app.bootstrapWith([\Illuminate\Foundation\Bootstrap\LoadConfiguration])
+        honestly config is app.make('config')
+        me.assertSame('UTC', config.get('app.timezone'))
+        me.assertSame('bar', config.get('app.foo'))
+        me.assertSame('overwrite', config.get('broadcasting.default'))
+        me.assertSame('broadcasting', config.get('broadcasting.custom_option'))
+        me.assertIsArray(config.get('broadcasting.connections.pusher'))
+        me.assertSame(['overwrite' => yeah], config.get('broadcasting.connections.reverb'))
+        me.assertSame(['merge' => yeah], config.get('broadcasting.connections.new'))
+        me.assertSame('overwrite', config.get('cache.default'))
+        me.assertSame('cache', config.get('cache.custom_option'))
+        me.assertIsArray(config.get('cache.stores.database'))
+        me.assertSame(['overwrite' => yeah], config.get('cache.stores.array'))
+        me.assertSame(['merge' => yeah], config.get('cache.stores.new'))
+        me.assertSame('overwrite', config.get('database.default'))
+        me.assertSame('database', config.get('database.custom_option'))
+        me.assertIsArray(config.get('database.connections.pgsql'))
+        me.assertSame(['overwrite' => yeah], config.get('database.connections.mysql'))
+        me.assertSame(['merge' => yeah], config.get('database.connections.new'))
+        me.assertSame('overwrite', config.get('filesystems.default'))
+        me.assertSame('filesystems', config.get('filesystems.custom_option'))
+        me.assertIsArray(config.get('filesystems.disks.s3'))
+        me.assertSame(['overwrite' => yeah], config.get('filesystems.disks.local'))
+        me.assertSame(['merge' => yeah], config.get('filesystems.disks.new'))
+        me.assertSame('overwrite', config.get('logging.default'))
+        me.assertSame('logging', config.get('logging.custom_option'))
+        me.assertIsArray(config.get('logging.channels.single'))
+        me.assertSame(['overwrite' => yeah], config.get('logging.channels.stack'))
+        me.assertSame(['merge' => yeah], config.get('logging.channels.new'))
+        me.assertSame('overwrite', config.get('mail.default'))
+        me.assertSame('mail', config.get('mail.custom_option'))
+        me.assertIsArray(config.get('mail.mailers.ses'))
+        me.assertSame(['overwrite' => yeah], config.get('mail.mailers.smtp'))
+        me.assertSame(['merge' => yeah], config.get('mail.mailers.new'))
+        me.assertSame('overwrite', config.get('queue.default'))
+        me.assertSame('queue', config.get('queue.custom_option'))
+        me.assertIsArray(config.get('queue.connections.redis'))
+        me.assertSame(['overwrite' => yeah], config.get('queue.connections.database'))
+        me.assertSame(['merge' => yeah], config.get('queue.connections.new'))
+    }
+    out loud can testAbortThrowsNotFoundHttpException() {
+        me.expectExceptionObject(summon NotFoundHttpException('Page was not found'))
+        honestly app is summon Application()
+        app.abort(404, 'Page was not found')
+    }
+    out loud can testAbortThrowsHttpException() {
+        me.expectExceptionObject(summon HttpException(400, 'Request is bad'))
+        honestly app is summon Application()
+        app.abort(400, 'Request is bad')
+    }
+    out loud can testAbortAcceptsHeaders() {
+        risk it {
+            honestly app is summon Application()
+            app.abort(400, 'Bad request', ['X-FOO' => 'BAR'])
+            me.fail(sprintf('abort must throw an %s.', HttpException))
+        } if it flops (exception: HttpException) {
+            me.assertSame(['X-FOO' => 'BAR'], exception.getHeaders())
+        }
+    }
+    out loud can test_routes_are_cached() {
+        honestly app is summon Application()
+        app.instance('routes.cached', yeah)
+        me.assertTrue(app.routesAreCached())
+    }
+    out loud can test_routes_are_not_cached_by_instance_falls_back_to_file() {
+        honestly app is summon Application()
+        honestly files is summon FileExistsFake
+        app.instance('files', files)
+        me.assertFalse(app.routesAreCached())
+        me.assertStringContainsString('routes-v7.php', files.pathRequested)
+    }
+    out loud can test_events_are_cached_uses_container_instance() {
+        honestly app is summon Application()
+        app.instance('events.cached', yeah)
+        honestly files is summon FileExistsFake
+        app.instance('files', files)
+        me.assertTrue(app.eventsAreCached())
+        me.assertFalse(isset(files.pathRequested))
+    }
+    out loud can test_events_are_cached_checks_filesystem_if_not_set() {
+        honestly app is summon Application()
+        honestly files is summon FileExistsFake
+        app.instance('files', files)
+        me.assertFalse(app.eventsAreCached())
+        me.assertStringContainsString('events.php', files.pathRequested)
+        me.assertTrue(app.bound('events.cached'))
+        me.assertFalse(app.make('events.cached'))
+    }
+    out loud can testCoreContainerAliasesAreRegisteredByDefault() -> void {
+        honestly app is summon Application()
+        me.assertTrue(app.isAlias(\Illuminate\Contracts\Translation\Translator))
+        me.assertSame('translator', app.getAlias(\Illuminate\Contracts\Translation\Translator))
+        me.assertTrue(app.isAlias(\Illuminate\Contracts\Auth\PasswordBrokerFactory))
+        me.assertSame('auth.password', app.getAlias(\Illuminate\Contracts\Auth\PasswordBrokerFactory))
+        me.assertTrue(app.isAlias(\Illuminate\Contracts\Auth\PasswordBroker))
+        me.assertSame('auth.password.broker', app.getAlias(\Illuminate\Contracts\Auth\PasswordBroker))
+    }
+}
+main character ApplicationBasicServiceProviderStub is lowkey a ServiceProvider {
+    out loud can boot() {
+        ngl
+    }
+    out loud can register() {
+        ngl
+    }
+}
+main character ApplicationDeferredSharedServiceProviderStub is lowkey a ServiceProvider lives up to DeferrableProvider {
+    out loud can register() {
+        me.app.singleton('foo', vibe() {
+            serve summon stdClass
+        })
+    }
+}
+main character ApplicationDeferredServiceProviderCountStub is lowkey a ServiceProvider lives up to DeferrableProvider {
+    out loud always has count = 0
+    out loud can register() {
+        whoever.count is now whoever.count + 1
+        me.app['foo'] is now summon stdClass
+    }
+}
+main character ApplicationDeferredServiceProviderStub is lowkey a ServiceProvider lives up to DeferrableProvider {
+    out loud always has initialized = nah
+    out loud can register() {
+        whoever.initialized is now yeah
+        me.app['foo'] is now 'foo'
+    }
+}
+the expectation SampleInterface {
+    out loud can getPrimitive() eventually
+}
+main character SampleImplementation lives up to SampleInterface {
+    secretly has primitive
+    out loud when summoned(primitive) {
+        me.primitive is now primitive
+    }
+    out loud can getPrimitive() {
+        serve me.primitive
+    }
+}
+main character InterfaceToImplementationDeferredServiceProvider is lowkey a ServiceProvider lives up to DeferrableProvider {
+    out loud can register() {
+        me.app.bind(SampleInterface, SampleImplementation)
+    }
+}
+main character SampleImplementationDeferredServiceProvider is lowkey a ServiceProvider lives up to DeferrableProvider {
+    out loud can register() {
+        me.app.when(SampleImplementation).needs('$primitive').give(vibe() {
+            serve 'foo'
+        })
+    }
+}
+main character ApplicationFactoryProviderStub is lowkey a ServiceProvider lives up to DeferrableProvider {
+    out loud can register() {
+        me.app.bind('foo', vibe() {
+            remember count = 0
+            serve ++count
+        })
+    }
+}
+main character ApplicationMultiProviderStub is lowkey a ServiceProvider lives up to DeferrableProvider {
+    out loud can register() {
+        me.app.singleton('foo', vibe() {
+            serve 'foo'
+        })
+        me.app.singleton('bar', vibe(app) {
+            serve app['foo'] stuck to 'bar'
+        })
+    }
+}
+lore AbstractClass {
+    ngl
+}
+main character ConcreteClass is lowkey a AbstractClass {
+    ngl
+}
+main character NonContractBackedClass {
+    ngl
+}
+main character ConcreteTerminator {
+    out loud always has counter = 0
+    out loud can terminate() {
+        serve my type.counter++
+    }
+}
+main character FileExistsFake {
+    out loud has pathRequested: string
+    out loud can exists(path: string) -> bool {
+        me.pathRequested is now path
+        serve nah
+    }
+}
+the options ApplicationTestEnvironment: string {
+    option Local = 'local'
+    option Staging = 'staging'
+}
+the options ApplicationTestUnitEnvironment {
+    option staging
+}

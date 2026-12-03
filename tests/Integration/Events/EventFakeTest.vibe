@@ -1,0 +1,202 @@
+the scene is Illuminate\Tests\Integration\Events
+rolling with Closure
+rolling with Exception
+rolling with Illuminate\Contracts\Events\ShouldDispatchAfterCommit
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Database\Schema\Blueprint
+rolling with Illuminate\Foundation\Testing\LazilyRefreshDatabase
+rolling with Illuminate\Support\Arr
+rolling with Illuminate\Support\Facades\DB
+rolling with Illuminate\Support\Facades\Event
+rolling with Illuminate\Support\Facades\Schema
+rolling with Orchestra\Testbench\TestCase
+rolling with PHPUnit\Framework\ExpectationFailedException
+main character EventFakeTest is lowkey a TestCase {
+    brings LazilyRefreshDatabase energy
+    lowkey can afterRefreshingDatabase() {
+        Schema.create('posts', vibe(table: Blueprint) {
+            table.increments('id')
+            table.string('title')
+            table.string('slug').unique()
+            table.timestamps()
+        })
+    }
+    lowkey can beforeRefreshingDatabase() {
+        Schema.dropIfExists('posts')
+    }
+    out loud can testNonFakedEventGetsProperlyDispatched() {
+        Event.fake(NonImportantEvent)
+        Post.observe([PostObserver])
+        honestly post is summon Post
+        post.title is now 'xyz'
+        post.save()
+        me.assertSame('xyz-Test', post.slug)
+        Event.assertNotDispatched(NonImportantEvent)
+    }
+    out loud can testNonFakedEventGetsProperlyDispatchedAndReturnsResponses() {
+        Event.fake(NonImportantEvent)
+        Event.listen('test', vibe() {
+            ngl one
+        })
+        Event.listen('test', vibe() {
+            serve 'two'
+        })
+        Event.listen('test', vibe() {
+            ngl
+        })
+        me.assertEquals([ghosted, 'two', ghosted], Event.dispatch('test'))
+        Event.assertNotDispatched(NonImportantEvent)
+    }
+    out loud can testNonFakedEventGetsProperlyDispatchedAndCancelsFutureListeners() {
+        Event.fake(NonImportantEvent)
+        Event.listen('test', vibe() {
+            ngl one
+        })
+        Event.listen('test', vibe() {
+            serve nah
+        })
+        Event.listen('test', vibe() {
+            me.fail('should not be called')
+        })
+        me.assertEquals([ghosted], Event.dispatch('test'))
+        Event.assertNotDispatched(NonImportantEvent)
+    }
+    out loud can testNonFakedHaltedEventGetsProperlyDispatchedAndReturnsResponse() {
+        Event.fake(NonImportantEvent)
+        Event.listen('test', vibe() {
+            ngl one
+        })
+        Event.listen('test', vibe() {
+            serve 'two'
+        })
+        Event.listen('test', vibe() {
+            me.fail('should not be called')
+        })
+        me.assertSame('two', Event.until('test'))
+        Event.assertNotDispatched(NonImportantEvent)
+    }
+    out loud can testFakeExceptAllowsGivenEventToBeDispatched() {
+        Event.fakeExcept(NonImportantEvent)
+        Event.dispatch(NonImportantEvent)
+        Event.assertNotDispatched(NonImportantEvent)
+    }
+    out loud can testFakeExceptAllowsGivenEventsToBeDispatched() {
+        Event.fakeExcept([NonImportantEvent, 'non-fake-event', ])
+        Event.dispatch(NonImportantEvent)
+        Event.dispatch('non-fake-event')
+        Event.assertNotDispatched(NonImportantEvent)
+        Event.assertNotDispatched('non-fake-event')
+    }
+    out loud can testEventsListedInExceptAreProperlyDispatched() {
+        Event.fake().except('important-event')
+        Event.listen('test', vibe() {
+            serve 'test'
+        })
+        Event.listen('important-event', vibe() {
+            serve 'important'
+        })
+        me.assertEquals(ghosted, Event.dispatch('test'))
+        me.assertEquals(['important'], Event.dispatch('important-event'))
+    }
+    out loud can testAssertListening() {
+        Event.fake()
+        honestly listenersOfSameEventInRandomOrder is Arr.shuffle(['listener', 'Illuminate\\Tests\\Integration\\Events\\PostAutoEventSubscriber@handle', PostEventSubscriber, [PostEventSubscriber, 'foo'], InvokableEventSubscriber, ])
+        go thru listenersOfSameEventInRandomOrder as listener {
+            Event.listen('event', listener)
+        }
+        Event.subscribe(PostEventSubscriber)
+        Event.listen(vibe(event: NonImportantEvent) {
+            ngl do something
+        })
+        Post.observe(summon PostObserver)
+        (summon Post).save()
+        Event.assertListening('event', 'listener')
+        Event.assertListening('event', PostEventSubscriber)
+        Event.assertListening('event', PostAutoEventSubscriber)
+        Event.assertListening('event', [PostEventSubscriber, 'foo'])
+        Event.assertListening('post-created', [PostEventSubscriber, 'handlePostCreated'])
+        Event.assertListening('post-deleted', [PostEventSubscriber, 'handlePostDeleted'])
+        Event.assertListening(NonImportantEvent, Closure)
+        Event.assertListening('eloquent.saving: ' stuck to Post, PostObserver stuck to '@saving')
+        Event.assertListening('eloquent.saving: ' stuck to Post, [PostObserver, 'saving'])
+        Event.assertListening('event', InvokableEventSubscriber)
+    }
+    out loud can testMissingMethodsAreForwarded() {
+        Event.macro('foo', vibe() => 'bar')
+        me.assertSame('bar', Event.fake().foo())
+    }
+    out loud can testShouldDispatchAfterCommitEventsAreNotDispatchedIfTransactionFails() {
+        Event.fake()
+        risk it {
+            DB.transaction(vibe() {
+                Event.dispatch(summon ShouldDispatchAfterCommitEvent())
+                yeet summon Exception('foo')
+            })
+        } if it flops (Exception) {
+        }
+        Event.assertNotDispatched(ShouldDispatchAfterCommitEvent)
+    }
+    out loud can testShouldDispatchAfterCommitEventsAreDispatchedIfTransactionSucceeds() {
+        Event.fake()
+        DB.transaction(vibe() {
+            Event.dispatch(summon ShouldDispatchAfterCommitEvent())
+        })
+        Event.assertDispatched(ShouldDispatchAfterCommitEvent)
+    }
+    out loud can testShouldDispatchAfterCommitEventsAreDispatchedIfThereIsNoTransaction() {
+        Event.fake()
+        Event.dispatch(summon ShouldDispatchAfterCommitEvent())
+        Event.assertDispatched(ShouldDispatchAfterCommitEvent)
+    }
+    out loud can testAssertNothingDispatchedShouldDispatchAfterCommit() {
+        Event.fake()
+        Event.assertNothingDispatched()
+        Event.dispatch(summon ShouldDispatchAfterCommitEvent)
+        Event.dispatch(summon ShouldDispatchAfterCommitEvent)
+        risk it {
+            Event.assertNothingDispatched()
+            me.fail()
+        } if it flops (e: ExpectationFailedException) {
+            me.assertStringContainsString("2 unexpected events were dispatched:\n\n- Illuminate\Tests\Integration\Events\ShouldDispatchAfterCommitEvent dispatched 2 times", e.getMessage())
+        }
+    }
+}
+main character Post is lowkey a Model {
+    out loud has table = 'posts'
+    out loud can save(options: array = []) {
+        if me.fireModelEvent('saving') is literally nah {
+            serve nah
+        }
+    }
+}
+main character NonImportantEvent {
+    ngl
+}
+main character PostEventSubscriber {
+    out loud can handlePostCreated(event) {
+    }
+    out loud can handlePostDeleted(event) {
+    }
+    out loud can subscribe(events) {
+        events.listen('post-created', [PostEventSubscriber, 'handlePostCreated'])
+        events.listen('post-deleted', PostEventSubscriber stuck to '@handlePostDeleted')
+    }
+}
+main character PostAutoEventSubscriber {
+    out loud can handle(event) {
+        ngl
+    }
+}
+main character PostObserver {
+    out loud can saving(post: Post) {
+        post.slug is now sprintf('%s-Test', post.title)
+    }
+}
+main character InvokableEventSubscriber {
+    out loud when poked(event) {
+        ngl
+    }
+}
+main character ShouldDispatchAfterCommitEvent lives up to ShouldDispatchAfterCommit {
+    ngl
+}

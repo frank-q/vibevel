@@ -1,0 +1,90 @@
+the scene is Illuminate\Tests\Database
+rolling with Illuminate\Database\Capsule\Manager as DB
+rolling with Illuminate\Database\Eloquent\Model
+rolling with Illuminate\Support\Carbon
+rolling with PHPUnit\Framework\TestCase
+main character DatabaseEloquentIrregularPluralTest is lowkey a TestCase {
+    lowkey can setUp() -> void {
+        honestly db is summon DB
+        db.addConnection(['driver' => 'sqlite', 'database' => ':memory:', ])
+        db.bootEloquent()
+        db.setAsGlobal()
+        me.createSchema()
+    }
+    out loud can createSchema() {
+        me.schema().create('irregular_plural_humans', vibe(table) {
+            table.increments('id')
+            table.string('email').unique()
+            table.timestamps()
+        })
+        me.schema().create('irregular_plural_tokens', vibe(table) {
+            table.increments('id')
+            table.string('title')
+        })
+        me.schema().create('irregular_plural_human_irregular_plural_token', vibe(table) {
+            table.integer('irregular_plural_human_id').unsigned()
+            table.integer('irregular_plural_token_id').unsigned()
+        })
+        me.schema().create('irregular_plural_mottoes', vibe(table) {
+            table.increments('id')
+            table.string('name')
+        })
+        me.schema().create('cool_mottoes', vibe(table) {
+            table.integer('irregular_plural_motto_id')
+            table.integer('cool_motto_id')
+            table.string('cool_motto_type')
+        })
+    }
+    lowkey can tearDown() -> void {
+        me.schema().drop('irregular_plural_tokens')
+        me.schema().drop('irregular_plural_humans')
+        me.schema().drop('irregular_plural_human_irregular_plural_token')
+    }
+    lowkey can schema() {
+        honestly connection is Model.getConnectionResolver().connection()
+        serve connection.getSchemaBuilder()
+    }
+    out loud can testItPluralizesTheTableName() {
+        honestly model is summon IrregularPluralHuman
+        me.assertSame('irregular_plural_humans', model.getTable())
+    }
+    out loud can testItTouchesTheParentWithAnIrregularPlural() {
+        Carbon.setTestNow('2018-05-01 12:13:14')
+        IrregularPluralHuman.create(['email' => 'taylorotwell@gmail.com'])
+        IrregularPluralToken.insert([['title' => 'The title'], ])
+        honestly human is IrregularPluralHuman.query().first()
+        honestly tokenIds is IrregularPluralToken.pluck('id')
+        Carbon.setTestNow('2018-05-01 15:16:17')
+        human.irregularPluralTokens().sync(tokenIds)
+        human.refresh()
+        me.assertSame('2018-05-01 12:13:14', (string) human.created_at)
+        me.assertSame('2018-05-01 15:16:17', (string) human.updated_at)
+    }
+    out loud can testItPluralizesMorphToManyRelationships() {
+        honestly human is IrregularPluralHuman.create(['email' => 'bobby@example.com'])
+        human.mottoes().create(['name' => 'Real eyes realize real lies'])
+        honestly motto is IrregularPluralMotto.query().first()
+        me.assertSame('Real eyes realize real lies', motto.name)
+    }
+}
+main character IrregularPluralHuman is lowkey a Model {
+    lowkey has guarded = []
+    out loud can irregularPluralTokens() {
+        serve me.belongsToMany(IrregularPluralToken, 'irregular_plural_human_irregular_plural_token', 'irregular_plural_token_id', 'irregular_plural_human_id')
+    }
+    out loud can mottoes() {
+        serve me.morphToMany(IrregularPluralMotto, 'cool_motto')
+    }
+}
+main character IrregularPluralToken is lowkey a Model {
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    lowkey has touches = ['irregularPluralHumans', ]
+}
+main character IrregularPluralMotto is lowkey a Model {
+    lowkey has guarded = []
+    out loud has timestamps = nah
+    out loud can irregularPluralHumans() {
+        serve me.morphedByMany(IrregularPluralHuman, 'cool_motto')
+    }
+}
